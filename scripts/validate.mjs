@@ -21,4 +21,7 @@ assert.ok(app.includes('referenceHeader()'),'Shared header missing');
 assert.ok(Array.isArray(data.products)&&data.products.length>=6,'Catalog missing');
 for(const p of data.products)assert.ok(fs.existsSync('assets/img/'+p.image),'Missing product PNG: '+p.image);
 for(const img of ['brand-bags.png','headphones-purple.png','phone-purple.png','watch-yellow.png','shopping-bags.png'])assert.ok(fs.existsSync('assets/img/'+img),'Missing hero PNG: '+img);
+assert.ok(app.includes('class="ref-category-visual ref-category-visual-')&&app.includes('მოიძიე სასურველი'),'New category cards/header missing');
+assert.ok(css.includes('grid-template-columns:repeat(3,minmax(0,1fr))'),'3-column category grid missing');
+assert.ok(fs.existsSync('assets/img/shop-category-sprite.png'),'User category illustrations missing');
 console.log('ShopEasy Reference static validation passed:',data.products.length,'products, premium routes, cache, assets.');
