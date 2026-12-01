@@ -177,7 +177,8 @@ try {
   await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
   assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
-  await ux.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
+  await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
+  await ux.waitForURL('**/#/results');
   const productCard=ux.locator('.ref-product[data-act="product:portable-speaker"]').first();
   await productCard.waitFor();
   await productCard.click();
