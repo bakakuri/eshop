@@ -356,17 +356,6 @@ try {
   await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
   await ux.waitForTimeout(150);
-  console.log('FEED DEBUG',JSON.stringify(await ux.evaluate(()=>({
-    hash:location.hash,page:window.ShopEasyStudio?.state?.page,
-    visible:window.ShopEasyStudio?.state?.homeVisibleCount,
-    items:window.ShopEasyStudio?.state?.items?.length,
-    categories:window.ShopEasyStudio?.getCategories?.().map(x=>[x[0],x[3]]),
-    firstItem:window.ShopEasyStudio?.state?.items?.[0]?.id,
-    count:document.querySelectorAll('.ref-home .ref-product').length,
-    home:document.querySelector('.ref-home')!==null,
-    grid:document.querySelector('#refHomeProductGrid')?.children.length,
-    screen:document.querySelector('main.screen')?.className
-  }))));
   assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
   await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await ux.waitForURL('**/#/results');
