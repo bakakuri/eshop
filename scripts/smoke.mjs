@@ -26,6 +26,8 @@ try {
   assert.equal(await page.locator('.ref-slide-dots button').count(),4,'Four promo slides expected');
   assert.equal(await page.locator('.ref-category-tile').count(),8,'Home category rail should contain all 8 categories');
   assert.equal(await page.locator('.ref-home-category-rail img.ref-category-art').count(),8,'Home rail must reuse the exact eight category illustrations');
+  assert.ok(await page.locator('.ref-home-category-rail img.ref-category-art').evaluateAll(imgs=>imgs.every(img=>getComputedStyle(img).objectFit==='contain')),
+    'Home rail must display each complete category PNG without cropping');
   assert.ok(await page.locator('.ref-product').count()>=6,'Featured catalog empty');
   mkdirSync('qa_screenshots',{recursive:true});
   await page.screenshot({path:'qa_screenshots/home-390.png'});
@@ -60,6 +62,8 @@ try {
   await page.locator('.ref-bigcategory').first().waitFor();
   assert.equal(await page.locator('.ref-bigcategory').count(),8,'Category list missing');
   assert.equal(await page.locator('.ref-category-visual img.ref-category-art').count(),8,'Eight full-bleed category PNGs missing');
+  assert.ok(await page.locator('.ref-category-visual img.ref-category-art').evaluateAll(imgs=>imgs.every(img=>getComputedStyle(img).objectFit==='contain')),
+    'Large category cards must show complete PNG images without cropping');
   const categoryImages=await page.locator('.ref-category-visual img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src')));
   assert.ok(categoryImages.every(src=>src.startsWith('assets/img/categories/')&&src.endsWith('.png')),'Category cards must use individual transparent PNG images');
   const fullBleed=await page.locator('.ref-bigcategory').first().evaluate(card=>{const img=card.querySelector('.ref-category-art'),visual=card.querySelector('.ref-category-visual'),caption=card.querySelector('b'),a=img.getBoundingClientRect(),v=visual.getBoundingClientRect(),t=caption.getBoundingClientRect();return a.width/v.width>0.98&&a.height/v.height>0.98&&a.bottom<=t.top+1;});
