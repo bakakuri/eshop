@@ -1482,7 +1482,229 @@
      '</div></main>';
   }
 
-  const views={welcome,home:atelierHome,categories:atelierCategories,search:searchPage,results,detail,cart,checkout,login,register,favorites,profile,success,orders,'order-details':orderDetails,tracking,comparison,reviews,support,notifications,loyalty,subcategories:p3Subcategories,brands:p3BrandsPage,'brand-store':p3BrandStore,promotions:p3Promotions,collections:p3Collections,addresses:p3Addresses,'payment-methods':p3PaymentMethods,'edit-profile':p3EditProfile,'return-request':p3ReturnRequest,'return-status':p3ReturnStatus,'notification-settings':p4NotificationSettings,'account-security':p4AccountSecurity,'gift-cards':p4GiftCards,'help-center':p4HelpCenter,'delivery-pickup':p4DeliveryPickup,'legal-center':p4LegalCenter,'admin-dashboard':p4AdminDashboard,'admin-orders':p4AdminOrders,'admin-products':p4AdminProducts,'admin-inventory':p4AdminInventory,'admin-menu':p4AdminMenu,'admin-theme':p5CMS,'admin-roles':p5Roles,'admin-marketing':p5Marketing,'admin-customers':p5Customers,'admin-coupons':p5Coupons,'admin-refunds':p5Refunds,'admin-sellers':p5Sellers,'admin-analytics':p5Analytics,'admin-finance':p5Finance,'admin-customer':p5CustomerProfile,'admin-helpdesk':p6Helpdesk,'admin-suppliers':p6Suppliers,'admin-transfers':p6Transfers,'admin-logistics':p6Logistics,'admin-media':p6Media,'admin-automation':p6Automation,'admin-ai':p6Ai,'admin-seo':p6Seo,'admin-security':p6Security,'admin-backups':p6Backups,'admin-tax':p7Tax,'admin-b2b':p7B2B,'admin-subscriptions':p7Subscriptions,'admin-omnichannel':p7Omnichannel,'admin-pos':p7POS,'admin-team':p7Team,'admin-payouts':p7Payouts,'admin-audit':p7Audit,'admin-devops':p7Devops,'admin-qa':p7QA,'admin-localization':p8Localization,'admin-moderation':p8Moderation,'admin-pricing':p8Pricing,'admin-abandoned':p8Abandoned,'admin-loyalty':p8Loyalty,'admin-import-export':p8ImportExport,'admin-privacy':p8Privacy,'admin-integrations':p8Integrations,'seller-dashboard':p8SellerDashboard,'seller-products':p8SellerProducts,'seller-editor':p9Editor,'seller-orders':p9Orders,'seller-order-detail':p9OrderDetail,'seller-inventory':p9Inventory,'seller-finances':p9Finances,'seller-commissions':p9Commissions,'seller-returns':p9Returns,'seller-messages':p9Messages,'seller-analytics':p9Analytics,'seller-store':p9Store,'b2b-dashboard':p10Dashboard,'b2b-catalog':p10Catalog,'b2b-rfqs':p10Rfqs,'b2b-orders':p10Orders,'b2b-approvals':p10Approvals,'b2b-invoices':p10Invoices};
+
+  // Reference UI v2: shared mobile shell and the seven core commerce routes.
+  // All product/order actions continue to use the established demo state.
+  function referenceHeader() {
+    return '<header class="ref-header" aria-label="ShopEasy ჰედერი">'+
+      '<button class="ref-logo" type="button" data-act="route:home" aria-label="ShopEasy მთავარი">'+
+      '<span class="ref-logo-figure">'+photo('brand-bags.png')+'</span>'+
+      '<span class="ref-logo-name"><strong>shop<span>easy</span><i>.</i></strong><small>შენი ყოველდღიური ონლაინ მაღაზია</small></span></button>'+
+      '<div class="ref-header-buttons">'+
+      '<button type="button" class="ref-header-icon" data-act="route:notifications" aria-label="შეტყობინებები">'+icon('bell')+'</button>'+
+      '<button type="button" class="ref-header-icon" data-act="route:favorites" aria-label="რჩეულები">'+icon('heart')+'</button>'+
+      '</div></header>';
+  }
+  function referenceTop(label,heading,sub,extra) {
+    return '<div class="ref-section-header">'+
+      (label?'<span class="ref-pretitle"><span aria-hidden="true">✦</span> '+safe(label)+'</span>':'')+
+      '<div class="ref-section-row"><div><h1>'+safe(heading)+'</h1>'+(sub?'<p>'+safe(sub)+'</p>':'')+'</div>'+
+      (extra||'')+'</div></div>';
+  }
+  function referenceSearchBox() {
+    return '<div class="ref-search-row">'+
+      '<button class="ref-search-input" type="button" data-act="route:search">'+icon('search')+'<span>რას ეძებ დღეს?</span></button>'+
+      '<button class="ref-scan-button" type="button" data-act="scan" aria-label="სკანირება">'+icon('scan')+'</button></div>';
+  }
+  function referenceProductCard(p,n) {
+    if(!p)return '';
+    const deal=p.oldPrice>p.price;
+    const percent=deal?Math.round((1-p.price/p.oldPrice)*100):0;
+    return '<article class="ref-product" role="link" tabindex="0" data-act="product:'+safe(p.id)+'" aria-label="'+safe(p.title)+'" style="--ref-delay:'+(n*55)+'ms">'+
+      '<div class="ref-product-image">'+
+      photo(p.image,'ref-product-png','loading="lazy" decoding="async"')+
+      '<button class="ref-heart" type="button" data-act="wish:'+safe(p.id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(p.id)?'purple':'dark')+'</button>'+
+      (deal?'<span class="ref-bargain">−'+percent+'%</span>':'')+
+      '</div><div class="ref-product-meta">'+
+      '<div class="ref-brand-mini">'+safe(p.brand||'ShopEasy')+'</div>'+
+      '<h3>'+safe(p.title)+'</h3>'+
+      '<div class="ref-rating"><b>★</b><span>'+Number(p.rating||0).toFixed(1)+'</span><small>('+Number(p.reviews||0)+')</small></div>'+
+      '<div class="ref-product-price"><span class="ref-new-price">'+pound(p.price)+'</span>'+
+      (deal?'<del>'+pound(p.oldPrice)+'</del>':'')+
+      '<button type="button" class="ref-cart-add" data-act="add:'+safe(p.id)+'" aria-label="კალათაში დამატება">'+icon('cart','white')+'</button>'+
+      '</div></div></article>';
+  }
+  function referenceHome(){
+    const slide=promoSlides[state.promoIndex%promoSlides.length];
+    const tiles=[
+      ['electronics','headphones-purple.png','ტექნიკა'],
+      ['fashion','tshirt.png','მოდა'],
+      ['home','sofa.png','სახლი'],
+      ['beauty','cosmetics.png','სილამაზე']];
+    return '<main class="screen has-nav ref-screen ref-home home-screen">'+
+      '<section class="ref-home-intro"><p><span>✦</span> ახალი დღე, ახალი შემოთავაზებები</p>'+
+      '<h1>შეარჩიე ის, რაც <em>გიყვარს.</em></h1></section>'+
+      referenceSearchBox()+
+      '<section class="ref-hero hero-banner '+safe(slide.theme)+'" aria-roledescription="სლაიდშოუ" aria-label="სპეციალური შეთავაზება" tabindex="0">'+
+      '<span class="ref-hero-halo" aria-hidden="true"></span>'+
+      '<span class="ref-hero-arc ref-arc-one" aria-hidden="true"></span><span class="ref-hero-arc ref-arc-two" aria-hidden="true"></span>'+
+      '<div class="ref-hero-copy"><span class="eyebrow"><span class="ref-flash">⚡</span>'+safe(slide.eyebrow)+'</span>'+
+      '<h2 class="discount">'+safe(slide.discount)+'</h2>'+
+      '<p class="ref-hero-sub">'+safe(slide.subline||'პრემიუმ შეთავაზებები გამორჩეულ ფასად')+'</p>'+
+      '<button class="pill-cta" type="button" data-act="'+safe(slide.action||'sale')+'">'+safe(slide.cta)+'</button></div>'+
+      photo(slide.image,'banner-headphones','decoding="async"')+
+      '<span class="sale-sign">'+safe(slide.badge)+'</span>'+
+      '<button class="ref-arrow ref-arrow-left" data-act="ref-prev" type="button" aria-label="წინა შეთავაზება">‹</button>'+
+      '<button class="ref-arrow ref-arrow-right" data-act="ref-next" type="button" aria-label="შემდეგი შეთავაზება">›</button>'+
+      '<span class="ref-hero-progress" aria-hidden="true"><span></span></span></section>'+
+      '<div class="dots home-promo-dots ref-slide-dots" role="group" aria-label="სლაიდების არჩევა">'+
+      promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>'+
+      '<div class="ref-caption-row"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
+      '<button type="button" data-act="route:categories">ყველა <b>→</b></button></div>'+
+      '<div class="ref-category-tiles">'+tiles.map(([id,img,label],i)=>
+        '<button class="ref-category-tile" type="button" data-act="category:'+id+'" style="--ref-delay:'+(i*65)+'ms">'+
+        '<span class="ref-tile-photo">'+photo(img)+'</span><b>'+safe(label)+'</b></button>').join('')+'</div>'+
+      '<button type="button" class="ref-feature-strip" data-act="route:promotions">'+
+      '<span>✦ პოპულარული არჩევანი</span><span>შერჩეული შენთვის <b>→</b></span></button>'+
+      '<div class="ref-caption-row ref-featured-heading"><div><small>მარტივად შეარჩიე</small><h2>გამორჩეული პროდუქტები</h2></div>'+
+      '<button type="button" data-act="browse-all">ყველა <b>→</b></button></div>'+
+      '<div class="ref-product-grid">'+['watch','earbuds','headphones','sneakers','phone','tshirt'].map((id,i)=>referenceProductCard(item(id),i)).join('')+'</div>'+
+      '<p class="ref-demo">საჩვენებელი პროდუქტები • გადახდები დემო რეჟიმშია</p></main>';
+  }
+  function referenceCategories(){
+    const display=[['electronics','headphones-purple.png','ტექნიკა'],['fashion','tshirt.png','მოდა'],
+      ['home','sofa.png','სახლი'],['beauty','cosmetics.png','სილამაზე'],['toys','teddy.png','ბავშვები'],
+      ['fitness','dumbbell.png','სპორტი'],['grocery','groceries.png','საკვები'],['tools','tools.png','ინსტრუმენტები']];
+    return '<main class="screen has-nav ref-screen ref-categories">'+
+      referenceTop('მოიძიე სასურველი','კატეგორიები','')+referenceSearchBox()+
+      '<button type="button" class="ref-category-promo" data-act="browse-all">'+
+      '<div><span>⚡ ShopEasy არჩევანი</span><strong>ყველაფერი შენთვის</strong><small>იპოვე სასურველი ერთ სივრცეში</small>'+
+      '<b class="ref-cta-small">დათვალიერება →</b></div>'+photo('shopping-bags.png')+'</button>'+
+      '<div class="ref-bigcategory-grid">'+display.map(([id,img,label],i)=>
+       '<button type="button" class="ref-bigcategory" style="--ref-delay:'+(i*45)+'ms" data-act="category:'+id+'">'+
+       '<span>'+photo(img)+'</span><b>'+safe(label)+'</b><i>→</i></button>').join('')+'</div></main>';
+  }
+  function referenceSearch(){
+    return '<main class="screen has-nav ref-screen ref-search-page">'+
+      referenceTop('აირჩიე მარტივად','ძებნა','იპოვე სასურველი პროდუქტი')+
+      searchbox('search','')+
+      '<div class="ref-caption-row"><div><small>სწრაფი ძიება</small><h2>პოპულარული მოთხოვნები</h2></div></div>'+
+      '<div class="ref-search-chips">'+['ყურსასმენები','საათი','iPhone','სპორტული ფეხსაცმელი','კოსმეტიკა'].map(q=>
+       '<button data-act="query:'+safe(q)+'" type="button">⌕ '+safe(q)+'</button>').join('')+'</div>'+
+      '<div class="ref-caption-row"><div><small>შენი ისტორია</small><h2>ბოლო ძიებები</h2></div></div>'+
+      '<div class="ref-search-history">'+state.history.slice(0,5).map(q=>
+       '<button type="button" data-act="query:'+safe(q)+'">'+icon('clock')+'<span>'+safe(q)+'</span><b>→</b></button>').join('')+'</div>'+
+      '<div class="ref-search-decor">'+photo('shopping-bags.png')+'</div></main>';
+  }
+  function referenceResults(){
+    const products=filtered();
+    return '<main class="screen has-nav ref-screen ref-results">'+
+      referenceTop('მაღაზიის კატალოგი','პროდუქტები',products.length+' პროდუქტი')+
+      '<div class="ref-results-actions"><button type="button" data-act="route:search">'+icon('search')+' ძებნა</button>'+
+      '<button type="button" data-act="toggle-discount">'+icon('filter')+' '+(state.discounted?'ფასდაკლებები ✓':'ფილტრი')+'</button>'+
+      '<button type="button" data-act="sort">'+icon('sort')+' დალაგება</button></div>'+
+      (products.length?'<div class="ref-product-grid">'+products.map((p,i)=>referenceProductCard(p,i)).join('')+'</div>':
+        '<div class="ref-empty">'+photo('shopping-bags.png')+'<h2>პროდუქტი ვერ მოიძებნა</h2>'+
+        '<p>სცადე სხვა საძიებო სიტყვა ან გახსენი ყველა პროდუქტი.</p>'+
+        '<button data-act="reset-filter" class="ref-primary" type="button">ყველა პროდუქტის ნახვა →</button></div>')+'</main>';
+  }
+  function referenceDetail(){
+    const p=item(state.product)||item('headphones');
+    const headphones=p.id==='headphones'||p.id==='black'||p.id==='pink';
+    const choices=headphones?['headphones-purple.png','headphones-black.png','headphones-pink.png']:
+      [p.image];
+    const activeImage=state.gallery&&choices.includes(state.gallery)?state.gallery:p.image;
+    const deal=p.oldPrice>p.price;
+    return '<main class="screen ref-screen ref-detail">'+
+      '<div class="ref-detail-toolbar"><button type="button" data-act="route:results">'+icon('arrow-left')+' კატალოგი</button>'+
+      '<div><button type="button" data-act="wish:'+safe(p.id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(p.id)?'purple':'dark')+'</button>'+
+      '<button type="button" data-act="share" aria-label="გაზიარება">'+icon('share')+'</button></div></div>'+
+      '<div class="ref-detail-visual">'+(deal?'<span class="ref-detail-offer">−'+Math.round((1-p.price/p.oldPrice)*100)+'%</span>':'')+
+      photo(activeImage,'ref-detail-main')+'</div>'+
+      '<div class="ref-gallery">'+choices.map(n=>
+       '<button type="button" data-act="gallery:'+safe(n)+'" class="'+(n===activeImage?'selected':'')+'" aria-label="პროდუქტის სურათი">'+photo(n)+'</button>').join('')+'</div>'+
+      '<div class="ref-detail-title"><small>'+safe(p.brand)+'</small><h1>'+safe(p.title)+'</h1>'+
+      '<div class="ref-detail-rating"><span>★ '+Number(p.rating).toFixed(1)+'</span><small>('+p.reviews+' შეფასება)</small>'+
+      '<em>მარაგშია • დემო</em></div></div>'+
+      '<div class="ref-detail-cost"><strong>'+pound(p.price)+'</strong>'+(deal?'<del>'+pound(p.oldPrice)+'</del>':'')+'</div>'+
+      (headphones?'<div class="ref-field-group"><b>ფერი</b><div class="ref-color-list">'+
+         [['purple','#8036ca','headphones-purple.png'],['black','#241d30','headphones-black.png'],['pink','#ed9ab7','headphones-pink.png']]
+         .map(([id,c,img])=>'<button type="button" class="'+(img===activeImage?'on':'')+
+          '" style="--swatch:'+c+'" data-act="color:'+id+':'+img+'" aria-label="'+id+'"><span></span></button>').join('')+
+       '</div></div>':'')+
+      '<div class="ref-detail-qty"><b>რაოდენობა</b><div class="ref-stepper">'+
+      '<button data-act="detail-dec" aria-label="რაოდენობის შემცირება">−</button><span>'+Number(state.detailQty||1)+'</span>'+
+      '<button data-act="detail-inc" aria-label="რაოდენობის გაზრდა">+</button></div></div>'+
+      '<div class="ref-detail-info"><div><b>უსაფრთხო და მარტივი არჩევანი</b><p>პროდუქტის ინფორმაცია და ფასები საჩვენებელია. ნამდვილი შეკვეთა ან გადახდა არ განხორციელდება.</p></div>'+
+      '<button type="button" data-act="route:reviews">★ შეფასებები →</button></div>'+
+      '</main><div class="ref-detail-bar"><button type="button" data-act="add:'+safe(p.id)+':'+(state.detailQty||1)+'">'+
+      icon('cart','white')+' კალათაში დამატება <b>→</b></button></div>';
+  }
+  function referenceCart(){
+    const ids=Object.keys(state.cart).filter(id=>qty(id)>0&&item(id));
+    return '<main class="screen has-nav ref-screen ref-cart">'+
+      referenceTop('შენი შენაძენები','კალათა','სულ '+ids.length+' პროდუქტი')+
+      (ids.length?'<div class="ref-cart-list">'+ids.map(id=>{
+        const p=item(id),selected=state.cartSelected[id]!==false;
+        return '<article class="ref-cart-item">'+
+          '<button class="ref-cart-check '+(selected?'on':'')+'" type="button" data-act="select:'+id+'" aria-label="პროდუქტის მონიშვნა">'+(selected?'✓':'')+'</button>'+
+          '<span class="ref-cart-photo" data-act="product:'+id+'">'+photo(p.image)+'</span>'+
+          '<div class="ref-cart-info"><b>'+safe(p.title)+'</b><span>'+pound(p.price)+'</span>'+
+          '<div class="ref-cart-qty"><button data-act="dec:'+id+'" aria-label="შემცირება">−</button><strong>'+qty(id)+'</strong>'+
+          '<button data-act="inc:'+id+'" aria-label="გაზრდა">+</button></div></div>'+
+          '<button class="ref-cart-remove" type="button" data-act="remove:'+id+'" aria-label="წაშლა">'+icon('trash')+'</button></article>';
+        }).join('')+'</div>'+
+       '<div class="ref-order-summary"><h2>შეკვეთის შეჯამება</h2>'+
+        '<p><span>ქვეჯამი</span><b>'+pound(subtotal())+'</b></p>'+
+        '<p><span>ფასდაკლება</span><b class="ref-save">−'+pound(sale())+'</b></p>'+
+        '<div class="ref-order-total"><span>სულ გადასახდელი</span><strong>'+pound(total()-shipping())+'</strong></div>'+
+        '<button class="ref-primary" type="button" data-act="route:checkout">შეკვეთის გაფორმება →</button></div>':
+       '<div class="ref-empty">'+photo('shopping-bags.png')+'<h2>კალათა ცარიელია</h2>'+
+       '<p>შეარჩიე სასურველი პროდუქტი და დაამატე კალათაში.</p>'+
+       '<button class="ref-primary" type="button" data-act="route:home">პროდუქტებზე გადასვლა →</button></div>')+
+       '</main>';
+  }
+  function referenceFavorites(){
+    const products=[...state.wishes].map(item).filter(Boolean);
+    return '<main class="screen has-nav ref-screen ref-favorites">'+
+      referenceTop('შერჩეული შენთვის','რჩეულები',products.length+' შენახული პროდუქტი')+
+      (products.length?'<div class="ref-product-grid">'+products.map((p,i)=>referenceProductCard(p,i)).join('')+'</div>':
+       '<div class="ref-empty">'+photo('shopping-bags.png')+'<h2>შენი რჩეულები ჯერ ცარიელია</h2>'+
+       '<p>გულიანი ღილაკით შეინახე საინტერესო პროდუქტები.</p>'+
+       '<button class="ref-primary" type="button" data-act="browse-all">პროდუქტების ნახვა →</button></div>')+'</main>';
+  }
+  function referenceProfile(){
+    const links=[
+      ['gift','ჩემი შეკვეთები','route:orders'],['heart','რჩეულები','route:favorites'],
+      ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],
+      ['shield','უსაფრთხოება','route:account-security'],['grid','ადმინისტრატორის დემო','route:admin-dashboard'],
+      ['user','გამყიდველის დემო','route:seller-dashboard']];
+    return '<main class="screen has-nav ref-screen ref-profile">'+
+      referenceTop('შენი სივრცე','პროფილი','ანგარიშის პარამეტრები')+
+      '<section class="ref-profile-hero">'+
+      '<span class="ref-avatar">'+icon('user','white')+'</span><div><h2>'+safe(state.loggedIn?state.profileName:'სტუმრის ანგარიში')+
+      '</h2><p>'+(state.loggedIn?safe(state.profileEmail):'შესვლა ან რეგისტრაცია')+'</p></div></section>'+
+      '<button class="ref-primary ref-profile-login" data-act="'+(state.loggedIn?'logout':'route:login')+'">'+
+      (state.loggedIn?'გამოსვლა':'შესვლა / რეგისტრაცია')+' →</button>'+
+      '<div class="ref-profile-links">'+links.map(([ico,title,act])=>
+       '<button data-act="'+act+'" type="button">'+
+       '<span class="ref-link-icon">'+icon(ico,'purple')+'</span><b>'+safe(title)+'</b><span class="ref-link-arrow">→</span></button>').join('')+'</div>'+
+      '<p class="ref-demo">ანგარიშისა და ადმინისტრირების ფუნქციები ამჟამად დემო რეჟიმშია.</p></main>';
+  }
+  function referenceCheckout(){
+    const options=[
+       ['courier','delivery-truck.png','კურიერის მიწოდება','1–2 სამუშაო დღე',0],
+       ['post','delivery-box.png','პაკეტის მიღება','პაკეტის სადგურში',0],
+       ['express','delivery-bolt.png','სწრაფი მიწოდება','იმავე დღეს (თბილისის დემო)',10]];
+    return '<main class="screen ref-screen ref-checkout">'+
+      referenceTop('მარტივი პროცესი','შეკვეთის გაფორმება','გადახდა არ განხორციელდება')+
+      '<div class="ref-checkout-steps"><span class="done">✓ მისამართი</span><span class="selected">2 მიწოდება</span><span>3 გადახდა</span></div>'+
+      '<h2 class="ref-block-title">აირჩიე მიწოდება</h2>'+
+      '<div class="ref-delivery-options">'+options.map(([id,img,label,desc,cost])=>
+       '<button type="button" data-act="shipping:'+id+'" class="ref-delivery '+(state.shipping===id?'selected':'')+'">'+
+       '<span class="ref-delivery-radio"></span><span class="ref-delivery-img">'+photo(img)+'</span>'+
+       '<span class="ref-delivery-copy"><b>'+label+'</b><small>'+desc+'</small></span>'+
+       '<strong>'+pound(cost)+'</strong></button>').join('')+'</div>'+
+      '<section class="ref-checkout-address"><div><b>მიწოდების მისამართი</b><button data-act="address">შეცვლა →</button></div>'+
+      '<p>'+icon('pin','purple')+safe(state.address)+'</p></section>'+
+      '<button class="ref-payment-demo" type="button" data-act="route:payment-methods">'+icon('shield','purple')+
+      '<span>გადახდის მეთოდი <small>(დემო)</small></span><b>→</b></button>'+
+      '<div class="ref-checkout-total"><span>სულ გადასახდელი</span><strong>'+pound(total())+'</strong></div>'+
+      '<button class="ref-primary" type="button" data-act="place-order">დემო შეკვეთის დასრულება →</button>'+
+      '<p class="ref-demo">თანხა არ ჩამოგეჭრება — ეს მხოლოდ საიტის დემო პროცესია.</p></main>';
+  }
+
+  const views={welcome,home:referenceHome,categories:referenceCategories,search:referenceSearch,results:referenceResults,detail:referenceDetail,cart:referenceCart,checkout:referenceCheckout,login,register,favorites:referenceFavorites,profile:referenceProfile,success,orders,'order-details':orderDetails,tracking,comparison,reviews,support,notifications,loyalty,subcategories:p3Subcategories,brands:p3BrandsPage,'brand-store':p3BrandStore,promotions:p3Promotions,collections:p3Collections,addresses:p3Addresses,'payment-methods':p3PaymentMethods,'edit-profile':p3EditProfile,'return-request':p3ReturnRequest,'return-status':p3ReturnStatus,'notification-settings':p4NotificationSettings,'account-security':p4AccountSecurity,'gift-cards':p4GiftCards,'help-center':p4HelpCenter,'delivery-pickup':p4DeliveryPickup,'legal-center':p4LegalCenter,'admin-dashboard':p4AdminDashboard,'admin-orders':p4AdminOrders,'admin-products':p4AdminProducts,'admin-inventory':p4AdminInventory,'admin-menu':p4AdminMenu,'admin-theme':p5CMS,'admin-roles':p5Roles,'admin-marketing':p5Marketing,'admin-customers':p5Customers,'admin-coupons':p5Coupons,'admin-refunds':p5Refunds,'admin-sellers':p5Sellers,'admin-analytics':p5Analytics,'admin-finance':p5Finance,'admin-customer':p5CustomerProfile,'admin-helpdesk':p6Helpdesk,'admin-suppliers':p6Suppliers,'admin-transfers':p6Transfers,'admin-logistics':p6Logistics,'admin-media':p6Media,'admin-automation':p6Automation,'admin-ai':p6Ai,'admin-seo':p6Seo,'admin-security':p6Security,'admin-backups':p6Backups,'admin-tax':p7Tax,'admin-b2b':p7B2B,'admin-subscriptions':p7Subscriptions,'admin-omnichannel':p7Omnichannel,'admin-pos':p7POS,'admin-team':p7Team,'admin-payouts':p7Payouts,'admin-audit':p7Audit,'admin-devops':p7Devops,'admin-qa':p7QA,'admin-localization':p8Localization,'admin-moderation':p8Moderation,'admin-pricing':p8Pricing,'admin-abandoned':p8Abandoned,'admin-loyalty':p8Loyalty,'admin-import-export':p8ImportExport,'admin-privacy':p8Privacy,'admin-integrations':p8Integrations,'seller-dashboard':p8SellerDashboard,'seller-products':p8SellerProducts,'seller-editor':p9Editor,'seller-orders':p9Orders,'seller-order-detail':p9OrderDetail,'seller-inventory':p9Inventory,'seller-finances':p9Finances,'seller-commissions':p9Commissions,'seller-returns':p9Returns,'seller-messages':p9Messages,'seller-analytics':p9Analytics,'seller-store':p9Store,'b2b-dashboard':p10Dashboard,'b2b-catalog':p10Catalog,'b2b-rfqs':p10Rfqs,'b2b-orders':p10Orders,'b2b-approvals':p10Approvals,'b2b-invoices':p10Invoices};
 
   // Change only the banner content; keep scroll position, inputs and other UI intact.
   let promoClock;
