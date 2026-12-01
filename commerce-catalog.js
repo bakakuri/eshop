@@ -227,6 +227,8 @@
  views['offers']=offersView;
  views['popular']=popularView;
  views['subcategories']=popularView;
+ views['promotions']=offersView;
+ views['collections']=popularView;
  views['browse-category']=browseView;
  views['admin-taxonomy']=adminView;
  views['admin-inventory']=()=>unifiedListView('stock');
