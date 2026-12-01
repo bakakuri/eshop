@@ -118,6 +118,54 @@ try {
   await deepPage.waitForURL('**/#/cart');
   await deepPage.close();
 
+
+  // New interactive experience checks (natural motion, not reduced motion).
+  const ux=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,reducedMotion:'no-preference'});
+  ux.on('pageerror',err=>errors.push(String(err.message)));
+  await ux.goto(BASE+'/#/detail',{waitUntil:'domcontentloaded'});
+  await ux.locator('.ref-detail-visual').waitFor();
+  assert.equal(await ux.locator('.ref-detail-main').count(),1,'Gallery master image missing');
+  assert.equal(await ux.locator('.ref-detail-thumbs button').count(),3,'Three gallery views missing');
+  assert.ok(await ux.locator('.ref-detail-expanded').count()>=2,'Product details missing');
+  const src=await ux.locator('.ref-detail-main').getAttribute('src');
+  // The gallery is truly automatic without any thumbnail click.
+  await ux.waitForFunction(()=>document.querySelector('.ref-detail-visual')?.dataset.slide==='1',null,{timeout:7000});
+  await ux.locator('[data-act="color:pink"]').click();
+  assert.equal(await ux.locator('.ref-detail-visual').getAttribute('data-tone'),'pink','Pink variant not applied');
+  assert.equal(await ux.locator('.ref-detail-main').getAttribute('src'),src,'Changing color swapped the product/photo');
+  assert.equal(await ux.locator('.ref-current-color').innerText(),'ვარდისფერი','Color text not updated');
+  const slideBefore=Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide'));
+  await ux.locator('.ref-gallery-next').click();
+  assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+1)%3,'Gallery arrow not working');
+  assert.equal(await ux.locator('.ref-detail-visual').getAttribute('data-tone'),'pink','Slide change lost chosen color');
+  const hero=await ux.locator('.ref-detail-visual').boundingBox();
+  await ux.mouse.move(hero.x+hero.width*.74,hero.y+hero.height*.56);
+  await ux.mouse.down();
+  await ux.mouse.move(hero.x+hero.width*.22,hero.y+hero.height*.56,{steps:9});
+  await ux.mouse.up();
+  assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+2)%3,'Swipe gesture did not advance');
+  await ux.screenshot({path:'qa_screenshots/detail-new-390.png',fullPage:false});
+  await ux.locator('.ref-header .ref-logo').click();
+  await ux.waitForURL('**/#/home');
+  await ux.locator('.ref-discover-rail button').first().waitFor();
+  const railWidth=await ux.locator('.ref-discover-rail').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth}));
+  assert.ok(railWidth.scroll>railWidth.client,'Horizontal category rail is not scrollable');
+  await ux.locator('.ref-discover-rail').evaluate(el=>el.scrollLeft=el.scrollWidth);
+  assert.ok((await ux.locator('.ref-discover-rail').evaluate(el=>el.scrollLeft))>0,'Rail failed horizontal scroll');
+  // A single viewed category: 60% electronics, 40% discovery from other categories.
+  await ux.evaluate(()=>localStorage.setItem('se_categoryAffinity',JSON.stringify({electronics:10})));
+  await ux.reload({waitUntil:'domcontentloaded'});
+  await ux.locator('.ref-home .ref-product').first().waitFor();
+  const feedIDs=await ux.locator('.ref-home .ref-product').evaluateAll(els=>els.map(x=>x.dataset.act.split(':')[1]));
+  const catalog=await (await ux.request.get(BASE+'/data.json')).json();
+  const kinds=Object.fromEntries(catalog.products.map(p=>[p.id,p.category]));
+  const familiar=feedIDs.filter(id=>kinds[id]==='electronics').length;
+  const newFinds=feedIDs.filter(id=>kinds[id]!=='electronics').length;
+  assert.equal(familiar,6,'60% interest feed incorrect: '+feedIDs);
+  assert.equal(newFinds,4,'40% discovery feed incorrect: '+feedIDs);
+  await ux.screenshot({path:'qa_screenshots/home-rail-and-feed-390.png'});
+  await ux.close();
+
   assert.equal(errors.length,0,'Browser errors: '+errors.join('; '));
   console.log('ShopEasy Reference Chromium smoke passed: homepage, cart, categories, all products and '+pages.length+' routes');
 } finally {if(browser)await browser.close();server.kill();}
