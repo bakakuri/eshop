@@ -18,10 +18,24 @@ assert.ok(app.includes('function personalizedFeed()')&&app.includes('function se
 assert.ok(experience.includes('view-transition-name'),'Route transitions missing');
 assert.ok(app.includes('function referenceCheckout()') && app.includes('function referenceCart()'),'Commerce routes missing');
 assert.ok(app.includes('referenceHeader()'),'Shared header missing');
-assert.ok(Array.isArray(data.products)&&data.products.length>=6,'Catalog missing');
+assert.ok(Array.isArray(data.products)&&data.products.length===62,'Phase 11 catalog must contain 62 products');
+const skuSet=new Set();
+for(const p of data.products){
+  assert.ok(p.id && !skuSet.has(p.id),'Duplicate or missing product ID: '+p.id);skuSet.add(p.id);
+  assert.ok(p.description && p.sku && p.specifications && p.stock>=0,'Incomplete product details: '+p.id);
+  assert.ok(Number.isFinite(p.price)&&p.price>=0,'Invalid product price: '+p.id);
+  const pictures=Array.isArray(p.images)&&p.images.length>1?p.images:[p.image];
+  assert.ok(pictures.length>=1&&pictures.length<=3,'Gallery size out of range: '+p.id);
+  for(const image of pictures){
+    assert.ok(image.endsWith('.png'),'PNG-only product illustrations: '+p.id);
+    assert.ok(fs.existsSync('assets/img/'+image),'Missing product gallery PNG: '+image);
+  }
+}
+assert.equal(data.products.filter(p=>p.image.startsWith('catalog/')).length,50,'Expected 50 new products');
+assert.ok(app.includes('function productGallery(')&&app.includes('gallery.map('),'Per-product gallery code missing');
 for(const p of data.products)assert.ok(fs.existsSync('assets/img/'+p.image),'Missing product PNG: '+p.image);
 for(const img of ['brand-bags.png','headphones-purple.png','phone-purple.png','watch-yellow.png','shopping-bags.png'])assert.ok(fs.existsSync('assets/img/'+img),'Missing hero PNG: '+img);
-assert.ok(app.includes('class="ref-category-visual ref-category-visual-')&&app.includes('მოიძიე სასურველი'),'New category cards/header missing');
-assert.ok(css.includes('grid-template-columns:repeat(3,minmax(0,1fr))'),'3-column category grid missing');
+assert.ok(app.includes('class="ref-category-visual ref-category-visual-')&&!app.includes('<small>მოიძიე სასურველი</small>'),'Category cards/header regression');
+assert.ok(css.includes('grid-template-columns:repeat(2,minmax(0,1fr))'),'2-column category grid missing');
 assert.ok(fs.existsSync('assets/img/shop-category-sprite.png'),'User category illustrations missing');
 console.log('ShopEasy Reference static validation passed:',data.products.length,'products, premium routes, cache, assets.');

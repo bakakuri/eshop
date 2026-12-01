@@ -24,7 +24,7 @@ try {
   assert.equal(await page.locator('.statusbar').count(),0,'Fake iOS status bar was reintroduced');
   assert.equal(await page.locator('.ref-header').count(),1,'Sitewide header missing');
   assert.equal(await page.locator('.ref-slide-dots button').count(),4,'Four promo slides expected');
-  assert.equal(await page.locator('.ref-category-tile').count(),4,'Home quick categories missing');
+  assert.equal(await page.locator('.ref-category-tile').count(),8,'Home category rail should contain all 8 categories');
   assert.ok(await page.locator('.ref-product').count()>=6,'Featured catalog empty');
   mkdirSync('qa_screenshots',{recursive:true});
   await page.screenshot({path:'qa_screenshots/home-390.png'});
@@ -35,11 +35,11 @@ try {
     return {overflow:document.documentElement.scrollWidth-window.innerWidth,
       heroHeight:Math.round(hero.getBoundingClientRect().height),
       productWidth:Math.round(card.getBoundingClientRect().width),
-      columns:getComputedStyle(cats).gridTemplateColumns.split(' ').length};
+      railScroll:cats.scrollWidth>cats.clientWidth};
   });
   assert.ok(metrics.overflow<=1,'Horizontal overflow '+JSON.stringify(metrics));
   assert.ok(metrics.heroHeight>=180&&metrics.heroHeight<=210,'Hero proportions '+JSON.stringify(metrics));
-  assert.equal(metrics.columns,4,'Four compact category cards expected');
+  assert.ok(metrics.railScroll,'Eight categories must scroll horizontally under რას ეძებ?');
   await page.locator('.ref-slide-dots button').nth(1).click();
   assert.ok(await page.locator('.ref-hero .ref-flash').count()===1,'Slide decoration disappeared');
   assert.ok((await page.locator('.ref-hero .banner-headphones').getAttribute('src')).includes('earbuds.png'),'Carousel did not switch product');
@@ -60,9 +60,9 @@ try {
   assert.equal(await page.locator('.ref-bigcategory').count(),8,'Category list missing');
   assert.equal(await page.locator('.ref-category-visual').count(),8,'New category images missing');
   assert.equal(await page.locator('.ref-categories-heading-text h1').innerText(),'კატეგორიები','Category title missing');
-  assert.equal(await page.locator('.ref-categories-heading-text small').innerText(),'მოიძიე სასურველი','Category subtitle missing');
+  assert.equal(await page.locator('.ref-categories-heading-text small').count(),0,'Category subtitle should be removed');
   const gridColumns=await page.locator('.ref-bigcategory-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
-  assert.equal(gridColumns,3,'Expected exactly three category columns');
+  assert.equal(gridColumns,2,'Expected two compact category columns');
   assert.ok((await page.request.get(BASE+'/assets/img/shop-category-sprite.png')).ok(),'User category sprite missing');
   await page.screenshot({path:'qa_screenshots/categories-390.png'});
   const pages=['home','categories','search','results','detail','cart','favorites','profile','checkout','login','register','admin-dashboard','seller-dashboard','b2b-dashboard'];
@@ -154,11 +154,11 @@ try {
   await ux.screenshot({path:'qa_screenshots/detail-new-390.png',fullPage:false});
   await ux.locator('.ref-header .ref-logo').click();
   await ux.waitForURL('**/#/home');
-  await ux.locator('.ref-discover-rail button').first().waitFor();
-  const railWidth=await ux.locator('.ref-discover-rail').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth}));
+  await ux.locator('.ref-home-category-rail button').first().waitFor();
+  const railWidth=await ux.locator('.ref-home-category-rail').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth}));
   assert.ok(railWidth.scroll>railWidth.client,'Horizontal category rail is not scrollable');
-  await ux.locator('.ref-discover-rail').evaluate(el=>el.scrollLeft=el.scrollWidth);
-  assert.ok((await ux.locator('.ref-discover-rail').evaluate(el=>el.scrollLeft))>0,'Rail failed horizontal scroll');
+  await ux.locator('.ref-home-category-rail').evaluate(el=>el.scrollLeft=el.scrollWidth);
+  assert.ok((await ux.locator('.ref-home-category-rail').evaluate(el=>el.scrollLeft))>0,'Rail failed horizontal scroll');
   // A single viewed category: 60% electronics, 40% discovery from other categories.
   await ux.evaluate(()=>localStorage.setItem('se_categoryAffinity',JSON.stringify({electronics:10})));
   await ux.reload({waitUntil:'domcontentloaded'});
@@ -168,8 +168,27 @@ try {
   const kinds=Object.fromEntries(catalog.products.map(p=>[p.id,p.category]));
   const familiar=feedIDs.filter(id=>kinds[id]==='electronics').length;
   const newFinds=feedIDs.filter(id=>kinds[id]!=='electronics').length;
-  assert.equal(familiar,6,'60% interest feed incorrect: '+feedIDs);
-  assert.equal(newFinds,4,'40% discovery feed incorrect: '+feedIDs);
+  assert.equal(familiar,12,'60% interest feed incorrect: '+feedIDs);
+  assert.equal(newFinds,8,'40% discovery feed incorrect: '+feedIDs);
+
+  // Phase 11: expanded catalog, real gallery images, 20-at-a-time feed, and details.
+  assert.equal(catalog.products.length,62,'Expected 62 demo products');
+  assert.equal(await ux.locator('.ref-home .ref-product').count(),20,'Home should initially show 20 products');
+  await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
+  await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
+  assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
+  await ux.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
+  const productCard=ux.locator('.ref-product[data-act="product:portable-speaker"]').first();
+  await productCard.waitFor();
+  await productCard.click();
+  await ux.waitForURL('**/#/detail');
+  assert.equal(await ux.locator('.ref-detail-thumbs button').count(),2,'New products must use two real photo assets');
+  assert.ok((await ux.locator('.ref-detail-main').getAttribute('src')).includes('portable-speaker-1.png'),'First image missing');
+  assert.ok((await ux.locator('.ref-detail-expanded').first().innerText()).includes('დინამიკი'),'Product description missing');
+  await ux.locator('.ref-gallery-next').click();
+  assert.ok((await ux.locator('.ref-detail-main').getAttribute('src')).includes('portable-speaker-2.png'),'Gallery did not switch to second PNG');
+  assert.ok((await ux.request.get(BASE+'/assets/img/catalog/portable-speaker-2.png')).ok(),'New PNG failed to load');
+
   await ux.waitForTimeout(530);
   await ux.screenshot({path:'qa_screenshots/home-rail-and-feed-390.png'});
   await ux.close();

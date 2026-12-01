@@ -1,3 +1,21 @@
+# ShopEasy • Phase 11 — expanded demo catalog (2026-12-01)
+
+## What's new
+- Added **50** illustrated demonstration products (catalog total: **62**) in eight categories.
+- Added **100** optimized transparent PNG files in `assets/img/catalog/` (two per new product).
+- Each new product has an individual Georgian description, sample price, SKU, sample stock, specifications, delivery/warranty placeholders, and two-photo gallery.
+- The storefront feed keeps the **60/40 interest/discovery strategy** and renders **20 items at a time**. The gallery supports automatic advance, gestures, and thumbnail selection.
+- Category rail appears under “რას ეძებ?”; the redundant search-under-header rail is removed.
+- Common compact headings on Categories, Cart, Favorites and Profile remain unchanged.
+- Images for some products are concept-art crops or alternate close-up/mirrored compositions rather than independent real-world product photographs.
+
+**IMPORTANT:** Products, brand names, prices, stocks, reviews and technical claims are fictional demo information, not real commercial offers or verified specifications. No secure accounts, payments, stock validation, order fulfilment, supplier integration or backend exist. Do not treat this implementation as a production shop.
+
+## Testing
+`node scripts/validate.mjs`, `node --check app.js`, and `node scripts/smoke.mjs` after installing Playwright. Check at 360px and 390px mobile widths, plus actual Android Chrome/Firefox separately.
+
+---
+
 # ShopEasy • Phase 10 — 96 screen mobile reference implementation
 
 ## Included

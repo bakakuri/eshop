@@ -1589,7 +1589,7 @@
       '</div><div class="ref-product-meta">'+
       '<div class="ref-brand-mini">'+safe(p.brand||'ShopEasy')+'</div>'+
       '<h3>'+safe(p.title)+'</h3>'+
-      '<div class="ref-rating"><b>★</b><span>'+Number(p.rating||0).toFixed(1)+'</span><small>('+Number(p.reviews||0)+')</small></div>'+
+      '<div class="ref-rating">'+(Number(p.reviews||0)>0?'<b>★</b><span>'+Number(p.rating||0).toFixed(1)+'</span><small>('+Number(p.reviews||0)+')</small>':'<span>ახალი · დემო</span>')+'</div>'+
       '<div class="ref-product-price"><span class="ref-new-price">'+pound(p.price)+'</span>'+
       (deal?'<del>'+pound(p.oldPrice)+'</del>':'')+
       '<button type="button" class="ref-cart-add" data-act="add:'+safe(p.id)+'" aria-label="კალათაში დამატება">'+icon('cart','white')+'</button>'+
@@ -1683,47 +1683,55 @@
         '<button data-act="reset-filter" class="ref-primary" type="button">ყველა პროდუქტის ნახვა →</button></div>')+'</main>';
   }
 
+  function productGallery(p){
+    const files=Array.isArray(p?.images)?p.images.filter(x=>typeof x==='string'&&x.endsWith('.png')).slice(0,3):[];
+    return files.length>1?files:[p.image,p.image,p.image];
+  }
   function referenceDetail(){
     const p=item(state.product)||item('headphones');
     const allowsColor=detailSupportsColors(p);
     const selectedTone=detailTone(p);
-    // One transparent PNG master keeps silhouette and geometry identical when recolored.
-    const master=allowsColor?'headphones-purple.png':p.image;
-    const slide=Math.min(2,Math.max(0,Number(state.detailSlide)||0));
+    const gallery=productGallery(p);
+    // Existing colored headphones retain the original in-place tint effect.
+    const master=allowsColor?'headphones-purple.png':gallery[Math.min(gallery.length-1,Number(state.detailSlide)||0)];
+    const slide=Math.min(gallery.length-1,Math.max(0,Number(state.detailSlide)||0));
     const discount=p.oldPrice>p.price?Math.round((1-p.price/p.oldPrice)*100):0;
     const toneName={purple:'იასამნისფერი',black:'შავი',pink:'ვარდისფერი'};
     const label=categories.find(c=>c[0]===p.category)?.[1]||'პროდუქტი';
     const details=[
       ['ბრენდი',p.brand||'დემო'],
       ['კატეგორია',label],
+      ['მოდელი',p.sku||p.id],
       ['ფერი',allowsColor?toneName[selectedTone]:'როგორც სურათზე'],
       ['ფასი',pound(p.price)],
-      ['გარანტია','პირობები დასაზუსტებელია'],
-      ['მიწოდება','დრო და ფასი საჩვენებელია']
+      ['მარაგი',String(p.stock??'დემო')],
+      ['გარანტია',p.warranty||'პირობები დასაზუსტებელია'],
+      ['მიწოდება',p.shipping||'დრო და ფასი საჩვენებელია'],
+      ...Object.entries(p.specifications||{}).filter(([key])=>!['ბრენდი','კატეგორია','ფასი'].includes(key))
     ];
     return '<main class="screen ref-screen ref-detail ref-detail-upgraded">'+
       '<div class="ref-detail-toolbar">'+
       '<button type="button" data-act="back:results" class="ref-back-button" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+' <span>კატალოგი</span></button>'+
       '<div><button type="button" data-act="wish:'+safe(p.id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(p.id)?'purple':'dark')+'</button>'+
       '<button type="button" data-act="share" aria-label="გაზიარება">'+icon('share')+'</button></div></div>'+
-      '<div class="ref-detail-visual slide-'+slide+'" data-tone="'+selectedTone+'" data-slide="'+slide+
-      '" aria-label="პროდუქტის გალერეა — '+safe(detailViews[slide].label)+'" tabindex="0">'+
+      '<div class="ref-detail-visual slide-'+slide+(gallery.length>1&&!allowsColor?' has-real-photos':'')+'" data-tone="'+selectedTone+'" data-slide="'+slide+
+      '" aria-label="პროდუქტის გალერეა — '+safe(slide===0?'სრული ხედი':'მეორე ფოტო')+'" tabindex="0">'+
       (discount?'<span class="ref-detail-offer">−'+discount+'%</span>':'')+
       '<span class="ref-visual-orbit" aria-hidden="true"></span>'+
       '<div class="ref-product-figure">'+photo(master,'ref-detail-main','draggable="false" loading="eager"')+'</div>'+
       '<button class="ref-gallery-prev" data-act="detail-slide-prev" type="button" aria-label="წინა ხედი">‹</button>'+
       '<button class="ref-gallery-next" data-act="detail-slide-next" type="button" aria-label="შემდეგი ხედი">›</button>'+
-      '<span class="ref-gallery-indicator" aria-live="polite">'+(slide+1)+' / '+detailViews.length+'</span>'+
+      '<span class="ref-gallery-indicator" aria-live="polite">'+(slide+1)+' / '+gallery.length+'</span>'+
       '<div class="ref-gallery-progress" aria-hidden="true"><span></span></div></div>'+
-      '<div class="ref-gallery ref-detail-thumbs" data-tone="'+selectedTone+'" role="group" aria-label="გალერეის ხედები">'+
-      detailViews.map((v,i)=>'<button type="button" data-act="detail-slide:'+i+
+      '<div class="ref-gallery ref-detail-thumbs '+(gallery.length>1&&!allowsColor?'has-real-photos':'')+'" data-tone="'+selectedTone+'" role="group" aria-label="გალერეის ხედები">'+
+      gallery.map((img,i)=>'<button type="button" data-act="detail-slide:'+i+
         '" class="slide-'+i+' '+(slide===i?'selected':'')+'" aria-pressed="'+(slide===i)+
-        '" aria-label="'+safe(v.hint)+'">'+photo(master,'ref-detail-thumb-image')+
-        '<small>'+safe(v.label)+'</small></button>').join('')+'</div>'+
+        '" aria-label="'+(i===0?'სრული ხედი':'დამატებითი ფოტო '+(i+1))+'">'+photo(allowsColor?master:img,'ref-detail-thumb-image')+
+        '<small>'+(i===0?'სრული ხედი':'ფოტო '+(i+1))+'</small></button>').join('')+'</div>'+
       '<div class="ref-detail-title"><small>'+safe(p.brand||'ShopEasy')+' • '+safe(label)+'</small>'+
       '<h1>'+safe(p.title)+'</h1>'+
-      '<div class="ref-detail-rating"><span>★ '+Number(p.rating||0).toFixed(1)+'</span>'+
-      '<small>('+Number(p.reviews||0)+' შეფასება)</small><em>მარაგშია · დემო</em></div></div>'+
+      '<div class="ref-detail-rating"><span>'+(Number(p.reviews||0)>0?'★ '+Number(p.rating||0).toFixed(1):'ახალი · დემო')+'</span>'+
+      '<small>('+Number(p.reviews||0)+' შეფასება)</small><em>მარაგი: '+safe(p.stock??'დემო')+' · დემო</em></div></div>'+
       '<div class="ref-detail-cost"><strong>'+pound(p.price)+'</strong>'+
       (discount?'<del>'+pound(p.oldPrice)+'</del><span class="ref-price-save">−'+discount+'%</span>':'')+'</div>'+
       (allowsColor?'<section class="ref-field-group ref-color-selection">'+
@@ -1742,7 +1750,8 @@
       '<div>♧<b>დაცული ფორმები</b><small>საჩვენებელი რეჟიმი</small></div>'+
       '<div>↺<b>დაბრუნება</b><small>პირობები დასაზუსტებელია</small></div></div>'+
       '<section class="ref-detail-expanded"><h2>პროდუქტის დეტალები</h2>'+
-      '<p>პროდუქტის დასახელება, ფასი და შეფასებები დემო-მონაცემებია. ტექნიკური მახასიათებლები და საგარანტიო პირობები საჭიროა გამყიდველთან დაზუსტდეს.</p>'+
+      '<p>'+safe(p.description||'საჩვენებელი პროდუქტის აღწერა. საბოლოო მახასიათებლები გამყიდველთან გადაამოწმე.')+'</p>'+
+      (Array.isArray(p.features)?'<ul class="ref-product-feature-list">'+p.features.map(x=>'<li>'+safe(x)+'</li>').join('')+'</ul>':'')+
       '<div class="ref-spec-grid">'+details.map(([title,value])=>
         '<div><span>'+safe(title)+'</span><b>'+safe(value)+'</b></div>').join('')+'</div></section>'+
       '<section class="ref-detail-expanded ref-delivery-info"><h2>მიწოდება და მომსახურება</h2>'+
@@ -1889,14 +1898,20 @@
   // In-place gallery changes: do not replace the screen, scroll position or product details.
   let detailClock=0;
   function setDetailSlide(value){
-    const count=detailViews.length;
+    const p=item(state.product);
+    const gallery=p?productGallery(p):[];
+    const count=gallery.length||3;
     state.detailSlide=((Number(value)||0)%count+count)%count;
     const frame=document.querySelector('.ref-detail-visual');
     if(!frame||state.page!=='detail')return;
     frame.classList.remove('slide-0','slide-1','slide-2');
     frame.classList.add('slide-'+state.detailSlide);
     frame.dataset.slide=String(state.detailSlide);
-    frame.setAttribute('aria-label','პროდუქტის გალერეა — '+detailViews[state.detailSlide].label);
+    frame.setAttribute('aria-label','პროდუქტის გალერეა — '+(state.detailSlide===0?'სრული ხედი':'დამატებითი ფოტო '+(state.detailSlide+1)));
+    if(p&&!detailSupportsColors(p)){
+      const img=frame.querySelector('img.ref-detail-main');
+      if(img&&gallery[state.detailSlide])img.src=IMG+gallery[state.detailSlide];
+    }
     const counter=frame.querySelector('.ref-gallery-indicator');
     if(counter)counter.textContent=(state.detailSlide+1)+' / '+count;
     document.querySelectorAll('.ref-detail-thumbs button').forEach((el,i)=>{

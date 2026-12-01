@@ -530,3 +530,22 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
 .ref-feed-sentinel button{min-height:44px;padding:11px 22px;border-radius:18px;border:1px solid #ebcaff;color:#6725a7;background:linear-gradient(120deg,#faf1ff,#fff4d7);box-shadow:0 4px 13px rgba(117,46,181,.12);font-size:12px;font-weight:900}
 .ref-feed-sentinel small{color:#8f789a;font-size:10px;font-weight:750}
 @media(max-width:365px){.ref-home .ref-home-category-rail .ref-category-tile{min-width:98px;flex-basis:98px}}
+
+
+/* Phase 11: real per-product PNG galleries and individual demo specs. */
+.ref-detail-upgraded .ref-detail-visual.has-real-photos .ref-detail-main{
+  width:92%;height:92%;object-fit:contain;transform:scale(.96)!important;
+  filter:drop-shadow(0 10px 12px rgba(118,49,171,.17));
+}
+.ref-detail-upgraded .ref-detail-visual.has-real-photos.slide-1 .ref-detail-main{
+  transform:scale(.98)!important;
+}
+.ref-detail-upgraded .ref-detail-thumbs.has-real-photos button img{
+  transform:none!important;width:86%;height:68px;object-fit:contain;
+}
+.ref-product-feature-list{padding:0 0 0 18px;margin:9px 0 15px;display:grid;gap:7px;
+  color:#644774;font-size:12px;line-height:1.55}
+.ref-product-feature-list li::marker{color:#a735d8}
+@media(prefers-reduced-motion:reduce){
+  .ref-detail-upgraded .has-real-photos .ref-detail-main{transition:none!important}
+}

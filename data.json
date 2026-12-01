@@ -1,5 +1,5 @@
 {
-  "notice": "ქვემოთ მითითებულია დიზაინის დემო მონაცემები, არა რეალური მაღაზიის ფასები",
+  "notice": "საჩვენებელი პროდუქტების კატალოგი: ფასები, მარაგი და მახასიათებლები ფიქციურია; PNG ილუსტრაციები კონცეპტუალურია.",
   "currency": "GBP",
   "products": [
     {
@@ -12,7 +12,30 @@
       "reviews": 256,
       "image": "headphones-purple.png",
       "category": "electronics",
-      "badge": "-30%"
+      "badge": "-30%",
+      "slug": "headphones",
+      "description": "მოსახერხებელი Bluetooth ყურსასმენების დემო მოდელი ყოველდღიური მუსიკის მოსასმენად.",
+      "images": [
+        "headphones-purple.png",
+        "headphones-black.png",
+        "headphones-pink.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "SoundMax",
+        "პროდუქტის კოდი": "SE-OLD-001",
+        "კატეგორია": "electronics"
+      },
+      "sku": "SE-OLD-001",
+      "stock": 12,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "watch",
@@ -23,7 +46,29 @@
       "rating": 4.7,
       "reviews": 154,
       "image": "watch-yellow.png",
-      "category": "electronics"
+      "category": "electronics",
+      "slug": "watch",
+      "description": "ჭკვიანი საათის დემო მოდელი შეტყობინებებისა და აქტივობის საკონტროლოდ.",
+      "images": [
+        "watch-yellow.png",
+        "phase3-watch.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "SmartTime",
+        "პროდუქტის კოდი": "SE-OLD-002",
+        "კატეგორია": "electronics"
+      },
+      "sku": "SE-OLD-002",
+      "stock": 11,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "sneakers",
@@ -34,7 +79,29 @@
       "rating": 4.7,
       "reviews": 81,
       "image": "sneakers.png",
-      "category": "fashion"
+      "category": "fashion",
+      "slug": "sneakers",
+      "description": "მსუბუქი სპორტული ფეხსაცმლის საილუსტრაციო მოდელი.",
+      "images": [
+        "sneakers.png",
+        "phase3-sneakers.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "Runner",
+        "პროდუქტის კოდი": "SE-OLD-003",
+        "კატეგორია": "fashion"
+      },
+      "sku": "SE-OLD-003",
+      "stock": 10,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "earbuds",
@@ -46,7 +113,25 @@
       "reviews": 189,
       "image": "earbuds.png",
       "category": "electronics",
-      "badge": "-20%"
+      "badge": "-20%",
+      "slug": "earbuds",
+      "description": "კომპაქტური უსადენო ყურსასმენების საჩვენებელი მოდელი.",
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "SoundMax",
+        "პროდუქტის კოდი": "SE-OLD-004",
+        "კატეგორია": "electronics"
+      },
+      "sku": "SE-OLD-004",
+      "stock": 9,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "black",
@@ -57,7 +142,29 @@
       "rating": 4.6,
       "reviews": 98,
       "image": "headphones-black.png",
-      "category": "electronics"
+      "category": "electronics",
+      "slug": "black",
+      "description": "შავი ფერის Bluetooth ყურსასმენების დემო ვერსია.",
+      "images": [
+        "headphones-black.png",
+        "headphones-purple.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "SoundMax",
+        "პროდუქტის კოდი": "SE-OLD-005",
+        "კატეგორია": "electronics"
+      },
+      "sku": "SE-OLD-005",
+      "stock": 8,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "pink",
@@ -68,7 +175,29 @@
       "rating": 4.7,
       "reviews": 78,
       "image": "headphones-pink.png",
-      "category": "electronics"
+      "category": "electronics",
+      "slug": "pink",
+      "description": "ვარდისფერი Bluetooth ყურსასმენების დემო ვერსია.",
+      "images": [
+        "headphones-pink.png",
+        "headphones-purple.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "SoundMax",
+        "პროდუქტის კოდი": "SE-OLD-006",
+        "კატეგორია": "electronics"
+      },
+      "sku": "SE-OLD-006",
+      "stock": 7,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "sofa",
@@ -79,7 +208,25 @@
       "rating": 4.8,
       "reviews": 61,
       "image": "sofa.png",
-      "category": "home"
+      "category": "home",
+      "slug": "sofa",
+      "description": "კომპაქტური ორადგილიანი დივნის დიზაინის საილუსტრაციო კონცეფცია.",
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "Home",
+        "პროდუქტის კოდი": "SE-OLD-007",
+        "კატეგორია": "home"
+      },
+      "sku": "SE-OLD-007",
+      "stock": 6,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "tshirt",
@@ -90,7 +237,25 @@
       "rating": 4.5,
       "reviews": 45,
       "image": "tshirt.png",
-      "category": "fashion"
+      "category": "fashion",
+      "slug": "tshirt",
+      "description": "ყოველდღიური ყვითელი მაისურის საჩვენებელი მოდელი.",
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "Style",
+        "პროდუქტის კოდი": "SE-OLD-008",
+        "კატეგორია": "fashion"
+      },
+      "sku": "SE-OLD-008",
+      "stock": 5,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "cosmetics",
@@ -101,7 +266,29 @@
       "rating": 4.8,
       "reviews": 24,
       "image": "cosmetics.png",
-      "category": "beauty"
+      "category": "beauty",
+      "slug": "cosmetics",
+      "description": "დეკორატიული კოსმეტიკური ნაკრების საილუსტრაციო პროდუქტი.",
+      "images": [
+        "cosmetics.png",
+        "phase3-perfume.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "Beauty",
+        "პროდუქტის კოდი": "SE-OLD-009",
+        "კატეგორია": "beauty"
+      },
+      "sku": "SE-OLD-009",
+      "stock": 4,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "teddy",
@@ -112,7 +299,25 @@
       "rating": 4.9,
       "reviews": 40,
       "image": "teddy.png",
-      "category": "toys"
+      "category": "toys",
+      "slug": "teddy",
+      "description": "რბილი დათუნიას საჩვენებელი სათამაშო.",
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "Toys",
+        "პროდუქტის კოდი": "SE-OLD-010",
+        "კატეგორია": "toys"
+      },
+      "sku": "SE-OLD-010",
+      "stock": 3,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "dumbbell",
@@ -123,7 +328,29 @@
       "rating": 4.8,
       "reviews": 79,
       "image": "dumbbell.png",
-      "category": "fitness"
+      "category": "fitness",
+      "slug": "dumbbell",
+      "description": "სავარჯიშო ჰანტელის დემო პროდუქტი.",
+      "images": [
+        "dumbbell.png",
+        "catalog/strength-dumbbell-1.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "Fit",
+        "პროდუქტის კოდი": "SE-OLD-011",
+        "კატეგორია": "fitness"
+      },
+      "sku": "SE-OLD-011",
+      "stock": 3,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     },
     {
       "id": "phone",
@@ -134,7 +361,1830 @@
       "rating": 4.6,
       "reviews": 34,
       "image": "phone-purple.png",
-      "category": "electronics"
+      "category": "electronics",
+      "slug": "phone",
+      "description": "სმარტფონის დიზაინის საჩვენებელი კონცეფცია.",
+      "images": [
+        "phone-purple.png",
+        "phase3-phone.png"
+      ],
+      "features": [
+        "შერჩეული 3D PNG ილუსტრაცია",
+        "დემო პროდუქტის აღწერა",
+        "მახასიათებლები საჭიროა დაზუსტდეს"
+      ],
+      "specifications": {
+        "ბრენდი": "ShopEasy Demo",
+        "პროდუქტის კოდი": "SE-OLD-012",
+        "კატეგორია": "electronics"
+      },
+      "sku": "SE-OLD-012",
+      "stock": 3,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდება დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "portable-speaker",
+      "slug": "portable-speaker",
+      "title": "პორტატული Bluetooth დინამიკი",
+      "brand": "VioletSound",
+      "category": "electronics",
+      "price": 69,
+      "oldPrice": 81,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/portable-speaker-1.png",
+      "images": [
+        "catalog/portable-speaker-1.png",
+        "catalog/portable-speaker-2.png"
+      ],
+      "description": "კომპაქტური უსადენო დინამიკი მუსიკისთვის, მოგზაურობისა და ყოველდღიური გამოყენებისთვის.",
+      "features": [
+        "სტერეო ხმა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "VioletSound",
+        "მოდელი": "პორტატული Bluetooth დინამიკი",
+        "მახასიათებელი": "სტერეო ხმა",
+        "პროდუქტის კოდი": "SE-DEMO-001",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-001",
+      "stock": 14,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "mechanical-keyboard",
+      "slug": "mechanical-keyboard",
+      "title": "მექანიკური RGB კლავიატურა",
+      "brand": "KeyNova",
+      "category": "electronics",
+      "price": 95,
+      "oldPrice": 95,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/mechanical-keyboard-1.png",
+      "images": [
+        "catalog/mechanical-keyboard-1.png",
+        "catalog/mechanical-keyboard-2.png"
+      ],
+      "description": "მექანიკური კლავიატურა მკაფიო გამოხმაურებითა და ფერადი განათებით.",
+      "features": [
+        "მექანიკური ღილაკები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "KeyNova",
+        "მოდელი": "მექანიკური RGB კლავიატურა",
+        "მახასიათებელი": "მექანიკური ღილაკები",
+        "პროდუქტის კოდი": "SE-DEMO-002",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-002",
+      "stock": 22,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "wireless-mouse",
+      "slug": "wireless-mouse",
+      "title": "უსადენო გეიმინგ მაუსი",
+      "brand": "GamePulse",
+      "category": "electronics",
+      "price": 49,
+      "oldPrice": 49,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/wireless-mouse-1.png",
+      "images": [
+        "catalog/wireless-mouse-1.png",
+        "catalog/wireless-mouse-2.png"
+      ],
+      "description": "ერგონომიული უკაბელო მაუსი სამუშაოსა და გეიმინგისთვის.",
+      "features": [
+        "ერგონომიული ფორმა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "GamePulse",
+        "მოდელი": "უსადენო გეიმინგ მაუსი",
+        "მახასიათებელი": "ერგონომიული ფორმა",
+        "პროდუქტის კოდი": "SE-DEMO-003",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-003",
+      "stock": 31,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "desktop-monitor",
+      "slug": "desktop-monitor",
+      "title": "27-დიუმიანი მონიტორი",
+      "brand": "VisionLab",
+      "category": "electronics",
+      "price": 249,
+      "oldPrice": 291,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/desktop-monitor-1.png",
+      "images": [
+        "catalog/desktop-monitor-1.png",
+        "catalog/desktop-monitor-2.png"
+      ],
+      "description": "კომპიუტერის ეკრანი ფერადი ვიზუალით სამუშაოსა და გართობისთვის.",
+      "features": [
+        "27 დიუმი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "VisionLab",
+        "მოდელი": "27-დიუმიანი მონიტორი",
+        "მახასიათებელი": "27 დიუმი",
+        "პროდუქტის კოდი": "SE-DEMO-004",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-004",
+      "stock": 6,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "retro-console",
+      "slug": "retro-console",
+      "title": "პორტატული სათამაშო კონსოლი",
+      "brand": "PlayBox",
+      "category": "electronics",
+      "price": 129,
+      "oldPrice": 129,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/retro-console-1.png",
+      "images": [
+        "catalog/retro-console-1.png",
+        "catalog/retro-console-2.png"
+      ],
+      "description": "ხელის სათამაშო კონსოლი მოსახერხებელი მართვის ღილაკებით.",
+      "features": [
+        "პორტატული დიზაინი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "PlayBox",
+        "მოდელი": "პორტატული სათამაშო კონსოლი",
+        "მახასიათებელი": "პორტატული დიზაინი",
+        "პროდუქტის კოდი": "SE-DEMO-005",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-005",
+      "stock": 12,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "digital-camera",
+      "slug": "digital-camera",
+      "title": "ციფრული ფოტოკამერა",
+      "brand": "FocusOne",
+      "category": "electronics",
+      "price": 399,
+      "oldPrice": 399,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/digital-camera-1.png",
+      "images": [
+        "catalog/digital-camera-1.png",
+        "catalog/digital-camera-2.png"
+      ],
+      "description": "ციფრული კამერის საილუსტრაციო მოდელი ფოტოებისა და ვიდეოს გადასაღებად.",
+      "features": [
+        "ცვლადი კადრები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FocusOne",
+        "მოდელი": "ციფრული ფოტოკამერა",
+        "მახასიათებელი": "ცვლადი კადრები",
+        "პროდუქტის კოდი": "SE-DEMO-006",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-006",
+      "stock": 4,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "power-bank",
+      "slug": "power-bank",
+      "title": "Power Bank 10000 mAh",
+      "brand": "VoltFlow",
+      "category": "electronics",
+      "price": 39,
+      "oldPrice": 46,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/power-bank-1.png",
+      "images": [
+        "catalog/power-bank-1.png",
+        "catalog/power-bank-2.png"
+      ],
+      "description": "პორტატული დამტენი მობილური მოწყობილობებისთვის.",
+      "features": [
+        "10000 mAh (საჩვენებელი)",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "VoltFlow",
+        "მოდელი": "Power Bank 10000 mAh",
+        "მახასიათებელი": "10000 mAh (საჩვენებელი)",
+        "პროდუქტის კოდი": "SE-DEMO-007",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-007",
+      "stock": 25,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "tablet-stand",
+      "slug": "tablet-stand",
+      "title": "პლანშეტი სადგამით",
+      "brand": "TabNova",
+      "category": "electronics",
+      "price": 289,
+      "oldPrice": 289,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/tablet-stand-1.png",
+      "images": [
+        "catalog/tablet-stand-1.png",
+        "catalog/tablet-stand-2.png"
+      ],
+      "description": "სასწავლო და სამუშაო პლანშეტის მოდელი ინტეგრირებული სადგამით.",
+      "features": [
+        "სადგამი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "TabNova",
+        "მოდელი": "პლანშეტი სადგამით",
+        "მახასიათებელი": "სადგამი",
+        "პროდუქტის კოდი": "SE-DEMO-008",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-008",
+      "stock": 8,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "baseball-cap",
+      "slug": "baseball-cap",
+      "title": "იასამნისფერი კეპი",
+      "brand": "StyleWave",
+      "category": "fashion",
+      "price": 24,
+      "oldPrice": 28,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/baseball-cap-1.png",
+      "images": [
+        "catalog/baseball-cap-1.png",
+        "catalog/baseball-cap-2.png"
+      ],
+      "description": "ყოველდღიური სტილის კეპი ყვითელი დეკორატიული დეტალებით.",
+      "features": [
+        "რეგულირებადი ზომა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "StyleWave",
+        "მოდელი": "იასამნისფერი კეპი",
+        "მახასიათებელი": "რეგულირებადი ზომა",
+        "პროდუქტის კოდი": "SE-DEMO-009",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-009",
+      "stock": 28,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "purple-sneakers",
+      "slug": "purple-sneakers",
+      "title": "ქალაქური სპორტული ფეხსაცმელი",
+      "brand": "UrbanFit",
+      "category": "fashion",
+      "price": 89,
+      "oldPrice": 89,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/purple-sneakers-1.png",
+      "images": [
+        "catalog/purple-sneakers-1.png",
+        "catalog/purple-sneakers-2.png"
+      ],
+      "description": "ფეხსაცმელი სპორტულ-ქალაქური სტილისთვის ფერადი ელემენტებით.",
+      "features": [
+        "რბილი ძირი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "UrbanFit",
+        "მოდელი": "ქალაქური სპორტული ფეხსაცმელი",
+        "მახასიათებელი": "რბილი ძირი",
+        "პროდუქტის კოდი": "SE-DEMO-010",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-010",
+      "stock": 18,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "golden-handbag",
+      "slug": "golden-handbag",
+      "title": "ხელჩანთა ოქროს აქცენტებით",
+      "brand": "ModaVibe",
+      "category": "fashion",
+      "price": 119,
+      "oldPrice": 119,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/golden-handbag-1.png",
+      "images": [
+        "catalog/golden-handbag-1.png",
+        "catalog/golden-handbag-2.png"
+      ],
+      "description": "სტრუქტურირებული ხელჩანთა ყოველდღიური აქსესუარებისთვის.",
+      "features": [
+        "სახელური და საკეტი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "ModaVibe",
+        "მოდელი": "ხელჩანთა ოქროს აქცენტებით",
+        "მახასიათებელი": "სახელური და საკეტი",
+        "პროდუქტის კოდი": "SE-DEMO-011",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-011",
+      "stock": 12,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "denim-jacket",
+      "slug": "denim-jacket",
+      "title": "ჯინსის მოკლე ქურთუკი",
+      "brand": "VioletWear",
+      "category": "fashion",
+      "price": 84,
+      "oldPrice": 98,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/denim-jacket-1.png",
+      "images": [
+        "catalog/denim-jacket-1.png",
+        "catalog/denim-jacket-2.png"
+      ],
+      "description": "მოკლე მოდური ქურთუკი კონტრასტული ყვითელი დეტალებით.",
+      "features": [
+        "ჯინსის ტექსტურა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "VioletWear",
+        "მოდელი": "ჯინსის მოკლე ქურთუკი",
+        "მახასიათებელი": "ჯინსის ტექსტურა",
+        "პროდუქტის კოდი": "SE-DEMO-012",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-012",
+      "stock": 15,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "cat-eye-glasses",
+      "slug": "cat-eye-glasses",
+      "title": "კატისთვალა მზის სათვალე",
+      "brand": "SunCharm",
+      "category": "fashion",
+      "price": 34,
+      "oldPrice": 34,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/cat-eye-glasses-1.png",
+      "images": [
+        "catalog/cat-eye-glasses-1.png",
+        "catalog/cat-eye-glasses-2.png"
+      ],
+      "description": "მოდური აქსესუარი ფერადი მინებითა და ოქროსფერი ჩარჩოთი.",
+      "features": [
+        "UV დაცვა დასაზუსტებელია",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "SunCharm",
+        "მოდელი": "კატისთვალა მზის სათვალე",
+        "მახასიათებელი": "UV დაცვა დასაზუსტებელია",
+        "პროდუქტის კოდი": "SE-DEMO-013",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-013",
+      "stock": 20,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "warm-hoodie",
+      "slug": "warm-hoodie",
+      "title": "ჰუდი კაპიუშონით",
+      "brand": "CozyPurple",
+      "category": "fashion",
+      "price": 59,
+      "oldPrice": 59,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/warm-hoodie-1.png",
+      "images": [
+        "catalog/warm-hoodie-1.png",
+        "catalog/warm-hoodie-2.png"
+      ],
+      "description": "თბილი სტილის კომფორტული ჰუდი დიდი ჯიბით.",
+      "features": [
+        "კაპიუშონი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "CozyPurple",
+        "მოდელი": "ჰუდი კაპიუშონით",
+        "მახასიათებელი": "კაპიუშონი",
+        "პროდუქტის კოდი": "SE-DEMO-014",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-014",
+      "stock": 19,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "sundress",
+      "slug": "sundress",
+      "title": "იისფერი საზაფხულო კაბა",
+      "brand": "LunaModa",
+      "category": "fashion",
+      "price": 94,
+      "oldPrice": 110,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/sundress-1.png",
+      "images": [
+        "catalog/sundress-1.png",
+        "catalog/sundress-2.png"
+      ],
+      "description": "ელეგანტური კაბა ყვითელი თასმითა და კონტრასტული არშიით.",
+      "features": [
+        "მსუბუქი ქსოვილი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "LunaModa",
+        "მოდელი": "იისფერი საზაფხულო კაბა",
+        "მახასიათებელი": "მსუბუქი ქსოვილი",
+        "პროდუქტის კოდი": "SE-DEMO-015",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-015",
+      "stock": 10,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "leather-belt",
+      "slug": "leather-belt",
+      "title": "ქამარი ოქროს ბალთით",
+      "brand": "BeltCraft",
+      "category": "fashion",
+      "price": 29,
+      "oldPrice": 29,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/leather-belt-1.png",
+      "images": [
+        "catalog/leather-belt-1.png",
+        "catalog/leather-belt-2.png"
+      ],
+      "description": "მინიმალისტური ქამარი ოქროსფერი ბალთით ყოველდღიური ჩაცმისთვის.",
+      "features": [
+        "ხელოვნური ტყავი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "BeltCraft",
+        "მოდელი": "ქამარი ოქროს ბალთით",
+        "მახასიათებელი": "ხელოვნური ტყავი",
+        "პროდუქტის კოდი": "SE-DEMO-016",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-016",
+      "stock": 32,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "living-room-sofa",
+      "slug": "living-room-sofa",
+      "title": "იასამნისფერი დივანი 3 ადგილიანი",
+      "brand": "CozyHome",
+      "category": "home",
+      "price": 499,
+      "oldPrice": 584,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/living-room-sofa-1.png",
+      "images": [
+        "catalog/living-room-sofa-1.png",
+        "catalog/living-room-sofa-2.png"
+      ],
+      "description": "რბილი დივანი მისაღები ოთახის ფერადი გაფორმებისთვის.",
+      "features": [
+        "სამადგილიანი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "CozyHome",
+        "მოდელი": "იასამნისფერი დივანი 3 ადგილიანი",
+        "მახასიათებელი": "სამადგილიანი",
+        "პროდუქტის კოდი": "SE-DEMO-017",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-017",
+      "stock": 5,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "relax-armchair",
+      "slug": "relax-armchair",
+      "title": "რბილი სავარძელი",
+      "brand": "CozyHome",
+      "category": "home",
+      "price": 225,
+      "oldPrice": 225,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/relax-armchair-1.png",
+      "images": [
+        "catalog/relax-armchair-1.png",
+        "catalog/relax-armchair-2.png"
+      ],
+      "description": "კომფორტული სავარძელი დასასვენებელი კუთხისთვის.",
+      "features": [
+        "რბილი საზურგე",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "CozyHome",
+        "მოდელი": "რბილი სავარძელი",
+        "მახასიათებელი": "რბილი საზურგე",
+        "პროდუქტის კოდი": "SE-DEMO-018",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-018",
+      "stock": 7,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "arched-floor-lamp",
+      "slug": "arched-floor-lamp",
+      "title": "თაღოვანი იატაკის სანათი",
+      "brand": "LumaHouse",
+      "category": "home",
+      "price": 149,
+      "oldPrice": 149,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/arched-floor-lamp-1.png",
+      "images": [
+        "catalog/arched-floor-lamp-1.png",
+        "catalog/arched-floor-lamp-2.png"
+      ],
+      "description": "დეკორატიული იატაკის სანათი მყუდრო განათებისთვის.",
+      "features": [
+        "თაღოვანი კონსტრუქცია",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "LumaHouse",
+        "მოდელი": "თაღოვანი იატაკის სანათი",
+        "მახასიათებელი": "თაღოვანი კონსტრუქცია",
+        "პროდუქტის კოდი": "SE-DEMO-019",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-019",
+      "stock": 10,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "modular-shelves",
+      "slug": "modular-shelves",
+      "title": "მოდულური კედლის თარო",
+      "brand": "ShelfArt",
+      "category": "home",
+      "price": 179,
+      "oldPrice": 209,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/modular-shelves-1.png",
+      "images": [
+        "catalog/modular-shelves-1.png",
+        "catalog/modular-shelves-2.png"
+      ],
+      "description": "თარო წიგნების, მცენარეებისა და დეკორის გასაწყობად.",
+      "features": [
+        "მოდულური დიზაინი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "ShelfArt",
+        "მოდელი": "მოდულური კედლის თარო",
+        "მახასიათებელი": "მოდულური დიზაინი",
+        "პროდუქტის კოდი": "SE-DEMO-020",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-020",
+      "stock": 9,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "round-coffee-table",
+      "slug": "round-coffee-table",
+      "title": "მრგვალი ყავის მაგიდა",
+      "brand": "HomeForma",
+      "category": "home",
+      "price": 129,
+      "oldPrice": 129,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/round-coffee-table-1.png",
+      "images": [
+        "catalog/round-coffee-table-1.png",
+        "catalog/round-coffee-table-2.png"
+      ],
+      "description": "დაბალი მაგიდა მისაღებ სივრცეში ნივთების განსათავსებლად.",
+      "features": [
+        "მრგვალი ზედაპირი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "HomeForma",
+        "მოდელი": "მრგვალი ყავის მაგიდა",
+        "მახასიათებელი": "მრგვალი ზედაპირი",
+        "პროდუქტის კოდი": "SE-DEMO-021",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-021",
+      "stock": 14,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "sofa-cushion-set",
+      "slug": "sofa-cushion-set",
+      "title": "დეკორატიული ბალიშების ნაკრები",
+      "brand": "SoftNest",
+      "category": "home",
+      "price": 45,
+      "oldPrice": 45,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/sofa-cushion-set-1.png",
+      "images": [
+        "catalog/sofa-cushion-set-1.png",
+        "catalog/sofa-cushion-set-2.png"
+      ],
+      "description": "დეკორატიული ბალიშები ოთახის ინტერიერის გასალამაზებლად.",
+      "features": [
+        "ფერადი ბალიშები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "SoftNest",
+        "მოდელი": "დეკორატიული ბალიშების ნაკრები",
+        "მახასიათებელი": "ფერადი ბალიშები",
+        "პროდუქტის კოდი": "SE-DEMO-022",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-022",
+      "stock": 25,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "plant-corner-decor",
+      "slug": "plant-corner-decor",
+      "title": "დეკორატიული მცენარე ქოთნით",
+      "brand": "GreenCorner",
+      "category": "home",
+      "price": 34,
+      "oldPrice": 40,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/plant-corner-decor-1.png",
+      "images": [
+        "catalog/plant-corner-decor-1.png",
+        "catalog/plant-corner-decor-2.png"
+      ],
+      "description": "ინტერიერის აქცენტი, რომელიც ოთახს ბუნებრივ განწყობას აძლევს.",
+      "features": [
+        "ქოთნის კომპლექტი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "GreenCorner",
+        "მოდელი": "დეკორატიული მცენარე ქოთნით",
+        "მახასიათებელი": "ქოთნის კომპლექტი",
+        "პროდუქტის კოდი": "SE-DEMO-023",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-023",
+      "stock": 21,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "makeup-brush-kit",
+      "slug": "makeup-brush-kit",
+      "title": "მაკიაჟის ფუნჯების ნაკრები",
+      "brand": "BeautyLuxe",
+      "category": "beauty",
+      "price": 39,
+      "oldPrice": 46,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/makeup-brush-kit-1.png",
+      "images": [
+        "catalog/makeup-brush-kit-1.png",
+        "catalog/makeup-brush-kit-2.png"
+      ],
+      "description": "სხვადასხვა სახის ფუნჯები მაკიაჟის დასატანად.",
+      "features": [
+        "სხვადასხვა ზომა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "BeautyLuxe",
+        "მოდელი": "მაკიაჟის ფუნჯების ნაკრები",
+        "მახასიათებელი": "სხვადასხვა ზომა",
+        "პროდუქტის კოდი": "SE-DEMO-024",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-024",
+      "stock": 34,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "perfume-violet",
+      "slug": "perfume-violet",
+      "title": "იასამნისფერი პარფიუმი",
+      "brand": "AuraBelle",
+      "category": "beauty",
+      "price": 79,
+      "oldPrice": 79,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/perfume-violet-1.png",
+      "images": [
+        "catalog/perfume-violet-1.png",
+        "catalog/perfume-violet-2.png"
+      ],
+      "description": "დეკორატიული პარფიუმის ბოთლის მოდელი ყოველდღიური სტილისთვის.",
+      "features": [
+        "საილუსტრაციო სურნელი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "AuraBelle",
+        "მოდელი": "იასამნისფერი პარფიუმი",
+        "მახასიათებელი": "საილუსტრაციო სურნელი",
+        "პროდუქტის კოდი": "SE-DEMO-025",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-025",
+      "stock": 16,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "face-cream",
+      "slug": "face-cream",
+      "title": "სახის კრემი 50 მლ",
+      "brand": "SkinCloud",
+      "category": "beauty",
+      "price": 29,
+      "oldPrice": 29,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/face-cream-1.png",
+      "images": [
+        "catalog/face-cream-1.png",
+        "catalog/face-cream-2.png"
+      ],
+      "description": "სახის მოვლის კრემის სავარაუდო პროდუქტის ბარათი.",
+      "features": [
+        "50 მლ (დემო)",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "SkinCloud",
+        "მოდელი": "სახის კრემი 50 მლ",
+        "მახასიათებელი": "50 მლ (დემო)",
+        "პროდუქტის კოდი": "SE-DEMO-026",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-026",
+      "stock": 40,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "lipstick-gold",
+      "slug": "lipstick-gold",
+      "title": "ტუჩსაცხი ოქროსფერ კორპუსში",
+      "brand": "GlowMood",
+      "category": "beauty",
+      "price": 19,
+      "oldPrice": 22,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/lipstick-gold-1.png",
+      "images": [
+        "catalog/lipstick-gold-1.png",
+        "catalog/lipstick-gold-2.png"
+      ],
+      "description": "დეკორატიული ტუჩსაცხი მკვეთრი ფერის მოყვარულთათვის.",
+      "features": [
+        "თბილი ტონი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "GlowMood",
+        "მოდელი": "ტუჩსაცხი ოქროსფერ კორპუსში",
+        "მახასიათებელი": "თბილი ტონი",
+        "პროდუქტის კოდი": "SE-DEMO-027",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-027",
+      "stock": 38,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "makeup-palette",
+      "slug": "makeup-palette",
+      "title": "ჩრდილების პალიტრა",
+      "brand": "ColorBloom",
+      "category": "beauty",
+      "price": 44,
+      "oldPrice": 44,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/makeup-palette-1.png",
+      "images": [
+        "catalog/makeup-palette-1.png",
+        "catalog/makeup-palette-2.png"
+      ],
+      "description": "ფერადი ჩრდილების პალიტრა განსხვავებული მაკიაჟის სტილისთვის.",
+      "features": [
+        "რამდენიმე ფერი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "ColorBloom",
+        "მოდელი": "ჩრდილების პალიტრა",
+        "მახასიათებელი": "რამდენიმე ფერი",
+        "პროდუქტის კოდი": "SE-DEMO-028",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-028",
+      "stock": 18,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "vanity-mirror",
+      "slug": "vanity-mirror",
+      "title": "მაგიდის სარკე განათებით",
+      "brand": "MirrorGlow",
+      "category": "beauty",
+      "price": 109,
+      "oldPrice": 109,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/vanity-mirror-1.png",
+      "images": [
+        "catalog/vanity-mirror-1.png",
+        "catalog/vanity-mirror-2.png"
+      ],
+      "description": "სილამაზის კუთხის სარკე თანაბარი განათების ეფექტით.",
+      "features": [
+        "დეკორატიული განათება",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "MirrorGlow",
+        "მოდელი": "მაგიდის სარკე განათებით",
+        "მახასიათებელი": "დეკორატიული განათება",
+        "პროდუქტის კოდი": "SE-DEMO-029",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-029",
+      "stock": 8,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "serum-bottle",
+      "slug": "serum-bottle",
+      "title": "სახის შრატის კომპლექტი",
+      "brand": "PureGlow",
+      "category": "beauty",
+      "price": 49,
+      "oldPrice": 57,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/serum-bottle-1.png",
+      "images": [
+        "catalog/serum-bottle-1.png",
+        "catalog/serum-bottle-2.png"
+      ],
+      "description": "სახის მოვლის შრატის კონცეპტუალური ნაკრები.",
+      "features": [
+        "საჩვენებელი ნაკრები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "PureGlow",
+        "მოდელი": "სახის შრატის კომპლექტი",
+        "მახასიათებელი": "საჩვენებელი ნაკრები",
+        "პროდუქტის კოდი": "SE-DEMO-030",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-030",
+      "stock": 26,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "kettlebell-violet",
+      "slug": "kettlebell-violet",
+      "title": "ფიტნეს გირა",
+      "brand": "FitMode",
+      "category": "fitness",
+      "price": 64,
+      "oldPrice": 75,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/kettlebell-violet-1.png",
+      "images": [
+        "catalog/kettlebell-violet-1.png",
+        "catalog/kettlebell-violet-2.png"
+      ],
+      "description": "ფიტნეს გირა ფუნქციური ვარჯიშის საილუსტრაციო მოდელად.",
+      "features": [
+        "სიმძიმე დასაზუსტებელია",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FitMode",
+        "მოდელი": "ფიტნეს გირა",
+        "მახასიათებელი": "სიმძიმე დასაზუსტებელია",
+        "პროდუქტის კოდი": "SE-DEMO-031",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-031",
+      "stock": 14,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "strength-dumbbell",
+      "slug": "strength-dumbbell",
+      "title": "სავარჯიშო ჰანტელი",
+      "brand": "PowerFit",
+      "category": "fitness",
+      "price": 59,
+      "oldPrice": 59,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/strength-dumbbell-1.png",
+      "images": [
+        "catalog/strength-dumbbell-1.png",
+        "catalog/strength-dumbbell-2.png"
+      ],
+      "description": "ჰანტელი ძალოვანი ვარჯიშებისთვის.",
+      "features": [
+        "სავარჯიშო ინვენტარი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "PowerFit",
+        "მოდელი": "სავარჯიშო ჰანტელი",
+        "მახასიათებელი": "სავარჯიშო ინვენტარი",
+        "პროდუქტის კოდი": "SE-DEMO-032",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-032",
+      "stock": 25,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "yoga-mat",
+      "slug": "yoga-mat",
+      "title": "იოგას ხალიჩა",
+      "brand": "FlexYoga",
+      "category": "fitness",
+      "price": 35,
+      "oldPrice": 35,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/yoga-mat-1.png",
+      "images": [
+        "catalog/yoga-mat-1.png",
+        "catalog/yoga-mat-2.png"
+      ],
+      "description": "იოგასა და გაჭიმვის სავარჯიშო ხალიჩა.",
+      "features": [
+        "მოცურების საწინააღმდეგო ფაქტურა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FlexYoga",
+        "მოდელი": "იოგას ხალიჩა",
+        "მახასიათებელი": "მოცურების საწინააღმდეგო ფაქტურა",
+        "პროდუქტის კოდი": "SE-DEMO-033",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-033",
+      "stock": 32,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "shaker-bottle",
+      "slug": "shaker-bottle",
+      "title": "სპორტული შეიკერი",
+      "brand": "ActiveGo",
+      "category": "fitness",
+      "price": 19,
+      "oldPrice": 22,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/shaker-bottle-1.png",
+      "images": [
+        "catalog/shaker-bottle-1.png",
+        "catalog/shaker-bottle-2.png"
+      ],
+      "description": "პრაქტიკული შეიკერის საილუსტრაციო მოდელი ვარჯიშისთვის.",
+      "features": [
+        "ხელის ბოთლი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "ActiveGo",
+        "მოდელი": "სპორტული შეიკერი",
+        "მახასიათებელი": "ხელის ბოთლი",
+        "პროდუქტის კოდი": "SE-DEMO-034",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-034",
+      "stock": 42,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "exercise-ball",
+      "slug": "exercise-ball",
+      "title": "დიდი სავარჯიშო ბურთი",
+      "brand": "FlexMove",
+      "category": "fitness",
+      "price": 29,
+      "oldPrice": 29,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/exercise-ball-1.png",
+      "images": [
+        "catalog/exercise-ball-1.png",
+        "catalog/exercise-ball-2.png"
+      ],
+      "description": "სავარჯიშო ბურთი გაჭიმვისა და ფიტნეს-აქტივობებისთვის.",
+      "features": [
+        "მრგვალი ფორმა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FlexMove",
+        "მოდელი": "დიდი სავარჯიშო ბურთი",
+        "მახასიათებელი": "მრგვალი ფორმა",
+        "პროდუქტის კოდი": "SE-DEMO-035",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-035",
+      "stock": 24,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "training-tape",
+      "slug": "training-tape",
+      "title": "საზომი ლენტი სპორტისთვის",
+      "brand": "BodyTrack",
+      "category": "fitness",
+      "price": 14,
+      "oldPrice": 14,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/training-tape-1.png",
+      "images": [
+        "catalog/training-tape-1.png",
+        "catalog/training-tape-2.png"
+      ],
+      "description": "საზომი ლენტი სავარჯიშო პროგრესის შესაფასებლად.",
+      "features": [
+        "მოქნილი საზომი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "BodyTrack",
+        "მოდელი": "საზომი ლენტი სპორტისთვის",
+        "მახასიათებელი": "მოქნილი საზომი",
+        "პროდუქტის კოდი": "SE-DEMO-036",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-036",
+      "stock": 45,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "teddy-bear",
+      "slug": "teddy-bear",
+      "title": "რბილი დათუნია",
+      "brand": "HappyToys",
+      "category": "toys",
+      "price": 39,
+      "oldPrice": 46,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/teddy-bear-1.png",
+      "images": [
+        "catalog/teddy-bear-1.png",
+        "catalog/teddy-bear-2.png"
+      ],
+      "description": "დიდი ფუმფულა დათუნია სათამაშოდ და საჩუქრად.",
+      "features": [
+        "რბილი სათამაშო",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "HappyToys",
+        "მოდელი": "რბილი დათუნია",
+        "მახასიათებელი": "რბილი სათამაშო",
+        "პროდუქტის კოდი": "SE-DEMO-037",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-037",
+      "stock": 16,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "purple-toy-car",
+      "slug": "purple-toy-car",
+      "title": "სათამაშო მანქანა",
+      "brand": "FunKids",
+      "category": "toys",
+      "price": 22,
+      "oldPrice": 22,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/purple-toy-car-1.png",
+      "images": [
+        "catalog/purple-toy-car-1.png",
+        "catalog/purple-toy-car-2.png"
+      ],
+      "description": "ფერადი სათამაშო მანქანა ბავშვების გასართობად.",
+      "features": [
+        "პლასტმასის მოდელი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FunKids",
+        "მოდელი": "სათამაშო მანქანა",
+        "მახასიათებელი": "პლასტმასის მოდელი",
+        "პროდუქტის კოდი": "SE-DEMO-038",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-038",
+      "stock": 28,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "toy-rocket",
+      "slug": "toy-rocket",
+      "title": "სათამაშო კოსმოსური რაკეტა",
+      "brand": "DreamRocket",
+      "category": "toys",
+      "price": 35,
+      "oldPrice": 35,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/toy-rocket-1.png",
+      "images": [
+        "catalog/toy-rocket-1.png",
+        "catalog/toy-rocket-2.png"
+      ],
+      "description": "სათამაშო რაკეტა ფანტაზიური როლური თამაშებისთვის.",
+      "features": [
+        "კოსმოსური თემა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "DreamRocket",
+        "მოდელი": "სათამაშო კოსმოსური რაკეტა",
+        "მახასიათებელი": "კოსმოსური თემა",
+        "პროდუქტის კოდი": "SE-DEMO-039",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-039",
+      "stock": 18,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "building-blocks",
+      "slug": "building-blocks",
+      "title": "სამშენებლო კუბების ნაკრები",
+      "brand": "BlockWorld",
+      "category": "toys",
+      "price": 42,
+      "oldPrice": 49,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/building-blocks-1.png",
+      "images": [
+        "catalog/building-blocks-1.png",
+        "catalog/building-blocks-2.png"
+      ],
+      "description": "სხვადასხვა ფორმის კუბები კონსტრუქციული თამაშებისთვის.",
+      "features": [
+        "ფერადი კუბები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "BlockWorld",
+        "მოდელი": "სამშენებლო კუბების ნაკრები",
+        "მახასიათებელი": "ფერადი კუბები",
+        "პროდუქტის კოდი": "SE-DEMO-040",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-040",
+      "stock": 21,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "rocking-horse",
+      "slug": "rocking-horse",
+      "title": "საქანელა ცხენი",
+      "brand": "LittleHorse",
+      "category": "toys",
+      "price": 89,
+      "oldPrice": 89,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/rocking-horse-1.png",
+      "images": [
+        "catalog/rocking-horse-1.png",
+        "catalog/rocking-horse-2.png"
+      ],
+      "description": "ფერადი სათამაშო ცხენი საბავშვო ოთახისთვის.",
+      "features": [
+        "სათამაშო საქანელა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "LittleHorse",
+        "მოდელი": "საქანელა ცხენი",
+        "მახასიათებელი": "სათამაშო საქანელა",
+        "პროდუქტის კოდი": "SE-DEMO-041",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-041",
+      "stock": 6,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "playtime-gift-set",
+      "slug": "playtime-gift-set",
+      "title": "საბავშვო საჩუქრების ნაკრები",
+      "brand": "KidJoy",
+      "category": "toys",
+      "price": 59,
+      "oldPrice": 59,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/playtime-gift-set-1.png",
+      "images": [
+        "catalog/playtime-gift-set-1.png",
+        "catalog/playtime-gift-set-2.png"
+      ],
+      "description": "რამდენიმე ფერადი სათამაშოსგან შემდგარი საჩუქრის კონცეფცია.",
+      "features": [
+        "თამაშების ნაკრები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "KidJoy",
+        "მოდელი": "საბავშვო საჩუქრების ნაკრები",
+        "მახასიათებელი": "თამაშების ნაკრები",
+        "პროდუქტის კოდი": "SE-DEMO-042",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-042",
+      "stock": 12,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "family-grocery-basket",
+      "slug": "family-grocery-basket",
+      "title": "საოჯახო სასურსათო კალათა",
+      "brand": "DailyBasket",
+      "category": "grocery",
+      "price": 48,
+      "oldPrice": 56,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/family-grocery-basket-1.png",
+      "images": [
+        "catalog/family-grocery-basket-1.png",
+        "catalog/family-grocery-basket-2.png"
+      ],
+      "description": "საილუსტრაციო სასურსათო ნაკრები ყოველდღიური პროდუქტებით.",
+      "features": [
+        "ნაკრები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "DailyBasket",
+        "მოდელი": "საოჯახო სასურსათო კალათა",
+        "მახასიათებელი": "ნაკრები",
+        "პროდუქტის კოდი": "SE-DEMO-043",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-043",
+      "stock": 30,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "fresh-fruit-set",
+      "slug": "fresh-fruit-set",
+      "title": "ხილის სასაჩუქრე ნაკრები",
+      "brand": "FreshPick",
+      "category": "grocery",
+      "price": 26,
+      "oldPrice": 26,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/fresh-fruit-set-1.png",
+      "images": [
+        "catalog/fresh-fruit-set-1.png",
+        "catalog/fresh-fruit-set-2.png"
+      ],
+      "description": "სხვადასხვა ფერის ხილის დემო ნაკრები.",
+      "features": [
+        "ხილის ასორტი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FreshPick",
+        "მოდელი": "ხილის სასაჩუქრე ნაკრები",
+        "მახასიათებელი": "ხილის ასორტი",
+        "პროდუქტის კოდი": "SE-DEMO-044",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-044",
+      "stock": 35,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "milk-breakfast-set",
+      "slug": "milk-breakfast-set",
+      "title": "საუზმის რძის ნაკრები",
+      "brand": "MorningTaste",
+      "category": "grocery",
+      "price": 18,
+      "oldPrice": 18,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/milk-breakfast-set-1.png",
+      "images": [
+        "catalog/milk-breakfast-set-1.png",
+        "catalog/milk-breakfast-set-2.png"
+      ],
+      "description": "ყოველდღიური საუზმის პროდუქტების საილუსტრაციო კომბინაცია.",
+      "features": [
+        "რძე და საუზმე",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "MorningTaste",
+        "მოდელი": "საუზმის რძის ნაკრები",
+        "მახასიათებელი": "რძე და საუზმე",
+        "პროდუქტის კოდი": "SE-DEMO-045",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-045",
+      "stock": 40,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "vegetable-egg-basket",
+      "slug": "vegetable-egg-basket",
+      "title": "ბოსტნეულისა და კვერცხის კალათა",
+      "brand": "GreenMarket",
+      "category": "grocery",
+      "price": 23,
+      "oldPrice": 27,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/vegetable-egg-basket-1.png",
+      "images": [
+        "catalog/vegetable-egg-basket-1.png",
+        "catalog/vegetable-egg-basket-2.png"
+      ],
+      "description": "ბოსტნეულისა და კვერცხის დემო ნაკრები.",
+      "features": [
+        "სასურსათო კალათა",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "GreenMarket",
+        "მოდელი": "ბოსტნეულისა და კვერცხის კალათა",
+        "მახასიათებელი": "სასურსათო კალათა",
+        "პროდუქტის კოდი": "SE-DEMO-046",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-046",
+      "stock": 24,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "toolbox-kit",
+      "slug": "toolbox-kit",
+      "title": "ინსტრუმენტების სრული ყუთი",
+      "brand": "FixPro",
+      "category": "tools",
+      "price": 119,
+      "oldPrice": 139,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/toolbox-kit-1.png",
+      "images": [
+        "catalog/toolbox-kit-1.png",
+        "catalog/toolbox-kit-2.png"
+      ],
+      "description": "სახლის წვრილი სამუშაოებისთვის ხელსაწყოების ნაკრები.",
+      "features": [
+        "ინსტრუმენტების ნაკრები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FixPro",
+        "მოდელი": "ინსტრუმენტების სრული ყუთი",
+        "მახასიათებელი": "ინსტრუმენტების ნაკრები",
+        "პროდუქტის კოდი": "SE-DEMO-047",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-047",
+      "stock": 11,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "wrench-set",
+      "slug": "wrench-set",
+      "title": "ქანჩის გასაღებების ნაკრები",
+      "brand": "SteelFix",
+      "category": "tools",
+      "price": 59,
+      "oldPrice": 59,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/wrench-set-1.png",
+      "images": [
+        "catalog/wrench-set-1.png",
+        "catalog/wrench-set-2.png"
+      ],
+      "description": "რამდენიმე ზომის გასაღების კომპლექტი.",
+      "features": [
+        "მეტალის გასაღებები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "SteelFix",
+        "მოდელი": "ქანჩის გასაღებების ნაკრები",
+        "მახასიათებელი": "მეტალის გასაღებები",
+        "პროდუქტის კოდი": "SE-DEMO-048",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-048",
+      "stock": 16,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "measuring-tape",
+      "slug": "measuring-tape",
+      "title": "საზომი რულეტი",
+      "brand": "MeasurePro",
+      "category": "tools",
+      "price": 19,
+      "oldPrice": 19,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/measuring-tape-1.png",
+      "images": [
+        "catalog/measuring-tape-1.png",
+        "catalog/measuring-tape-2.png"
+      ],
+      "description": "სახლის სარემონტო სამუშაოებისთვის საზომი რულეტი.",
+      "features": [
+        "საზომი ლენტი",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "MeasurePro",
+        "მოდელი": "საზომი რულეტი",
+        "მახასიათებელი": "საზომი ლენტი",
+        "პროდუქტის კოდი": "SE-DEMO-049",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-049",
+      "stock": 35,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
+    },
+    {
+      "id": "screwdriver-set",
+      "slug": "screwdriver-set",
+      "title": "სახრახნისების კომპლექტი",
+      "brand": "FixEasy",
+      "category": "tools",
+      "price": 39,
+      "oldPrice": 46,
+      "currency": "GBP",
+      "rating": 0,
+      "reviews": 0,
+      "image": "catalog/screwdriver-set-1.png",
+      "images": [
+        "catalog/screwdriver-set-1.png",
+        "catalog/screwdriver-set-2.png"
+      ],
+      "description": "სხვადასხვა ტიპის სახრახნისების დემო კომპლექტი.",
+      "features": [
+        "სახრახნისების ნაკრები",
+        "მაღალი ხარისხის 3D საილუსტრაციო ვიზუალი",
+        "აღწერა/მახასიათებლები საჩვენებელია"
+      ],
+      "specifications": {
+        "ბრენდი": "FixEasy",
+        "მოდელი": "სახრახნისების კომპლექტი",
+        "მახასიათებელი": "სახრახნისების ნაკრები",
+        "პროდუქტის კოდი": "SE-DEMO-050",
+        "სტატუსი": "დემო პროდუქტი"
+      },
+      "sku": "SE-DEMO-050",
+      "stock": 22,
+      "condition": "ახალი (საჩვენებელი)",
+      "shipping": "მიწოდების დრო და ფასი დასაზუსტებელია",
+      "warranty": "გარანტია დასაზუსტებელია",
+      "demo": true
     }
-  ]
+  ],
+  "version": "2026-12-01-phase11"
 }
