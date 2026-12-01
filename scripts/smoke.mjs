@@ -154,6 +154,8 @@ try {
   const addedCard=studio.locator('.studio-product-row').filter({hasText:'სატესტო მაღაზიის პროდუქტი'});
   assert.equal(await addedCard.locator('.studio-gallery-img').count(),3,'Product must show three uploaded PNG photos');
   assert.equal(await addedCard.locator('.studio-gallery-img.active').count(),1,'Gallery active photo missing');
+  await addedCard.scrollIntoViewIfNeeded();
+  await studio.locator('main.screen').evaluate(el=>{el.scrollTop=Math.max(0,el.scrollTop-105);});
   await addedCard.locator('.studio-gallery-arrow.next').click();
   assert.equal(await addedCard.locator('.studio-gallery').getAttribute('data-index'),'1','Gallery next button failed');
   await addedCard.locator('.studio-gallery').evaluate(node=>{
