@@ -31,7 +31,7 @@ try {
   assert.ok((await screen.evaluate(el=>el.scrollTop))>=oldScroll-30,'Adding to cart resets scroll');
   await page.locator('.premium-link[data-act="browse-all"]').click();
   assert.ok(page.url().endsWith('#/results'),'Browse all did not navigate');
-  assert.ok(await page.locator('.result-card').count()>=6,'Browse all did not display results');
+  assert.ok(await page.locator('.result-item').count()>=6,'Browse all did not display results');
   await page.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await page.locator('.premium-big-category').first().waitFor();
   assert.equal(await page.locator('.premium-big-category').count(),8,'Category list missing');
