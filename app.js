@@ -1358,7 +1358,7 @@
       const p=item(id);
       if(!p)return '';
       const percent=p.oldPrice>p.price?Math.round((1-p.price/p.oldPrice)*100):0;
-      return '<article class="premium-product" data-act="product:'+safe(id)+'" style="--delay:'+((i%8)*45)+'ms">'+
+      return '<article class="premium-product" role="link" tabindex="0" data-act="product:'+safe(id)+'" style="--delay:'+((i%8)*45)+'ms">'+
         '<div class="premium-product-visual">'+
         (percent?'<span class="premium-discount">-'+percent+'%</span>':'')+
         '<button class="premium-fave" type="button" data-act="wish:'+safe(id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(id)?'purple':'dark')+'</button>'+
@@ -1389,7 +1389,7 @@
       '<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-label="სლაიდი '+(i+1)+'" aria-pressed="'+(i===state.promoIndex)+'"></button>').join('')+'</div>'+
       '<div class="premium-sectionbar"><div><span class="premium-label">შეარჩიე მარტივად</span><h2>კატეგორიები</h2></div><button class="premium-link" data-act="route:categories">ყველა <span aria-hidden="true">→</span></button></div>'+
       '<div class="premium-category-grid">'+tilesHTML+'</div>'+
-      '<div class="premium-sectionbar premium-product-heading"><div><span class="premium-label">აღმოაჩინე ახალი</span><h2>გამორჩეული პროდუქტები</h2></div><button class="premium-link" data-act="route:results">ყველა <span aria-hidden="true">→</span></button></div>'+
+      '<div class="premium-sectionbar premium-product-heading"><div><span class="premium-label">აღმოაჩინე ახალი</span><h2>გამორჩეული პროდუქტები</h2></div><button class="premium-link" data-act="browse-all">ყველა <span aria-hidden="true">→</span></button></div>'+
       '<div class="premium-product-grid">'+products+'</div>'+
       '<div class="premium-demo-note">'+icon('shield','purple')+' <span>პროდუქტები და ფასები საჩვენებელია — რეალური შეკვეთები არ სრულდება.</span></div>'+
       '</main>';
@@ -1434,7 +1434,7 @@
     if(state.page==='home'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
       promoClock=setInterval(()=>showPromo(state.promoIndex+1),4300);
   }
-  function render(){const previousPage=state.page;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';let page=location.hash.replace(/^#\/?/,'').split('?')[0]||'welcome';if(page==='hom')page='home';if(!views[page])page='welcome';if(state.page!==page&&p5IsPage(page))state.p5Query='';if(state.page!==page&&p10IsPage(page)){state.p10Tab='all';state.p10Search='';}if(state.page!==page&&p9IsPage(page)){state.p9Tab='all';state.p9Query='';}state.page=page;const view=views[page]();$('#app').innerHTML=`<div class="phone">${view}${footer(page)}${modal()}${p3Modal()}${p4Modal()}${p5Modal()}${p6Modal()}${p7Modal()}${p8Modal()}${p9Modal()}${p10Modal()}</div>`;document.title=`ShopEasy — ${page}`;if(previousPage===page&&currentScreen){const nextScreen=document.querySelector('.phone > .screen');if(nextScreen)nextScreen.scrollTop=savedScroll;if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true});}}schedulePromo();}
+  function render(){const previousPage=state.page;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';let page=location.hash.replace(/^#\/?/,'').split('?')[0]||'home';if(page==='hom')page='home';if(!views[page])page='welcome';if(state.page!==page&&p5IsPage(page))state.p5Query='';if(state.page!==page&&p10IsPage(page)){state.p10Tab='all';state.p10Search='';}if(state.page!==page&&p9IsPage(page)){state.p9Tab='all';state.p9Query='';}state.page=page;const view=views[page]();$('#app').innerHTML=`<div class="phone">${view}${footer(page)}${modal()}${p3Modal()}${p4Modal()}${p5Modal()}${p6Modal()}${p7Modal()}${p8Modal()}${p9Modal()}${p10Modal()}</div>`;document.title=`ShopEasy — ${page}`;if(previousPage===page&&currentScreen){const nextScreen=document.querySelector('.phone > .screen');if(nextScreen)nextScreen.scrollTop=savedScroll;if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true});}}schedulePromo();}
   function addToCart(id,n=1){state.cart[id]=qty(id)+n;save();render();toast('პროდუქტი კალათაში დაემატა ✓');}
   function doSearch(q){q=q.trim();state.query=q;state.category='all';state.discounted=false;if(q){state.history=[q,...state.history.filter(v=>v!==q)].slice(0,5);}save();go('results');}
   document.addEventListener('input',e=>{
@@ -1455,6 +1455,7 @@
   });
   document.addEventListener('change',e=>{if(e.target.id==='p8ImportFile'){p8FileChange(e);return;}if(e.target.id==='p8ImportType'){state.p8.importType=e.target.value;p8Save();return;}if(['p6File','p6RestoreFile'].includes(e.target.id)){p6FileChange(e);return;}if(e.target.id==='p5Font'){state.p5.themeFont=e.target.value;p5Save();render();toast('შრიფტი განახლდა პრევიუში');}});
   document.addEventListener('keydown',e=>{
+    if((e.key==='Enter'||e.key===' ')&&e.target.matches('.premium-product[role="link"]')){e.preventDefault();e.target.click();return;}
     if(e.key==='Enter'&&e.target.id==='p3CatSearch'){e.preventDefault();doSearch(e.target.value);return;}
     if(e.key==='Enter'&&e.target.id==='p3BrandSearch'){e.preventDefault();return;}if(e.key==='Enter'&&e.target.matches('[data-search]')){e.preventDefault();doSearch(e.target.value);}if(e.key==='Escape'&&state.modal){state.modal='';render();}});
   document.addEventListener('click',async e=>{
@@ -1473,6 +1474,7 @@
     if(action==='category'){state.category=arg;state.query='';state.discounted=false;go('results');return;}
     if(action==='query'){doSearch(arg);return;}
     if(action==='promo'){showPromo(arg);schedulePromo();return;}
+    if(action==='browse-all'){state.category='all';state.query='';state.discounted=false;state.order='default';go('results');return;}
     if(action==='sale'){state.category='all';state.query='';state.discounted=true;go('results');return;}
     if(action==='toggle-discount'){state.discounted=!state.discounted;render();return;}
     if(action==='reset-filter'||action==='clear-search'){state.category='all';state.query='';state.discounted=false;render();return;}
