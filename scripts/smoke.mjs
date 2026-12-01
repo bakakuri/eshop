@@ -246,6 +246,8 @@ try {
     name:'tree-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
   });
   await studio.locator('#treeAdminEditForm button[type="submit"]').click();
+  await studio.waitForFunction(()=>window.ShopEasyTree?.getTree().some(n=>n.title==='ახალი QA ქვეტიპი'));
+  await studio.locator('.tree-admin-row').filter({hasText:'ახალი QA ქვეტიპი'}).first().waitFor();
   assert.ok((await studio.locator('.tree-admin-row').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'New nested subcategory not created');
   await studio.reload({waitUntil:'domcontentloaded'});
   await studio.locator('.tree-admin-row').first().waitFor();
