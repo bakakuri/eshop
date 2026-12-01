@@ -355,6 +355,15 @@ try {
   assert.equal(await ux.locator('.ref-home .ref-product').count(),20,'Home should initially show 20 products');
   await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
+  await ux.waitForTimeout(150);
+  console.log('FEED DEBUG',JSON.stringify(await ux.evaluate(()=>({
+    hash:location.hash,page:window.ShopEasyStudio?.state?.page,
+    visible:window.ShopEasyStudio?.state?.homeVisibleCount,
+    count:document.querySelectorAll('.ref-home .ref-product').length,
+    home:document.querySelector('.ref-home')!==null,
+    grid:document.querySelector('#refHomeProductGrid')?.children.length,
+    screen:document.querySelector('main.screen')?.className
+  }))));
   assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
   await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await ux.waitForURL('**/#/results');
