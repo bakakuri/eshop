@@ -111,6 +111,18 @@ try {
     name:'category-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
   });
   await studio.locator('#studioCategoryForm button[type="submit"]').click();
+  await studio.waitForTimeout(600);
+  console.log('STUDIO DEBUG',JSON.stringify(await studio.evaluate(()=>({
+    categories:window.ShopEasyStudio?.getCategories()?.length,
+    dialog:!!document.querySelector('#studioCategoryForm'),
+    title:document.querySelector('#studioCategoryForm input[name="title"]')?.value,
+    slug:document.querySelector('#studioCategoryForm input[name="slug"]')?.value,
+    file:document.querySelector('#studioCategoryForm input[name="photo"]')?.files?.[0]?.name,
+    fileValidity:document.querySelector('#studioCategoryForm input[name="photo"]')?.validationMessage,
+    toast:document.querySelector('.toast')?.textContent,
+    photoSrc:document.querySelector('.studio-upload-picture')?.getAttribute('src'),
+    localData:localStorage.getItem('se_admin_categories')?.slice(0,160)
+  }))));
   assert.equal(await studio.locator('.studio-category-row').count(),9,'Category creation failed');
   assert.ok(await studio.locator('.studio-category-row').last().locator('img').count()===1,'Category image preview missing');
   await studio.reload({waitUntil:'domcontentloaded'});
