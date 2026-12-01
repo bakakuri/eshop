@@ -19,8 +19,8 @@ assert.ok(app.includes('function personalizedFeed()')&&app.includes('function se
 assert.ok(experience.includes('view-transition-name'),'Route transitions missing');
 assert.ok(app.includes('function referenceCheckout()') && app.includes('function referenceCart()'),'Commerce routes missing');
 assert.ok(app.includes('referenceHeader()'),'Shared header missing');
-assert.equal(data.version,'2026-12-01-unified-50-v3','Unexpected catalog seed version');
-assert.ok(Array.isArray(data.products)&&data.products.length===50,'Unified product catalog must contain exactly 50 products');
+assert.equal(data.version,'2026-12-01-unified-250-fashion-v3','Unexpected catalog seed version');
+assert.ok(Array.isArray(data.products)&&data.products.length===250&&data.productCount===250,'Unified product catalog must contain exactly 250 products');
 assert.equal(data.currency,'GBP','Storefront currency mismatch');
 const sandbox={window:{}};vm.runInNewContext(fs.readFileSync('commerce-taxonomy-seed.js','utf8'),sandbox);
 const nodes=sandbox.window.ShopEasyTreeSeed.nodes;
@@ -54,7 +54,11 @@ for(const p of data.products){
     assert.ok(fs.existsSync('assets/img/'+image),'Missing product gallery PNG: '+image);
   }
 }
-assert.equal(data.products.filter(p=>p.image.startsWith('catalog/')).length,50,'Exactly 50 paired product illustrations required');
+assert.equal(data.products.filter(p=>!p.imagePlaceholder&&p.image.startsWith('catalog/')).length,50,'Exactly 50 paired product illustrations required');
+const fashionAdditions=data.products.filter(p=>p.id.startsWith('fashion-demo-'));
+assert.equal(fashionAdditions.length,200);
+assert.ok(fashionAdditions.every(p=>p.category==='fashion'&&p.brand&&p.imagePlaceholder===true));
+assert.equal(new Set(fashionAdditions.map(p=>p.audience)).size,6);
 assert.ok(paths.size>=30,'Product hierarchy is insufficiently differentiated');
 assert.ok(new Set(data.products.map(p=>p.category)).size>=12,'The demo assortment should span 12+ category roots');
 assert.ok(data.products.filter(p=>p.oldPrice>p.price).length>=15,'Offers page needs realistic demo discounts');

@@ -2209,11 +2209,17 @@
   // data.json is the authoritative seed; a new version resets the previous demo product snapshot.
   // Local administrator edits continue to persist only while their seed version matches.
   fetch('data.json',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(new Error('data.json HTTP '+r.status))).then(json=>{
-    if(!Array.isArray(json.products)||!json.version||json.products.length!==50)throw new Error('არასწორი ახალი JSON კატალოგი');
+    if(!Array.isArray(json.products)||!json.version||!Number.isInteger(json.productCount)||json.productCount<1||json.products.length!==json.productCount||new Set(json.products.map(p=>p.id)).size!==json.productCount)throw new Error('არასწორი ახალი JSON კატალოგი');
     const storedVersion=read('catalog_seed_version',null);
     const previousCatalog=read('admin_catalog_products',null);
     const sameVersion=storedVersion===json.version;
-    state.items=(sameVersion&&Array.isArray(previousCatalog))?previousCatalog:json.products;
+    const additiveFashionMigration=storedVersion==='2026-12-01-unified-50-v3'&&json.version==='2026-12-01-unified-250-fashion-v3'&&Array.isArray(previousCatalog);
+    if(additiveFashionMigration){
+      const existingIds=new Set(previousCatalog.map(p=>p.id));
+      state.items=[...previousCatalog,...json.products.filter(p=>p.id.startsWith('fashion-demo-')&&!existingIds.has(p.id))];
+    }else{
+      state.items=(sameVersion&&Array.isArray(previousCatalog))?previousCatalog:json.products;
+    }
     if(!sameVersion){
       try{
         localStorage.setItem('se_catalog_seed_version',JSON.stringify(json.version));

@@ -32,7 +32,7 @@ try {
     localStorage.setItem('se_catalog_seed_version',JSON.stringify('2026-11-old-demo'));
   });
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.ShopEasyStudio?.state.items.length===50);
+  await page.waitForFunction(()=>window.ShopEasyStudio?.state.items.length===250);
   assert.equal(await page.locator('.ref-product').first().count(),1,'Fresh catalog did not render after stale storage migration');
   assert.equal(await page.evaluate(()=>window.ShopEasyStudio.state.items.some(p=>p.id==='stale-legacy-item')),false,'Old local catalog incorrectly overrode new data.json');
   assert.equal(await page.locator('.statusbar').count(),0,'Fake iOS status bar was reintroduced');
@@ -155,7 +155,7 @@ try {
 
   await studio.goto(BASE+'/#/admin-products',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-product-row').first().waitFor();
-  assert.equal(await studio.locator('.studio-product-row').count(),50,'Fresh JSON must initially provide exactly 50 products');
+  assert.equal(await studio.locator('.studio-product-row').count(),250,'Fresh JSON must initially provide exactly 250 products');
   await studio.locator('[data-act="studio-product-create"]').click();
   await studio.locator('#studioProductForm input[name="title"]').fill('სატესტო მაღაზიის პროდუქტი');
   await studio.locator('#studioProductForm select[name="category"]').selectOption('electronics');
@@ -422,7 +422,7 @@ try {
   assert.equal(newFinds,20-familiar,'Missing discovery products in the first 20-item feed: '+feedIDs);
 
   // Phase 11: expanded catalog, real gallery images, 20-at-a-time feed, and details.
-  assert.equal(catalog.products.length,50,'Exactly 50 new products expected');
+  assert.equal(catalog.products.length,250,'Exactly 250 products expected');
   assert.equal(await ux.locator('.ref-home .ref-product').count(),20,'Home should initially show 20 products');
   await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
