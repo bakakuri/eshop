@@ -289,9 +289,23 @@ try {
   for(const segment of ['კაცი','ქალი','ბავშვი ბიჭი','ბავშვი გოგო']){
     assert.ok(fashionAudience.includes(segment),'Fashion audience missing: '+segment);
   }
+  const compactRail=await studio.locator('.tree-cards-rail').first().evaluate(el=>{const r=el.querySelector('.tree-image-card').getBoundingClientRect();return {width:r.width,height:r.height,scroll:el.scrollWidth>el.clientWidth};});
+  assert.ok(compactRail.width>compactRail.height&&compactRail.height<=120&&compactRail.scroll,'Compact landscape horizontal taxonomy cards missing');
+  await studio.locator('[data-act="tree-see-all:categories"]').click();
+  await studio.waitForURL(url=>url.hash.startsWith('#/tree-all')&&url.hash.includes('cat=fashion'));
+  await studio.locator('.tree-all-grid .tree-all-card').first().waitFor();
+  assert.equal(await studio.locator('.tree-all-card').count(),fashionAudience.length,'Full list must include every current subcategory');
+  assert.equal(await studio.locator('.tree-all-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(/\s+/).length),2,'Full subcategory list must have two columns');
+  assert.equal(await studio.locator('.bottom-nav .navitem').count(),5,'Full subcategory page lost bottom navigation');
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await studio.locator('.tree-all-card').first().waitFor();
+  await studio.locator('[data-act="tree-all-back"]').click();
+  await studio.waitForURL(url=>url.hash.startsWith('#/browse-category')&&url.hash.includes('cat=fashion'));
   await studio.locator('[data-act="tree-open:fashion--women"]').click();
   await studio.waitForURL(url=>url.hash.includes('node=fashion--women'));
-  await studio.locator('[data-act="tree-open:fashion--women--shoes"]').click();
+  await studio.locator('[data-act="tree-see-all:categories"]').click();
+  await studio.waitForURL(url=>url.hash.startsWith('#/tree-all')&&url.hash.includes('node=fashion--women'));
+  await studio.locator('.tree-all-grid [data-act="tree-open:fashion--women--shoes"]').click();
   await studio.waitForURL(url=>url.hash.includes('node=fashion--women--shoes'));
   await studio.locator('.tree-browse .tree-card-caption b').filter({hasText:'ბოტები'}).first().waitFor();
   assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
