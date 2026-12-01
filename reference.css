@@ -288,3 +288,153 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
 .ref-product-image{height:145px}
 .ref-product-png{height:137px}
 @media(max-width:365px){.ref-home .ref-hero{height:184px;min-height:184px}.ref-hero .discount{font-size:22px!important}.ref-hero .banner-headphones{width:172px;right:-26px}}
+
+
+/* ShopEasy lilac-sunshine depth v1 — intentionally no black card shadows.
+   Layer lavender for depth, soft warm gold for a sunlit edge. */
+:root{
+  --rf-purple-shadow:rgba(143,66,214,.19);
+  --rf-purple-shadow-strong:rgba(122,42,196,.25);
+  --rf-gold-shadow:rgba(255,205,83,.19);
+  --rf-lilac-ring:rgba(213,173,244,.65);
+  --rf-shadow:0 4px 11px rgba(151,91,217,.12),0 12px 24px rgba(246,202,111,.15);
+  --rf-big-shadow:0 8px 19px rgba(134,49,212,.23),0 18px 34px rgba(255,198,66,.19);
+}
+.phone{
+  box-shadow:0 13px 40px rgba(143,71,213,.20),0 5px 35px rgba(255,208,109,.13);
+}
+.ref-header{
+  border-bottom:1px solid rgba(205,167,240,.38);
+  background:linear-gradient(112deg,rgba(255,252,255,.97),rgba(251,241,255,.98) 66%,rgba(255,250,231,.96));
+  box-shadow:0 3px 12px rgba(149,79,213,.09),0 7px 17px rgba(255,213,109,.07);
+}
+.ref-header-icon,.ref-search-input,.ref-scan-button,
+.ref-category-tile,.ref-bigcategory,.ref-product,
+.ref-cart-item,.ref-gallery button,.ref-order-summary,
+.ref-profile-links button,.ref-checkout-address,.ref-delivery,
+.ref-empty,.ref-detail-visual,.ref-detail-info,
+.ref-profile-hero,.ref-category-promo,.ref-search-history button,
+.ref-results-actions button,.ref-payment-demo,.ref-primary{
+  box-shadow:var(--rf-shadow);
+}
+.ref-header-icon:hover,.ref-header-icon:focus-visible,
+.ref-search-input:focus-visible,.ref-scan-button:hover{
+  box-shadow:0 6px 16px rgba(149,66,217,.22),0 9px 18px rgba(255,208,107,.14);
+}
+.ref-home .ref-hero{
+  box-shadow:0 10px 24px rgba(141,53,203,.27),0 17px 33px rgba(248,191,74,.18);
+}
+.ref-hero .banner-headphones{
+  filter:drop-shadow(0 11px 8px rgba(115,43,186,.28)) drop-shadow(0 8px 12px rgba(252,193,85,.17));
+}
+.ref-product-png,.ref-detail-main,.ref-bigcategory img,.ref-tile-photo img{
+  filter:drop-shadow(0 5px 9px rgba(144,70,200,.22)) drop-shadow(0 7px 8px rgba(255,203,87,.09));
+}
+.ref-feature-strip{
+  background:linear-gradient(113deg,#f5e6ff,#f7eaff 58%,#fff5d8);
+  box-shadow:0 4px 12px rgba(154,88,215,.15),0 9px 17px rgba(253,204,108,.13);
+}
+.ref-cart-add,.ref-add,.ref-primary,.ref-profile-login,.ref-cart-add:focus-visible{
+  box-shadow:0 5px 15px rgba(151,68,221,.25),0 8px 15px rgba(255,204,93,.13);
+}
+.ref-home .ref-hero .pill-cta,.ref-detail-bar>button{
+  box-shadow:0 4px 13px rgba(248,186,55,.26),0 8px 17px rgba(146,69,211,.15);
+}
+.ref-cart-qty button,.ref-stepper button,.ref-link-icon{
+  box-shadow:0 2px 6px rgba(142,71,208,.11),0 3px 8px rgba(255,210,119,.08);
+}
+/* Visible, light-weight, predictable back arrows. Screen title remains separate. */
+.ref-back-row{
+  min-height:36px;
+  margin:0 0 10px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+}
+.ref-back-button,.ref-detail-toolbar>button.ref-back-button{
+  min-height:38px;
+  padding:4px 12px 4px 4px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  border:1px solid #e8d2fa;
+  border-radius:15px;
+  background:linear-gradient(120deg,#fffaff,#f6e8ff 72%,#fff2d6);
+  color:#7330b5;
+  font-size:11.5px!important;
+  font-weight:950!important;
+  text-shadow:0 1px 1px rgba(139,76,187,.07);
+  box-shadow:0 3px 10px rgba(144,74,210,.16),0 6px 13px rgba(255,204,95,.13);
+  transition:transform .24s cubic-bezier(.18,.8,.25,1),box-shadow .24s ease,background .24s ease;
+}
+.ref-back-circle{
+  width:29px;height:29px;
+  display:grid;place-items:center;
+  flex-shrink:0;
+  border-radius:11px;
+  background:linear-gradient(145deg,#f0d7ff,#fff6db);
+  box-shadow:inset 0 1px 0 #fff,0 2px 5px rgba(133,57,195,.10);
+}
+.ref-back-circle .icon{width:18px;height:18px;object-fit:contain}
+.ref-detail-toolbar>button.ref-back-button{gap:8px;margin:0}
+.ref-detail-toolbar>button.ref-back-button>.icon{
+  height:29px;width:29px;padding:5px;border-radius:10px;
+  background:linear-gradient(140deg,#f1ddff,#fff3d4);
+}
+.ref-back-button:active,.ref-detail-toolbar>button.ref-back-button:active{
+  transform:translateX(-2px) scale(.96);
+}
+.ref-back-button:hover,.ref-back-button:focus-visible{
+  box-shadow:0 6px 15px rgba(153,81,221,.23),0 11px 19px rgba(255,207,93,.18);
+  transform:translateX(-2px);
+}
+.ref-back-button:focus-visible{
+  outline:2px solid #a254df;outline-offset:3px;
+}
+/* Upgrade legacy back buttons on admin, seller, B2B, and auxiliary pages. */
+.phone>.screen .appbar>.row>.icon-btn:first-child,
+.phone>.screen .appbar .row>.icon-btn:first-child,
+.phone>.screen .detail-top .icon-btn:first-child{
+  height:42px;width:42px;min-height:42px;min-width:42px;
+  border-radius:15px;
+  background:linear-gradient(137deg,#faf0ff,#fff6de);
+  border:1px solid rgba(214,176,242,.6);
+  box-shadow:0 4px 13px rgba(146,66,208,.18),0 9px 17px rgba(254,202,95,.12);
+  transition:transform .23s ease,box-shadow .23s ease;
+}
+.phone>.screen .appbar>.row>.icon-btn:first-child .icon,
+.phone>.screen .appbar .row>.icon-btn:first-child .icon{
+  width:20px;height:20px;
+}
+.phone>.screen .appbar>.row>.icon-btn:first-child:active,
+.phone>.screen .appbar .row>.icon-btn:first-child:active{transform:translateX(-2px) scale(.96)}
+.phone>.bottom-nav{
+  box-shadow:0 -4px 17px rgba(148,80,209,.17),0 -9px 18px rgba(255,211,118,.09);
+}
+.phone>.bottom-nav .navitem.active{
+  box-shadow:0 3px 9px rgba(143,62,208,.17),0 6px 12px rgba(251,206,113,.12);
+}
+/* Legacy cards: same violet/yellow depth rather than neutral grey. */
+.phone>.screen .category-card,.phone>.screen .result-item,.phone>.screen .result-card,
+.phone>.screen .cart-row,.phone>.screen .profile-card,.phone>.screen .menuitem,
+.phone>.screen .summary-box,.phone>.screen .white-card,
+.phone>.screen .p4-white-list,.phone>.screen .p5-panel,.phone>.screen .p6-panel,
+.phone>.screen .p7-panel,.phone>.screen .p8-panel,.phone>.screen .p9-panel,
+.phone>.screen .p10-panel,
+.phone>.screen .product-mini,.phone>.screen .quick-card{
+  box-shadow:var(--rf-shadow);
+}
+/* Small, thick type and minimal text-shadow for headings. */
+.phone>.screen .page-title,.ref-screen h1,.ref-screen h2,.ref-screen h3{
+  text-shadow:0 1px 1px rgba(151,78,197,.09);
+}
+@media (hover:hover){
+  .ref-category-tile:hover,.ref-bigcategory:hover,.ref-product:hover,
+  .ref-cart-item:hover,.ref-profile-links button:hover{
+    box-shadow:var(--rf-big-shadow);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .ref-back-button,.ref-detail-toolbar>button.ref-back-button{transition:none!important}
+}
