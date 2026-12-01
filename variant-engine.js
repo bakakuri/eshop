@@ -9,10 +9,13 @@ function decode(id){try{const p=JSON.parse(decodeURIComponent(String(id).split('
 function exact(p,choices){return (Array.isArray(p.variants)?p.variants:[]).find(v=>v&&v.options&&Object.keys(v.options).length>0&&Object.entries(v.options).every(([k,x])=>choices[k]===x)&&groups(p).every(g=>own(v.options,g.id)));}
 function valueStock(p,g,v){if(g.unavailableValues?.includes(v))return 0;return stock((g.stockByValue||g.stock||p.variantStock?.[g.id]||{})[v]);}
 function valid(p,choices){return groups(p).every(g=>g.values.includes(choices[g.id]));}
+const realHeadphoneImages={purple:'headphones-purple.png',black:'headphones-black.png',pink:'headphones-pink.png'};
+function headphoneTone(v){return /შავ|black/i.test(v||'')?'black':/ვარდის|pink/i.test(v||'')?'pink':/იასამნის|იისფერ|purple|violet/i.test(v||'')?'purple':null;}
 function resolve(p,choices){
  const match=exact(p,choices);let price=Number(p.price),oldPrice=Number(p.oldPrice||p.price),images=null;
  for(const g of groups(p)){const v=choices[g.id],delta=g.priceDeltaByValue?.[v],imgs=g.imagesByValue?.[v];if(typeof delta==='number'&&Number.isFinite(delta)){price+=delta;oldPrice+=delta;}if(Array.isArray(imgs)&&imgs.length)images=imgs;}
  if(match){if(number(match.price)){price=match.price;oldPrice=number(match.oldPrice)?match.oldPrice:price;}else if(number(match.oldPrice))oldPrice=match.oldPrice;if(Array.isArray(match.images)&&match.images.length)images=match.images;}
+ if(!images&&['headphones','black','pink'].includes(p.id)){const g=groups(p).find(g=>/^(colors?|colours?|tone|ფერი|ფერები)$/i.test(g.id)||/^(ფერი|ფერები|color|colour)$/i.test(g.label||''));const tone=headphoneTone(g?choices[g.id]:choices.__legacyColor);if(tone)images=[realHeadphoneImages[tone]];}
  price=Math.max(0,Math.round(price*100)/100);oldPrice=Math.max(price,Math.round(oldPrice*100)/100);
  images=(images||p.images||[p.image]).filter(x=>typeof x==='string'&&(x.endsWith('.png')||x.startsWith('local:')||x.startsWith('idb:')));
  if(!images.length&&p.image)images=[p.image];

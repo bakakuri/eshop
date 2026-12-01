@@ -1601,14 +1601,14 @@
         '<button data-act="reset-filter" class="ref-primary" type="button">ყველა პროდუქტის ნახვა →</button></div>')+'</main>';
   }
 
-  function productGallery(p){if(!p)return [];return ShopVariants.resolve(p,Object.fromEntries(p.selectedOptions||selectedOptions(p))).images;}
+  function productGallery(p){if(!p)return [];return ShopVariants.resolve(p,{...Object.fromEntries(p.selectedOptions||selectedOptions(p)),__legacyColor:detailTone(p)}).images;}
   function referenceDetail(){
     const p=baseItem(state.product)||state.items[0];
     if(!p)return '<main class="screen ref-screen"><p>პროდუქტი იტვირთება ან მიუწვდომელია.</p></main>';
     const allowsColor=detailSupportsColors(p);
     const hasColorGroup=optionGroups(p).some(g=>groupKind(g)==='color');
     const resolved=ShopVariants.resolve(p,Object.fromEntries(selectedOptions(p)));
-    const selectedTone=resolved.images.some(x=>!(p.images||[p.image]).includes(x))?'original':detailTone(p);
+    const selectedTone='original';
     const gallery=productGallery(p);
     // Existing colored headphones retain the original in-place tint effect.
     const master=gallery[Math.min(gallery.length-1,Math.max(0,Number(state.detailSlide)||0))]||p.image;
@@ -1657,10 +1657,10 @@
         '<div class="ref-field-heading"><b>ფერი</b></div>'+
         '<div class="ref-color-list">'+
         [['purple','#8036ca','იასამნისფერი'],['black','#241d30','შავი'],['pink','#ed9ab7','ვარდისფერი']]
-        .map(([id,c,name])=>'<button type="button" class="'+(id===selectedTone?'on':'')+
-          '" style="--swatch:'+c+'" data-act="color:'+id+'" aria-pressed="'+(id===selectedTone)+
+        .map(([id,c,name])=>'<button type="button" class="'+(id===detailTone(p)?'on':'')+
+          '" style="--swatch:'+c+'" data-act="color:'+id+'" aria-pressed="'+(id===detailTone(p))+
           '" aria-label="'+name+'"><span></span></button>').join('')+'</div>'+
-        '<p class="ref-color-helper">ფერის არჩევა ცვლის მხოლოდ პროდუქტის შეფერილობას.</p></section>':'')+
+        '<p class="ref-color-helper">ფერის არჩევა ცვლის შესაბამის PNG გამოსახულებას.</p></section>':'')+
       variantFields(p)+
       '<div class="ref-detail-qty"><b>რაოდენობა</b><div class="ref-stepper">'+
       '<button data-act="detail-dec" aria-label="რაოდენობის შემცირება">−</button>'+
@@ -1681,7 +1681,7 @@
       '<div class="ref-related-head"><h2>შესაძლოა მოგეწონოს</h2><button data-act="browse-all">ყველა →</button></div>'+
       '<div class="ref-related-products">'+state.items.filter(x=>x.id!==p.id&&x.category===p.category)
         .slice(0,3).map((x,i)=>referenceProductCard(x,i)).join('')+'</div>'+
-      '</main><div class="ref-detail-bar"><button type="button" data-act="add:'+safe(p.id)+':'+(state.detailQty||1)+'">'+
+      '</main><div class="ref-detail-bar"><button type="button" data-act="add:'+safe(p.id)+':'+(state.detailQty||1)+'"'+(ShopVariants.remaining(p,selectedOptions(p),state.cart)<(state.detailQty||1)?' disabled aria-disabled="true"':'')+'">'+
       icon('cart','white')+' კალათაში დამატება <b>→</b></button></div>';
   }
 
@@ -1928,7 +1928,7 @@
   function cartCanAdd(id,n){const p=baseItem(id);return !!p&&Number.isInteger(n)&&n>0&&ShopVariants.remaining(p,cartPairs(p,id),state.cart)>=n;}
   function cartAdd(id,n){const p=baseItem(id);if(!p)return false;const key=variantKey(p,cartPairs(p,id));if(!cartCanAdd(key,n)){toast('არჩეული რაოდენობა მარაგს აღემატება');return false;}state.cart[key]=qty(key)+n;return true;}
   function refreshCartBadge(){const next=document.createElement('template');next.innerHTML=footer(state.page);const fresh=next.content.querySelector('.bottom-nav'),current=document.querySelector('.phone>.bottom-nav');if(fresh&&current){const old=current.querySelector('[data-act="route:cart"]'),updated=fresh.querySelector('[data-act="route:cart"]');if(old&&updated)old.innerHTML=updated.innerHTML;}}
-  function addToCart(id,n=1){if(!cartAdd(id,n))return;save();if(state.page==='cart'||state.page==='checkout')render();else refreshCartBadge();toast('პროდუქტი კალათაში დაემატა ✓');}
+  function addToCart(id,n=1){if(!cartAdd(id,n))return;save();if(state.page==='cart'||state.page==='checkout')render();else{refreshCartBadge();if(state.page==='detail')refreshDetailOptions();}toast('პროდუქტი კალათაში დაემატა ✓');}
   function refreshDetailOptions(){const current=document.querySelector('.ref-detail-upgraded');if(!current)return render();const next=document.createElement('template');next.innerHTML=referenceDetail();for(const selector of ['.shop-detail-media','.ref-detail-cost','.ref-detail-rating','.ref-variant-options','.ref-detail-qty','.ref-spec-grid','.ref-detail-bar']){const a=document.querySelector(selector),b=next.content.querySelector(selector);if(a&&b&&a.outerHTML!==b.outerHTML){const act=document.activeElement?.dataset?.act;a.replaceWith(b);if(act)[...b.querySelectorAll('[data-act]')].find(x=>x.dataset.act===act)?.focus({preventScroll:true});}}scheduleDetail();}
   function doSearch(q){q=q.trim();state.query=q;state.category='all';state.discounted=false;if(q){state.history=[q,...state.history.filter(v=>v!==q)].slice(0,5);}save();go('results');}
   document.addEventListener('input',e=>{
@@ -1996,7 +1996,7 @@
     if(action==='color'){
       if(detailSupportsColors(item(state.product))&&['purple','black','pink'].includes(arg)){
         state.color=arg;state.selectedColors[state.product]=arg;save();rememberDetail();
-        applyDetailColor(arg);
+        refreshDetailOptions();
       }else if(arg2){state.color=arg;state.gallery=arg2;render();}
       return;
     }
