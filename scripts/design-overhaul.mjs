@@ -21,6 +21,7 @@ try{
   const typography=await page.evaluate(()=>{const h=getComputedStyle(document.querySelector('.ref-home-intro h1')),c=getComputedStyle(document.querySelector('.ref-home-category-rail .ref-category-tile b')),p=getComputedStyle(document.querySelector('.ref-product-meta h3')),logo=getComputedStyle(document.querySelector('.ref-logo-figure img'));return {heading:parseFloat(h.fontSize),category:parseFloat(c.fontSize),product:parseFloat(p.fontSize),shadow:h.textShadow,animation:logo.animationName};});
   assert.ok(typography.heading<=23&&typography.category<=12&&typography.product<=13&&typography.shadow!=='none'&&typography.animation!=='none',JSON.stringify({width,typography}));
   for(let slide=0;slide<4;slide++){
+   await page.waitForTimeout(220);
    const banner=await page.locator('.ref-hero').evaluate(el=>{const box=el.getBoundingClientRect(),cta=el.querySelector('.pill-cta').getBoundingClientRect(),controls=[...el.querySelectorAll('.ref-arrow,.shop-promo-toggle')].map(b=>b.getBoundingClientRect());const overlaps=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;return {ctaInside:cta.top>=box.top&&cta.bottom<=box.bottom+1&&cta.left>=box.left&&cta.right<=box.right+1,controlsSeparate:controls.every((a,i)=>controls.slice(i+1).every(b=>!overlaps(a,b))),ctaClear:controls.every(b=>!overlaps(cta,b))};});
    assert.ok(banner.ctaInside&&banner.controlsSeparate&&banner.ctaClear,JSON.stringify({width,slide,banner}));
    await page.locator('.ref-arrow-right').click();

@@ -2769,3 +2769,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  *,*::before,*::after{animation-duration:.18s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.12s!important;scroll-behavior:auto!important}
  .ref-hero-progress>span,.ref-gallery-progress>span{animation-duration:6s!important}
 }
+
+/* Mobile banner grows with its actual copy; no clipped CTA even on narrow screens. */
+@media(max-width:649px){
+ .ref-home .ref-hero{height:auto;min-height:194px;display:flex;align-items:flex-start;box-sizing:border-box;padding:10px 12px 12px}
+ .ref-home .ref-hero-copy{position:relative;inset:auto;flex:0 0 52%;width:52%;max-width:52%;min-height:172px;box-sizing:border-box}
+ .ref-home .ref-hero-copy .pill-cta{margin-top:auto!important}
+ .ref-home .ref-hero .ref-hero-sub{overflow-wrap:anywhere}
+}
+@media(max-width:365px){
+ .ref-home .ref-hero{min-height:195px;padding:10px 10px 12px}
+ .ref-home .ref-hero-copy{flex-basis:50%;width:50%;max-width:50%;min-height:173px}
+ .ref-home .ref-hero .eyebrow{white-space:normal;overflow-wrap:anywhere}
+ .ref-home .ref-hero .discount{overflow-wrap:anywhere}
+}
