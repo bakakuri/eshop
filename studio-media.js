@@ -26,7 +26,7 @@
        if(urlMap.has(row.key))URL.revokeObjectURL(urlMap.get(row.key));
        urlMap.set(row.key,URL.createObjectURL(row.blob));
      }
-     window.ShopEasyStudio?.render?.();
+     if(window.ShopEasyStudio?.state?.items?.length)window.ShopEasyStudio.render();
    }catch(error){console.warn('ShopEasy local image storage unavailable',error);}
  }
  async function validatePNG(file){
