@@ -146,13 +146,13 @@ try {
 
   await studio.goto(BASE+'/#/admin-products',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-product-row').first().waitFor();
-  assert.equal(await studio.locator('.studio-product-row').count(),62,'Original public catalog not loaded in admin');
+  assert.equal(await studio.locator('.studio-product-row').count(),50,'Fresh JSON must initially provide exactly 50 products');
   await studio.locator('[data-act="studio-product-create"]').click();
   await studio.locator('#studioProductForm input[name="title"]').fill('სატესტო მაღაზიის პროდუქტი');
   await studio.locator('#studioProductForm select[name="category"]').selectOption('electronics');
   await studio.locator('#studioProductForm select[name="tree-level-0"]').selectOption('electronics--audio');
-  await studio.locator('#studioProductForm select[name="tree-level-1"]').selectOption({label:'ყურსასმენები Bluetooth'});
-  await studio.locator('#studioProductForm select[name="brandId"]').selectOption({label:'SoundMax'});
+  await studio.locator('#studioProductForm select[name="tree-level-1"]').selectOption({label:'დინამიკები'});
+  await studio.locator('#studioProductForm select[name="brandId"]').selectOption({label:'VioletSound'});
   await studio.locator('#studioProductForm input[name="price"]').fill('49.90');
   await studio.locator('#studioProductForm input[name="oldPrice"]').fill('59.90');
   await studio.locator('#studioProductForm textarea[name="description"]').fill('სატესტო პროდუქტის სრული აღწერა');
@@ -162,8 +162,8 @@ try {
     });
   }
   await studio.locator('#studioProductForm button[type="submit"]').click();
-  await studio.waitForFunction(()=>document.querySelectorAll('.studio-product-row').length===63);
-  assert.equal(await studio.locator('.studio-product-row').count(),63,'Admin product creation failed');
+  await studio.waitForFunction(()=>document.querySelectorAll('.studio-product-row').length===51);
+  assert.equal(await studio.locator('.studio-product-row').count(),51,'Admin product creation failed');
   const addedCard=studio.locator('.studio-product-row').filter({hasText:'სატესტო მაღაზიის პროდუქტი'});
   assert.equal(await addedCard.locator('.studio-gallery-img').count(),3,'Product must show three uploaded PNG photos');
   assert.equal(await addedCard.locator('.studio-gallery-img.active').count(),1,'Gallery active photo missing');
@@ -179,7 +179,7 @@ try {
   const fullImage=await addedCard.locator('.studio-gallery-img').first().evaluate(img=>getComputedStyle(img).objectFit);
   assert.equal(fullImage,'contain','Admin photos are cropped or zoomed');
   await studio.reload({waitUntil:'domcontentloaded'});
-  assert.equal(await studio.locator('.studio-product-row').count(),63,'Admin product local persistence failed');
+  assert.equal(await studio.locator('.studio-product-row').count(),51,'Admin product local persistence failed');
   await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-product-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-product').first().waitFor();
@@ -292,13 +292,13 @@ try {
   await studio.locator('.tree-browse .tree-image-card').first().waitFor();
   assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
     'Deep category link not preserved on refresh');
-  await studio.goto(BASE+'/#/detail?id=watch',{waitUntil:'domcontentloaded'});
+  await studio.goto(BASE+'/#/detail?id=portable-speaker',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-detail-main').first().waitFor();
-  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'watch','Detail query ID not restored');
+  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'portable-speaker','Detail query ID not restored');
   await studio.locator('[data-act="detail-inc"]').first().click();
   await studio.reload({waitUntil:'domcontentloaded'});
   await studio.locator('.ref-detail-main').first().waitFor();
-  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'watch','Detail product lost on refresh');
+  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'portable-speaker','Detail product lost on refresh');
   assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.detailQty),2,'Detail quantity lost on refresh');
   await studio.close();
 
@@ -361,25 +361,21 @@ try {
   await ux.goto(BASE+'/#/detail',{waitUntil:'domcontentloaded'});
   await ux.locator('.ref-detail-visual').waitFor();
   assert.equal(await ux.locator('.ref-detail-main').count(),1,'Gallery master image missing');
-  assert.equal(await ux.locator('.ref-detail-thumbs button').count(),3,'Three gallery views missing');
+  assert.equal(await ux.locator('.ref-detail-thumbs button').count(),2,'Two authentic product angles required');
   assert.ok(await ux.locator('.ref-detail-expanded').count()>=2,'Product details missing');
   const src=await ux.locator('.ref-detail-main').getAttribute('src');
-  // The gallery is truly automatic without any thumbnail click.
+  // Automatic gallery rotation must show the second real PNG without zoom.
   await ux.waitForFunction(()=>document.querySelector('.ref-detail-visual')?.dataset.slide==='1',null,{timeout:7000});
-  await ux.locator('[data-act="color:pink"]').click();
-  assert.equal(await ux.locator('.ref-detail-visual').getAttribute('data-tone'),'pink','Pink variant not applied');
-  assert.equal(await ux.locator('.ref-detail-main').getAttribute('src'),src,'Changing color swapped the product/photo');
-  assert.equal(await ux.locator('.ref-current-color').innerText(),'ვარდისფერი','Color text not updated');
+  assert.notEqual(await ux.locator('.ref-detail-main').getAttribute('src'),src,'Automatic gallery rotation failed');
   const slideBefore=Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide'));
   await ux.locator('.ref-gallery-next').click();
-  assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+1)%3,'Gallery arrow not working');
-  assert.equal(await ux.locator('.ref-detail-visual').getAttribute('data-tone'),'pink','Slide change lost chosen color');
+  assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+1)%2,'Gallery arrow not working');
   const hero=await ux.locator('.ref-detail-visual').boundingBox();
   await ux.mouse.move(hero.x+hero.width*.74,hero.y+hero.height*.56);
   await ux.mouse.down();
   await ux.mouse.move(hero.x+hero.width*.22,hero.y+hero.height*.56,{steps:9});
   await ux.mouse.up();
-  assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+2)%3,'Swipe gesture did not advance');
+  assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+2)%2,'Swipe gesture did not advance');
   await ux.waitForTimeout(650);
   await ux.screenshot({path:'qa_screenshots/detail-new-390.png',fullPage:false});
   await ux.locator('.ref-header .ref-logo').click();
@@ -398,11 +394,12 @@ try {
   const kinds=Object.fromEntries(catalog.products.map(p=>[p.id,p.category]));
   const familiar=feedIDs.filter(id=>kinds[id]==='electronics').length;
   const newFinds=feedIDs.filter(id=>kinds[id]!=='electronics').length;
-  assert.equal(familiar,12,'60% interest feed incorrect: '+feedIDs);
-  assert.equal(newFinds,8,'40% discovery feed incorrect: '+feedIDs);
+  const catalogFamiliar=catalog.products.filter(p=>p.category==='electronics').length;
+  assert.equal(familiar,Math.min(12,catalogFamiliar),'Personalized interest products must respect available stock: '+feedIDs);
+  assert.equal(newFinds,20-familiar,'Missing discovery products in the first 20-item feed: '+feedIDs);
 
   // Phase 11: expanded catalog, real gallery images, 20-at-a-time feed, and details.
-  assert.equal(catalog.products.length,62,'Expected 62 demo products');
+  assert.equal(catalog.products.length,50,'Exactly 50 new products expected');
   assert.equal(await ux.locator('.ref-home .ref-product').count(),20,'Home should initially show 20 products');
   await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
