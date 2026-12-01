@@ -482,7 +482,7 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
 }
 .ref-categories .ref-bigcategory .ref-category-art{
   display:block;width:100%;height:100%;max-width:none;
-  object-fit:cover;object-position:center 34%;
+  object-fit:contain;object-position:center center;
   filter:drop-shadow(0 3px 4px rgba(119,55,168,.14));
   transition:transform .28s ease;
 }
@@ -533,8 +533,8 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
   border-radius:17px 17px 0 0;background:none;overflow:hidden;
 }
 .ref-home .ref-home-category-rail .ref-category-art{
-  display:block;width:100%;height:100%;max-width:none;object-fit:cover;
-  object-position:center 34%;filter:drop-shadow(0 3px 3px rgba(105,40,155,.12));
+  display:block;width:100%;height:100%;max-width:none;object-fit:contain;
+  object-position:center center;filter:drop-shadow(0 3px 3px rgba(105,40,155,.12));
   transition:transform .28s ease;
 }
 .ref-home .ref-home-category-rail .ref-category-tile b{
