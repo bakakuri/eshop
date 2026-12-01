@@ -75,8 +75,10 @@
  }
  function hydrate(){
    for(const cat of categories()){
-     const seed=defaults[cat[0]]||[['other','სხვა']];
-     for(const [short,title] of seed)ensureSub(cat[0],short,title);
+     // Bootstrap only an empty category; never recreate a user-deleted subcategory.
+     if(!allSubs(cat[0]).length){
+       for(const [short,title] of (defaults[cat[0]]||[['other','სხვა']]))ensureSub(cat[0],short,title);
+     }
      ensureSub(cat[0],'other','სხვა');
    }
    // Historical seller drafts: migrate only user-created entries, never duplicate four stock demo records.
