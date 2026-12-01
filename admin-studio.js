@@ -84,7 +84,7 @@
       '<div class="studio-seller-cta"><button data-act="p9-new-editor">＋ ახალი პროდუქტი</button><button data-act="route:seller-inventory">მარაგი →</button></div>'+
       '<div class="studio-list">'+d.map(p=>'<div class="studio-product-row">'+media.gallery(p,'seller-'+p.id)+
       '<div class="studio-row-copy"><b>'+esc(p.name)+'</b><small>'+esc(p.sku)+' · '+esc(cats().find(c=>c[0]===p.category)?.[1]||'სხვა')+'</small>'+
-      '<strong>₾'+Number(p.price||0).toFixed(2)+'</strong><small>მარაგი: '+Number(p.stock||0)+' · '+(p.status==='active'?'აქტიური':'დრაფტი')+'</small></div>'+
+      '<strong>'+money(p.price)+'</strong><small>მარაგი: '+Number(p.stock||0)+' · '+(p.status==='active'?'აქტიური':'დრაფტი')+'</small></div>'+
       '<div class="studio-row-actions"><button data-act="p9-edit-editor:'+esc(p.id)+'">რედაქტირება</button></div></div>').join('')+'</div>',true);
   }
   const imageOptions=()=>[...new Set([...cats().map(c=>c[2]),...state.items.map(p=>p.image)])].filter(x=>typeof x==='string'&&/^[a-z0-9/_-]+\.png$/i.test(x)).sort();
@@ -124,7 +124,7 @@
   const show=(kind,id='')=>{overlay={kind,id};api.render();};
   const hide=()=>{overlay=null;api.render();};
   const persistCategories=()=>{localStorage.setItem('se_admin_categories',JSON.stringify(cats()));};
-  const persistProducts=()=>{window.ShopEasyCatalog?.syncProducts?.()||localStorage.setItem('se_admin_catalog_products',JSON.stringify(state.items));};
+  const persistProducts=()=>{if(window.ShopEasyCatalog?.syncProducts)window.ShopEasyCatalog.syncProducts();else localStorage.setItem('se_admin_catalog_products',JSON.stringify(state.items));};
   function exportBackup(){
     const json=JSON.stringify({format:'shopeasy-local-admin-backup',version:1,exportedAt:new Date().toISOString(),categories:cats(),products:state.items},null,2);
     const url=URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'}));
@@ -232,6 +232,18 @@
   document.addEventListener('change',e=>{
     if(e.target.matches('#studioProductForm select[name="category"]'))updateSelectors(e.target.closest('form'),'category');
     if(e.target.matches('#studioProductForm select[name="subcategory"]'))updateSelectors(e.target.closest('form'),'subcategory');
+    if(!e.target.matches('#p9ProductForm select[name="category"],#p9ProductForm select[name="subcategory"]'))return;
+    const form=e.target.closest('form'),tax=window.ShopEasyCatalog;if(!tax)return;
+    const category=form.querySelector('select[name="category"]')?.value;
+    const sub=form.querySelector('select[name="subcategory"]');
+    const brand=form.querySelector('select[name="brandId"]');
+    if(!sub||!brand)return;
+    if(e.target.name==='category'){
+      const subs=tax.getSubcategories(category);
+      sub.innerHTML=opts(subs.map(s=>[s.id,s.title]),subs[0]?.id);
+    }
+    const brands=tax.getBrands(sub.value);
+    brand.innerHTML=opts(brands.map(b=>[b.id,b.title]),brands[0]?.id);
   });
   document.addEventListener('input',e=>{
     if(e.target.id==='studioProductSearch'||e.target.id==='studioMenuSearch'){
