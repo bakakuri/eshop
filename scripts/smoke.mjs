@@ -357,7 +357,15 @@ try {
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
   // Allow the native document View Transition to finish replacing old/new DOM.
   await ux.waitForTimeout(1050);
-  await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length===40);
+  console.log('FEED AFTER',JSON.stringify(await ux.evaluate(()=>({
+    url:location.href,page:window.ShopEasyStudio?.state?.page,
+    items:window.ShopEasyStudio?.state?.items?.length,visible:window.ShopEasyStudio?.state?.homeVisibleCount,
+    categories:window.ShopEasyStudio?.getCategories?.().map(x=>[x[0],x[3]]),
+    count:document.querySelectorAll('.ref-home .ref-product').length,
+    grid:document.querySelector('#refHomeProductGrid')?.outerHTML.slice(0,200),
+    body:document.querySelector('main')?.outerHTML.slice(0,300),
+    emptyCatalog:localStorage.getItem('se_admin_catalog_products')?.slice(0,50)
+  }))));
   assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
   await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await ux.waitForURL('**/#/results');
