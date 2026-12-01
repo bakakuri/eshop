@@ -3,10 +3,14 @@
   const api=window.ShopEasyStudio;
   if(!api)return;
   const {state,views}=api;
+  const media=window.ShopEasyMedia;
+  if(!media)return;
+  api.resolveImage=media.source;
+  media.restore();
   const esc=api.safe, money=api.pound;
   const cats=()=>api.getCategories();
   const activeCats=()=>cats().filter(c=>c[3]!==false);
-  const image=(name,cls='')=>'<img class="'+esc(cls)+'" src="assets/img/'+esc(name)+'" alt="" loading="lazy" decoding="async">';
+  const image=(name,cls='')=>media.tag(name,cls);
   const btn=(name,route,emoji='◈')=>'<button type="button" class="studio-action" data-act="route:'+esc(route)+'"><span class="studio-action-icon">'+emoji+'</span><span>'+esc(name)+'</span><b>›</b></button>';
   const modules=[
     ['კატალოგი',[['კატეგორიები','admin-categories','▦'],['პროდუქტები','admin-products','▣'],['მარაგი','admin-inventory','▥'],['მედიათეკა','admin-media','▧'],['იმპორტი / ექსპორტი','admin-import-export','⇅'],['ფასები','admin-pricing','₾']]],
@@ -59,7 +63,7 @@
       '<button class="studio-hero-button" data-act="studio-product-create">＋ ახალი პროდუქტი</button></section>'+
       '<div class="studio-toolbar"><label class="studio-search">⌕ <input id="studioProductSearch" type="search" placeholder="სახელი, ბრენდი ან კატეგორია" aria-label="პროდუქტის ძებნა"></label>'+
       '<button data-act="studio-backup" class="studio-outline">JSON ექსპორტი</button></div>'+
-      '<div class="studio-list">'+all.map(p=>'<article class="studio-product-row" data-studio-search="'+esc([p.title,p.brand,p.category,p.id].join(' ').toLowerCase())+'">'+image(p.image,'studio-product-image')+
+      '<div class="studio-list">'+all.map(p=>'<article class="studio-product-row" data-studio-search="'+esc([p.title,p.brand,p.category,p.id].join(' ').toLowerCase())+'">'+media.gallery(p,p.id)+
       '<div class="studio-row-copy"><b>'+esc(p.title)+'</b><small>'+esc(cats().find(c=>c[0]===p.category)?.[1]||p.category)+' · '+esc(p.brand||'')+'</small>'+
       '<strong>'+money(p.price)+'</strong><small>მარაგი: '+Number(p.stock||0)+' · '+(p.status==='draft'?'დრაფტი':'გამოქვეყნებული')+'</small></div>'+
       '<div class="studio-row-actions"><button data-act="studio-product-edit:'+esc(p.id)+'">შეცვლა</button><button class="studio-remove" data-act="studio-product-delete:'+esc(p.id)+'">წაშლა</button></div></article>').join('')+'</div>');
@@ -77,7 +81,7 @@
     return api.p8Page('ჩემი პროდუქტები','PRODUCTS','შექმენი და მართე შენი პროდუქტები','მარტივი კატალოგი','შეარჩიე პროდუქტი რედაქტირებისთვის.','80',
       [['სულ',String(d.length),'ჩანაწერი'],['აქტიური',String(d.filter(x=>x.status==='active').length),'დემო'],['დრაფტი',String(d.filter(x=>x.status==='draft').length),'დემო']],
       '<div class="studio-seller-cta"><button data-act="p9-new-editor">＋ ახალი პროდუქტი</button><button data-act="route:seller-inventory">მარაგი →</button></div>'+
-      '<div class="studio-list">'+d.map(p=>'<div class="studio-product-row">'+image(p.image||'headphones-purple.png','studio-product-image')+
+      '<div class="studio-list">'+d.map(p=>'<div class="studio-product-row">'+media.gallery(p,'seller-'+p.id)+
       '<div class="studio-row-copy"><b>'+esc(p.name)+'</b><small>'+esc(p.sku)+' · '+esc(cats().find(c=>c[0]===p.category)?.[1]||'სხვა')+'</small>'+
       '<strong>₾'+Number(p.price||0).toFixed(2)+'</strong><small>მარაგი: '+Number(p.stock||0)+' · '+(p.status==='active'?'აქტიური':'დრაფტი')+'</small></div>'+
       '<div class="studio-row-actions"><button data-act="p9-edit-editor:'+esc(p.id)+'">რედაქტირება</button></div></div>').join('')+'</div>',true);
@@ -93,7 +97,7 @@
       inner='<h2>'+(c?'კატეგორიის რედაქტირება':'ახალი კატეგორია')+'</h2><p>სახელი, ილუსტრაცია და ხილვადობა.</p><form id="studioCategoryForm">'+
         '<label>დასახელება<input name="title" required maxlength="45" value="'+esc(c?.[1]||'')+'" placeholder="მაგ. შინაური ცხოველები"></label>'+
         (c?'<p class="studio-readonly">იდენტიფიკატორი: '+esc(c[0])+'</p>':'<label>კოდი (ინგლისურად)<input name="slug" maxlength="40" pattern="[a-z][a-z0-9-]{1,39}" placeholder="მაგ. pets"></label>')+
-        '<label>PNG ილუსტრაცია<select name="image">'+opts(imageOptions().map(x=>[x,x.replace(/^categories\//,'')]),c?.[2]||'categories/electronics.png')+'</select></label>'+
+        media.fileField('გამჭვირვალე PNG-ის ატვირთვა','photo',c?.[2]||'',!c)+
         '<label>გამოჩენა<select name="enabled">'+opts([['true','ჩანს'],['false','დამალულია']],String(c?.[3]!==false))+'</select></label>'+
         '<button class="studio-save" type="submit">შენახვა</button></form>';
     }else{
@@ -107,9 +111,9 @@
       '<div class="studio-form-cols"><label>მარაგი<input type="number" name="stock" min="0" max="100000" step="1" value="'+Number(p?.stock??10)+'"></label>'+
       '<label>სტატუსი<select name="status">'+opts([['active','გამოქვეყნებული'],['draft','დრაფტი']],p?.status||'active')+'</select></label></div>'+
       '<label>მოკლე აღწერა<textarea name="description" rows="3" maxlength="1500">'+esc(p?.description||'')+'</textarea></label>'+
-      '<label>მთავარი PNG<select name="image">'+opts(imageOptions().map(x=>[x,x.split('/').pop()]),n)+'</select></label>'+
-      '<label>მეორე ფოტო<select name="image2">'+opts([['','არ გამოიყენო'],...imageOptions().map(x=>[x,x.split('/').pop()])],p?.images?.[1]||'')+'</select></label>'+
-      '<label>მესამე ფოტო<select name="image3">'+opts([['','არ გამოიყენო'],...imageOptions().map(x=>[x,x.split('/').pop()])],p?.images?.[2]||'')+'</select></label>'+
+      media.fileField('მთავარი PNG ფოტო','image1',p?.image||'',!p)+
+      media.fileField('მეორე PNG ფოტო','image2',p?.images?.[1]||'')+
+      media.fileField('მესამე PNG ფოტო','image3',p?.images?.[2]||'')+
       '<button type="submit" class="studio-save">პროდუქტის შენახვა</button></form>';
     }
     return '<div class="modal-backdrop studio-modal-mask" data-act="studio-modal-close"><div class="modal-sheet studio-modal" data-stop="true" role="dialog" aria-modal="true" aria-label="რედაქტირება">'+inner+
@@ -148,7 +152,8 @@
   views['seller-products']=sellerProducts;
 
   document.addEventListener('click',e=>{
-    const button=e.target.closest('[data-act^="studio-"]');if(!button)return;
+    if(e.target.matches('.studio-modal-mask')){hide();return;}
+    const button=e.target.closest('button[data-act^="studio-"]');if(!button)return;
     e.preventDefault();
     const [act,id]=button.dataset.act.split(':');
     if(act==='studio-modal-close'){hide();return;}
