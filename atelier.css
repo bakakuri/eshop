@@ -121,3 +121,17 @@ button:active,.ae-product:active{transform:scale(.97)}
 @media(min-width:650px){.phone{width:min(100%,440px);height:min(94dvh,920px);border-radius:28px;box-shadow:0 22px 65px #66428d22}}
 @media(max-width:365px){.ae-home,.ae-category-page{padding-left:14px!important;padding-right:14px!important}.ae-title{font-size:22px!important}.ae-home .ae-hero .banner-headphones{right:-34px;width:165px}.ae-home .ae-hero .discount{font-size:24px!important;max-width:170px}.ae-categories{gap:6px}.ae-category b{font-size:9px}}
 @media(prefers-reduced-motion:reduce){.screen,.ae-product,.ae-category,.ae-category-large,.ae-home .ae-hero,.ae-home .ae-hero.promo-swap{animation:none!important;transition:none!important}}
+
+
+/* Comfortable touch targets, while preserving the visually compact Atelier controls. */
+.ae-action{min-width:44px;min-height:44px;width:44px;height:44px}
+.ae-note{min-height:44px}
+.ae-heart{width:44px;height:44px;top:2px;right:2px;border:0;background:transparent;box-shadow:none;isolation:isolate}
+.ae-heart:before{content:"";position:absolute;inset:7px;z-index:-1;background:#ffffffec;border:1px solid #f4edf8;border-radius:50%}
+.ae-heart .icon{width:15px;height:15px}
+.ae-add{height:44px;width:44px;min-width:44px;border-radius:13px;font-size:26px}
+.ae-pager{height:36px;margin:0!important;gap:0;overflow:visible}
+.ae-pager button,.ae-pager button.on{width:44px!important;min-width:44px;height:44px!important;min-height:44px;background:transparent;position:relative;border:0}
+.ae-pager button:after{content:"";position:absolute;width:6px;height:6px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:99px;background:#d9d0e0;transition:width .25s ease,background .25s ease}
+.ae-pager button.on:after{width:21px;background:#7931c8}
+.ae-product[role="link"]:focus-visible,.ae-category-large:focus-visible{outline:2px solid #7931c8;outline-offset:3px}
