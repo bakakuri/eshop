@@ -105,9 +105,8 @@
       const n=p?.image||imageOptions()[0];
       inner='<h2>'+(p?'პროდუქტის რედაქტირება':'ახალი პროდუქტი')+'</h2><p>ცვლილებები აისახება მომხმარებლის ლოკალურ კატალოგში.</p><form id="studioProductForm">'+
       '<label>პროდუქტის დასახელება<input name="title" required maxlength="110" value="'+esc(p?.title||'')+'"></label>'+
-      '<label>ბრენდი<select name="brandId" class="studio-brand-field" required>'+opts((window.ShopEasyCatalog?.getBrands(p?.subcategoryId||window.ShopEasyCatalog?.getSubcategories(p?.category||cats()[0]?.[0])?.[0]?.id)||[]).map(b=>[b.id,b.title]),p?.brandId)+'</select></label>'+
-      '<label>კატეგორია<select name="category" class="studio-category-field">'+opts(cats().map(c=>[c[0],c[1]]),p?.category||cats()[0]?.[0])+'</select></label>'+
-      '<label>ქვეკატეგორია<select name="subcategory" class="studio-subcategory-field" required>'+opts((window.ShopEasyCatalog?.getSubcategories(p?.category||cats()[0]?.[0])||[]).map(s=>[s.id,s.title]),p?.subcategoryId)+'</select></label>'+
+      (window.ShopEasyTree?.formFields?.(p,p?.category||cats()[0]?.[0])||
+       '<label>კატეგორია<select name="category">'+opts(cats().map(c=>[c[0],c[1]]),p?.category||cats()[0]?.[0])+'</select></label>')+
       '<div class="studio-form-cols"><label>ფასი (£)<input type="number" name="price" required min="0.01" max="1000000" step="0.01" value="'+(p?.price||'')+'"></label>'+
       '<label>ძველი ფასი (£)<input type="number" name="oldPrice" min="0" max="1000000" step="0.01" value="'+(p?.oldPrice||'')+'"></label></div>'+
       '<div class="studio-form-cols"><label>მარაგი<input type="number" name="stock" min="0" max="100000" step="1" value="'+Number(p?.stock??10)+'"></label>'+
