@@ -447,6 +447,8 @@ try {
   await ux.waitForURL(url=>url.hash.startsWith('#/detail'));
   await ux.locator('.ref-detail-thumbs button').first().waitFor({timeout:15000});
   assert.equal(await ux.locator('.ref-detail-thumbs button').count(),2,'New products must use two real photo assets');
+  // Returning to a previously visited product restores its last selected photo.
+  await ux.locator('.ref-detail-thumbs button').first().click();
   assert.ok((await ux.locator('.ref-detail-main').getAttribute('src')).includes('portable-speaker-1.png'),'First image missing');
   assert.ok((await ux.locator('.ref-detail-expanded').filter({has:ux.getByRole('heading',{name:'პროდუქტის დეტალები',exact:true})}).innerText()).includes('დინამიკი'),'Product description missing');
   await ux.locator('.ref-gallery-next').click();

@@ -8,3 +8,5 @@
 - CSS targeted final contracts; historical stylesheet refactoring is partial. Visual baseline candidate mode is review-only; compare screenshots before promoting a new baseline. Physical devices not tested.
 
 - V39.1: visual group definition editing and synchronization with option JSON, retaining valid metadata and combinations. Removed 0 exact duplicate CSS rules at identical cascade scope. Smoke gallery test now uses the new first-photo reset contract.
+
+- V39.2: removed 3 obsolete zoom rules, pre-cached 240 PNG icons (296648 bytes), added full catalog price geometry tests, visual variant editor save test and true offline category reload test. Revisit gallery test explicitly selects first thumbnail instead of assuming stored photo state.

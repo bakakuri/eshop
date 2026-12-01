@@ -1790,9 +1790,6 @@ body{background:radial-gradient(circle at 18% 0%,#f7edff 2%,#e5d2f3 53%,#dfc9ee 
  will-change:transform,filter;
  transition:transform .58s cubic-bezier(.16,.88,.18,1),filter .43s ease;
 }
-.ref-detail-visual.slide-0 .ref-detail-main{transform:translate(0,0) scale(.95)}
-.ref-detail-visual.slide-1 .ref-detail-main{transform:translate(-5%,13%) scale(1.35)}
-.ref-detail-visual.slide-2 .ref-detail-main{transform:translate(12%,-10%) scale(1.46)}
 .ref-detail-visual[data-tone="purple"] .ref-detail-main,
 .ref-detail-thumbs[data-tone="purple"] .ref-detail-thumb-image{
  filter:drop-shadow(0 10px 12px rgba(105,38,172,.23));

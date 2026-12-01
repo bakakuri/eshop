@@ -25,5 +25,30 @@ try{
  await page.evaluate(()=>{location.hash='/home';});await page.locator('.ref-product').first().waitFor();
  await page.evaluate(()=>{window.v39Screen=document.querySelector('main.screen');});
  await page.locator('.ref-product .ref-heart').first().click();assert.ok(await page.evaluate(()=>window.v39Screen===document.querySelector('main.screen')),'Wishlist rebuilt page');
- assert.deepEqual(errors,[]);console.log('V39 cart, combination, price, image, quantity, gallery, wish regression tests passed');
+
+ // Verify the price line on the full existing catalog, not just the first card.
+ for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});await page.evaluate(()=>{const api=window.ShopEasyStudio,s=api.state;s.query='';s.category='all';s.discounted=false;location.hash='/results';api.render();});
+   await page.waitForFunction(()=>document.querySelectorAll('.ref-results .ref-product').length>=250);
+   const failures=await page.locator('.ref-results .ref-product').evaluateAll(cards=>cards.filter(c=>{const pair=c.querySelector('.shop-price-pair'),cart=c.querySelector('.ref-cart-add'),last=pair.lastElementChild;return pair.scrollWidth>pair.clientWidth+2||last.getBoundingClientRect().right>cart.getBoundingClientRect().left+1;}).map(c=>c.dataset.act));
+   assert.deepEqual(failures,[],'Price rows overlap at '+width+'px');
+ }
+ // Exercise the new visual option definitions and exact combination form against an existing product.
+ await page.evaluate(()=>{location.hash='/admin-products';});await page.locator('[data-act="studio-product-edit:portable-speaker"]').click();
+ const form=page.locator('#studioProductForm');
+ await form.locator('.shop-definition-editor summary').click();await form.locator('[data-group-add]').click();
+ const group=form.locator('.shop-definition-row').last();await group.locator('[data-group-id]').fill('qa-finish');await group.locator('[data-group-label]').fill('საფარი');await group.locator('[data-group-values]').fill('A\nB');
+ await form.locator('[data-group-apply]').click();
+ assert.ok(JSON.parse(await form.locator('[name=optionGroups]').inputValue()).some(g=>g.id==='qa-finish'));
+ await form.locator('.shop-combination-editor summary').click();await form.locator('[data-combo-add]').click();
+ const combo=form.locator('.shop-combination-row').last();await combo.locator('[data-combo-group="qa-finish"]').selectOption('B');await combo.locator('[data-combo-stock]').fill('3');await combo.locator('[data-combo-price]').fill('42');
+ await form.locator('button[type=submit]').click();
+ await page.waitForFunction(()=>window.ShopEasyStudio.state.items.find(p=>p.id==='portable-speaker')?.variants?.some(v=>v.options['qa-finish']==='B'&&v.stock===3&&v.price===42));
+ // Check the actual service worker offline shell and the original 39 category PNGs.
+ const offline=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow',reducedMotion:'reduce'});const offlinePage=await offline.newPage();
+ await offlinePage.goto(base+'/#/categories');await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:30000});
+ await offline.setOffline(true);await offlinePage.reload({waitUntil:'domcontentloaded'});await offlinePage.waitForFunction(()=>document.querySelectorAll('.ref-bigcategory').length===39);
+ const images=await offlinePage.locator('.ref-bigcategory img.ref-category-art').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{img.loading='eager';try{await img.decode();return img.naturalWidth>0;}catch{return false;}})));
+ assert.equal(images.length,39);assert.ok(images.every(Boolean),'Offline category PNG missing');await offline.close();
+ assert.deepEqual(errors,[]);console.log('V39 cart, combination, price, image, quantity, gallery, wish, full catalog, admin editor and offline regression tests passed');
 }finally{await browser?.close();server.kill();}
