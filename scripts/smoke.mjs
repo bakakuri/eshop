@@ -178,6 +178,11 @@ try {
   await studio.locator('#p9ProductForm input[name="sku"]').fill('QA-SELLER-2026');
   await studio.locator('#p9ProductForm input[name="price"]').fill('66.50');
   await studio.locator('#p9ProductForm select[name="status"]').selectOption('active');
+  for(const [name,path] of [['image1','electronics'],['image2','beauty']]){
+    await studio.locator('#p9ProductForm input[name="'+name+'"]').setInputFiles({
+      name:'seller-qa-'+name+'.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/'+path+'.png')
+    });
+  }
   await studio.locator('#p9ProductForm button[type="submit"]').click();
   await studio.waitForURL('**/#/seller-products');
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
