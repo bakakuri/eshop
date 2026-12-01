@@ -359,6 +359,9 @@ try {
   console.log('FEED DEBUG',JSON.stringify(await ux.evaluate(()=>({
     hash:location.hash,page:window.ShopEasyStudio?.state?.page,
     visible:window.ShopEasyStudio?.state?.homeVisibleCount,
+    items:window.ShopEasyStudio?.state?.items?.length,
+    categories:window.ShopEasyStudio?.getCategories?.().map(x=>[x[0],x[3]]),
+    firstItem:window.ShopEasyStudio?.state?.items?.[0]?.id,
     count:document.querySelectorAll('.ref-home .ref-product').length,
     home:document.querySelector('.ref-home')!==null,
     grid:document.querySelector('#refHomeProductGrid')?.children.length,
