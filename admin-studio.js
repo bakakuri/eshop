@@ -136,12 +136,45 @@
     if(p.status!=='active'){if(index!==-1){state.items.splice(index,1);persistProducts();}return;}
     if(!cats().some(c=>c[0]===p.category))return;
     const record={id,title:p.name,brand:p.brand||'გამყიდველი',category:p.category,price:Number(p.price),oldPrice:Number(p.price),
-      image:p.image||'headphones-purple.png',images:[p.image||'headphones-purple.png'],description:p.description||'',stock:Number(p.stock||0),
+      image:p.image||'headphones-purple.png',images:(Array.isArray(p.images)&&p.images.length?p.images:[p.image||'headphones-purple.png']).slice(0,3),description:p.description||'',stock:Number(p.stock||0),
       rating:0,reviews:0,status:'active',sellerId:p.id};
     if(index>=0)state.items[index]={...state.items[index],...record};
     else state.items.push(record);
     persistProducts();
   }
+  // Seller form uses the same local-only PNG library as Admin Studio.
+  async function saveSellerProduct(form){
+    const button=form.querySelector('button[type="submit"]');if(button)button.disabled=true;
+    const fd=new FormData(form),value=(k,max=120)=>String(fd.get(k)||'').trim().slice(0,max);
+    const prev=state.p8.sellerProducts.find(x=>x.id===state.p9Edit);
+    const name=value('name',90),sku=value('sku',40),price=Number(fd.get('price')),stock=Number(fd.get('stock'));
+    try{
+      if(!name||!sku||!Number.isFinite(price)||price<=0||price>1000000||!Number.isInteger(stock)||stock<0||stock>100000){
+        api.toast('პროდუქტის მონაცემები არასწორია');return;
+      }
+      if(state.p8.sellerProducts.some(x=>x.sku===sku&&x.id!==state.p9Edit)){api.toast('SKU უკვე არსებობს');return;}
+      const uploaded=async(k,previous='')=>{
+        const file=fd.get(k);return file instanceof File&&file.size>0?await media.store(file):previous;
+      };
+      const main=await uploaded('image1',prev?.image||'');
+      if(!main){api.toast('მთავარი გამჭვირვალე PNG ატვირთე');return;}
+      const second=await uploaded('image2',prev?.images?.[1]||'');
+      const third=await uploaded('image3',prev?.images?.[2]||'');
+      const images=[main,second,third].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
+      const record={name,sku,price,stock,status:value('status',20)==='active'?'active':'draft',
+        brand:value('brand',80),category:value('category',40),description:value('description',600),image:main,images};
+      if(prev)Object.assign(prev,record);
+      else state.p8.sellerProducts.unshift({id:'SP-DEMO-'+Date.now().toString().slice(-8),...record});
+      api.p8Save();
+      api.syncSellerProduct(state.p8.sellerProducts.find(x=>x.sku===sku));
+      state.p9Edit='';state.p8Filters.seller='all';state.p8Query='';
+      api.go('seller-products');
+      api.toast('გამყიდველის პროდუქტი და PNG გალერეა შენახულია ამ მოწყობილობაზე ✓');
+    }catch(error){
+      console.warn('Seller PNG upload failed',error);api.toast(error?.message||'PNG შენახვის შეცდომა');
+    }finally{if(button?.isConnected)button.disabled=false;}
+  }
+  api.saveSellerProduct=saveSellerProduct;
   api.syncSellerProduct=syncSellerProduct;
   api.modal=modal;
   views['admin-dashboard']=adminDashboard;
