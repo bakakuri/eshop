@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 const PORT=8899;
@@ -107,9 +107,16 @@ try {
   await studio.locator('[data-act="studio-cat-create"]').click();
   await studio.locator('#studioCategoryForm input[name="title"]').fill('საცდელი კატეგორია');
   await studio.locator('#studioCategoryForm input[name="slug"]').fill('qa-catalog');
-  await studio.locator('#studioCategoryForm select[name="image"]').selectOption('categories/beauty.png');
+  await studio.locator('#studioCategoryForm input[name="photo"]').setInputFiles({
+    name:'category-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
+  });
   await studio.locator('#studioCategoryForm button[type="submit"]').click();
   assert.equal(await studio.locator('.studio-category-row').count(),9,'Category creation failed');
+  assert.ok(await studio.locator('.studio-category-row').last().locator('img').count()===1,'Category image preview missing');
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await studio.locator('.studio-category-row').first().waitFor();
+  assert.equal(await studio.locator('.studio-category-row').count(),9,'Category did not persist after reload');
+  await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-category-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/home',{waitUntil:'domcontentloaded'});
   assert.equal(await studio.locator('.ref-home-category-rail button').count(),9,'New category not visible in store');
   await studio.goto(BASE+'/#/admin-categories',{waitUntil:'domcontentloaded'});
@@ -134,10 +141,28 @@ try {
   await studio.locator('#studioProductForm input[name="price"]').fill('49.90');
   await studio.locator('#studioProductForm input[name="oldPrice"]').fill('59.90');
   await studio.locator('#studioProductForm textarea[name="description"]').fill('სატესტო პროდუქტის სრული აღწერა');
+  for(const [name,path] of [['image1','beauty'],['image2','electronics'],['image3','tools']]){
+    await studio.locator('#studioProductForm input[name="'+name+'"]').setInputFiles({
+      name:'qa-'+name+'.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/'+path+'.png')
+    });
+  }
   await studio.locator('#studioProductForm button[type="submit"]').click();
   assert.equal(await studio.locator('.studio-product-row').count(),63,'Admin product creation failed');
+  const addedCard=studio.locator('.studio-product-row').filter({hasText:'სატესტო მაღაზიის პროდუქტი'});
+  assert.equal(await addedCard.locator('.studio-gallery-img').count(),3,'Product must show three uploaded PNG photos');
+  assert.equal(await addedCard.locator('.studio-gallery-img.active').count(),1,'Gallery active photo missing');
+  await addedCard.locator('.studio-gallery-arrow.next').click();
+  assert.equal(await addedCard.locator('.studio-gallery').getAttribute('data-index'),'1','Gallery next button failed');
+  await addedCard.locator('.studio-gallery').evaluate(node=>{
+    node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',clientX:85,clientY:45}));
+    node.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'touch',clientX:25,clientY:46}));
+  });
+  assert.equal(await addedCard.locator('.studio-gallery').getAttribute('data-index'),'2','Finger swipe failed');
+  const fullImage=await addedCard.locator('.studio-gallery-img').first().evaluate(img=>getComputedStyle(img).objectFit);
+  assert.equal(fullImage,'contain','Admin photos are cropped or zoomed');
   await studio.reload({waitUntil:'domcontentloaded'});
   assert.equal(await studio.locator('.studio-product-row').count(),63,'Admin product local persistence failed');
+  await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-product-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
   assert.ok(await studio.locator('.ref-product[aria-label="სატესტო მაღაზიის პროდუქტი"]').count()===1,'Published admin product missing from store');
   await studio.goto(BASE+'/#/seller-dashboard',{waitUntil:'domcontentloaded'});
