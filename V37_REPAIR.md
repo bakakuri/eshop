@@ -1,0 +1,6 @@
+# V37 frontend repair
+- Variant engine: shared total/value/exact-combination stock limits, per-value price deltas, exact variant price/image overrides. Existing seed JSON untouched. Unspecified stock and imagery are not fabricated; demo-only client-side enforcement.
+- Visual editor supports existing option values, stock, price differences, existing image selection, HEX. Advanced JSON remains for group editing; exact combinations can be supplied as product variants in data.
+- Partial DOM updates on add-to-cart and detail option changes; existing route transitions and animation preference retained.
+- V37 baseline capture: old baseline comparisons retained as review artifacts, candidate screenshots generated; must be reviewed before pinning new baseline. No visual PASS inferred from capture.
+- Full browser and axe audits run on all registered routes. Physical device and manual WCAG checks remain separate.

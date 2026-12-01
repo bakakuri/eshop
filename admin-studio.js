@@ -113,6 +113,7 @@
       '<label>სტატუსი<select name="status">'+opts([['active','გამოქვეყნებული'],['draft','დრაფტი']],p?.status||'active')+'</select></label></div>'+
       '<label>მოკლე აღწერა<textarea name="description" rows="3" maxlength="1500">'+esc(p?.description||'')+'</textarea></label>'+
       '<label>არჩევითი პარამეტრები (JSON: id, label, values; stockByValue — ზომების მარაგი; swatches — ფერის HEX)<textarea name="optionGroups" rows="8" placeholder="[]">'+esc(JSON.stringify(p?.optionGroups||[],null,2))+'</textarea></label>'+
+      variantEditor(p)+
       media.fileField('მთავარი PNG ფოტო','image1',p?.image||'',!p)+
       media.fileField('მეორე PNG ფოტო','image2',p?.images?.[1]||'')+
       media.fileField('მესამე PNG ფოტო','image3',p?.images?.[2]||'')+
@@ -121,6 +122,16 @@
     return '<div class="modal-backdrop studio-modal-mask" data-act="studio-modal-close"><div class="modal-sheet studio-modal" data-stop="true" role="dialog" aria-modal="true" aria-label="რედაქტირება">'+inner+
       '<button type="button" data-act="studio-modal-close" class="studio-cancel">დახურვა</button></div></div>';
   }
+  function variantEditor(p){
+    const groups=p?.optionGroups||[],images=[...new Set([p?.image,...(p?.images||[])].filter(Boolean))];
+    return '<details class="shop-variant-editor"><summary>ვარიანტების ვიზუალური რედაქტორი</summary>'+groups.map((g,gi)=>'<fieldset><legend>'+esc(g.label)+'</legend>'+g.values.map((v,vi)=>'<div class="shop-variant-row" data-gi="'+gi+'" data-vi="'+vi+'"><b>'+esc(v)+'</b><label>მარაგი<input type="number" min="0" step="1" data-variant-stock value="'+esc(g.stockByValue?.[v]??'')+'" placeholder="უცნობი"></label><label>ფასის სხვაობა (£)<input type="number" step=".01" data-variant-price value="'+esc(g.priceDeltaByValue?.[v]??'')+'" placeholder="0"></label><label>ფოტო<select data-variant-image><option value="">საერთო ფოტო</option>'+images.map(img=>'<option value="'+esc(img)+'"'+(g.imagesByValue?.[v]?.[0]===img?' selected':'')+'>'+esc(img)+'</option>').join('')+'</select></label><label>ფერის HEX<input data-variant-color pattern="#[0-9a-fA-F]{6}" value="'+esc(g.swatches?.[v]||'')+'" placeholder="#8036ca"></label></div>').join('')+'</fieldset>').join('')+(groups.length?'':'<p>ახალი პარამეტრები დაამატე JSON ველში, შეინახე და ხელახლა გახსენი რედაქტორი.</p>')+'</details>';
+  }
+  function applyVariantEditor(form,groups){
+    for(const row of form.querySelectorAll('.shop-variant-row')){const g=groups[Number(row.dataset.gi)],v=g?.values[Number(row.dataset.vi)];if(!g||v===undefined)continue;for(const [field,selector] of [['stockByValue','stock'],['priceDeltaByValue','price'],['imagesByValue','image'],['swatches','color']]){const input=row.querySelector('[data-variant-'+selector+']');if(!input||!input.dataset.edited)continue;g[field]={...(g[field]||{})};if(input.value==='')delete g[field][v];else g[field][v]=selector==='stock'||selector==='price'?Number(input.value):selector==='image'?[input.value]:input.value;}}
+    return groups;
+  }
+  document.addEventListener('input',e=>{if(e.target.matches('[data-variant-stock],[data-variant-price],[data-variant-image],[data-variant-color]'))e.target.dataset.edited='1';});
+  document.addEventListener('change',e=>{if(e.target.matches('[data-variant-image]'))e.target.dataset.edited='1';});
   const show=(kind,id='')=>{overlay={kind,id};api.render();};
   const hide=()=>{overlay=null;api.render();};
   const persistCategories=()=>{localStorage.setItem('se_admin_categories',JSON.stringify(cats()));};
@@ -291,6 +302,7 @@
       let optionGroups;
       try{optionGroups=JSON.parse(String(fd.get('optionGroups')||'[]'));if(!Array.isArray(optionGroups)||new Set(optionGroups.map(g=>g.id)).size!==optionGroups.length||!optionGroups.every(g=>g&&typeof g.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(g.id)&&typeof g.label==='string'&&g.label.trim()&&Array.isArray(g.values)&&g.values.length&&g.values.every(v=>typeof v==='string'&&v.trim())&&new Set(g.values).size===g.values.length))throw Error('invalid');}
       catch(_){api.toast('არჩევითი პარამეტრების JSON არასწორია');return;}
+      optionGroups=applyVariantEditor(form,optionGroups);
       const record={id:prev?.id||'custom-'+Date.now().toString(36),title,name:title,sku:prev?.sku||'SKU-'+Date.now().toString(36),brand:brandEntry.title,brandId,subcategoryId,category,
         price,oldPrice:Math.max(price,oldPrice),stock,image:main,images,optionGroups,optionMode:'custom',description:value('description',1500),
         rating:prev?.rating||0,reviews:prev?.reviews||0,status:value('status',10)==='draft'?'draft':'active'};

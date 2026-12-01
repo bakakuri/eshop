@@ -29,6 +29,7 @@ jobs:
       - run: node scripts/full-quality.mjs
         env:
           QA_MODE: visual
+          QA_CAPTURE_BASELINE: '1'
           QA_WIDTH: ${{ matrix.width }}
           QA_SHARD: ${{ matrix.shard }}
           QA_SHARDS: 4

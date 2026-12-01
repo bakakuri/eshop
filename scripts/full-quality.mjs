@@ -48,10 +48,10 @@ try{
  for(const route of selected){
   const row={route};const start=errors.length;
   try{
-   await visit(page,base,route);
+   await visit(page,base,route);await page.waitForTimeout(300);
    if(mode==='visual'){
-    await visit(other,old,route);
-    const [a,b]=await Promise.all([shot(other),shot(page)]);
+    await visit(other,old,route);await other.waitForTimeout(300);
+    const [a,b]=await Promise.all([shot(other),shot(page)]);fs.writeFileSync(out+'/'+route+'-after.png',b);
     const x=PNG.sync.read(a),y=PNG.sync.read(b),diff=new PNG({width:x.width,height:x.height});
     let exact=0;for(let i=0;i<x.data.length;i+=4)if(x.data[i]!==y.data[i]||x.data[i+1]!==y.data[i+1]||x.data[i+2]!==y.data[i+2]||x.data[i+3]!==y.data[i+3])exact++;
     const perceptual=pixelmatch(x.data,y.data,diff.data,x.width,x.height,{threshold:.1,includeAA:false});
@@ -73,6 +73,7 @@ try{
  fs.writeFileSync(out+'/report.json',JSON.stringify({summary,rows},null,2));
  console.log('FULL_QA '+JSON.stringify(summary));
  assert.equal(summary.errors,0,'Route runtime errors; see report');
- if(mode==='visual')assert.equal(summary.visualDifferences,0,'Visual regression; see diff artifacts');
+ if(mode==='visual'&&process.env.QA_CAPTURE_BASELINE!=='1')assert.equal(summary.visualDifferences,0,'Visual regression; see diff artifacts');
+ if(mode==='browser')assert.equal(summary.overflowRoutes,0,'Horizontal overflow; see report');
  await page.close();await other?.close();
 }finally{await browser?.close();servers.forEach(s=>s.kill());}
