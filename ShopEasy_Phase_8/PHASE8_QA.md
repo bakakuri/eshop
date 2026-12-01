@@ -1,0 +1,121 @@
+# ShopEasy Phase 8 — QA
+
+Automated Chromium checks: **113 PASS**.
+
+- PASS: admin-localization routes/images
+- PASS: admin-moderation routes/images
+- PASS: admin-pricing routes/images
+- PASS: admin-abandoned routes/images
+- PASS: admin-loyalty routes/images
+- PASS: admin-import-export routes/images
+- PASS: admin-privacy routes/images
+- PASS: admin-integrations routes/images
+- PASS: seller-dashboard routes/images
+- PASS: seller-products routes/images
+- PASS: admin-localization routes/images
+- PASS: Add a new language
+- PASS: Edit language coverage
+- PASS: Add demo currency
+- PASS: admin-moderation routes/images
+- PASS: Review moderation filter
+- PASS: Approve pending review
+- PASS: admin-pricing routes/images
+- PASS: Edit SKU pricing
+- PASS: Apply demo bulk pricing
+- PASS: admin-abandoned routes/images
+- PASS: Simulate cart recovery without network outreach
+- PASS: admin-loyalty routes/images
+- PASS: Demo loyalty toggle
+- PASS: Edit loyalty multiplier
+- PASS: admin-import-export routes/images
+- PASS: Read and preview local JSON safely
+- PASS: Import demo product
+- PASS: Export Phase 8 demo backup
+- PASS: admin-privacy routes/images
+- PASS: Privacy request demo status only
+- PASS: admin-integrations routes/images
+- PASS: Mock connector toggle, no API access
+- PASS: seller-dashboard routes/images
+- PASS: Seller navigation
+- PASS: Seller product creation
+- PASS: Seller catalog search
+- PASS: admin-menu routes/images
+- PASS: Admin menu includes all 10 new modules
+- PASS: welcome routes/images
+- PASS: home routes/images
+- PASS: categories routes/images
+- PASS: search routes/images
+- PASS: results routes/images
+- PASS: detail routes/images
+- PASS: cart routes/images
+- PASS: checkout routes/images
+- PASS: login routes/images
+- PASS: register routes/images
+- PASS: favorites routes/images
+- PASS: profile routes/images
+- PASS: success routes/images
+- PASS: orders routes/images
+- PASS: order-details routes/images
+- PASS: tracking routes/images
+- PASS: comparison routes/images
+- PASS: reviews routes/images
+- PASS: support routes/images
+- PASS: notifications routes/images
+- PASS: loyalty routes/images
+- PASS: subcategories routes/images
+- PASS: brands routes/images
+- PASS: brand-store routes/images
+- PASS: promotions routes/images
+- PASS: collections routes/images
+- PASS: addresses routes/images
+- PASS: payment-methods routes/images
+- PASS: edit-profile routes/images
+- PASS: return-request routes/images
+- PASS: return-status routes/images
+- PASS: notification-settings routes/images
+- PASS: account-security routes/images
+- PASS: gift-cards routes/images
+- PASS: help-center routes/images
+- PASS: delivery-pickup routes/images
+- PASS: legal-center routes/images
+- PASS: admin-dashboard routes/images
+- PASS: admin-orders routes/images
+- PASS: admin-products routes/images
+- PASS: admin-inventory routes/images
+- PASS: admin-menu routes/images
+- PASS: admin-theme routes/images
+- PASS: admin-roles routes/images
+- PASS: admin-marketing routes/images
+- PASS: admin-customers routes/images
+- PASS: admin-coupons routes/images
+- PASS: admin-refunds routes/images
+- PASS: admin-sellers routes/images
+- PASS: admin-analytics routes/images
+- PASS: admin-finance routes/images
+- PASS: admin-customer routes/images
+- PASS: admin-helpdesk routes/images
+- PASS: admin-suppliers routes/images
+- PASS: admin-transfers routes/images
+- PASS: admin-logistics routes/images
+- PASS: admin-media routes/images
+- PASS: admin-automation routes/images
+- PASS: admin-ai routes/images
+- PASS: admin-seo routes/images
+- PASS: admin-security routes/images
+- PASS: admin-backups routes/images
+- PASS: admin-tax routes/images
+- PASS: admin-b2b routes/images
+- PASS: admin-subscriptions routes/images
+- PASS: admin-omnichannel routes/images
+- PASS: admin-pos routes/images
+- PASS: admin-team routes/images
+- PASS: admin-payouts routes/images
+- PASS: admin-audit routes/images
+- PASS: admin-devops routes/images
+- PASS: admin-qa routes/images
+- PASS: seller-products routes/images
+- PASS: Phase 8 data persists between routes
+
+Uncaught JavaScript errors: 0. Missing HTTP resources: 0.
+
+Automated viewport 390×844, not a physical Android test or pixel-perfect certification. All commercial, tax, financial, seller, moderation, GDPR, integration, and outreach flows are local-only demonstrations.

@@ -1,0 +1,140 @@
+{
+  "notice": "ქვემოთ მითითებულია დიზაინის დემო მონაცემები, არა რეალური მაღაზიის ფასები",
+  "currency": "GBP",
+  "products": [
+    {
+      "id": "headphones",
+      "title": "Bluetooth ყურსასმენები Pro",
+      "brand": "SoundMax",
+      "price": 129,
+      "oldPrice": 189,
+      "rating": 4.8,
+      "reviews": 256,
+      "image": "headphones-purple.png",
+      "category": "electronics",
+      "badge": "-30%"
+    },
+    {
+      "id": "watch",
+      "title": "Smart Watch X Series",
+      "brand": "SmartTime",
+      "price": 299,
+      "oldPrice": 299,
+      "rating": 4.7,
+      "reviews": 154,
+      "image": "watch-yellow.png",
+      "category": "electronics"
+    },
+    {
+      "id": "sneakers",
+      "title": "სპორტული ფეხსაცმელი Runner",
+      "brand": "Runner",
+      "price": 159,
+      "oldPrice": 159,
+      "rating": 4.7,
+      "reviews": 81,
+      "image": "sneakers.png",
+      "category": "fashion"
+    },
+    {
+      "id": "earbuds",
+      "title": "Wireless Earbuds TWS",
+      "brand": "SoundMax",
+      "price": 79,
+      "oldPrice": 99,
+      "rating": 4.7,
+      "reviews": 189,
+      "image": "earbuds.png",
+      "category": "electronics",
+      "badge": "-20%"
+    },
+    {
+      "id": "black",
+      "title": "Bluetooth ყურსასმენები Black",
+      "brand": "SoundMax",
+      "price": 139,
+      "oldPrice": 159,
+      "rating": 4.6,
+      "reviews": 98,
+      "image": "headphones-black.png",
+      "category": "electronics"
+    },
+    {
+      "id": "pink",
+      "title": "Bluetooth ყურსასმენები Pink",
+      "brand": "SoundMax",
+      "price": 119,
+      "oldPrice": 149,
+      "rating": 4.7,
+      "reviews": 78,
+      "image": "headphones-pink.png",
+      "category": "electronics"
+    },
+    {
+      "id": "sofa",
+      "title": "იასამნისფერი ორადგილიანი დივანი",
+      "brand": "Home",
+      "price": 399,
+      "oldPrice": 399,
+      "rating": 4.8,
+      "reviews": 61,
+      "image": "sofa.png",
+      "category": "home"
+    },
+    {
+      "id": "tshirt",
+      "title": "ყვითელი მაისური",
+      "brand": "Style",
+      "price": 29,
+      "oldPrice": 29,
+      "rating": 4.5,
+      "reviews": 45,
+      "image": "tshirt.png",
+      "category": "fashion"
+    },
+    {
+      "id": "cosmetics",
+      "title": "ტუჩსაცხის და კრემის ნაკრები",
+      "brand": "Beauty",
+      "price": 59,
+      "oldPrice": 65,
+      "rating": 4.8,
+      "reviews": 24,
+      "image": "cosmetics.png",
+      "category": "beauty"
+    },
+    {
+      "id": "teddy",
+      "title": "რბილი დათუნია",
+      "brand": "Toys",
+      "price": 39,
+      "oldPrice": 39,
+      "rating": 4.9,
+      "reviews": 40,
+      "image": "teddy.png",
+      "category": "toys"
+    },
+    {
+      "id": "dumbbell",
+      "title": "ფიტნესის ჰანტელი",
+      "brand": "Fit",
+      "price": 49,
+      "oldPrice": 49,
+      "rating": 4.8,
+      "reviews": 79,
+      "image": "dumbbell.png",
+      "category": "fitness"
+    },
+    {
+      "id": "phone",
+      "title": "სმარტფონი iPhone სტილის",
+      "brand": "ShopEasy Demo",
+      "price": 399,
+      "oldPrice": 399,
+      "rating": 4.6,
+      "reviews": 34,
+      "image": "phone-purple.png",
+      "category": "electronics"
+    }
+  ]
+}

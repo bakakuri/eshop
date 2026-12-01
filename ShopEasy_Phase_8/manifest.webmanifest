@@ -1,0 +1,12 @@
+{
+  "name": "ShopEasy Mobile Demo",
+  "short_name": "ShopEasy",
+  "description": "ShopEasy მობილური დიზაინის დემო",
+  "start_url": "./index.html#/welcome",
+  "display": "standalone",
+  "background_color": "#f8f3ff",
+  "theme_color": "#7626de",
+  "icons": [
+    {"src":"assets/img/brand-bags.png","sizes":"any","type":"image/png","purpose":"any"}
+  ]
+}
