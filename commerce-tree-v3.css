@@ -1,0 +1,143 @@
+/* ShopEasy v3: global category tree, mobile card rails and native horizontal scrolling. */
+.tree-browse{padding-top:12px!important;padding-bottom:calc(120px + env(safe-area-inset-bottom))!important;overflow-x:hidden}
+.tree-browse .ref-simple-heading{margin:0 0 9px}
+.tree-breadcrumb{display:flex;align-items:center;gap:6px;max-width:100%;padding:5px 2px 12px;
+  overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;white-space:nowrap;touch-action:pan-x}
+.tree-breadcrumb::-webkit-scrollbar{display:none}
+.tree-breadcrumb span{color:#aa86c0;font-size:15px;flex-shrink:0}
+.tree-breadcrumb button{border:1px solid #e8d5f4;border-radius:12px;color:#7a4694;background:#fff9ff;
+  font-size:11px;font-weight:800;min-height:37px;padding:8px 11px;flex-shrink:0}
+.tree-breadcrumb button.active{background:#f2dbff;border-color:#cf9de9;color:#7423b3}
+.tree-current-hero{position:relative;display:flex;gap:12px;align-items:center;min-height:122px;
+  border-radius:20px;overflow:hidden;padding:13px;
+  background:linear-gradient(125deg,#7926b9 0%,#a844dc 61%,#ffc933 150%);color:white;
+  box-shadow:0 9px 22px rgba(139,64,193,.16)}
+.tree-current-art{object-fit:contain!important;object-position:center!important;width:39%;max-height:133px;
+  aspect-ratio:1.2;flex:0 0 39%;filter:none!important}
+.tree-current-hero div{flex:1;min-width:0}
+.tree-current-hero small{display:inline-block;font-size:10px;font-weight:800;color:#ffdd5a}
+.tree-current-hero h2{color:#fff;font-size:clamp(17px,5.4cqw,26px);font-weight:950;
+  letter-spacing:-.25px;line-height:1.28;margin:5px 0 7px;overflow-wrap:break-word}
+.tree-current-hero p{font-size:11px;color:#fff4ff;margin:0;line-height:1.45}
+.tree-level-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:21px 0 10px}
+.tree-level-head h2{font-size:clamp(16px,5.2cqw,22px);font-weight:950;color:#35164e;line-height:1.25;margin:0}
+.tree-level-head>span{font-size:11px;color:#9278a4;font-weight:800;white-space:nowrap}
+.tree-rail-shell{position:relative;display:block;margin:0 -4px 3px;padding:0 4px;max-width:100%}
+.tree-cards-rail{display:flex;gap:11px;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:1px;
+  scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x;
+  -webkit-overflow-scrolling:touch;padding:4px 5px 13px 1px}
+.tree-cards-rail::-webkit-scrollbar{display:none}
+.tree-image-card{position:relative;display:flex;flex-direction:column;justify-content:flex-end;
+  flex:0 0 clamp(146px,43cqw,205px);min-width:0;text-align:left;padding:0;border:1px solid #eee1f7;
+  border-radius:19px;overflow:hidden;background:linear-gradient(145deg,#fff,#fff9fd);
+  box-shadow:4px 6px 12px rgba(151,91,217,.10),-3px 4px 13px rgba(246,202,111,.09);
+  scroll-snap-align:start;scroll-snap-stop:normal;
+  transition:transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .24s ease}
+.tree-image-card:active{transform:scale(.97)}
+.tree-image-card:focus-visible{outline:3px solid #ffa900;outline-offset:3px}
+.tree-card-picture{height:clamp(117px,31cqw,160px);width:100%;display:flex;align-items:center;justify-content:center;
+  padding:0;background:linear-gradient(143deg,#fcf7ff,#fff 70%);overflow:hidden}
+.tree-card-art{display:block;width:100%;height:100%;max-width:100%;max-height:100%;
+  object-fit:contain!important;object-position:center center!important;filter:none!important;
+  transform:none!important}
+.tree-card-caption{display:flex;flex-direction:column;gap:5px;min-height:69px;
+  justify-content:center;padding:9px 11px 9px 11px;background:linear-gradient(90deg,rgba(255,255,255,.97),#fdfbff)}
+.tree-card-caption b{color:#35174b;font-size:clamp(12px,3.55cqw,15px);font-weight:900;line-height:1.3;
+  overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  padding-right:11px}
+.tree-card-caption small{font-size:10px;color:#95859f;line-height:1.3;font-weight:700}
+.tree-card-arrow{position:absolute;right:9px;bottom:15px;font-size:15px;color:#8f30c8;font-weight:900}
+.tree-brand-card{border-color:#e4c6f5}
+.tree-rail-nav{position:absolute;top:41%;z-index:2;display:grid;place-items:center;
+  width:38px;height:38px;border:1px solid #e3cbf1;background:#ffffffec;
+  color:#8c27c6;font-size:25px;font-weight:700;border-radius:50%;
+  box-shadow:0 4px 12px rgba(118,42,149,.14)}
+.tree-rail-nav.prev{left:-6px}
+.tree-rail-nav.next{right:-6px}
+@media (hover:none) and (pointer:coarse){.tree-rail-nav{display:none}}
+.tree-all-brands{display:block;min-height:44px;background:transparent;
+  color:#7628ae;font-size:12px;font-weight:850;margin:2px 0;border:none;text-align:left}
+.tree-product-head{margin-top:19px}
+.tree-browse .ref-product-grid{margin:5px 0 0}
+.tree-empty-products{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;
+  padding:16px 14px 22px;border:1px dashed #e2c6ec;background:#fffafd;border-radius:20px;margin-top:8px}
+.tree-empty-products img{width:91px;height:84px;object-fit:contain!important}
+.tree-empty-products b{font-size:13px;font-weight:850;color:#63347c}
+.tree-empty-products small{font-size:11px;line-height:1.45;color:#9b82a3}
+.tree-product-fields{display:grid;gap:11px}
+.tree-form-level{display:grid;gap:7px;color:#582876;font-size:12px;font-weight:900}
+.tree-form-level select{width:100%;min-height:44px;max-width:100%;border:1px solid #e4d2ec;
+  border-radius:13px;background:#fff;color:#402056;padding:10px 12px;
+  font:700 13px inherit;box-sizing:border-box}
+.tree-selector-cascade{display:grid;gap:10px;grid-template-columns:1fr}
+.tree-form-brand{margin-top:1px}
+.tree-form-helper{font-size:10px;color:#997baa;line-height:1.5}
+.tree-admin-navbar{display:grid;gap:10px;padding:12px;border-radius:17px;
+  border:1px solid #e9d7f4;background:#fff;margin:12px 0}
+.tree-admin-navbar label,.tree-editor-modal label{display:grid;gap:7px;font-size:12px;
+  font-weight:850;color:#51266c}
+.tree-admin-navbar select,.tree-editor-modal input,.tree-editor-modal select,.tree-admin-search input{
+  min-height:44px;width:100%;padding:10px 12px;border-radius:12px;box-sizing:border-box;
+  background:#fff;border:1px solid #e5d2f3;color:#421957;font:600 13px inherit}
+.tree-admin-navbar>button{min-height:44px;background:linear-gradient(120deg,#ffdf40,#ffc519);
+  color:#4c2759;border-radius:13px;font-size:12px;font-weight:950;padding:10px}
+.tree-admin-crumb{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;
+  padding:1px 0 9px;max-width:100%}
+.tree-admin-crumb button{border-radius:11px;border:1px solid #e6cef6;background:#f8edff;
+  color:#712fa8;font-size:11px;font-weight:850;white-space:nowrap;padding:9px;min-height:39px}
+.tree-admin-crumb span{color:#af8ec0;flex-shrink:0}
+.tree-admin-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.tree-admin-metrics span{display:grid;gap:4px;text-align:center;background:#fffaff;
+  border:1px solid #eeddfa;border-radius:13px;color:#9583a0;font-size:10px;padding:8px 3px}
+.tree-admin-metrics strong{color:#7228b0;font-size:20px}
+.tree-admin-search{margin:12px 0}
+.tree-admin-list{display:grid;gap:10px}
+.tree-admin-row{display:flex;flex-wrap:wrap;gap:7px;border-radius:16px;border:1px solid #ead8f7;
+  background:#fff;box-shadow:0 5px 14px rgba(117,46,147,.06);padding:10px}
+.tree-admin-row[hidden]{display:none}
+.tree-admin-open{display:flex;gap:9px;align-items:center;flex:1 1 100%;text-align:left;
+  min-height:62px;background:transparent;color:#401956}
+.tree-admin-icon{width:70px;height:65px;flex:0 0 70px;object-fit:contain!important}
+.tree-admin-open span{min-width:0;flex:1;display:grid;gap:5px}
+.tree-admin-open b{font-size:14px;font-weight:950;line-height:1.3}
+.tree-admin-open small{font-size:10px;color:#94769e}
+.tree-admin-open i{font-style:normal;color:#9a49c6;font-size:20px}
+.tree-admin-actions{display:flex;gap:5px;justify-content:flex-end;flex:1 1 100%}
+.tree-admin-actions button,.tree-admin-brand button{padding:9px;border-radius:10px;min-height:40px;
+  background:#f6eafa;color:#742fa5;border:1px solid #ead1f4;font-size:11px;font-weight:850}
+.tree-admin-actions .danger,.tree-admin-brand .danger{background:#fff0f4;color:#ac2857;border-color:#ffd7e0}
+.tree-admin-brands{margin-top:15px;padding:11px;border:1px solid #ead4f5;background:#fffafd;border-radius:17px}
+.tree-admin-brands .tree-level-head{margin-top:0}
+.tree-admin-brands .tree-level-head button{min-height:44px;padding:9px 13px;border-radius:11px;
+  background:#ffe13f;color:#5a2367;font-size:11px;font-weight:900}
+.tree-admin-brand-list{display:grid;gap:8px}
+.tree-admin-brand{display:flex;justify-content:space-between;align-items:center;gap:7px;background:#fff;
+  border:1px solid #eddafa;border-radius:12px;padding:8px}
+.tree-admin-brand b{min-width:0;overflow-wrap:anywhere;color:#4b2060;font-size:12px}
+.tree-admin-brand span{display:flex;gap:4px;flex-shrink:0}
+.tree-admin-brand button{font-size:10px;min-height:38px;padding:6px}
+.tree-editor-mask{z-index:100}
+.tree-editor-modal{width:min(100%,445px);border-radius:24px 24px 0 0;background:#fffaff;
+  max-height:87dvh;overflow-y:auto;padding:17px 17px 24px;overscroll-behavior:contain}
+.tree-editor-modal h2{font-size:19px;font-weight:950;color:#3b194f;margin:0 0 6px}
+.tree-editor-modal p{font-size:11px;line-height:1.5;color:#9479a3;margin:0 0 12px}
+.tree-editor-modal form{display:grid;gap:12px}
+.tree-editor-modal .studio-save,.tree-editor-modal .studio-cancel{min-height:44px;border-radius:12px}
+.tree-editor-modal .studio-cancel{border:1px solid #dfc7ec;background:#fff;color:#772fad}
+.tree-edit-meta{color:#977ba5;font-size:11px}
+.tree-edit-meta b{color:#552777}
+@media (max-width:370px){
+ .tree-image-card{flex-basis:46cqw}
+ .tree-card-caption b{font-size:12px}
+ .tree-admin-open .tree-admin-icon{width:55px;flex-basis:55px}
+}
+@media (min-width:650px){
+ .tree-image-card{flex-basis:190px}
+ .tree-admin-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tree-admin-navbar{grid-template-columns:1fr auto;align-items:end}
+}
+@media (prefers-reduced-motion: reduce){
+ .tree-image-card{transition:none!important}
+ .tree-cards-rail{scroll-behavior:auto!important}
+}
