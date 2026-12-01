@@ -30,7 +30,8 @@ try {
   await firstProduct.locator('.premium-add').click();
   assert.ok((await screen.evaluate(el=>el.scrollTop))>=oldScroll-30,'Adding to cart resets scroll');
   await page.locator('.premium-link[data-act="browse-all"]').click();
-  assert.ok(page.url().endsWith('#/results'),'Browse all did not navigate');
+  await page.waitForURL('**/#/results');
+  await page.locator('.result-item').first().waitFor({timeout:10000});
   assert.ok(await page.locator('.result-item').count()>=6,'Browse all did not display results');
   await page.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await page.locator('.premium-big-category').first().waitFor();
