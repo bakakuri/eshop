@@ -62,6 +62,34 @@
    '<button type="button" class="tree-rail-nav prev" data-act="tree-rail-prev" aria-label="მარცხნივ გადაფურცვლა">‹</button>'+
    '<div class="tree-cards-rail" role="group" aria-label="'+safe(type)+'">'+items.join('')+'</div>'+
    '<button type="button" class="tree-rail-nav next" data-act="tree-rail-next" aria-label="მარჯვნივ გადაფურცვლა">›</button></div>';
+ function openAll(kind='categories'){
+   const {cat,id}=getBrowse();
+   const q=new URLSearchParams({cat,kind:kind==='brands'?'brands':'categories'});
+   if(id)q.set('node',id);
+   location.hash='#/tree-all?'+q;
+ }
+ function allCard(n,kind,index){
+   const brand=kind==='brands';
+   const amount=brand?state.items.filter(p=>tree.visible(p)&&p.brandId===n.id).length:count(n);
+   const img=brand?(state.items.find(p=>tree.visible(p)&&p.brandId===n.id)?.image||artFor(tree.node(getBrowse().id)||{rootId:getBrowse().cat,id:getBrowse().cat})):artFor(n);
+   return '<button type="button" class="ref-bigcategory tree-all-card" style="--ref-delay:'+Math.min(index*35,280)+'ms" data-act="'+(brand?'tree-brand:':'tree-open:')+safe(n.id)+'" aria-label="'+safe(n.title)+', '+amount+' პროდუქტი">'+
+     '<span class="ref-category-visual" aria-hidden="true">'+photo(img,'ref-category-art','loading="lazy" decoding="async"')+'</span>'+
+     '<b>'+safe(n.title)+'</b><i aria-hidden="true">→</i></button>';
+ }
+ function allView(){
+   const {cat,id}=getBrowse(),root=rootCat(cat),current=tree.node(id);
+   state.category=cat;
+   const kind=new URLSearchParams(location.hash.split('?')[1]||'').get('kind')==='brands'?'brands':'categories';
+   const rows=kind==='brands'&&id?tree.getBrands(id):kind==='brands'?[]:tree.children(id||cat);
+   const heading=kind==='brands'?'ბრენდები':'ქვეკატეგორიები';
+   const path=[root?.[1],...fullPath(id).map(n=>n.title)].filter(Boolean);
+   return '<main class="screen has-nav ref-screen ref-categories tree-all-screen">'+
+     referenceCompactHeading(heading,'browse-category').replace('data-act="back:browse-category"','data-act="tree-all-back"')+
+     '<div class="tree-all-context"><b>'+safe(current?.title||root?.[1]||heading)+'</b><small>'+safe(path.join(' › '))+'</small></div>'+
+     (rows.length?'<div class="ref-bigcategory-grid tree-all-grid">'+rows.map((n,i)=>allCard(n,kind,i)).join('')+'</div>':
+       '<div class="tree-empty-products">'+photo('shopping-bags.png')+'<b>ამ დონეზე ჩამონათვალი ჯერ ცარიელია</b></div>')+'</main>';
+ }
+ const seeAll=kind=>'<button type="button" class="tree-see-all" data-act="tree-see-all:'+kind+'">ყველას ნახვა <span aria-hidden="true">›</span></button>';
  function browse(){
    const {cat,id,brand}=getBrowse(),root=rootCat(cat),current=tree.node(id);
    state.category=cat;
@@ -82,8 +110,8 @@
        '<h2>'+safe(current?.title||root?.[1]||'კატეგორია')+'</h2>'+
        '<p>'+safe(subtitle)+'</p></div></div>'+
      (hasChildren?'<div class="tree-level-head"><h2>'+(id?'აირჩიე ქვეკატეგორია':'განყოფილებები')+'</h2>'+
-       '<span>'+children.length+' არჩევანი</span></div>'+rail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
-     (id&&brands.length?'<div class="tree-level-head"><h2>ბრენდები</h2><span>'+brands.length+' ბრენდი</span></div>'+
+       seeAll('categories')+'</div>'+rail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
+     (id&&brands.length?'<div class="tree-level-head"><h2>ბრენდები</h2>'+seeAll('brands')+'</div>'+
        (brand?'<button class="tree-all-brands" data-act="tree-brand:all">← ყველა ბრენდი</button>':'')+
        rail(brands.map(b=>brandCard(b,id)),'ბრენდების ჰორიზონტალური სია'):'')+
      '<div class="tree-level-head tree-product-head"><h2>'+safe(selectedBrand?.title||'პროდუქტები')+'</h2><span>'+items.length+' პროდუქტი</span></div>'+
@@ -216,6 +244,8 @@
      rail?.scrollBy({left:(act==='tree-rail-next'?1:-1)*Math.max(190,rail.clientWidth*.68),behavior:'smooth'});
      return;
    }
+   if(act==='tree-see-all'){openAll(arg);return;}
+   if(act==='tree-all-back'){const {cat,id}=getBrowse();setBrowse(cat,id);return;}
    if(act==='tree-open'){
      const n=tree.node(arg);if(n)setBrowse(n.rootId,n.id);return;
    }
@@ -279,6 +309,7 @@
    finally{if(submit?.isConnected)submit.disabled=false;}
  });
  views['browse-category']=browse;
+ views['tree-all']=allView;
  views['admin-taxonomy']=adminView;
  tree.formFields=formFields;
  tree.modal=editorModal;
