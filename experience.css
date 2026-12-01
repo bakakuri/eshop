@@ -101,7 +101,7 @@ body{background:radial-gradient(circle at 18% 0%,#f7edff 2%,#e5d2f3 53%,#dfc9ee 
 }
 .ref-detail-visual[data-tone="pink"] .ref-detail-main,
 .ref-detail-thumbs[data-tone="pink"] .ref-detail-thumb-image{
- filter:hue-rotate(61deg) saturate(.78) brightness(1.12) drop-shadow(0 10px 12px rgba(192,97,163,.21));
+ filter:hue-rotate(59deg) saturate(.57) brightness(1.27) contrast(.91) drop-shadow(0 10px 12px rgba(192,97,163,.21));
 }
 .ref-detail-visual[data-tone="black"] .ref-detail-main,
 .ref-detail-thumbs[data-tone="black"] .ref-detail-thumb-image{
@@ -265,9 +265,9 @@ body{background:radial-gradient(circle at 18% 0%,#f7edff 2%,#e5d2f3 53%,#dfc9ee 
  ::view-transition-old(ex-screen){animation:ex-out .27s cubic-bezier(.4,0,.8,1) both}
  ::view-transition-new(ex-screen){animation:ex-in .4s cubic-bezier(.16,.84,.24,1) both}
 }
-@keyframes ex-out{to{opacity:0;transform:translateX(-20px) scale(.987);filter:blur(2px)}}
-@keyframes ex-in{from{opacity:0;transform:translateX(26px) scale(.985);filter:blur(2px)}
- to{opacity:1;transform:translateX(0) scale(1);filter:none}}
+@keyframes ex-out{to{opacity:0;transform:translateX(-14px) scale(.991)}}
+@keyframes ex-in{from{opacity:0;transform:translateX(18px) scale(.991)}
+ to{opacity:1;transform:translateX(0) scale(1)}}
 /* Interactive background accents */
 .ref-detail-upgraded .ref-detail-visual:focus-visible,
 .ref-detail-thumbs button:focus-visible,

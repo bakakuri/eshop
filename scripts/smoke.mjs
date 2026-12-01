@@ -144,6 +144,7 @@ try {
   await ux.mouse.move(hero.x+hero.width*.22,hero.y+hero.height*.56,{steps:9});
   await ux.mouse.up();
   assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+2)%3,'Swipe gesture did not advance');
+  await ux.waitForTimeout(650);
   await ux.screenshot({path:'qa_screenshots/detail-new-390.png',fullPage:false});
   await ux.locator('.ref-header .ref-logo').click();
   await ux.waitForURL('**/#/home');
@@ -163,6 +164,7 @@ try {
   const newFinds=feedIDs.filter(id=>kinds[id]!=='electronics').length;
   assert.equal(familiar,6,'60% interest feed incorrect: '+feedIDs);
   assert.equal(newFinds,4,'40% discovery feed incorrect: '+feedIDs);
+  await ux.waitForTimeout(530);
   await ux.screenshot({path:'qa_screenshots/home-rail-and-feed-390.png'});
   await ux.close();
 
