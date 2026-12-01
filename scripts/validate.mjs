@@ -47,6 +47,11 @@ for(const route of ['orders','order-details','tracking','notifications']){
 }
 const studio=fs.readFileSync('admin-studio.js','utf8');
 const studioCss=fs.readFileSync('admin-studio.css','utf8');
+const studioMedia=fs.readFileSync('studio-media.js','utf8');
+assert.ok(html.includes('studio-media.js')&&sw.includes('studio-media.js'),'PNG library script must be installed and cached');
+assert.ok(studioMedia.includes('openDB()')&&studioMedia.includes('function gallery('),'PNG upload and gallery implementation missing');
+assert.ok(studio.includes("media.fileField(")&&studio.includes('async e=>'),'Admin form must accept uploaded PNGs');
+assert.ok(studioCss.includes('.studio-gallery-img')&&studioCss.includes('object-fit:contain!important'),'Full-image admin gallery missing');
 assert.ok(html.includes('admin-studio.js')&&html.includes('admin-studio.css'),'Admin Studio assets not loaded');
 assert.ok(sw.includes('admin-studio.js')&&sw.includes('admin-studio.css'),'Offline cache excludes Admin Studio');
 assert.ok(studio.includes('function adminCategories()')&&studio.includes('function adminProducts()'),'Admin category and product editors missing');
