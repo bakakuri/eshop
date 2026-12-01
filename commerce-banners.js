@@ -25,7 +25,7 @@
     t==='brand'?'banner-brand:'+value:'product:'+value;
  function adminBanners(){
    const list=banners();
-   const body='<section class="studio-hero small"><span class="studio-kicker">BANNNER STUDIO</span>'+
+   const body='<section class="studio-hero small"><span class="studio-kicker">BANNER STUDIO</span>'+
      '<h2>ბანერების მართვა</h2><p>შექმენი სლაიდი, ატვირთე გამჭვირვალე PNG და მიუთითე მიზნობრივი გვერდი.</p>'+
      '<button type="button" class="studio-hero-button" data-act="banner-create">＋ ახალი ბანერი</button></section>'+
      '<div class="commerce-banner-list">'+list.map((b,i)=>'<article class="commerce-banner-row">'+
@@ -45,18 +45,20 @@
  }
  function targetFields(slide){
    const parsed=parseAction(slide.action);
-   const cats=api.getCategories(),subs=taxonomy.getSubcategories(cats[0]?.[0]||'');
-   const catId=parsed.type==='category'?parsed.value:
-     parsed.type==='subcategory'?taxonomy.getSubcategories(cats.find(c=>taxonomy.getSubcategories(c[0]).some(s=>s.id===parsed.value))?.[0]||'')[0]?.categoryId:
-     parsed.type==='brand'?null:cats[0]?.[0];
-   const category=catId&&cats.some(c=>c[0]===catId)?catId:cats[0]?.[0];
-   const related=taxonomy.getSubcategories(category),sub=parsed.type==='subcategory'?parsed.value:related[0]?.id||'';
-   const brandList=taxonomy.getBrands(sub),products=state.items;
+   const cats=api.getCategories(),tree=api.getTaxonomy?.()||{subs:[],brands:[]};
+   const targetSub=tree.subs.find(s=>s.id===parsed.value);
+   const targetBrand=tree.brands.find(b=>b.id===parsed.value);
+   const targetProduct=state.items.find(p=>p.id===parsed.value);
+   const category=parsed.type==='category'?parsed.value:
+     targetSub?.categoryId||targetBrand?.categoryId||targetProduct?.category||cats[0]?.[0]||'';
+   const related=taxonomy.getSubcategories(category);
+   const sub=targetSub?.id||targetBrand?.subcategoryId||targetProduct?.subcategoryId||related[0]?.id||'';
+   const brandList=taxonomy.getBrands(sub);
    return '<label>ღილაკის დანიშნულება<select name="targetType" id="bannerTargetType">'+opts(types,parsed.type)+'</select></label>'+
      '<div class="commerce-banner-targets"><label>კატეგორია<select name="category" id="bannerTargetCategory">'+opts(cats.map(c=>[c[0],c[1]]),category)+'</select></label>'+
      '<label>ქვეკატეგორია<select name="subcategory" id="bannerTargetSub">'+opts(related.map(s=>[s.id,s.title]),sub)+'</select></label>'+
-     '<label>ბრენდი<select name="brand" id="bannerTargetBrand">'+opts(brandList.map(b=>[b.id,b.title]),parsed.value)+'</select></label>'+
-     '<label>პროდუქტი<select name="product" id="bannerTargetProduct">'+opts(products.map(p=>[p.id,p.title]),parsed.value)+'</select></label></div>';
+     '<label>ბრენდი<select name="brand" id="bannerTargetBrand">'+opts(brandList.map(b=>[b.id,b.title]),targetBrand?.id||targetProduct?.brandId)+'</select></label>'+
+     '<label>პროდუქტი<select name="product" id="bannerTargetProduct">'+opts(state.items.map(p=>[p.id,p.title]),targetProduct?.id)+'</select></label></div>';
  }
  function editor(){
    if(!editing)return '';
@@ -77,7 +79,7 @@
      '<button type="submit" class="studio-save">ბანერის შენახვა</button>'+
      '<button type="button" class="studio-cancel" data-act="banner-close">დახურვა</button></form></div></div>';
  }
- function setModal(id=''){editing={id};render();}
+ function setModal(id=''){editing={id};render();const f=document.querySelector('#commerceBannerForm');if(f)showTargetFields(f);}
  function closeModal(){editing=null;render();}
  function syncTargetSelectors(form){
    const cats=api.getCategories(),cat=form.querySelector('#bannerTargetCategory')?.value||cats[0]?.[0];
