@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 const app=fs.readFileSync('app.js','utf8');
 const css=fs.readFileSync('reference.css','utf8');
 const experience=fs.readFileSync('experience.css','utf8');
@@ -18,11 +19,33 @@ assert.ok(app.includes('function personalizedFeed()')&&app.includes('function se
 assert.ok(experience.includes('view-transition-name'),'Route transitions missing');
 assert.ok(app.includes('function referenceCheckout()') && app.includes('function referenceCart()'),'Commerce routes missing');
 assert.ok(app.includes('referenceHeader()'),'Shared header missing');
-assert.ok(Array.isArray(data.products)&&data.products.length===62,'Phase 11 catalog must contain 62 products');
-const skuSet=new Set();
+assert.equal(data.version,'2026-12-01-unified-50-v3','Unexpected catalog seed version');
+assert.ok(Array.isArray(data.products)&&data.products.length===50,'Unified product catalog must contain exactly 50 products');
+assert.equal(data.currency,'GBP','Storefront currency mismatch');
+const sandbox={window:{}};vm.runInNewContext(fs.readFileSync('commerce-taxonomy-seed.js','utf8'),sandbox);
+const nodes=sandbox.window.ShopEasyTreeSeed.nodes;
+const byNode=new Map(nodes.map(n=>[n.id,n]));
+const roots=new Set(['electronics','fashion','home','beauty','toys','fitness','grocery','tools',...sandbox.window.ShopEasyTreeSeed.roots.map(r=>r.id)]);
+const paths=new Set();
+const skuSet=new Set(),skuCodes=new Set();
 for(const p of data.products){
   assert.ok(p.id && !skuSet.has(p.id),'Duplicate or missing product ID: '+p.id);skuSet.add(p.id);
-  assert.ok(p.description && p.sku && p.specifications && p.stock>=0,'Incomplete product details: '+p.id);
+  assert.ok(p.description.length>100 && p.sku && p.specifications && p.stock>=0,'Incomplete product details: '+p.id);
+  assert.ok(!skuCodes.has(p.sku),'Duplicate SKU: '+p.sku);skuCodes.add(p.sku);
+  assert.equal(p.status,'active');
+  assert.equal(p.demo,true,'All unverified catalog records must declare demo=true');
+  assert.equal(p.currency,'GBP');
+  assert.ok(roots.has(p.category),'Invalid top-level category: '+p.id);
+  const leaf=byNode.get(p.taxonomyNodeId);
+  assert.ok(leaf&&leaf.rootId===p.category,'Invalid taxonomy leaf: '+p.id);
+  assert.ok(Array.isArray(p.taxonomyPathIds)&&p.taxonomyPathIds[0]===p.category&&p.taxonomyPathIds.at(-1)===leaf.id,
+    'Unlinked category hierarchy for: '+p.id);
+  assert.equal(p.subcategoryId,leaf.id,'Product must use the canonical leaf ID');
+  assert.ok(p.taxonomyPath.every(Boolean) && p.taxonomyPath.length===p.taxonomyPathIds.length,'Missing Georgian breadcrumb: '+p.id);
+  assert.ok(Array.isArray(p.features)&&p.features.length>=3,'Incomplete feature list: '+p.id);
+  assert.equal(p.rating,0,'Do not invent customer reviews');
+  assert.equal(p.reviews,0,'Do not invent customer reviews');
+  paths.add(p.taxonomyPathIds.join('/'));
   assert.ok(Number.isFinite(p.price)&&p.price>=0,'Invalid product price: '+p.id);
   const pictures=Array.isArray(p.images)&&p.images.length>1?p.images:[p.image];
   assert.ok(pictures.length>=1&&pictures.length<=3,'Gallery size out of range: '+p.id);
@@ -31,7 +54,11 @@ for(const p of data.products){
     assert.ok(fs.existsSync('assets/img/'+image),'Missing product gallery PNG: '+image);
   }
 }
-assert.equal(data.products.filter(p=>p.image.startsWith('catalog/')).length,50,'Expected 50 new products');
+assert.equal(data.products.filter(p=>p.image.startsWith('catalog/')).length,50,'Exactly 50 paired product illustrations required');
+assert.ok(paths.size>=30,'Product hierarchy is insufficiently differentiated');
+assert.ok(new Set(data.products.map(p=>p.category)).size>=12,'The demo assortment should span 12+ category roots');
+assert.ok(data.products.filter(p=>p.oldPrice>p.price).length>=15,'Offers page needs realistic demo discounts');
+assert.ok(app.includes("read('catalog_seed_version'"),'Old local demo catalogs must not override this JSON seed');
 assert.ok(app.includes('function productGallery(')&&app.includes('gallery.map('),'Per-product gallery code missing');
 for(const p of data.products)assert.ok(fs.existsSync('assets/img/'+p.image),'Missing product PNG: '+p.image);
 for(const img of ['brand-bags.png','headphones-purple.png','phone-purple.png','watch-yellow.png','shopping-bags.png'])assert.ok(fs.existsSync('assets/img/'+img),'Missing hero PNG: '+img);
