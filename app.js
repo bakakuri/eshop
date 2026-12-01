@@ -26,9 +26,9 @@
     ['grocery','სურსათი','groceries.png'],['tools','ავტო და ინსტრუმენტები','tools.png']
   ];
   const promoSlides=[
-    {eyebrow:'მასიური ფასდაკლება',discount:'-50%-მდე',cta:'დაათვალიერე →',image:'headphones-purple.png',badge:'%',theme:'hero-sale'},
-    {eyebrow:'ტექნო სიახლეები',discount:'ახალი არჩევანი',cta:'აღმოაჩინე →',image:'phone-purple.png',badge:'NEW',theme:'hero-tech'},
-    {eyebrow:'მეტი ენერგია',discount:'ტოპ შეთავაზება',cta:'შეარჩიე →',image:'watch-yellow.png',badge:'★',theme:'hero-sport'}
+    {eyebrow:'შერჩეული ფასდაკლებები',discount:'შენი ხმა.\nახალი ფასი.',cta:'ნახე შეთავაზება ↗',image:'headphones-purple.png',badge:'−32%',theme:'hero-sale'},
+    {eyebrow:'აღმოაჩინე ახალი',discount:'მეტი მუსიკა.\nნაკლები ფასი.',cta:'ნახე შეთავაზება ↗',image:'earbuds.png',badge:'−20%',theme:'hero-tech'},
+    {eyebrow:'ყოველდღიური არჩევანი',discount:'შენი სტილი.\nშენი რიტმი.',cta:'ნახე შეთავაზება ↗',image:'headphones-pink.png',badge:'−20%',theme:'hero-sport'}
   ];
   const item = id => state.items.find(p=>p.id===id);
   const qty = id => Number(state.cart[id]||0);
@@ -1406,7 +1406,83 @@
       photo(c[2])+'<span>'+safe(c[1])+'</span><span class="premium-category-arrow">→</span></button>').join('')+'</div></main>';
   }
 
-  const views={welcome,home:premiumHome,categories:premiumCategories,search:searchPage,results,detail,cart,checkout,login,register,favorites,profile,success,orders,'order-details':orderDetails,tracking,comparison,reviews,support,notifications,loyalty,subcategories:p3Subcategories,brands:p3BrandsPage,'brand-store':p3BrandStore,promotions:p3Promotions,collections:p3Collections,addresses:p3Addresses,'payment-methods':p3PaymentMethods,'edit-profile':p3EditProfile,'return-request':p3ReturnRequest,'return-status':p3ReturnStatus,'notification-settings':p4NotificationSettings,'account-security':p4AccountSecurity,'gift-cards':p4GiftCards,'help-center':p4HelpCenter,'delivery-pickup':p4DeliveryPickup,'legal-center':p4LegalCenter,'admin-dashboard':p4AdminDashboard,'admin-orders':p4AdminOrders,'admin-products':p4AdminProducts,'admin-inventory':p4AdminInventory,'admin-menu':p4AdminMenu,'admin-theme':p5CMS,'admin-roles':p5Roles,'admin-marketing':p5Marketing,'admin-customers':p5Customers,'admin-coupons':p5Coupons,'admin-refunds':p5Refunds,'admin-sellers':p5Sellers,'admin-analytics':p5Analytics,'admin-finance':p5Finance,'admin-customer':p5CustomerProfile,'admin-helpdesk':p6Helpdesk,'admin-suppliers':p6Suppliers,'admin-transfers':p6Transfers,'admin-logistics':p6Logistics,'admin-media':p6Media,'admin-automation':p6Automation,'admin-ai':p6Ai,'admin-seo':p6Seo,'admin-security':p6Security,'admin-backups':p6Backups,'admin-tax':p7Tax,'admin-b2b':p7B2B,'admin-subscriptions':p7Subscriptions,'admin-omnichannel':p7Omnichannel,'admin-pos':p7POS,'admin-team':p7Team,'admin-payouts':p7Payouts,'admin-audit':p7Audit,'admin-devops':p7Devops,'admin-qa':p7QA,'admin-localization':p8Localization,'admin-moderation':p8Moderation,'admin-pricing':p8Pricing,'admin-abandoned':p8Abandoned,'admin-loyalty':p8Loyalty,'admin-import-export':p8ImportExport,'admin-privacy':p8Privacy,'admin-integrations':p8Integrations,'seller-dashboard':p8SellerDashboard,'seller-products':p8SellerProducts,'seller-editor':p9Editor,'seller-orders':p9Orders,'seller-order-detail':p9OrderDetail,'seller-inventory':p9Inventory,'seller-finances':p9Finances,'seller-commissions':p9Commissions,'seller-returns':p9Returns,'seller-messages':p9Messages,'seller-analytics':p9Analytics,'seller-store':p9Store,'b2b-dashboard':p10Dashboard,'b2b-catalog':p10Catalog,'b2b-rfqs':p10Rfqs,'b2b-orders':p10Orders,'b2b-approvals':p10Approvals,'b2b-invoices':p10Invoices};
+
+  // Atelier storefront — original Georgian mobile design, backed by the existing product/cart state.
+  function atelierHome() {
+    const current=promoSlides[state.promoIndex % promoSlides.length];
+    const tiles=[
+      ['electronics','headphones-purple.png','ტექნიკა'],
+      ['fashion','tshirt.png','მოდა'],
+      ['home','sofa.png','სახლი'],
+      ['beauty','cosmetics.png','სილამაზე']
+    ];
+    const categoryHTML=tiles.map(([id,img,label])=>
+      '<button class="ae-category" type="button" data-act="category:'+safe(id)+'" aria-label="'+safe(label)+'">'+
+      '<span class="ae-category-media">'+photo(img)+'</span><b>'+safe(label)+'</b></button>'
+    ).join('');
+    const products=['watch','sneakers','headphones','earbuds','phone','tshirt'].map((id,i)=>{
+      const p=item(id);
+      if(!p)return '';
+      const discounted=Number(p.oldPrice)>Number(p.price);
+      const pct=discounted?Math.round((1-p.price/p.oldPrice)*100):0;
+      const badge=discounted?'<span class="ae-discount">−'+pct+'%</span>':i===1?'<span class="ae-new">პოპულარული</span>':'';
+      return '<article class="ae-product" data-act="product:'+safe(id)+'" tabindex="0" role="link" aria-label="'+safe(p.title)+' დეტალები" style="--ae-delay:'+(i*45)+'ms">'+
+       '<div class="ae-product-media">'+badge+
+       '<button type="button" class="ae-heart" data-act="wish:'+safe(id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(id)?'purple':'dark')+'</button>'+
+       photo(p.image,'ae-product-photo','loading="lazy" decoding="async"')+'</div>'+
+       '<div class="ae-product-info"><small>'+safe(p.brand||'ShopEasy')+'</small>'+
+       '<b class="ae-product-name">'+safe(p.title)+'</b>'+
+       '<div class="ae-rating"><span>★ '+Number(p.rating||0).toFixed(1)+'</span><small>('+Number(p.reviews||0)+')</small></div>'+
+       '<div class="ae-product-bottom"><span class="ae-price">'+pound(p.price)+
+       (discounted?'<del>'+pound(p.oldPrice)+'</del>':'')+'</span>'+
+       '<button type="button" class="ae-add" data-act="add:'+safe(id)+'" aria-label="'+safe(p.title)+' კალათაში დამატება">+</button></div>'+
+       '</div></article>';
+    }).join('');
+    return '<main class="screen has-nav home-screen ae-home">'+
+      '<header class="ae-top">'+
+      '<button class="ae-identity" type="button" data-act="route:home" aria-label="ShopEasy მთავარი">'+
+      '<span class="ae-brand-art">'+photo('brand-bags.png')+'</span>'+
+      '<span class="ae-wordmark"><b>shop<span>easy</span><i>.</i></b><small>შენი ყოველდღიური არჩევანი</small></span></button>'+
+      '<div class="ae-actions"><button class="ae-action" type="button" data-act="route:notifications" aria-label="შეტყობინებები">'+icon('bell')+'</button>'+
+      '<button class="ae-action" type="button" data-act="route:favorites" aria-label="რჩეულები">'+icon('heart')+'</button></div></header>'+
+      '<div class="ae-eyebrow"><span aria-hidden="true">✦</span> ახალი დღე, ახალი აღმოჩენები</div>'+
+      '<h1 class="ae-title">შეარჩიე ის, რაც <em>გიყვარს.</em></h1>'+
+      '<div class="ae-searchline"><button class="ae-search" type="button" data-act="route:search">'+icon('search')+'<span>რას ეძებ დღეს?</span></button>'+
+      '<button class="ae-scan" type="button" data-act="scan" aria-label="პროდუქტის სკანირება">'+icon('scan')+'</button></div>'+
+      '<section class="hero-banner ae-hero '+safe(current.theme)+'" data-act="sale" aria-label="ფასდაკლებების შეთავაზება">'+
+      '<div class="ae-hero-glow" aria-hidden="true"></div>'+
+      '<div class="banner-copy"><span class="eyebrow"><span class="ae-purple-dot"></span>'+safe(current.eyebrow)+'</span>'+
+      '<h2 class="discount">'+safe(current.discount)+'</h2>'+
+      '<p class="ae-hero-caption">შერჩეული ტექნიკა უკეთეს ფასად</p>'+
+      '<button class="pill-cta" type="button" data-act="sale">'+safe(current.cta)+'</button></div>'+
+      photo(current.image,'banner-headphones','decoding="async"')+
+      '<span class="sale-sign">'+safe(current.badge)+'</span><span class="ae-hero-orbit" aria-hidden="true"></span></section>'+
+      '<div class="dots home-promo-dots ae-pager" aria-label="შეთავაზებები">'+promoSlides.map((_,i)=>
+       '<button class="'+(i===state.promoIndex?'on':'')+'" type="button" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>'+
+      '<div class="ae-section"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
+      '<button data-act="route:categories">ყველა →</button></div>'+
+      '<div class="ae-categories">'+categoryHTML+'</div>'+
+      '<button class="ae-note" data-act="route:promotions"><span>✦ პოპულარული არჩევანი</span><span>შერჩეული შენთვის <b>→</b></span></button>'+
+      '<div class="ae-section ae-products-title"><div><small>მარტივად შეარჩიე</small><h2>გამორჩეული პროდუქტები</h2></div>'+
+      '<button data-act="browse-all">ყველა →</button></div>'+
+      '<div class="ae-products">'+products+'</div>'+
+      '<p class="ae-demo-caption">ShopEasy დემო კატალოგია — რეალური გადახდა დაკავშირებული არ არის.</p>'+
+      '</main>';
+  }
+  function atelierCategories(){
+    return '<main class="screen has-nav ae-category-page">'+
+     '<header class="ae-category-heading"><div><small>მოიძიე სასურველი</small><h1>კატეგორიები</h1></div>'+
+     '<button type="button" class="ae-action" data-act="route:search" aria-label="ძებნა">'+icon('search')+'</button></header>'+
+     '<button class="ae-search ae-category-search" data-act="route:search">'+icon('search')+'<span>რას ეძებ დღეს?</span></button>'+
+     '<section class="ae-category-feature"><div><small>ShopEasy არჩევანი</small><h2>ყველაფერი შენთვის</h2><p>იპოვე სასურველი ერთ სივრცეში</p></div>'+
+       photo('shopping-bags.png')+'</section>'+
+     '<div class="ae-category-list">'+categories.map(([id,label,img],i)=>
+       '<button class="ae-category-large" type="button" data-act="category:'+safe(id)+'" style="--ae-delay:'+(i*40)+'ms">'+
+       '<span>'+photo(img)+'</span><b>'+safe(label)+'</b><i>→</i></button>').join('')+
+     '</div></main>';
+  }
+
+  const views={welcome,home:atelierHome,categories:atelierCategories,search:searchPage,results,detail,cart,checkout,login,register,favorites,profile,success,orders,'order-details':orderDetails,tracking,comparison,reviews,support,notifications,loyalty,subcategories:p3Subcategories,brands:p3BrandsPage,'brand-store':p3BrandStore,promotions:p3Promotions,collections:p3Collections,addresses:p3Addresses,'payment-methods':p3PaymentMethods,'edit-profile':p3EditProfile,'return-request':p3ReturnRequest,'return-status':p3ReturnStatus,'notification-settings':p4NotificationSettings,'account-security':p4AccountSecurity,'gift-cards':p4GiftCards,'help-center':p4HelpCenter,'delivery-pickup':p4DeliveryPickup,'legal-center':p4LegalCenter,'admin-dashboard':p4AdminDashboard,'admin-orders':p4AdminOrders,'admin-products':p4AdminProducts,'admin-inventory':p4AdminInventory,'admin-menu':p4AdminMenu,'admin-theme':p5CMS,'admin-roles':p5Roles,'admin-marketing':p5Marketing,'admin-customers':p5Customers,'admin-coupons':p5Coupons,'admin-refunds':p5Refunds,'admin-sellers':p5Sellers,'admin-analytics':p5Analytics,'admin-finance':p5Finance,'admin-customer':p5CustomerProfile,'admin-helpdesk':p6Helpdesk,'admin-suppliers':p6Suppliers,'admin-transfers':p6Transfers,'admin-logistics':p6Logistics,'admin-media':p6Media,'admin-automation':p6Automation,'admin-ai':p6Ai,'admin-seo':p6Seo,'admin-security':p6Security,'admin-backups':p6Backups,'admin-tax':p7Tax,'admin-b2b':p7B2B,'admin-subscriptions':p7Subscriptions,'admin-omnichannel':p7Omnichannel,'admin-pos':p7POS,'admin-team':p7Team,'admin-payouts':p7Payouts,'admin-audit':p7Audit,'admin-devops':p7Devops,'admin-qa':p7QA,'admin-localization':p8Localization,'admin-moderation':p8Moderation,'admin-pricing':p8Pricing,'admin-abandoned':p8Abandoned,'admin-loyalty':p8Loyalty,'admin-import-export':p8ImportExport,'admin-privacy':p8Privacy,'admin-integrations':p8Integrations,'seller-dashboard':p8SellerDashboard,'seller-products':p8SellerProducts,'seller-editor':p9Editor,'seller-orders':p9Orders,'seller-order-detail':p9OrderDetail,'seller-inventory':p9Inventory,'seller-finances':p9Finances,'seller-commissions':p9Commissions,'seller-returns':p9Returns,'seller-messages':p9Messages,'seller-analytics':p9Analytics,'seller-store':p9Store,'b2b-dashboard':p10Dashboard,'b2b-catalog':p10Catalog,'b2b-rfqs':p10Rfqs,'b2b-orders':p10Orders,'b2b-approvals':p10Approvals,'b2b-invoices':p10Invoices};
 
   // Change only the banner content; keep scroll position, inputs and other UI intact.
   let promoClock;
