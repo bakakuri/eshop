@@ -26,6 +26,15 @@ try {
   page.on('pageerror',error=>errors.push(String(error.message)));
   await page.goto(BASE+'/#/home',{waitUntil:'domcontentloaded'});
   await page.locator('.ref-product').first().waitFor({timeout:15000});
+  // A stale local catalog from the 62-product release must not hide the new JSON seed.
+  await page.evaluate(()=>{
+    localStorage.setItem('se_admin_catalog_products',JSON.stringify([{id:'stale-legacy-item',title:'ძველი დემო'}]));
+    localStorage.setItem('se_catalog_seed_version',JSON.stringify('2026-11-old-demo'));
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.ShopEasyStudio?.state.items.length===50);
+  assert.equal(await page.locator('.ref-product').first().count(),1,'Fresh catalog did not render after stale storage migration');
+  assert.equal(await page.evaluate(()=>window.ShopEasyStudio.state.items.some(p=>p.id==='stale-legacy-item')),false,'Old local catalog incorrectly overrode new data.json');
   assert.equal(await page.locator('.statusbar').count(),0,'Fake iOS status bar was reintroduced');
   assert.equal(await page.locator('.ref-header').count(),1,'Sitewide header missing');
   assert.equal(await page.locator('.ref-slide-dots button').count(),4,'Four promo slides expected');
