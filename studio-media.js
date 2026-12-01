@@ -85,8 +85,13 @@
    node.querySelectorAll('.studio-gallery-dots i').forEach((el,i)=>el.classList.toggle('active',i===next));
  }
  document.addEventListener('click',e=>{
-   const button=e.target.closest('button[data-act^="studio-gallery-"]');if(!button)return;
-   e.preventDefault();move(button.closest('.studio-gallery'),button.dataset.act==='studio-gallery-next'?1:-1);
+   const button=e.target.closest('button[data-act^="studio-gallery-"]');
+   if(button){e.preventDefault();move(button.closest('.studio-gallery'),button.dataset.act==='studio-gallery-next'?1:-1);return;}
+   // Large tap zones work even on phones where decorated arrow buttons have tiny hit areas.
+   const node=e.target.closest('.studio-gallery');
+   if(!node||Date.now()-Number(node.dataset.lastSwipeAt||0)<550)return;
+   const box=node.getBoundingClientRect(),x=(e.clientX-box.left)/box.width;
+   if(x>0.67)move(node,1);else if(x<0.33)move(node,-1);
  });
  let swipe=null;
  document.addEventListener('pointerdown',e=>{
@@ -96,7 +101,7 @@
  document.addEventListener('pointerup',e=>{
    if(!swipe||e.pointerType!=='touch')return;
    const {node,x,y}=swipe;swipe=null;const dx=e.clientX-x;
-   if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(e.clientY-y)*1.25)move(node,dx<0?1:-1);
+   if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(e.clientY-y)*1.25){node.dataset.lastSwipeAt=String(Date.now());move(node,dx<0?1:-1);}
  },{passive:true});
  window.setInterval(()=>{
    if(document.hidden)return;
