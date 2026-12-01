@@ -28,30 +28,39 @@
     state.categoryAffinity[category]=Math.min(999,Number(state.categoryAffinity[category]||0)+score);
     save();
   }
+  // Across the entire catalog, each 20-item page aims for 12 viewed-category
+  // items and 8 discoveries (60/40). Once either pool is exhausted, use all
+  // remaining distinct products rather than hiding or repeating inventory.
   function personalizedFeed(){
     const all=state.items.filter(p=>p&&p.id&&p.category);
-    const viewed=Object.entries(state.categoryAffinity).filter(([,n])=>Number(n)>0)
+    const affinity=Object.entries(state.categoryAffinity).filter(([,n])=>Number(n)>0)
       .sort((a,b)=>Number(b[1])-Number(a[1]));
-    if(!viewed.length){
-      const ids=['watch','sneakers','headphones','cosmetics','earbuds','teddy','phone','sofa','tshirt','dumbbell'];
-      return ids.map(id=>item(id)).filter(Boolean);
+    if(!affinity.length){
+      const groups=new Map();
+      all.forEach(p=>{if(!groups.has(p.category))groups.set(p.category,[]);groups.get(p.category).push(p);});
+      const balanced=[];
+      while([...groups.values()].some(list=>list.length))
+        for(const group of groups.values())if(group.length)balanced.push(group.shift());
+      return balanced;
     }
-    const seen=new Set(viewed.map(([id])=>id));
+    const seen=new Set(affinity.map(([id])=>id));
     const favored=all.filter(p=>seen.has(p.category))
       .sort((a,b)=>(state.categoryAffinity[b.category]||0)-(state.categoryAffinity[a.category]||0));
-    const unexplored=all.filter(p=>!seen.has(p.category));
-    // Target 6 familiar + 4 exploratory out of 10. For small catalogs,
-    // reduce the feed length rather than duplicate or invent products.
-    const nFav=Math.min(6,favored.length);
-    const nNew=Math.min(unexplored.length,Math.round(nFav*2/3));
-    const picks=favored.slice(0,nFav), newPicks=unexplored.slice(0,nNew);
-    const mixed=[];
-    while(picks.length||newPicks.length){
-      for(let i=0;i<3&&picks.length;i++)mixed.push(picks.shift());
-      for(let i=0;i<2&&newPicks.length;i++)mixed.push(newPicks.shift());
+    const explore=all.filter(p=>!seen.has(p.category));
+    const results=[];
+    while(favored.length||explore.length){
+      const chosenFav=favored.splice(0,12),chosenNew=explore.splice(0,8),batch=[];
+      while(chosenFav.length||chosenNew.length){
+        for(let i=0;i<3&&chosenFav.length;i++)batch.push(chosenFav.shift());
+        for(let i=0;i<2&&chosenNew.length;i++)batch.push(chosenNew.shift());
+      }
+      while(batch.length<20&&(favored.length||explore.length))
+        batch.push((favored.length?favored:explore).shift());
+      results.push(...batch);
     }
-    return mixed.length?mixed:all.slice(0,10);
+    return results;
   }
+  state.homeVisibleCount=20;
   function detailSupportsColors(p){return !!p&&['headphones','black','pink'].includes(p.id);}
   function detailTone(p){return state.selectedColors[p?.id]||
     (p?.id==='black'?'black':p?.id==='pink'?'pink':'purple');}
@@ -1556,6 +1565,13 @@
       '<div class="ref-section-row"><div><h1>'+safe(heading)+'</h1>'+(sub?'<p>'+safe(sub)+'</p>':'')+'</div>'+
       (extra||'')+'</div></div>';
   }
+  // Common mobile header: back icon, centered page title, no extra subtitle.
+  function referenceCompactHeading(title,back='home'){
+    return '<div class="ref-categories-heading ref-simple-heading">'+
+      '<button class="ref-back-button ref-categories-go-back" type="button" data-act="back:'+safe(back)+'" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+'</button>'+
+      '<div class="ref-categories-heading-text"><h1>'+safe(title)+'</h1></div>'+
+      '<span class="ref-categories-heading-spacer" aria-hidden="true"></span></div>';
+  }
   function referenceSearchBox() {
     return '<div class="ref-search-row">'+
       '<button class="ref-search-input" type="button" data-act="route:search">'+icon('search')+'<span>რას ეძებ დღეს?</span></button>'+
@@ -1590,10 +1606,6 @@
       '<section class="ref-home-intro"><p><span>✦</span> ახალი დღე, ახალი შემოთავაზებები</p>'+
       '<h1>შეარჩიე ის, რაც <em>გიყვარს.</em></h1></section>'+
       referenceSearchBox()+
-      '<div class="ref-discover-rail" role="group" aria-label="კატეგორიების ჰორიზონტალური არჩევანი">'+
-      categories.map(([id,label,img])=>
-        '<button type="button" data-act="category:'+id+'" aria-label="'+safe(label)+'">'+
-        photo(img)+'<span>'+safe(label)+'</span></button>').join('')+'</div>'+
       '<section class="ref-hero hero-banner '+safe(slide.theme)+'" aria-roledescription="სლაიდშოუ" aria-label="სპეციალური შეთავაზება" tabindex="0">'+
       '<span class="ref-hero-halo" aria-hidden="true"></span>'+
       '<span class="ref-hero-arc ref-arc-one" aria-hidden="true"></span><span class="ref-hero-arc ref-arc-two" aria-hidden="true"></span>'+
@@ -1610,14 +1622,17 @@
       promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>'+
       '<div class="ref-caption-row"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
       '<button type="button" data-act="route:categories">ყველა <b>→</b></button></div>'+
-      '<div class="ref-category-tiles">'+tiles.map(([id,img,label],i)=>
-        '<button class="ref-category-tile" type="button" data-act="category:'+id+'" style="--ref-delay:'+(i*65)+'ms">'+
-        '<span class="ref-tile-photo">'+photo(img)+'</span><b>'+safe(label)+'</b></button>').join('')+'</div>'+
+      '<div class="ref-category-tiles ref-home-category-rail" role="group" aria-label="კატეგორიების გვერდითი სქროლი">'+
+      categories.map(([id,label,img],i)=>
+        '<button class="ref-category-tile" type="button" data-act="category:'+id+'" style="--ref-delay:'+(i*45)+'ms">'+
+        '<span class="ref-tile-photo">'+photo(img,'','loading="lazy" decoding="async"')+'</span><b>'+safe(label)+'</b></button>').join('')+'</div>'+
       '<button type="button" class="ref-feature-strip" data-act="route:promotions">'+
       '<span>✦ პოპულარული არჩევანი</span><span>შერჩეული შენთვის <b>→</b></span></button>'+
       '<div class="ref-caption-row ref-featured-heading"><div><small>'+(Object.values(state.categoryAffinity).some(n=>n>0)?'60% შენი ინტერესებით • 40% ახალი':'მარტივად შეარჩიე')+'</small><h2>შენთვის შერჩეული</h2></div>'+
       '<button type="button" data-act="browse-all">ყველა <b>→</b></button></div>'+
-      '<div class="ref-product-grid">'+personalizedFeed().map((p,i)=>referenceProductCard(p,i)).join('')+'</div>'+
+      '<div class="ref-product-grid" id="refHomeProductGrid">'+personalizedFeed().slice(0,state.homeVisibleCount).map((p,i)=>referenceProductCard(p,i)).join('')+'</div>'+
+      (personalizedFeed().length>state.homeVisibleCount?
+        '<div class="ref-feed-sentinel" id="refFeedSentinel"><button type="button" data-act="more-products">მეტი პროდუქტის ნახვა ↓</button><small>ნაჩვენებია '+Math.min(state.homeVisibleCount,personalizedFeed().length)+' / '+personalizedFeed().length+'</small></div>':'')+
       '<p class="ref-demo">საჩვენებელი პროდუქტები • გადახდები დემო რეჟიმშია</p></main>';
   }
   // Compact 3-column ShopEasy category grid with the user's eight PNG illustrations.
@@ -1633,10 +1648,7 @@
       ['tools','ინსტრუმენტები']
     ];
     return '<main class="screen has-nav ref-screen ref-categories">'+
-      '<div class="ref-categories-heading">'+
-      '<button class="ref-back-button ref-categories-go-back" type="button" data-act="back:home" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+'</button>'+
-      '<div class="ref-categories-heading-text"><h1>კატეგორიები</h1><small>მოიძიე სასურველი</small></div>'+
-      '<span class="ref-categories-heading-spacer" aria-hidden="true"></span></div>'+
+      referenceCompactHeading('კატეგორიები')+
       referenceSearchBox()+
       '<button type="button" class="ref-category-promo" data-act="browse-all">'+
       '<div><span>⚡ ShopEasy არჩევანი</span><strong>ყველაფერი შენთვის</strong><small>იპოვე სასურველი ერთ სივრცეში</small>'+
@@ -1747,7 +1759,7 @@
   function referenceCart(){
     const ids=Object.keys(state.cart).filter(id=>qty(id)>0&&item(id));
     return '<main class="screen has-nav ref-screen ref-cart">'+
-      referenceTop('შენი შენაძენები','კალათა','სულ '+ids.length+' პროდუქტი')+
+      referenceCompactHeading('კალათა')+
       (ids.length?'<div class="ref-cart-list">'+ids.map(id=>{
         const p=item(id),selected=state.cartSelected[id]!==false;
         return '<article class="ref-cart-item">'+
@@ -1771,7 +1783,7 @@
   function referenceFavorites(){
     const products=[...state.wishes].map(item).filter(Boolean);
     return '<main class="screen has-nav ref-screen ref-favorites">'+
-      referenceTop('შერჩეული შენთვის','რჩეულები',products.length+' შენახული პროდუქტი')+
+      referenceCompactHeading('რჩეულები')+
       (products.length?'<div class="ref-product-grid">'+products.map((p,i)=>referenceProductCard(p,i)).join('')+'</div>':
        '<div class="ref-empty">'+photo('shopping-bags.png')+'<h2>შენი რჩეულები ჯერ ცარიელია</h2>'+
        '<p>გულიანი ღილაკით შეინახე საინტერესო პროდუქტები.</p>'+
@@ -1784,7 +1796,7 @@
       ['shield','უსაფრთხოება','route:account-security'],['grid','ადმინისტრატორის დემო','route:admin-dashboard'],
       ['user','გამყიდველის დემო','route:seller-dashboard']];
     return '<main class="screen has-nav ref-screen ref-profile">'+
-      referenceTop('შენი სივრცე','პროფილი','ანგარიშის პარამეტრები')+
+      referenceCompactHeading('პროფილი')+
       '<section class="ref-profile-hero">'+
       '<span class="ref-avatar">'+icon('user','white')+'</span><div><h2>'+safe(state.loggedIn?state.profileName:'სტუმრის ანგარიში')+
       '</h2><p>'+(state.loggedIn?safe(state.profileEmail):'შესვლა ან რეგისტრაცია')+'</p></div></section>'+
@@ -1932,12 +1944,41 @@
     }
   },{passive:true});
 
-  function render(){const previousPage=state.page;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';let page=location.hash.replace(/^#\/?/,'').split('?')[0]||'home';if(page==='hom')page='home';if(!views[page])page='welcome';if(state.page!==page&&p5IsPage(page))state.p5Query='';if(state.page!==page&&p10IsPage(page)){state.p10Tab='all';state.p10Search='';}if(state.page!==page&&p9IsPage(page)){state.p9Tab='all';state.p9Query='';}if(!routeTrail.length)routeTrail.push(page);
+  let homeFeedObserver=null;
+  function showNextHomeProducts(){
+    if(state.page!=='home')return;
+    if(homeFeedObserver){homeFeedObserver.disconnect();homeFeedObserver=null;}
+    const ordered=personalizedFeed(),from=state.homeVisibleCount,to=Math.min(ordered.length,from+20);
+    const grid=document.getElementById('refHomeProductGrid');
+    if(!grid||from>=to)return;
+    grid.insertAdjacentHTML('beforeend',ordered.slice(from,to).map((p,i)=>referenceProductCard(p,from+i)).join(''));
+    state.homeVisibleCount=to;
+    const sentinel=document.getElementById('refFeedSentinel');
+    if(sentinel){
+      if(to>=ordered.length)sentinel.remove();
+      else {
+        const counter=sentinel.querySelector('small');
+        if(counter)counter.textContent='ნაჩვენებია '+to+' / '+ordered.length;
+        observeHomeFeed();
+      }
+    }
+  }
+  function observeHomeFeed(){
+    if(homeFeedObserver){homeFeedObserver.disconnect();homeFeedObserver=null;}
+    if(state.page!=='home'||!('IntersectionObserver' in window))return;
+    const sentinel=document.getElementById('refFeedSentinel');
+    if(!sentinel)return;
+    homeFeedObserver=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))showNextHomeProducts();
+    },{root:document.querySelector('.phone > .screen'),rootMargin:'160px 0px',threshold:0});
+    homeFeedObserver.observe(sentinel);
+  }
+  function render(){const previousPage=state.page;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';let page=location.hash.replace(/^#\/?/,'').split('?')[0]||'home';if(page==='hom')page='home';if(!views[page])page='welcome';if(previousPage!==page&&page==='home')state.homeVisibleCount=20;if(state.page!==page&&p5IsPage(page))state.p5Query='';if(state.page!==page&&p10IsPage(page)){state.p10Tab='all';state.p10Search='';}if(state.page!==page&&p9IsPage(page)){state.p9Tab='all';state.p9Query='';}if(!routeTrail.length)routeTrail.push(page);
     else if(routeTrail[routeTrail.length-1]!==page){
       if(routeTrail.length>1&&routeTrail[routeTrail.length-2]===page)routeTrail.pop();
       else {routeTrail.push(page);if(routeTrail.length>30)routeTrail.shift();}
     }
-    state.page=page;const view=views[page]();const nextLayout=document.createElement('template');nextLayout.innerHTML=`<div class="phone">${referenceHeader()}${view}${footer(page)}${modal()}${p3Modal()}${p4Modal()}${p5Modal()}${p6Modal()}${p7Modal()}${p8Modal()}${p9Modal()}${p10Modal()}</div>`;const applyView=()=>{const headerNode=document.querySelector('.phone > .ref-header');if(headerNode){const nextHeader=nextLayout.content.querySelector('.ref-header');if(nextHeader)nextHeader.replaceWith(headerNode);}$('#app').replaceChildren(nextLayout.content);if(previousPage===page&&currentScreen){const nextScreen=document.querySelector('.phone > .screen');if(nextScreen){nextScreen.style.animation='none';nextScreen.scrollTop=savedScroll;}if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true});}}};const changePage=previousPage!==page;if(changePage&&document.startViewTransition&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.startViewTransition(applyView);}else applyView();document.title=`ShopEasy — ${page}`;schedulePromo();scheduleDetail();}
+    state.page=page;const view=views[page]();const nextLayout=document.createElement('template');nextLayout.innerHTML=`<div class="phone">${referenceHeader()}${view}${footer(page)}${modal()}${p3Modal()}${p4Modal()}${p5Modal()}${p6Modal()}${p7Modal()}${p8Modal()}${p9Modal()}${p10Modal()}</div>`;const applyView=()=>{const headerNode=document.querySelector('.phone > .ref-header');if(headerNode){const nextHeader=nextLayout.content.querySelector('.ref-header');if(nextHeader)nextHeader.replaceWith(headerNode);}$('#app').replaceChildren(nextLayout.content);observeHomeFeed();if(previousPage===page&&currentScreen){const nextScreen=document.querySelector('.phone > .screen');if(nextScreen){nextScreen.style.animation='none';nextScreen.scrollTop=savedScroll;}if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true});}}};const changePage=previousPage!==page;if(changePage&&document.startViewTransition&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.startViewTransition(applyView);}else applyView();document.title=`ShopEasy — ${page}`;schedulePromo();scheduleDetail();}
   function addToCart(id,n=1){state.cart[id]=qty(id)+n;save();render();toast('პროდუქტი კალათაში დაემატა ✓');}
   function doSearch(q){q=q.trim();state.query=q;state.category='all';state.discounted=false;if(q){state.history=[q,...state.history.filter(v=>v!==q)].slice(0,5);}save();go('results');}
   document.addEventListener('input',e=>{
@@ -1984,6 +2025,7 @@
     if(action==='ref-next'){showPromo(state.promoIndex+1);schedulePromo();return;}
     if(action==='ref-prev'){showPromo(state.promoIndex-1);schedulePromo();return;}
     if(action==='promo'){showPromo(arg);schedulePromo();return;}
+    if(action==='more-products'){showNextHomeProducts();return;}
     if(action==='browse-all'){state.category='all';state.query='';state.discounted=false;state.order='default';go('results');return;}
     if(action==='sale'){state.category='all';state.query='';state.discounted=true;go('results');return;}
     if(action==='toggle-discount'){state.discounted=!state.discounted;render();return;}

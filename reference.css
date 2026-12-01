@@ -507,3 +507,26 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
 @media(prefers-reduced-motion:reduce){
   .ref-categories .ref-bigcategory,.ref-categories .ref-categories-go-back{animation:none;transition:none}
 }
+
+/* Unified ShopEasy heading: arrow on the left, single centered title. */
+.ref-screen .ref-simple-heading{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;align-items:center;gap:6px;min-height:44px;margin:6px 0 15px}
+.ref-screen .ref-simple-heading .ref-categories-go-back{
+  display:grid;place-items:center;width:42px;height:42px;min-height:42px;padding:0;
+  border:1px solid #e8d2fa;border-radius:15px;
+  background:linear-gradient(130deg,#fffaff,#f6e8ff 72%,#fff2d6);
+  box-shadow:0 3px 11px rgba(144,74,210,.16),0 5px 12px rgba(255,204,95,.12);
+}
+.ref-screen .ref-simple-heading .ref-categories-go-back .icon{width:20px;height:20px}
+.ref-screen .ref-simple-heading .ref-categories-heading-text{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0}
+.ref-screen .ref-simple-heading .ref-categories-heading-text h1{font-size:clamp(18px,5.3vw,23px);font-weight:950;line-height:1.2;color:#351546;letter-spacing:-.3px;margin:0}
+.ref-home .ref-home-category-rail{
+  display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity;
+  gap:10px;padding:6px 5px 15px;margin:0 -5px 5px;-webkit-overflow-scrolling:touch;
+}
+.ref-home .ref-home-category-rail::-webkit-scrollbar{display:none}
+.ref-home .ref-home-category-rail .ref-category-tile{flex:0 0 104px;min-width:104px;width:104px;min-height:114px;scroll-snap-align:start}
+.ref-home .ref-home-category-rail .ref-category-tile b{font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ref-feed-sentinel{display:flex;align-items:center;flex-direction:column;gap:8px;margin:16px 0 18px}
+.ref-feed-sentinel button{min-height:44px;padding:11px 22px;border-radius:18px;border:1px solid #ebcaff;color:#6725a7;background:linear-gradient(120deg,#faf1ff,#fff4d7);box-shadow:0 4px 13px rgba(117,46,181,.12);font-size:12px;font-weight:900}
+.ref-feed-sentinel small{color:#8f789a;font-size:10px;font-weight:750}
+@media(max-width:365px){.ref-home .ref-home-category-rail .ref-category-tile{min-width:98px;flex-basis:98px}}
