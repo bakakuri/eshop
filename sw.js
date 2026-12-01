@@ -1,5 +1,5 @@
 // ShopEasy UI refresh — network-first for application files, cache-first for PNG.
-const CACHE='shopeasy-reference-v14';
+const CACHE='shopeasy-reference-v15';
 const CORE=['./','./index.html','./styles.css','./premium.css','./atelier.css','./reference.css','./app.js','./manifest.webmanifest','./data.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
