@@ -1634,7 +1634,7 @@
     ];
     return '<main class="screen has-nav ref-screen ref-categories">'+
       '<div class="ref-categories-heading">'+
-      '<button class="ref-categories-go-back" type="button" data-act="back:home" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+'</button>'+
+      '<button class="ref-back-button ref-categories-go-back" type="button" data-act="back:home" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+'</button>'+
       '<div class="ref-categories-heading-text"><h1>კატეგორიები</h1><small>მოიძიე სასურველი</small></div>'+
       '<span class="ref-categories-heading-spacer" aria-hidden="true"></span></div>'+
       referenceSearchBox()+
