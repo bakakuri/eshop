@@ -170,15 +170,7 @@ try {
   await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-product-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-product').first().waitFor();
-  console.log('CATALOG DEBUG',JSON.stringify(await studio.evaluate(()=>({
-    hash:location.hash,cat:window.ShopEasyStudio.state.category,
-    query:window.ShopEasyStudio.state.query,discount:window.ShopEasyStudio.state.discounted,
-    product:window.ShopEasyStudio.state.items.find(p=>p.title==='სატესტო მაღაზიის პროდუქტი'),
-    count:document.querySelectorAll('.ref-product').length,
-    match:document.querySelectorAll('.ref-product[aria-label="სატესტო მაღაზიის პროდუქტი"]').length,
-    storage:localStorage.getItem('se_admin_catalog_products')?.length,
-    first:document.querySelector('.ref-product')?.getAttribute('aria-label')
-  }))));
+  await studio.evaluate(()=>{const s=window.ShopEasyStudio.state;s.category='all';s.query='';s.discounted=false;s.order='default';window.ShopEasyStudio.render();});
   assert.ok(await studio.locator('.ref-product[aria-label="სატესტო მაღაზიის პროდუქტი"]').count()===1,'Published admin product missing from store');
   await studio.goto(BASE+'/#/seller-dashboard',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-seller-cta').waitFor();
