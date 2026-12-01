@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { request } from 'node:http';
 import { chromium } from 'playwright';
 const PORT=8899;
 const BASE='http://127.0.0.1:'+PORT;
 const server=spawn('python3',['-m','http.server',String(PORT),'--bind','127.0.0.1'],{stdio:'ignore'});
 let browser;
 async function untilUp(){
+  const probe=()=>new Promise(resolve=>{
+    const req=request(BASE+'/data.json',{method:'HEAD'},res=>{res.resume();resolve(res.statusCode===200);});
+    req.once('error',()=>resolve(false));req.setTimeout(850,()=>{req.destroy();resolve(false);});req.end();
+  });
   for(let i=0;i<60;i++){
-    try {const response=await fetch(BASE+'/data.json');if(response.ok)return;}catch{}
+    if(await probe())return;
     await new Promise(resolve=>setTimeout(resolve,200));
   }
   throw Error('Local web server did not start');
