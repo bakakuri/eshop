@@ -92,3 +92,7 @@ assert.ok(app.includes("read('admin_categories'")&&app.includes("read('admin_cat
 assert.ok(studioCss.includes('.studio-category-row')&&studioCss.includes('.studio-seller-cta'),'Admin styles missing');
 console.log('ShopEasy Reference static validation passed:',data.products.length,'products, premium routes, cache, assets.');
 assert.equal((html.match(/rel="stylesheet"/g)||[]).length,1,'Expected a single stylesheet');
+
+// V38 original user-supplied category PNGs: all 39 must exist and retain their alpha channel.
+for(const id of ["appliances","art","automotive","baby","beauty","bicycles","books","construction","crafts","electronics","eyewear","fashion","fitness","gaming","garden","gifts","grocery","health","hobbies","home","household","industry","jewelry","kitchen","music","office","outdoor","party","pets","photo-video","school","seasonal","security","smart-home","textiles","tools","toys","travel","wellness"]){const path='assets/img/categories/v38/'+id+'.png';const png=fs.readFileSync(path);assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a','Invalid PNG '+id);assert.ok([4,6].includes(png[25])||png.includes(Buffer.from('tRNS')),'Missing alpha channel '+id);assert.ok(app.includes('categories/v38/'+id+'.png')||fs.readFileSync('commerce-taxonomy-seed.js','utf8').includes('categories/v38/'+id+'.png'),'Unmapped category '+id);}
+console.log('V38: 39 original category PNGs verified');

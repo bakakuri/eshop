@@ -2891,3 +2891,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .ref-home .ref-hero .sale-sign{pointer-events:none}
 .ref-product-price .shop-price-pair{font-variant-numeric:tabular-nums;letter-spacing:-.25px}
 @media(max-width:365px){.ref-product-price .shop-price-pair{gap:2px}.ref-product-price del{font-size:8px}.ref-product-price .ref-new-price{font-size:10px}}
+
+/* V38 original category avatars: no crop, zoom or forced aspect ratio. */
+.phone .ref-category-art[src*="categories/v38/"],.phone .tree-current-art[src*="categories/v38/"]{object-fit:contain!important;object-position:center!important;transform:none!important;scale:1!important;filter:none;max-width:100%;max-height:100%}
+.phone .ref-category-visual:has(img[src*="categories/v38/"]),.phone .ref-tile-photo:has(img[src*="categories/v38/"]){background:transparent;padding:3px;box-sizing:border-box}

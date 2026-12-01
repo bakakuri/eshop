@@ -22,6 +22,16 @@
    const existing=roots();
    const initializedBefore=localStorage.getItem(ROOT_FLAG)==='yes';
    let altered=false;
+   // Migrate old cached category artwork once, including existing installations.
+   const artworkVersion='se_category_artwork_v38';
+   if(localStorage.getItem(artworkVersion)!=='yes'){
+     const artworkIds=new Set(["appliances","art","automotive","baby","beauty","bicycles","books","construction","crafts","electronics","eyewear","fashion","fitness","gaming","garden","gifts","grocery","health","hobbies","home","household","industry","jewelry","kitchen","music","office","outdoor","party","pets","photo-video","school","seasonal","security","smart-home","textiles","tools","toys","travel","wellness"]);
+     for(const cat of existing)if(artworkIds.has(cat[0])){
+       const img='categories/v38/'+cat[0]+'.png';
+       if(cat[2]!==img){cat[2]=img;altered=true;}
+     }
+     localStorage.setItem(artworkVersion,'yes');
+   }
    for(const root of seed.roots){
      if(existing.some(cat=>cat[0]===root.id))continue;
      // Once seeded, a missing category was intentionally deleted in Admin.
@@ -244,6 +254,7 @@
  function visible(p){return p&&p.status!=='draft'&&roots().some(c=>c[0]===p.category&&c[3]!==false);}
  function imageFor(n){
    if(!n)return roots()[0]?.[2]||'shopping-bags.png';
+   if(n.id===n.rootId)return roots().find(c=>c[0]===n.id)?.[2]||n.image||'shopping-bags.png';
    const first=state.items.find(p=>visible(p)&&isIn(p.taxonomyNodeId,n.id)&&p.image);
    if(first)return first.image;
    if(n.image)return n.image;

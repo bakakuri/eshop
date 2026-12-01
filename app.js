@@ -75,14 +75,14 @@
     {label:'დეტალი',hint:'დეტალების ახლო ხედი'}
   ];
   const defaultCategories=[
-    ['electronics','ელექტრონიკა','categories/electronics.png',true],
-    ['fashion','ტანსაცმელი','categories/fashion.png',true],
-    ['home','სახლი და ბაღი','categories/home.png',true],
-    ['beauty','სილამაზე და მოვლა','categories/beauty.png',true],
-    ['toys','ბავშვები','categories/toys.png',true],
-    ['fitness','სპორტი და ფიტნესი','categories/fitness.png',true],
-    ['grocery','სურსათი','categories/grocery.png',true],
-    ['tools','ავტო და ინსტრუმენტები','categories/tools.png',true]
+    ['electronics','ელექტრონიკა','categories/v38/electronics.png',true],
+    ['fashion','ტანსაცმელი','categories/v38/fashion.png',true],
+    ['home','სახლი და ბაღი','categories/v38/home.png',true],
+    ['beauty','სილამაზე და მოვლა','categories/v38/beauty.png',true],
+    ['toys','ბავშვები','categories/v38/toys.png',true],
+    ['fitness','სპორტი და ფიტნესი','categories/v38/fitness.png',true],
+    ['grocery','სურსათი','categories/v38/grocery.png',true],
+    ['tools','ავტო და ინსტრუმენტები','categories/v38/tools.png',true]
   ];
   const storedCategories=read('admin_categories',null);
   let categories=(Array.isArray(storedCategories)&&storedCategories.length&&storedCategories.every(c=>Array.isArray(c)&&/^[a-z][a-z0-9-]{1,39}$/.test(c[0])&&typeof c[1]==='string'&&typeof c[2]==='string'))
