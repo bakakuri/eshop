@@ -16,6 +16,8 @@ jobs:
       - run: node --check app.js
       - run: node --check admin-studio.js
       - run: node --check studio-media.js
+      - run: node --check commerce-catalog.js
+      - run: node --check commerce-banners.js
       - run: node --check sw.js
       - run: node scripts/validate.mjs
       - run: npm install --no-save playwright@1.58.2
