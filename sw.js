@@ -1,6 +1,6 @@
 // ShopEasy UI refresh — network-first for application files, cache-first for PNG.
-const CACHE='shopeasy-control-studio-v21';
-const CORE=['./','./index.html','./styles.css','./premium.css','./atelier.css','./reference.css','./experience.css','./admin-studio.css','./app.js','./studio-media.js','./admin-studio.js','./manifest.webmanifest','./data.json','./assets/img/shop-category-sprite.png'];
+const CACHE='shopeasy-catalog-v22';
+const CORE=['./','./index.html','./styles.css','./premium.css','./atelier.css','./reference.css','./experience.css','./admin-studio.css','./commerce-v2.css','./app.js','./studio-media.js','./admin-studio.js','./commerce-catalog.js','./commerce-banners.js','./manifest.webmanifest','./data.json','./assets/img/shop-category-sprite.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
 self.addEventListener('fetch',e=>{
