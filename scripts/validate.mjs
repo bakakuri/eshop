@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const app=fs.readFileSync('app.js','utf8');
 const css=fs.readFileSync('reference.css','utf8');
+const experience=fs.readFileSync('experience.css','utf8');
 const html=fs.readFileSync('index.html','utf8');
 const sw=fs.readFileSync('sw.js','utf8');
 const data=JSON.parse(fs.readFileSync('data.json','utf8'));
@@ -12,6 +13,9 @@ assert.ok(!app.includes('\${status()}\${view}'),'Artificial iPhone statusbar sti
 assert.ok(html.includes('reference.css'),'Premium CSS missing from head');
 assert.ok(sw.includes('reference.css'),'Offline cache excludes premium CSS');
 assert.ok(css.includes('prefers-reduced-motion'),'Reduced motion support missing');
+assert.ok(html.includes('experience.css')&&sw.includes('experience.css'),'New gallery CSS not installed or cached');
+assert.ok(app.includes('function personalizedFeed()')&&app.includes('function setDetailSlide('),'Personalization/gallery missing');
+assert.ok(experience.includes('view-transition-name'),'Route transitions missing');
 assert.ok(app.includes('function referenceCheckout()') && app.includes('function referenceCart()'),'Commerce routes missing');
 assert.ok(app.includes('referenceHeader()'),'Shared header missing');
 assert.ok(Array.isArray(data.products)&&data.products.length>=6,'Catalog missing');
