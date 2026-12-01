@@ -38,6 +38,10 @@ try {
   assert.ok(metrics.overflow<=1,'Horizontal overflow '+JSON.stringify(metrics));
   assert.ok(metrics.heroHeight>=180&&metrics.heroHeight<=210,'Hero proportions '+JSON.stringify(metrics));
   assert.equal(metrics.columns,4,'Four compact category cards expected');
+  await page.locator('.ae-pager button').nth(1).click();
+  assert.ok(await page.locator('.ae-hero .ae-purple-dot').count()===1,'Slide decoration disappeared');
+  assert.ok((await page.locator('.ae-hero .banner-headphones').getAttribute('src')).includes('earbuds.png'),'Carousel did not switch product');
+  await page.locator('.ae-pager button').first().click();
   const firstProduct=page.locator('.ae-product').first();
   const screen=page.locator('.screen').first();
   await screen.evaluate(el=>el.scrollTop=215);

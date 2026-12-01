@@ -1493,7 +1493,7 @@
     const slide=promoSlides[state.promoIndex];
     banner.classList.remove('hero-sale','hero-tech','hero-sport','promo-swap');
     banner.classList.add(slide.theme);
-    banner.querySelector('.eyebrow').textContent=slide.eyebrow;
+    banner.querySelector('.eyebrow').innerHTML='<span class="ae-purple-dot"></span>'+safe(slide.eyebrow);
     banner.querySelector('.discount').textContent=slide.discount;
     banner.querySelector('.pill-cta').textContent=slide.cta;
     banner.querySelector('.banner-headphones').src=IMG+slide.image;
