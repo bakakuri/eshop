@@ -184,36 +184,48 @@
       document.querySelectorAll(scope).forEach(el=>{el.hidden=!(el.textContent.toLocaleLowerCase().includes(q)||el.getAttribute('data-studio-search')?.includes(q));});
     }
   });
-  document.addEventListener('submit',e=>{
+  document.addEventListener('submit',async e=>{
     const form=e.target;if(!['studioCategoryForm','studioProductForm'].includes(form.id))return;
     e.preventDefault();if(!form.reportValidity())return;
     const fd=new FormData(form),value=(key,max)=>String(fd.get(key)||'').trim().slice(0,max);
-    if(form.id==='studioCategoryForm'){
-      const title=value('title',45),image=value('image',120),enabled=value('enabled',5)==='true';
-      if(!title||!imageOptions().includes(image)){api.toast('გადაამოწმე სახელი და PNG');return;}
-      if(overlay.id){
-        const c=cats().find(x=>x[0]===overlay.id);if(!c)return;
-        c[1]=title;c[2]=image;c[3]=enabled;
-      }else{
-        const slug=value('slug',40).toLowerCase()||'cat-'+Date.now().toString(36);
-        if(!/^[a-z][a-z0-9-]{1,39}$/.test(slug)){api.toast('კოდი შეიყვანე ინგლისური ასოებით');return;}
-        if(cats().some(x=>x[0]===slug)){api.toast('კოდი უკვე არსებობს');return;}
-        cats().push([slug,title,image,enabled]);
+    const button=form.querySelector('button[type="submit"]');
+    if(button)button.disabled=true;
+    const uploaded=async(name,previous='')=>{
+      const file=fd.get(name);
+      return file instanceof File&&file.size>0 ? await media.store(file) : previous;
+    };
+    try{
+      if(form.id==='studioCategoryForm'){
+        const title=value('title',45),enabled=value('enabled',5)==='true';
+        const prev=overlay.id?cats().find(x=>x[0]===overlay.id):null;
+        const slug=prev?.[0]||value('slug',40).toLowerCase()||'cat-'+Date.now().toString(36);
+        if(!title||!/^[a-z][a-z0-9-]{1,39}$/.test(slug)){api.toast('შეამოწმე სახელი ან კოდი');return;}
+        if(!prev&&cats().some(x=>x[0]===slug)){api.toast('ეს კოდი უკვე არსებობს');return;}
+        const image=await uploaded('photo',prev?.[2]||'');
+        if(!image){api.toast('ატვირთე გამჭვირვალე PNG');return;}
+        if(prev){prev[1]=title;prev[2]=image;prev[3]=enabled;}
+        else cats().push([slug,title,image,enabled]);
+        persistCategories();hide();api.toast('კატეგორია შენახულია');return;
       }
-      persistCategories();hide();api.toast('კატეგორია შენახულია');return;
-    }
-    if(!cats().length){api.toast('პირველ რიგში დაამატე კატეგორია');return;}
-    const title=value('title',110),price=Number(fd.get('price')),oldPrice=Number(fd.get('oldPrice'))||price,stock=Number(fd.get('stock'));
-    const category=value('category',40),img=value('image',160),img2=value('image2',160),img3=value('image3',160);
-    if(!title||!Number.isFinite(price)||price<=0||price>1000000||!Number.isInteger(stock)||stock<0||stock>100000||!cats().some(c=>c[0]===category)||!imageOptions().includes(img)){
-      api.toast('პროდუქტის მონაცემები არასწორია');return;
-    }
-    const images=[img,img2,img3].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
-    const prev=state.items.find(x=>x.id===overlay.id);
-    const record={id:prev?.id||'custom-'+Date.now().toString(36),title,brand:value('brand',60)||'ShopEasy',category,
-      price,oldPrice:Math.max(price,oldPrice),stock,image:img,images,description:value('description',1500),
-      rating:prev?.rating||0,reviews:prev?.reviews||0,status:value('status',10)==='draft'?'draft':'active'};
-    if(prev)Object.assign(prev,record);else state.items.unshift(record);
-    persistProducts();hide();api.toast('პროდუქტი შენახულია');
+      if(!cats().length){api.toast('პირველ რიგში დაამატე კატეგორია');return;}
+      const title=value('title',110),price=Number(fd.get('price')),oldPrice=Number(fd.get('oldPrice'))||price,stock=Number(fd.get('stock'));
+      const category=value('category',40),prev=state.items.find(x=>x.id===overlay.id);
+      if(!title||!Number.isFinite(price)||price<=0||price>1000000||!Number.isInteger(stock)||stock<0||stock>100000||
+         !cats().some(x=>x[0]===category)){
+        api.toast('პროდუქტის მონაცემები არასწორია');return;
+      }
+      const main=await uploaded('image1',prev?.image||'');
+      if(!main){api.toast('ატვირთე პროდუქტის მთავარი PNG');return;}
+      const second=await uploaded('image2',prev?.images?.[1]||'');
+      const third=await uploaded('image3',prev?.images?.[2]||'');
+      const images=[main,second,third].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
+      const record={id:prev?.id||'custom-'+Date.now().toString(36),title,brand:value('brand',60)||'ShopEasy',category,
+        price,oldPrice:Math.max(price,oldPrice),stock,image:main,images,description:value('description',1500),
+        rating:prev?.rating||0,reviews:prev?.reviews||0,status:value('status',10)==='draft'?'draft':'active'};
+      if(prev)Object.assign(prev,record);else state.items.unshift(record);
+      persistProducts();hide();api.toast('პროდუქტი და ფოტოები შენახულია ამ მოწყობილობაზე ✓');
+    }catch(error){
+      console.warn('Local PNG upload failed',error);api.toast(error?.message||'PNG-ის შენახვა ვერ მოხერხდა');
+    }finally{if(button?.isConnected)button.disabled=false;}
   });
 })();
