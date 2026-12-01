@@ -169,6 +169,7 @@ try {
   assert.equal(await studio.locator('.studio-product-row').count(),63,'Admin product local persistence failed');
   await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-product-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
+  await studio.locator('.ref-product').first().waitFor();
   assert.ok(await studio.locator('.ref-product[aria-label="სატესტო მაღაზიის პროდუქტი"]').count()===1,'Published admin product missing from store');
   await studio.goto(BASE+'/#/seller-dashboard',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-seller-cta').waitFor();
@@ -186,6 +187,7 @@ try {
   await studio.locator('#p9ProductForm button[type="submit"]').click();
   await studio.waitForURL('**/#/seller-products');
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
+  await studio.locator('.ref-product').first().waitFor();
   assert.ok(await studio.locator('.ref-product[aria-label="გამყიდველის საცდელი პროდუქტი"]').count()===1,'Seller active product not published locally');
   await studio.close();
 
