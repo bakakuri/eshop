@@ -266,6 +266,7 @@ try {
   await studio.waitForURL(url=>url.hash.includes('node=fashion--women'));
   await studio.locator('[data-act="tree-open:fashion--women--shoes"]').click();
   await studio.waitForURL(url=>url.hash.includes('node=fashion--women--shoes'));
+  await studio.locator('.tree-browse .tree-card-caption b').filter({hasText:'ბოტები'}).first().waitFor();
   assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
     'Third-level fashion shoe categories missing');
   await studio.reload({waitUntil:'domcontentloaded'});
