@@ -393,13 +393,14 @@ try {
   // Automatic gallery rotation must show the second real PNG without zoom.
   await ux.waitForFunction(()=>document.querySelector('.ref-detail-visual')?.dataset.slide==='1',null,{timeout:7000});
   assert.notEqual(await ux.locator('.ref-detail-main').getAttribute('src'),src,'Automatic gallery rotation failed');
-  const slideBefore=Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide'));
   assert.ok(await ux.locator('.ref-option-group').count()>=3,'Selectable electronics attributes missing');
   const firstGroup=ux.locator('.ref-option-group').first();
   if(await firstGroup.evaluate(el=>el.tagName==='DETAILS'&&!el.open))await firstGroup.locator('summary').click();
   const secondOption=firstGroup.locator('button:not(:disabled)').nth(1);
   await secondOption.click();
   assert.equal(await firstGroup.locator('button:not(:disabled)').nth(1).getAttribute('aria-pressed'),'true','Variant selection not persisted');
+  const slideBefore=Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide'));
+  assert.equal(slideBefore,0,'Variant selection should reset gallery to first photograph');
   await ux.locator('.ref-gallery-next').click();
   assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+1)%2,'Gallery arrow not working');
   const hero=await ux.locator('.ref-detail-visual').boundingBox();

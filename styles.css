@@ -2928,3 +2928,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .shop-combination-row button{grid-column:1/-1;color:#a21c35}
 .shop-combination-editor>button{min-height:40px;border:1px solid #dfc5ef;border-radius:8px;background:#fff2ce;color:#43225e;font-weight:800}
 @media(min-width:650px){.ref-home .ref-home-category-rail .ref-category-tile b,.ref-categories .ref-bigcategory b,.tree-all-screen .tree-all-card b{font-size:12px}}
+
+.shop-definition-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0}
+.shop-definition-row label:has(textarea),.shop-definition-row button{grid-column:1/-1}
+.shop-definition-editor button{min-height:40px;border:1px solid #dfc5ef;border-radius:8px;background:#fff2ce;color:#43225e;font-weight:800}
+.shop-definition-row [data-group-remove]{color:#a21c35;background:#fff}
