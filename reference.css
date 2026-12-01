@@ -466,7 +466,7 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
   font-size:clamp(9px,2.4vw,11px);font-weight:750;color:#8f789a;
 }
 .ref-categories .ref-bigcategory-grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   gap:9px;align-items:stretch;
 }
 .ref-categories .ref-bigcategory{
