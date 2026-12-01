@@ -54,11 +54,13 @@
    const related=taxonomy.getSubcategories(category);
    const sub=targetSub?.id||targetBrand?.subcategoryId||targetProduct?.subcategoryId||related[0]?.id||'';
    const brandList=taxonomy.getBrands(sub);
+   const displayed={category:['category'],subcategory:['category','subcategory'],brand:['category','subcategory','brand'],product:['product']}[parsed.type]||[];
+   const visible=name=>displayed.includes(name)?'':' hidden';
    return '<label>ღილაკის დანიშნულება<select name="targetType" id="bannerTargetType">'+opts(types,parsed.type)+'</select></label>'+
-     '<div class="commerce-banner-targets"><label>კატეგორია<select name="category" id="bannerTargetCategory">'+opts(cats.map(c=>[c[0],c[1]]),category)+'</select></label>'+
-     '<label>ქვეკატეგორია<select name="subcategory" id="bannerTargetSub">'+opts(related.map(s=>[s.id,s.title]),sub)+'</select></label>'+
-     '<label>ბრენდი<select name="brand" id="bannerTargetBrand">'+opts(brandList.map(b=>[b.id,b.title]),targetBrand?.id||targetProduct?.brandId)+'</select></label>'+
-     '<label>პროდუქტი<select name="product" id="bannerTargetProduct">'+opts(state.items.map(p=>[p.id,p.title]),targetProduct?.id)+'</select></label></div>';
+     '<div class="commerce-banner-targets"><label'+visible('category')+'>კატეგორია<select name="category" id="bannerTargetCategory">'+opts(cats.map(c=>[c[0],c[1]]),category)+'</select></label>'+
+     '<label'+visible('subcategory')+'>ქვეკატეგორია<select name="subcategory" id="bannerTargetSub">'+opts(related.map(s=>[s.id,s.title]),sub)+'</select></label>'+
+     '<label'+visible('brand')+'>ბრენდი<select name="brand" id="bannerTargetBrand">'+opts(brandList.map(b=>[b.id,b.title]),targetBrand?.id||targetProduct?.brandId)+'</select></label>'+
+     '<label'+visible('product')+'>პროდუქტი<select name="product" id="bannerTargetProduct">'+opts(state.items.map(p=>[p.id,p.title]),targetProduct?.id)+'</select></label></div>';
  }
  function editor(){
    if(!editing)return '';
