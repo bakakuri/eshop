@@ -4,3 +4,5 @@
 - Partial DOM updates on add-to-cart and detail option changes; existing route transitions and animation preference retained.
 - V37 baseline capture: old baseline comparisons retained as review artifacts, candidate screenshots generated; must be reviewed before pinning new baseline. No visual PASS inferred from capture.
 - Full browser and axe audits run on all registered routes. Physical device and manual WCAG checks remain separate.
+
+- Follow-up: darkened remaining contrast colors from the stable-state axe report, enlarged the B2B open control, and reserved separate space for heart and banner controls. Visual candidate capture is explicit and does not permanently disable regression checks.

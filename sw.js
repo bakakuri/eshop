@@ -1,6 +1,6 @@
 // ShopEasy UI refresh — network-first for application files, cache-first for PNG.
-const CACHE='shopeasy-repair-v37';
-const CORE=['./','./index.html','./styles.css','./app.js','./studio-media.js','./admin-studio.js','./admin-studio.js?v=8','./commerce-catalog.js','./commerce-taxonomy-seed.js','./commerce-tree-core.js','./commerce-tree-ui.js','./commerce-banners.js','./manifest.webmanifest','./data.json','./variant-engine.js?v=1','./app.js?v=25','./styles.css?v=37','./studio-media.js?v=4','./assets/img/shop-category-sprite.png'];
+const CACHE='shopeasy-repair-v37-1';
+const CORE=['./','./index.html','./styles.css','./app.js','./studio-media.js','./admin-studio.js','./admin-studio.js?v=8','./commerce-catalog.js','./commerce-taxonomy-seed.js','./commerce-tree-core.js','./commerce-tree-ui.js','./commerce-banners.js','./manifest.webmanifest','./data.json','./variant-engine.js?v=1','./app.js?v=25','./styles.css?v=37.1','./studio-media.js?v=4','./assets/img/shop-category-sprite.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('shopeasy-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
 self.addEventListener('fetch',e=>{

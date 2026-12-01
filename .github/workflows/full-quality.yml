@@ -8,6 +8,11 @@ on:
       - 'scripts/full-quality.mjs'
       - '.github/workflows/full-quality.yml'
   workflow_dispatch:
+    inputs:
+      capture_baseline:
+        description: 'Capture candidate screenshots for manual baseline review'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,7 +34,7 @@ jobs:
       - run: node scripts/full-quality.mjs
         env:
           QA_MODE: visual
-          QA_CAPTURE_BASELINE: '1'
+          QA_CAPTURE_BASELINE: ${{ github.event.inputs.capture_baseline == 'true' || contains(github.event.head_commit.message, '[baseline-candidate]') && '1' || '0' }}
           QA_WIDTH: ${{ matrix.width }}
           QA_SHARD: ${{ matrix.shard }}
           QA_SHARDS: 4
