@@ -25,6 +25,7 @@ try {
   assert.equal(await page.locator('.ref-header').count(),1,'Sitewide header missing');
   assert.equal(await page.locator('.ref-slide-dots button').count(),4,'Four promo slides expected');
   assert.equal(await page.locator('.ref-category-tile').count(),8,'Home category rail should contain all 8 categories');
+  assert.equal(await page.locator('.ref-home-category-rail img.ref-category-art').count(),8,'Home rail must reuse the exact eight category illustrations');
   assert.ok(await page.locator('.ref-product').count()>=6,'Featured catalog empty');
   mkdirSync('qa_screenshots',{recursive:true});
   await page.screenshot({path:'qa_screenshots/home-390.png'});
@@ -58,14 +59,28 @@ try {
   await page.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await page.locator('.ref-bigcategory').first().waitFor();
   assert.equal(await page.locator('.ref-bigcategory').count(),8,'Category list missing');
-  assert.equal(await page.locator('.ref-category-visual').count(),8,'New category images missing');
+  assert.equal(await page.locator('.ref-category-visual img.ref-category-art').count(),8,'Eight full-bleed category PNGs missing');
+  const categoryImages=await page.locator('.ref-category-visual img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src')));
+  assert.ok(categoryImages.every(src=>src.startsWith('assets/img/categories/')&&src.endsWith('.png')),'Category cards must use individual transparent PNG images');
+  const fullBleed=await page.locator('.ref-bigcategory').first().evaluate(card=>{const img=card.querySelector('.ref-category-art'),visual=card.querySelector('.ref-category-visual'),caption=card.querySelector('b'),a=img.getBoundingClientRect(),v=visual.getBoundingClientRect(),t=caption.getBoundingClientRect();return a.width/v.width>0.98&&a.height/v.height>0.98&&a.bottom<=t.top+1;});
+  assert.ok(fullBleed,'Category imagery does not fill the card up to its bottom label');
   assert.equal(await page.locator('.ref-categories-heading-text h1').innerText(),'კატეგორიები','Category title missing');
   assert.equal(await page.locator('.ref-categories-heading-text small').count(),0,'Category subtitle should be removed');
   const gridColumns=await page.locator('.ref-bigcategory-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
   assert.equal(gridColumns,2,'Expected two compact category columns');
   assert.ok((await page.request.get(BASE+'/assets/img/shop-category-sprite.png')).ok(),'User category sprite missing');
   await page.screenshot({path:'qa_screenshots/categories-390.png'});
-  const pages=['home','categories','search','results','detail','cart','favorites','profile','checkout','login','register','admin-dashboard','seller-dashboard','b2b-dashboard'];
+  for(const name of ['notifications','orders','order-details','tracking']){
+    await page.goto(BASE+'/#/'+name,{waitUntil:'domcontentloaded'});
+    await page.locator('main.screen').first().waitFor({timeout:10000});
+    assert.equal(await page.locator('.bottom-nav .navitem').count(),5,'Navigation disappears on '+name);
+    assert.ok(await page.locator('.bottom-nav').isVisible(),'Bottom navigation is hidden on '+name);
+    assert.ok(await page.locator('main.screen.has-nav').count()===1,'Screen content is not padded for navigation on '+name);
+  }
+  for(const name of ['electronics','fashion','home','beauty','fitness','toys','grocery','tools']){
+    assert.ok((await page.request.get(BASE+'/assets/img/categories/'+name+'.png')).ok(),'Category PNG missing: '+name);
+  }
+  const pages=['home','categories','search','results','detail','cart','favorites','profile','checkout','login','register','notifications','orders','admin-dashboard','seller-dashboard','b2b-dashboard'];
   for(const name of pages){
     await page.goto(BASE+'/#/'+name,{waitUntil:'domcontentloaded'});
     await page.locator('main.screen').first().waitFor({timeout:10000});

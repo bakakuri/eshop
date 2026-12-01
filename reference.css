@@ -470,39 +470,38 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
   gap:9px;align-items:stretch;
 }
 .ref-categories .ref-bigcategory{
-  min-width:0;height:135px;min-height:135px;padding:8px 3px 9px;
-  border-radius:17px;gap:3px;justify-content:space-between;
+  min-width:0;height:150px;min-height:150px;padding:0;
+  display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;
+  overflow:hidden;gap:0;border-radius:17px;
   box-shadow:0 5px 13px rgba(139,76,187,.09),0 9px 16px rgba(253,201,91,.09);
 }
 .ref-categories .ref-bigcategory>.ref-category-visual{
-  display:block;position:relative;flex:0 0 100px;
-  width:100%;height:100px;max-width:112px;min-height:0;
-  background-image:url('assets/img/shop-category-sprite.png?v=1');
-  background-repeat:no-repeat;background-size:400% 200%;
-  filter:drop-shadow(0 3px 4px rgba(119,55,168,.14));
+  display:block;position:relative;flex:1 1 0;
+  width:100%;height:auto;max-width:none;min-height:0;
+  overflow:hidden;background:none;filter:none;
 }
-.ref-categories .ref-category-visual-electronics{background-position:0% 0%}
-.ref-categories .ref-category-visual-fashion{background-position:33.3333% 0%}
-.ref-categories .ref-category-visual-home{background-position:66.6667% 0%}
-.ref-categories .ref-category-visual-beauty{background-position:100% 0%}
-.ref-categories .ref-category-visual-fitness{background-position:0% 100%}
-.ref-categories .ref-category-visual-toys{background-position:33.3333% 100%}
-.ref-categories .ref-category-visual-grocery{background-position:66.6667% 100%}
-.ref-categories .ref-category-visual-tools{background-position:100% 100%}
+.ref-categories .ref-bigcategory .ref-category-art{
+  display:block;width:100%;height:100%;max-width:none;
+  object-fit:cover;object-position:center 34%;
+  filter:drop-shadow(0 3px 4px rgba(119,55,168,.14));
+  transition:transform .28s ease;
+}
 .ref-categories .ref-bigcategory b{
-  font-size:clamp(9px,2.65vw,11px);font-weight:900;line-height:1.15;
-  letter-spacing:-.22px;text-align:center;white-space:nowrap;
-  max-width:100%;overflow:hidden;text-overflow:clip;
+  display:block;flex:0 0 auto;min-height:27px;box-sizing:border-box;
+  padding:6px 6px 6px;font-size:clamp(10px,2.7vw,12px);font-weight:900;
+  line-height:1.15;letter-spacing:-.22px;text-align:center;white-space:nowrap;
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  background:linear-gradient(180deg,rgba(255,255,255,.97),#fdf7ff);
+  position:relative;z-index:1;
 }
 .ref-categories .ref-bigcategory i{
   top:5px;right:5px;bottom:auto;width:20px;height:20px;
-  font-size:13px;border-radius:7px;opacity:.82;
+  font-size:13px;border-radius:7px;opacity:.82;z-index:2;
 }
 @media(max-width:365px){
   .ref-categories .ref-bigcategory-grid{gap:7px}
-  .ref-categories .ref-bigcategory{height:125px;min-height:125px;padding:6px 2px 7px}
-  .ref-categories .ref-bigcategory>.ref-category-visual{height:91px;flex-basis:91px}
-  .ref-categories .ref-bigcategory b{font-size:9px}
+  .ref-categories .ref-bigcategory{height:140px;min-height:140px}
+  .ref-categories .ref-bigcategory b{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){
   .ref-categories .ref-bigcategory,.ref-categories .ref-categories-go-back{animation:none;transition:none}
@@ -521,15 +520,33 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
 .ref-screen .ref-simple-heading .ref-categories-heading-text h1{font-size:clamp(18px,5.3vw,23px);font-weight:950;line-height:1.2;color:#351546;letter-spacing:-.3px;margin:0}
 .ref-home .ref-home-category-rail{
   display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity;
-  gap:10px;padding:6px 5px 15px;margin:0 -5px 5px;-webkit-overflow-scrolling:touch;
+  gap:9px;padding:5px 4px 14px;margin:0 -4px 5px;-webkit-overflow-scrolling:touch;
 }
 .ref-home .ref-home-category-rail::-webkit-scrollbar{display:none}
-.ref-home .ref-home-category-rail .ref-category-tile{flex:0 0 104px;min-width:104px;width:104px;min-height:114px;scroll-snap-align:start}
-.ref-home .ref-home-category-rail .ref-category-tile b{font-size:10px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ref-home .ref-home-category-rail .ref-category-tile{
+  flex:0 0 111px;min-width:111px;width:111px;height:126px;min-height:126px;
+  padding:0;overflow:hidden;display:flex;flex-direction:column;gap:0;
+  align-items:stretch;justify-content:space-between;scroll-snap-align:start;
+}
+.ref-home .ref-home-category-rail .ref-tile-photo{
+  display:block;flex:1 1 0;min-height:0;width:100%;height:auto;
+  border-radius:17px 17px 0 0;background:none;overflow:hidden;
+}
+.ref-home .ref-home-category-rail .ref-category-art{
+  display:block;width:100%;height:100%;max-width:none;object-fit:cover;
+  object-position:center 34%;filter:drop-shadow(0 3px 3px rgba(105,40,155,.12));
+  transition:transform .28s ease;
+}
+.ref-home .ref-home-category-rail .ref-category-tile b{
+  display:block;flex:0 0 auto;box-sizing:border-box;width:100%;max-width:100%;
+  min-height:26px;padding:7px 4px 6px;font-size:9.5px;line-height:1.15;
+  text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(255,255,255,.98),#fbf5ff);
+}
 .ref-feed-sentinel{display:flex;align-items:center;flex-direction:column;gap:8px;margin:16px 0 18px}
 .ref-feed-sentinel button{min-height:44px;padding:11px 22px;border-radius:18px;border:1px solid #ebcaff;color:#6725a7;background:linear-gradient(120deg,#faf1ff,#fff4d7);box-shadow:0 4px 13px rgba(117,46,181,.12);font-size:12px;font-weight:900}
 .ref-feed-sentinel small{color:#8f789a;font-size:10px;font-weight:750}
-@media(max-width:365px){.ref-home .ref-home-category-rail .ref-category-tile{min-width:98px;flex-basis:98px}}
+@media(max-width:365px){.ref-home .ref-home-category-rail .ref-category-tile{min-width:105px;flex-basis:105px;width:105px;height:120px;min-height:120px}}
 
 
 /* Phase 11: real per-product PNG galleries and individual demo specs. */
