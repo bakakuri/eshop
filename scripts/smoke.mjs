@@ -239,6 +239,7 @@ try {
   await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await studio.locator('[data-act="category:electronics"]').first().click();
   await studio.waitForURL('**/#/browse-category');
+  await studio.locator('.commerce-browse .commerce-tax-scroll .commerce-pill').first().waitFor();
   assert.ok(await studio.locator('.commerce-browse .commerce-tax-scroll .commerce-pill').count()>3,'Category nested browse not connected');
   await studio.goto(BASE+'/#/detail?id=watch',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-detail-main').first().waitFor();
