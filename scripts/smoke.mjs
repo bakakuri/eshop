@@ -355,7 +355,9 @@ try {
   assert.equal(await ux.locator('.ref-home .ref-product').count(),20,'Home should initially show 20 products');
   await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
-  await ux.waitForTimeout(150);
+  // Allow the native document View Transition to finish replacing old/new DOM.
+  await ux.waitForTimeout(1050);
+  await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length===40);
   assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
   await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await ux.waitForURL('**/#/results');
