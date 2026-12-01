@@ -108,7 +108,8 @@ try {
   assert.ok(await studio.locator('.studio-metric').count()>=4,'Admin dashboard must display live catalog metrics');
   await studio.goto(BASE+'/#/admin-categories',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-category-row').first().waitFor();
-  assert.equal(await studio.locator('.studio-category-row').count(),8,'Initial categories missing');
+  const initialCategories=await studio.locator('.studio-category-row').count();
+  assert.ok(initialCategories>=35,'Global marketplace main categories missing: '+initialCategories);
   await studio.locator('[data-act="studio-cat-create"]').click();
   await studio.locator('#studioCategoryForm input[name="title"]').fill('საცდელი კატეგორია');
   await studio.locator('#studioCategoryForm input[name="slug"]').fill('qa-catalog');
@@ -116,15 +117,15 @@ try {
     name:'category-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
   });
   await studio.locator('#studioCategoryForm button[type="submit"]').click();
-  await studio.waitForFunction(()=>window.ShopEasyStudio?.getCategories()?.length===9);
-  assert.equal(await studio.locator('.studio-category-row').count(),9,'Category creation failed');
+  await studio.waitForFunction(n=>window.ShopEasyStudio?.getCategories()?.length===n+1,initialCategories);
+  assert.equal(await studio.locator('.studio-category-row').count(),initialCategories+1,'Category creation failed');
   assert.ok(await studio.locator('.studio-category-row').last().locator('img').count()===1,'Category image preview missing');
   await studio.reload({waitUntil:'domcontentloaded'});
   await studio.locator('.studio-category-row').first().waitFor();
-  assert.equal(await studio.locator('.studio-category-row').count(),9,'Category did not persist after reload');
+  assert.equal(await studio.locator('.studio-category-row').count(),initialCategories+1,'Category did not persist after reload');
   await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-category-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/home',{waitUntil:'domcontentloaded'});
-  assert.equal(await studio.locator('.ref-home-category-rail button').count(),9,'New category not visible in store');
+  assert.equal(await studio.locator('.ref-home-category-rail button').count(),initialCategories+1,'New category not visible in store');
   await studio.goto(BASE+'/#/admin-categories',{waitUntil:'domcontentloaded'});
   await studio.locator('[data-act="studio-cat-edit:qa-catalog"]').click();
   await studio.locator('#studioCategoryForm input[name="title"]').fill('განახლებული კატეგორია');
@@ -133,11 +134,11 @@ try {
   await studio.waitForFunction(()=>document.querySelector('.studio-category-row')?.textContent?.includes('განახლებული კატეგორია')||[...document.querySelectorAll('.studio-category-row')].some(x=>x.textContent.includes('განახლებული კატეგორია')));
   assert.ok((await studio.locator('.studio-category-row').allTextContents()).some(s=>s.includes('განახლებული კატეგორია')),'Category name update failed');
   await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
-  assert.equal(await studio.locator('.ref-bigcategory').count(),8,'Hidden category must not appear');
+  assert.equal(await studio.locator('.ref-bigcategory').count(),initialCategories,'Hidden category must not appear');
   await studio.goto(BASE+'/#/admin-categories',{waitUntil:'domcontentloaded'});
   studio.once('dialog',dialog=>dialog.accept());
   await studio.locator('[data-act="studio-cat-delete:qa-catalog"]').click();
-  assert.equal(await studio.locator('.studio-category-row').count(),8,'Category removal failed');
+  assert.equal(await studio.locator('.studio-category-row').count(),initialCategories,'Category removal failed');
 
   await studio.goto(BASE+'/#/admin-products',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-product-row').first().waitFor();
@@ -145,7 +146,8 @@ try {
   await studio.locator('[data-act="studio-product-create"]').click();
   await studio.locator('#studioProductForm input[name="title"]').fill('სატესტო მაღაზიის პროდუქტი');
   await studio.locator('#studioProductForm select[name="category"]').selectOption('electronics');
-  await studio.locator('#studioProductForm select[name="subcategory"]').selectOption('electronics-audio');
+  await studio.locator('#studioProductForm select[name="tree-level-0"]').selectOption('electronics--audio');
+  await studio.locator('#studioProductForm select[name="tree-level-1"]').selectOption({label:'ყურსასმენები Bluetooth'});
   await studio.locator('#studioProductForm select[name="brandId"]').selectOption({label:'SoundMax'});
   await studio.locator('#studioProductForm input[name="price"]').fill('49.90');
   await studio.locator('#studioProductForm input[name="oldPrice"]').fill('59.90');
@@ -230,17 +232,42 @@ try {
   await studio.waitForFunction(()=>window.ShopEasyStudio.getBanners().length===5);
   assert.equal(await studio.locator('.commerce-banner-row').count(),5,'Banner creation failed');
   await studio.goto(BASE+'/#/admin-taxonomy',{waitUntil:'domcontentloaded'});
-  await studio.locator('.commerce-admin-sub').first().waitFor();
-  assert.ok(await studio.locator('.commerce-admin-sub').count()>=3,'Subcategory manager empty');
-  await studio.locator('[data-act="catalog-sub-new"]').click();
-  await studio.locator('#commerceTaxForm input[name="title"]').fill('ახალი QA ქვეტიპი');
-  await studio.locator('#commerceTaxForm button[type="submit"]').click();
-  assert.ok((await studio.locator('.commerce-admin-sub').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'Subcategory create failed');
+  await studio.locator('.tree-admin-row').first().waitFor();
+  assert.ok(await studio.locator('.tree-admin-row').count()>=4,'Hierarchical admin tree empty');
+  const taxonomyCount=await studio.evaluate(()=>window.ShopEasyTree?.countNodes());
+  assert.ok(taxonomyCount>=700,'Expected large seeded marketplace taxonomy: '+taxonomyCount);
+  await studio.locator('[data-act="tree-admin-add:electronics"]').click();
+  await studio.locator('#treeAdminEditForm input[name="title"]').fill('ახალი QA ქვეტიპი');
+  await studio.locator('#treeAdminEditForm button[type="submit"]').click();
+  assert.ok((await studio.locator('.tree-admin-row').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'New nested subcategory not created');
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await studio.locator('.tree-admin-row').first().waitFor();
+  assert.ok((await studio.locator('.tree-admin-row').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'New nested subcategory was not persisted');
   await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await studio.locator('[data-act="category:electronics"]').first().click();
-  await studio.waitForURL('**/#/browse-category');
-  await studio.locator('.commerce-browse .commerce-tax-scroll .commerce-pill').first().waitFor();
-  assert.ok(await studio.locator('.commerce-browse .commerce-tax-scroll .commerce-pill').count()>3,'Category nested browse not connected');
+  await studio.waitForURL(url=>url.hash.startsWith('#/browse-category'));
+  await studio.locator('.tree-browse .tree-image-card').first().waitFor();
+  assert.ok(await studio.locator('.tree-browse .tree-image-card').count()>=4,'Image-card category navigation missing');
+  assert.equal(await studio.locator('.tree-browse .tree-card-art').first().evaluate(img=>getComputedStyle(img).objectFit),'contain',
+    'Image cards must show complete original product illustration');
+  await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
+  await studio.locator('[data-act="category:fashion"]').first().click();
+  await studio.waitForURL(url=>url.hash.includes('cat=fashion'));
+  await studio.locator('.tree-browse .tree-image-card').first().waitFor();
+  const fashionAudience=await studio.locator('.tree-browse .tree-card-caption b').allTextContents();
+  for(const segment of ['კაცი','ქალი','ბავშვი ბიჭი','ბავშვი გოგო']){
+    assert.ok(fashionAudience.includes(segment),'Fashion audience missing: '+segment);
+  }
+  await studio.locator('[data-act="tree-open:fashion--women"]').click();
+  await studio.waitForURL(url=>url.hash.includes('node=fashion--women'));
+  await studio.locator('[data-act="tree-open:fashion--women--shoes"]').click();
+  await studio.waitForURL(url=>url.hash.includes('node=fashion--women--shoes'));
+  assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
+    'Third-level fashion shoe categories missing');
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await studio.locator('.tree-browse .tree-image-card').first().waitFor();
+  assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
+    'Deep category link not preserved on refresh');
   await studio.goto(BASE+'/#/detail?id=watch',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-detail-main').first().waitFor();
   assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'watch','Detail query ID not restored');
