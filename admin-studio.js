@@ -126,7 +126,7 @@
   const persistCategories=()=>{localStorage.setItem('se_admin_categories',JSON.stringify(cats()));};
   const persistProducts=()=>{if(window.ShopEasyCatalog?.syncProducts)window.ShopEasyCatalog.syncProducts();else localStorage.setItem('se_admin_catalog_products',JSON.stringify(state.items));};
   function exportBackup(){
-    const json=JSON.stringify({format:'shopeasy-local-admin-backup',version:1,exportedAt:new Date().toISOString(),categories:cats(),products:state.items},null,2);
+    const json=JSON.stringify({format:'shopeasy-local-admin-backup',version:2,exportedAt:new Date().toISOString(),categories:cats(),subcategories:api.getTaxonomy?.()?.subs||[],brands:api.getTaxonomy?.()?.brands||[],banners:api.getBanners?.()||[],products:state.items,note:'PNG uploaded binaries live in device IndexedDB and are not included in this JSON backup'},null,2);
     const url=URL.createObjectURL(new Blob([json],{type:'application/json;charset=utf-8'}));
     const a=document.createElement('a');a.href=url;a.download='shopeasy-catalog-backup.json';document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
