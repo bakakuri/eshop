@@ -289,7 +289,7 @@ try {
   await backPage.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await backPage.waitForURL('**/#/results');
   await backPage.locator('.ref-product').first().click();
-  await backPage.waitForURL('**/#/detail');
+  await backPage.waitForURL(url=>url.hash.startsWith('#/detail'));
   await backPage.locator('.ref-detail-toolbar .ref-back-button').click();
   await backPage.waitForURL('**/#/results');
   await backPage.screenshot({path:'qa_screenshots/back-results-390.png'});
@@ -361,7 +361,7 @@ try {
   const productCard=ux.locator('.ref-product[data-act="product:portable-speaker"]').first();
   await productCard.waitFor();
   await productCard.click();
-  await ux.waitForURL('**/#/detail');
+  await ux.waitForURL(url=>url.hash.startsWith('#/detail'));
   await ux.locator('.ref-detail-thumbs button').first().waitFor({timeout:15000});
   assert.equal(await ux.locator('.ref-detail-thumbs button').count(),2,'New products must use two real photo assets');
   assert.ok((await ux.locator('.ref-detail-main').getAttribute('src')).includes('portable-speaker-1.png'),'First image missing');
