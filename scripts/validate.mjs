@@ -36,13 +36,21 @@ assert.ok(app.includes('function productGallery(')&&app.includes('gallery.map(')
 for(const p of data.products)assert.ok(fs.existsSync('assets/img/'+p.image),'Missing product PNG: '+p.image);
 for(const img of ['brand-bags.png','headphones-purple.png','phone-purple.png','watch-yellow.png','shopping-bags.png'])assert.ok(fs.existsSync('assets/img/'+img),'Missing hero PNG: '+img);
 assert.ok(app.includes('class="ref-category-visual"')&&!app.includes('<small>მოიძიე სასურველი</small>'),'Category cards/header regression');
-assert.ok(app.includes("photo('categories/'+id+'.png'"),'Home and category cards must share the same PNG assets');
+assert.ok(app.includes("photo(img,'ref-category-art'"),'Home and category cards must share editable PNG assets');
 assert.ok(css.includes('grid-template-columns:repeat(2,minmax(0,1fr))'),'2-column category grid missing');
-assert.ok(css.includes('.ref-categories .ref-bigcategory .ref-category-art')&&css.includes('object-fit:cover'),'Large category art layout missing');
+assert.ok(css.includes('.ref-categories .ref-bigcategory .ref-category-art')&&css.includes('object-fit:contain'),'Large category art layout missing');
 for(const cat of ['electronics','fashion','home','beauty','fitness','toys','grocery','tools']){
   assert.ok(fs.existsSync('assets/img/categories/'+cat+'.png'),'Missing full-bleed category PNG: '+cat);
 }
 for(const route of ['orders','order-details','tracking','notifications']){
   assert.ok(app.includes("'"+route+"'"),'Navigation route missing: '+route);
 }
+const studio=fs.readFileSync('admin-studio.js','utf8');
+const studioCss=fs.readFileSync('admin-studio.css','utf8');
+assert.ok(html.includes('admin-studio.js')&&html.includes('admin-studio.css'),'Admin Studio assets not loaded');
+assert.ok(sw.includes('admin-studio.js')&&sw.includes('admin-studio.css'),'Offline cache excludes Admin Studio');
+assert.ok(studio.includes('function adminCategories()')&&studio.includes('function adminProducts()'),'Admin category and product editors missing');
+assert.ok(studio.includes('function sellerDashboard()')&&studio.includes('function sellerProducts()'),'Seller Studio missing');
+assert.ok(app.includes("read('admin_categories'")&&app.includes("read('admin_catalog_products'"),'Local catalog persistence missing');
+assert.ok(studioCss.includes('.studio-category-row')&&studioCss.includes('.studio-seller-cta'),'Admin styles missing');
 console.log('ShopEasy Reference static validation passed:',data.products.length,'products, premium routes, cache, assets.');
