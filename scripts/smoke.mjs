@@ -111,18 +111,7 @@ try {
     name:'category-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
   });
   await studio.locator('#studioCategoryForm button[type="submit"]').click();
-  await studio.waitForTimeout(600);
-  console.log('STUDIO DEBUG',JSON.stringify(await studio.evaluate(()=>({
-    categories:window.ShopEasyStudio?.getCategories()?.length,
-    dialog:!!document.querySelector('#studioCategoryForm'),
-    title:document.querySelector('#studioCategoryForm input[name="title"]')?.value,
-    slug:document.querySelector('#studioCategoryForm input[name="slug"]')?.value,
-    file:document.querySelector('#studioCategoryForm input[name="photo"]')?.files?.[0]?.name,
-    fileValidity:document.querySelector('#studioCategoryForm input[name="photo"]')?.validationMessage,
-    toast:document.querySelector('.toast')?.textContent,
-    photoSrc:document.querySelector('.studio-upload-picture')?.getAttribute('src'),
-    localData:localStorage.getItem('se_admin_categories')?.slice(0,160)
-  }))));
+  await studio.waitForFunction(()=>window.ShopEasyStudio?.getCategories()?.length===9);
   assert.equal(await studio.locator('.studio-category-row').count(),9,'Category creation failed');
   assert.ok(await studio.locator('.studio-category-row').last().locator('img').count()===1,'Category image preview missing');
   await studio.reload({waitUntil:'domcontentloaded'});
@@ -136,6 +125,7 @@ try {
   await studio.locator('#studioCategoryForm input[name="title"]').fill('განახლებული კატეგორია');
   await studio.locator('#studioCategoryForm select[name="enabled"]').selectOption('false');
   await studio.locator('#studioCategoryForm button[type="submit"]').click();
+  await studio.waitForFunction(()=>document.querySelector('.studio-category-row')?.textContent?.includes('განახლებული კატეგორია')||[...document.querySelectorAll('.studio-category-row')].some(x=>x.textContent.includes('განახლებული კატეგორია')));
   assert.ok((await studio.locator('.studio-category-row').allTextContents()).some(s=>s.includes('განახლებული კატეგორია')),'Category name update failed');
   await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   assert.equal(await studio.locator('.ref-bigcategory').count(),8,'Hidden category must not appear');
@@ -159,6 +149,7 @@ try {
     });
   }
   await studio.locator('#studioProductForm button[type="submit"]').click();
+  await studio.waitForFunction(()=>document.querySelectorAll('.studio-product-row').length===63);
   assert.equal(await studio.locator('.studio-product-row').count(),63,'Admin product creation failed');
   const addedCard=studio.locator('.studio-product-row').filter({hasText:'სატესტო მაღაზიის პროდუქტი'});
   assert.equal(await addedCard.locator('.studio-gallery-img').count(),3,'Product must show three uploaded PNG photos');
