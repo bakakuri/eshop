@@ -1,48 +1,66 @@
-# ShopEasy — Phase 8 · 80 mobile design screens (Demo)
+# ShopEasy • Phase 10 — 96 screen mobile reference implementation
 
-შექმნილია მომხმარებლის მიერ მოწოდებული დიზაინის ფაზების №01–08 მიხედვით. ფაზა 8 მოიცავს **ეკრანებს №71–80** და შენარჩუნებულია ფაზა 1–7-ის მთელი ფრონტენდი. ეს არის ბრაუზერში გასაშვები **Vanilla HTML/CSS/JavaScript** პროექტი (არ იყენებს ფრეიმვორკებს და SVG ხატულებს); მომხმარებლის სურათებიდან გამოყენებულია 10 ახალი **გამჭვირვალე PNG 3D ილუსტრაცია**, რომლებიც ინახება `assets/img/phase8-71.png` ... `phase8-80.png`.
+## Included
 
-## ფაზა 8: ახალი გვერდები
+- Phases 1–9 remain available: original customer, seller, and administrator views.
+- Phase 10 B2B Buyer Center, screens **91–96** based on the six supplied reference screenshots.
+- Six new transparent PNG composites derived from previously generated licensed-in-project art, plus all six original reference screens.
+- Dedicated B2B navigation, catalog with MOQ product selection, RFQ demo creation and status updates, purchase order drafting, team approval simulation, invoices and CSV export.
+- `localStorage` key `se_p10` persists B2B data in this browser only.
+- No SVG graphics, no frontend framework, no real payments, no server backend.
 
-| № | ინტერფეისი | მისამართი (hash route) |
-|---|---|---|
-| 71 | ენები და ვალუტები | `#/admin-localization` |
-| 72 | შეფასებების მოდერაცია | `#/admin-moderation` |
-| 73 | ფასების მართვა | `#/admin-pricing` |
-| 74 | მიტოვებული კალათები | `#/admin-abandoned` |
-| 75 | ლოიალობის პროგრამა | `#/admin-loyalty` |
-| 76 | იმპორტი და ექსპორტი | `#/admin-import-export` |
-| 77 | მონაცემთა დაცვის მოთხოვნები | `#/admin-privacy` |
-| 78 | ინტეგრაციები და API | `#/admin-integrations` |
-| 79 | გამყიდველის მთავარი | `#/seller-dashboard` |
-| 80 | გამყიდველის პროდუქტები | `#/seller-products` |
+## Run with Termux
 
-## Android Termux
+Download the `ShopEasy_Phase10_96_Screens.zip` archive into Android Downloads, then run:
 
 ```bash
 termux-setup-storage
 pkg install python unzip -y
-mkdir -p ~/shopeasy-v8
-unzip -o ~/storage/downloads/ShopEasy_Phase8_80_Screens.zip -d ~/shopeasy-v8
-cd ~/shopeasy-v8/ShopEasy_Phase_8
+mkdir -p ~/shopeasy-v10
+unzip -o ~/storage/downloads/ShopEasy_Phase10_96_Screens.zip -d ~/shopeasy-v10
+cd ~/shopeasy-v10/ShopEasy_Phase_10
 python -m http.server 8080
 ```
 
-გახსენით `http://localhost:8080`. თუ 8080 დაკავებულია, გამოიყენეთ `python -m http.server 8081` და `http://localhost:8081`.
+Open `http://localhost:8080/#/b2b-dashboard` or `http://localhost:8080/#/welcome`.
 
-## მუშაობს ლოკალურ დემოში
+B2B is also linked from the admin demo menu.
 
-ენა/ვალუტების დამატება და რედაქტირება; შეფასებების სტატუსები; ფასების ცვლილება და მასობრივი ფასის ცვლილების დემო; მიტოვებული კალათების სტატუსების სიმულაცია; ლოიალობის დონეები და მულტიპლიკატორი; 500 KB-მდე CSV/JSON ფაილის წინასწარი ნახვა და მხოლოდ ფაზა 8-ის სატესტო კატალოგში იმპორტი; CSV/JSON ექსპორტი; მონაცემთა დაცვის მოთხოვნების სტატუსების სიმულაცია; ინტეგრაციის ვიზუალური გადამრთველები; გამყიდველის პროდუქტების შექმნა, ფილტრაცია და რედაქტირება. მონაცემები ინახება **ამავე ბრაუზერის `localStorage`-ში** და სხვაგან არ იგზავნება. ახალი მოდულები ჩანს **პროფილი → ადმინ-პანელი (დემო) → მენიუ**, ასევე შეგიძლიათ ზემოაღნიშნული hash route-ებით მისვლა.
+## Routes for screens 91–96
 
-## შეზღუდვები და უსაფრთხოება
+| Ref | Route | Meaning |
+|-----|-------|---------|
+| 91 | `#/b2b-dashboard` | Company dashboard |
+| 92 | `#/b2b-catalog` | Wholesale catalog |
+| 93 | `#/b2b-rfqs` | Quote requests |
+| 94 | `#/b2b-orders` | Purchase orders |
+| 95 | `#/b2b-approvals` | Team approvals |
+| 96 | `#/b2b-invoices` | Invoices and demo payments |
 
-**არ არსებობს რეალური ბექენდი, ფინანსური აღრიცხვა, გადასახადების შესრულება, GDPR მოთხოვნის დამუშავება, email/SMS-ის გაგზავნა, მესამე მხარის API ინტეგრაცია ან რეალური seller-სისტემა.** ჩამოთვლილი ყველა ფინანსური, იურიდიული და ადმინისტრაციული მოქმედება დემოა და მხოლოდ ადგილობრივ მონაცემებს ცვლის; მათზე რეალური ბიზნეს-გადაწყვეტილების მიღება დაუშვებელია. საიტი არ ინახავს საიდუმლო API გასაღებებს. პერსონალური მონაცემები, გადახდები და რეალური მომხმარებლის უფლებები უნდა დამუშავდეს დაცული სერვერული სისტემით. Android-ზე ფიზიკური მოწყობილობის სრული ფუნქციური ტესტირება და 100%-იანი პიქსელური შესაბამისობა რეფერენსებთან არ დადასტურებულა.
+## Limitations
 
-QA: `PHASE8_QA.md`. ვიზუალური შედარებისთვის: `references_phase8/` (ორიგინალები), `previews_phase8/` (ბრაუზერის სქრინები), `ShopEasy_Phase8_71-80_Preview.jpg` (საერთო Preview).
+**Demo only.** No secure authentication, access controls, supplier integration, live price/stock, real RFQ delivery, financial processing, legal/tax-compliant invoice generation, or server/database backup. The "paid" state changes a local demo record and does **not** make a payment. Sample contact emails and company names are fictional. No actual user invitation is sent from Team approvals. Production use requires verified server-side authorization, audit logging, GDPR controls and compliant financial integrations.
 
----
+Screen visuals are built from HTML/CSS and transparent PNG assets; matching was checked visually, but **pixel-perfect identity is not certified**. Chromium viewport test 390×844 is documented in `PHASE10_QA.md`. Actual Android Chrome/Firefox hardware testing is not completed.
 
-## წინა ფაზების ინფორმაცია
+## Documentation for earlier phases
+
+# ShopEasy Phase 9 — 90 Screens
+
+ShopEasy phases 1–9, all 90 reference designs and interactive local-only frontend demos.
+
+### Run
+
+```bash
+python -m http.server 8080
+```
+Open http://localhost:8080/#/seller-dashboard or the main page http://localhost:8080.
+
+### Phase 9
+
+Screens 81–90: product editor, seller orders, order details, inventory, finances, commissions, returns, customer messages, analytics and seller store settings. PNG assets in `assets/img/phase9-81.png` through `phase9-90.png`. Original reference pictures in `references_phase9/`.
+
+All financial metrics, order events, invoices, refunds, customer messages and settlement records are simulated. The frontend is not production-ready or authenticated. State is local browser storage only.
 
 # ShopEasy — 10 მობილური ეკრანის ინტერაქტიული რეპლიკა
 
