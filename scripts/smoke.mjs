@@ -156,7 +156,7 @@ try {
   assert.equal(await addedCard.locator('.studio-gallery-img.active').count(),1,'Gallery active photo missing');
   await addedCard.scrollIntoViewIfNeeded();
   await studio.locator('main.screen').evaluate(el=>{el.scrollTop=Math.max(0,el.scrollTop-105);});
-  await addedCard.locator('.studio-gallery-arrow.next').click();
+  await addedCard.locator('.studio-gallery').click({position:{x:84,y:78}});
   assert.equal(await addedCard.locator('.studio-gallery').getAttribute('data-index'),'1','Gallery next button failed');
   await addedCard.locator('.studio-gallery').evaluate(node=>{
     node.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',clientX:85,clientY:45}));
