@@ -141,3 +141,30 @@
  .tree-image-card{transition:none!important}
  .tree-cards-rail{scroll-behavior:auto!important}
 }
+
+/* Compact landscape taxonomy cards; expanded lists use the existing category grid. */
+.tree-browse .tree-level-head{gap:7px;margin:17px 0 7px;min-height:44px}
+.tree-browse .tree-level-head h2{flex:1;min-width:0;font-size:clamp(15px,4.6cqw,20px)}
+.tree-see-all{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0;
+  min-height:44px;padding:4px 1px 4px 8px;border:0;background:transparent;color:#7724ac;
+  font:800 12px/1.3 inherit;font-size:12px;font-weight:850;font-family:inherit;white-space:nowrap;cursor:pointer}
+.tree-see-all span{font-size:19px;line-height:1}
+.tree-see-all:focus-visible{outline:2px solid #8533bd;outline-offset:2px;border-radius:8px}
+.tree-browse .tree-cards-rail{gap:8px;padding:3px 4px 10px 1px;touch-action:pan-x pan-y}
+.tree-browse .tree-image-card{flex:0 0 clamp(126px,35cqw,152px);height:112px;border-radius:14px;gap:0;justify-content:flex-start}
+.tree-browse .tree-card-picture{height:65px;flex:0 0 65px;background:linear-gradient(135deg,#fcf7ff,#fff)}
+.tree-browse .tree-card-art{object-fit:contain!important;object-position:center!important;transform:none!important}
+.tree-browse .tree-card-caption{height:45px;min-height:45px;flex:1;gap:2px;padding:4px 19px 4px 7px;justify-content:center}
+.tree-browse .tree-card-caption b{font-size:11px;line-height:1.15;padding-right:0}
+.tree-browse .tree-card-caption small{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#755e83}
+.tree-browse .tree-card-arrow{right:6px;bottom:8px;font-size:12px}
+.tree-browse .tree-rail-nav{top:26%;width:44px;height:44px}
+.tree-all-screen{padding-bottom:calc(120px + env(safe-area-inset-bottom))!important}
+.tree-all-context{display:flex;flex-direction:column;gap:5px;margin:4px 0 14px;padding:10px 12px;border:1px solid #ead8f4;border-radius:14px;background:#fff9ff;color:#4b2364}
+.tree-all-context b{font-size:14px;font-weight:900;line-height:1.4;overflow-wrap:anywhere}
+.tree-all-context small{font-size:11px;color:#77548a;line-height:1.45;overflow-wrap:anywhere}
+.tree-all-screen .tree-all-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tree-all-screen .tree-all-card b{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
+.tree-all-screen .tree-all-card img{object-fit:contain!important;transform:none!important}
+.tree-all-screen .tree-all-card:focus-visible{outline:3px solid #8a32b9;outline-offset:2px}
+@media(max-width:370px){.tree-browse .tree-image-card{flex-basis:126px}.tree-see-all{font-size:11px}}
