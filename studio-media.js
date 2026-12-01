@@ -107,7 +107,7 @@
    if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(e.clientY-y)*1.25){node.dataset.lastSwipeAt=String(Date.now());move(node,dx<0?1:-1);}
  },{passive:true});
  window.setInterval(()=>{
-   if(document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+   if(document.hidden)return;
    for(const node of document.querySelectorAll('.studio-gallery')){
      if(node.querySelectorAll('.studio-gallery-img').length<2||Date.now()<Number(node.dataset.manualUntil||0))continue;
      const rect=node.getBoundingClientRect(),scroll=node.closest('main.screen')?.getBoundingClientRect();

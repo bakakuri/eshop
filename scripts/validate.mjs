@@ -13,7 +13,7 @@ assert.ok(app.includes('home:referenceHome,categories:referenceCategories'),'Rou
 assert.ok(!app.includes('\${status()}\${view}'),'Artificial iPhone statusbar still visible');
 assert.ok(html.includes('styles.css'),'Premium CSS missing from head');
 assert.ok(sw.includes('styles.css'),'Offline cache excludes premium CSS');
-assert.ok(css.includes('prefers-reduced-motion'),'Reduced motion support missing');
+assert.ok(css.includes('prefers-reduced-motion')&&css.includes('--shop-text-shadow')&&css.includes('shop-content-update'),'Compact typography and short-motion support missing');
 assert.ok(html.includes('styles.css')&&sw.includes('styles.css'),'New gallery CSS not installed or cached');
 assert.ok(app.includes('function personalizedFeed()')&&app.includes('function setDetailSlide('),'Personalization/gallery missing');
 assert.ok(experience.includes('view-transition-name'),'Route transitions missing');
