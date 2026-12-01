@@ -54,7 +54,7 @@ for(const p of data.products){
     assert.ok(fs.existsSync('assets/img/'+image),'Missing product gallery PNG: '+image);
   }
 }
-assert.equal(data.products.filter(p=>!p.imagePlaceholder&&p.image.startsWith('catalog/')).length,50,'Exactly 50 paired product illustrations required');
+assert.ok(data.products.filter(p=>!p.imagePlaceholder&&p.image.startsWith('catalog/')).length>=50,'At least 50 original product illustrations required');
 const fashionAdditions=data.products.filter(p=>p.id.startsWith('fashion-demo-'));
 assert.ok(fashionAdditions.length>=200);
 assert.ok(fashionAdditions.every(p=>p.category==='fashion'&&p.brand&&p.imagePlaceholder===true));

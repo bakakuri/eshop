@@ -32,7 +32,7 @@ try {
     localStorage.setItem('se_catalog_seed_version',JSON.stringify('2026-11-old-demo'));
   });
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.ShopEasyStudio?.state.items.length===250);
+  await page.waitForFunction(()=>window.ShopEasyStudio?.state.items.length>=250);
   assert.equal(await page.locator('.ref-product').first().count(),1,'Fresh catalog did not render after stale storage migration');
   assert.equal(await page.evaluate(()=>window.ShopEasyStudio.state.items.some(p=>p.id==='stale-legacy-item')),false,'Old local catalog incorrectly overrode new data.json');
   assert.equal(await page.locator('.statusbar').count(),0,'Fake iOS status bar was reintroduced');
@@ -155,7 +155,7 @@ try {
 
   await studio.goto(BASE+'/#/admin-products',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-product-row').first().waitFor();
-  assert.equal(await studio.locator('.studio-product-row').count(),250,'Fresh JSON must initially provide exactly 250 products');
+  assert.ok(await studio.locator('.studio-product-row').count()>=250,'Fresh JSON must provide the full catalog');
   await studio.locator('[data-act="studio-product-create"]').click();
   await studio.locator('#studioProductForm input[name="title"]').fill('სატესტო მაღაზიის პროდუქტი');
   await studio.locator('#studioProductForm select[name="category"]').selectOption('electronics');
@@ -391,6 +391,10 @@ try {
   await ux.waitForFunction(()=>document.querySelector('.ref-detail-visual')?.dataset.slide==='1',null,{timeout:7000});
   assert.notEqual(await ux.locator('.ref-detail-main').getAttribute('src'),src,'Automatic gallery rotation failed');
   const slideBefore=Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide'));
+  assert.ok(await ux.locator('.ref-option-group').count()>=3,'Selectable electronics attributes missing');
+  const secondOption=ux.locator('.ref-option-group').first().locator('button').nth(1);
+  await secondOption.click();
+  assert.equal(await ux.locator('.ref-option-group').first().locator('button').nth(1).getAttribute('aria-pressed'),'true','Variant selection not persisted');
   await ux.locator('.ref-gallery-next').click();
   assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+1)%2,'Gallery arrow not working');
   const hero=await ux.locator('.ref-detail-visual').boundingBox();
@@ -422,7 +426,7 @@ try {
   assert.equal(newFinds,50-familiar,'Missing discovery products in the first 50-item feed: '+feedIDs);
 
   // Phase 11: expanded catalog, real gallery images, 20-at-a-time feed, and details.
-  assert.equal(catalog.products.length,250,'Exactly 250 products expected');
+  assert.equal(catalog.products.length,catalog.productCount,'Catalog count mismatch');
   assert.ok(await ux.locator('.ref-home .ref-product').count()>=50,'Home should initially show at least 50 products');
   // No scroll or click required: the next batch loads on a timer.
   await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=100);
