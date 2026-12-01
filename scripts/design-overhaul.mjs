@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
+import {chromium} from 'playwright';
+const base='http://127.0.0.1:8765';
+const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});
+let browser;
+try{
+ for(let i=0;i<40;i++){try{if((await fetch(base)).ok)break;}catch{}await new Promise(r=>setTimeout(r,150));}
+ browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ mkdirSync('qa_screenshots',{recursive:true});
+ for(const width of [320,390,768,1024,1440]){
+  const page=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base+'/#/home');
+  await page.locator('.ref-product').first().waitFor();
+  const metrics=await page.evaluate(()=>{const s=document.querySelector('.screen'),p=document.querySelector('.phone'),grid=document.querySelector('.shop-feed-batch');return {overflow:s.scrollWidth-s.clientWidth,width:p.clientWidth,columns:getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length};});
+  assert.ok(metrics.overflow<=2,JSON.stringify({width,metrics}));
+  assert.ok(metrics.width>=width-2,JSON.stringify({width,metrics}));
+  assert.equal(metrics.columns,width>=1280?5:width>=960?4:width>=650?3:2);
+  await page.waitForFunction(()=>Number(document.querySelector('#refHomeProductGrid')?.dataset.loaded)>=100);
+  await page.screenshot({path:'qa_screenshots/overhaul-home-'+width+'.png'});
+  if(width===390){
+   await page.waitForFunction(()=>Number(document.querySelector('#refHomeProductGrid')?.dataset.loaded)>=250);
+   const count=await page.locator('.shop-feed-batch .ref-product').count();assert.ok(count<250,'Offscreen DOM not virtualized');
+   await page.locator('.screen').evaluate(s=>s.scrollTop=s.scrollHeight);
+   await page.waitForFunction(()=>document.querySelector('.shop-feed-batch:last-child')?.dataset.mounted==='1');
+   assert.ok(await page.locator('.shop-feed-batch:last-child .ref-product').count()>0);
+   await page.locator('.screen').evaluate(s=>s.scrollTop=0);
+   await page.waitForFunction(()=>document.querySelector('.shop-feed-batch:first-child')?.dataset.mounted==='1');
+   assert.equal(await page.locator('.shop-feed-batch:first-child .ref-product').count(),50);
+  }
+  for(const route of ['categories','detail?id=portable-speaker','cart','profile','checkout','admin-dashboard','seller-dashboard','b2b-dashboard']){
+   await page.goto(base+'/#/'+route);
+   await page.locator('main.screen').waitFor();
+   const overflow=await page.locator('main.screen').evaluate(s=>s.scrollWidth-s.clientWidth);
+   assert.ok(overflow<=2,route+' at '+width+'px has horizontal overflow '+overflow);
+   if(width===390||width===1440)await page.screenshot({path:'qa_screenshots/overhaul-'+route.split('?')[0]+'-'+width+'.png'});
+  }
+  assert.deepEqual(errors,[],'Browser errors at '+width);
+  await page.close();
+ }
+ console.log('Overhaul responsive checks passed at 320, 390, 768, 1024, 1440 px');
+}finally{await browser?.close();server.kill();}

@@ -50,17 +50,20 @@
  }
  async function store(file){
    await validatePNG(file);
+   let stored=file;
+   const bitmap=await createImageBitmap(file);
+   try{const ratio=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));if(ratio<1){const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);const optimized=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(optimized&&optimized.size<file.size)stored=optimized;}}}finally{bitmap.close();}
    const db=await openDB();
    const uuid=crypto.randomUUID?.().replaceAll('-','')||Date.now().toString(36)+Math.random().toString(36).slice(2);
    const key='uploads/'+uuid+'.png';
    await new Promise((resolve,reject)=>{
      const tx=db.transaction('photos','readwrite');
-     tx.objectStore('photos').put({key,blob:file});
+     tx.objectStore('photos').put({key,blob:stored});
      tx.oncomplete=resolve;
      tx.onerror=()=>reject(tx.error||new Error('ფოტოს შენახვა ვერ მოხერხდა'));
      tx.onabort=()=>reject(tx.error||new Error('ფოტოს შენახვა შეწყდა'));
    });
-   urlMap.set(key,URL.createObjectURL(file));return key;
+   urlMap.set(key,URL.createObjectURL(stored));return key;
  }
  const tag=(src,cls='',alt='')=>'<img class="'+esc(cls)+'" src="'+esc(source(src))+'" alt="'+esc(alt)+'" loading="lazy" decoding="async">';
  const fileField=(title,name,old='',required=false)=>'<label class="studio-file-field"><span>'+esc(title)+'</span>'+
@@ -104,7 +107,7 @@
    if(Math.abs(dx)>30&&Math.abs(dx)>Math.abs(e.clientY-y)*1.25){node.dataset.lastSwipeAt=String(Date.now());move(node,dx<0?1:-1);}
  },{passive:true});
  window.setInterval(()=>{
-   if(document.hidden)return;
+   if(document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
    for(const node of document.querySelectorAll('.studio-gallery')){
      if(node.querySelectorAll('.studio-gallery-img').length<2||Date.now()<Number(node.dataset.manualUntil||0))continue;
      const rect=node.getBoundingClientRect(),scroll=node.closest('main.screen')?.getBoundingClientRect();

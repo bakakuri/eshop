@@ -155,7 +155,8 @@ try {
 
   await studio.goto(BASE+'/#/admin-products',{waitUntil:'domcontentloaded'});
   await studio.locator('.studio-product-row').first().waitFor();
-  assert.ok(await studio.locator('.studio-product-row').count()>=250,'Fresh JSON must provide the full catalog');
+  const initialProductCount=await studio.locator('.studio-product-row').count();
+  assert.ok(initialProductCount>=250,'Fresh JSON must provide the full catalog');
   await studio.locator('[data-act="studio-product-create"]').click();
   await studio.locator('#studioProductForm input[name="title"]').fill('სატესტო მაღაზიის პროდუქტი');
   await studio.locator('#studioProductForm select[name="category"]').selectOption('electronics');
@@ -171,8 +172,8 @@ try {
     });
   }
   await studio.locator('#studioProductForm button[type="submit"]').click();
-  await studio.waitForFunction(()=>document.querySelectorAll('.studio-product-row').length===51);
-  assert.equal(await studio.locator('.studio-product-row').count(),51,'Admin product creation failed');
+  await studio.waitForFunction(expected=>document.querySelectorAll('.studio-product-row').length===expected,initialProductCount+1);
+  assert.equal(await studio.locator('.studio-product-row').count(),initialProductCount+1,'Admin product creation failed');
   const addedCard=studio.locator('.studio-product-row').filter({hasText:'სატესტო მაღაზიის პროდუქტი'});
   assert.equal(await addedCard.locator('.studio-gallery-img').count(),3,'Product must show three uploaded PNG photos');
   assert.equal(await addedCard.locator('.studio-gallery-img.active').count(),1,'Gallery active photo missing');
@@ -188,7 +189,8 @@ try {
   const fullImage=await addedCard.locator('.studio-gallery-img').first().evaluate(img=>getComputedStyle(img).objectFit);
   assert.equal(fullImage,'contain','Admin photos are cropped or zoomed');
   await studio.reload({waitUntil:'domcontentloaded'});
-  assert.equal(await studio.locator('.studio-product-row').count(),51,'Admin product local persistence failed');
+  await studio.waitForFunction(expected=>document.querySelectorAll('.studio-product-row').length===expected,initialProductCount+1);
+  assert.equal(await studio.locator('.studio-product-row').count(),initialProductCount+1,'Admin product local persistence failed');
   await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-product-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-product').first().waitFor();
@@ -429,10 +431,10 @@ try {
   assert.equal(catalog.products.length,catalog.productCount,'Catalog count mismatch');
   assert.ok(await ux.locator('.ref-home .ref-product').count()>=50,'Home should initially show at least 50 products');
   // No scroll or click required: the next batch loads on a timer.
-  await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=100);
+  await ux.waitForFunction(()=>Number(document.querySelector('#refHomeProductGrid')?.dataset.loaded)>=100);
   // Allow the native document View Transition to finish replacing old/new DOM.
   await ux.waitForTimeout(1050);
-  assert.ok(await ux.locator('.ref-home .ref-product').count()>=100,'Next 50 must load automatically');
+  assert.ok(Number(await ux.locator('#refHomeProductGrid').getAttribute('data-loaded'))>=100,'Next 50 must load automatically');
   await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await ux.waitForURL('**/#/results');
   const productCard=ux.locator('.ref-product[data-act="product:portable-speaker"]').first();
