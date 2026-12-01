@@ -183,6 +183,7 @@ try {
   await productCard.waitFor();
   await productCard.click();
   await ux.waitForURL('**/#/detail');
+  await ux.locator('.ref-detail-thumbs button').first().waitFor({timeout:15000});
   assert.equal(await ux.locator('.ref-detail-thumbs button').count(),2,'New products must use two real photo assets');
   assert.ok((await ux.locator('.ref-detail-main').getAttribute('src')).includes('portable-speaker-1.png'),'First image missing');
   assert.ok((await ux.locator('.ref-detail-expanded').first().innerText()).includes('დინამიკი'),'Product description missing');
