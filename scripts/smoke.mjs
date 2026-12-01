@@ -394,9 +394,11 @@ try {
   assert.notEqual(await ux.locator('.ref-detail-main').getAttribute('src'),src,'Automatic gallery rotation failed');
   const slideBefore=Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide'));
   assert.ok(await ux.locator('.ref-option-group').count()>=3,'Selectable electronics attributes missing');
-  const secondOption=ux.locator('.ref-option-group').first().locator('button').nth(1);
+  const firstGroup=ux.locator('.ref-option-group').first();
+  if(await firstGroup.evaluate(el=>el.tagName==='DETAILS'&&!el.open))await firstGroup.locator('summary').click();
+  const secondOption=firstGroup.locator('button:not(:disabled)').nth(1);
   await secondOption.click();
-  assert.equal(await ux.locator('.ref-option-group').first().locator('button').nth(1).getAttribute('aria-pressed'),'true','Variant selection not persisted');
+  assert.equal(await firstGroup.locator('button:not(:disabled)').nth(1).getAttribute('aria-pressed'),'true','Variant selection not persisted');
   await ux.locator('.ref-gallery-next').click();
   assert.equal(Number(await ux.locator('.ref-detail-visual').getAttribute('data-slide')),(slideBefore+1)%2,'Gallery arrow not working');
   const hero=await ux.locator('.ref-detail-visual').boundingBox();

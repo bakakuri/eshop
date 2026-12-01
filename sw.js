@@ -1,6 +1,6 @@
 // ShopEasy UI refresh — network-first for application files, cache-first for PNG.
-const CACHE='shopeasy-compact-v35';
-const CORE=['./','./index.html','./styles.css','./app.js','./studio-media.js','./admin-studio.js','./commerce-catalog.js','./commerce-taxonomy-seed.js','./commerce-tree-core.js','./commerce-tree-ui.js','./commerce-banners.js','./manifest.webmanifest','./data.json','./app.js?v=23','./styles.css?v=35','./studio-media.js?v=4','./assets/img/shop-category-sprite.png'];
+const CACHE='shopeasy-card-v36';
+const CORE=['./','./index.html','./styles.css','./app.js','./studio-media.js','./admin-studio.js','./admin-studio.js?v=7','./commerce-catalog.js','./commerce-taxonomy-seed.js','./commerce-tree-core.js','./commerce-tree-ui.js','./commerce-banners.js','./manifest.webmanifest','./data.json','./app.js?v=24','./styles.css?v=36','./studio-media.js?v=4','./assets/img/shop-category-sprite.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('shopeasy-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
 self.addEventListener('fetch',e=>{

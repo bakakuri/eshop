@@ -112,7 +112,7 @@
       '<div class="studio-form-cols"><label>მარაგი<input type="number" name="stock" min="0" max="100000" step="1" value="'+Number(p?.stock??10)+'"></label>'+
       '<label>სტატუსი<select name="status">'+opts([['active','გამოქვეყნებული'],['draft','დრაფტი']],p?.status||'active')+'</select></label></div>'+
       '<label>მოკლე აღწერა<textarea name="description" rows="3" maxlength="1500">'+esc(p?.description||'')+'</textarea></label>'+
-      '<label>არჩევითი პარამეტრები (JSON: id, label, values)<textarea name="optionGroups" rows="8" placeholder="[]">'+esc(JSON.stringify(p?.optionGroups||[],null,2))+'</textarea></label>'+
+      '<label>არჩევითი პარამეტრები (JSON: id, label, values; stockByValue — ზომების მარაგი; swatches — ფერის HEX)<textarea name="optionGroups" rows="8" placeholder="[]">'+esc(JSON.stringify(p?.optionGroups||[],null,2))+'</textarea></label>'+
       media.fileField('მთავარი PNG ფოტო','image1',p?.image||'',!p)+
       media.fileField('მეორე PNG ფოტო','image2',p?.images?.[1]||'')+
       media.fileField('მესამე PNG ფოტო','image3',p?.images?.[2]||'')+
