@@ -112,6 +112,7 @@
       '<div class="studio-form-cols"><label>მარაგი<input type="number" name="stock" min="0" max="100000" step="1" value="'+Number(p?.stock??10)+'"></label>'+
       '<label>სტატუსი<select name="status">'+opts([['active','გამოქვეყნებული'],['draft','დრაფტი']],p?.status||'active')+'</select></label></div>'+
       '<label>მოკლე აღწერა<textarea name="description" rows="3" maxlength="1500">'+esc(p?.description||'')+'</textarea></label>'+
+      '<label>არჩევითი პარამეტრები (JSON: id, label, values)<textarea name="optionGroups" rows="8" placeholder="[]">'+esc(JSON.stringify(p?.optionGroups||[],null,2))+'</textarea></label>'+
       media.fileField('მთავარი PNG ფოტო','image1',p?.image||'',!p)+
       media.fileField('მეორე PNG ფოტო','image2',p?.images?.[1]||'')+
       media.fileField('მესამე PNG ფოტო','image3',p?.images?.[2]||'')+
@@ -287,8 +288,11 @@
       const second=await uploaded('image2',prev?.images?.[1]||'');
       const third=await uploaded('image3',prev?.images?.[2]||'');
       const images=[main,second,third].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i);
+      let optionGroups;
+      try{optionGroups=JSON.parse(String(fd.get('optionGroups')||'[]'));if(!Array.isArray(optionGroups)||new Set(optionGroups.map(g=>g.id)).size!==optionGroups.length||!optionGroups.every(g=>g&&typeof g.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(g.id)&&typeof g.label==='string'&&g.label.trim()&&Array.isArray(g.values)&&g.values.length&&g.values.every(v=>typeof v==='string'&&v.trim())&&new Set(g.values).size===g.values.length))throw Error('invalid');}
+      catch(_){api.toast('არჩევითი პარამეტრების JSON არასწორია');return;}
       const record={id:prev?.id||'custom-'+Date.now().toString(36),title,name:title,sku:prev?.sku||'SKU-'+Date.now().toString(36),brand:brandEntry.title,brandId,subcategoryId,category,
-        price,oldPrice:Math.max(price,oldPrice),stock,image:main,images,description:value('description',1500),
+        price,oldPrice:Math.max(price,oldPrice),stock,image:main,images,optionGroups,optionMode:'custom',description:value('description',1500),
         rating:prev?.rating||0,reviews:prev?.reviews||0,status:value('status',10)==='draft'?'draft':'active'};
       if(prev)Object.assign(prev,record);else state.items.unshift(record);
       window.ShopEasyCatalog?.linkProduct?.(record);persistProducts();hide();api.toast('პროდუქტი და ფოტოები შენახულია ამ მოწყობილობაზე ✓');

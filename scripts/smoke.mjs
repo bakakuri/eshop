@@ -412,23 +412,23 @@ try {
   await ux.evaluate(()=>localStorage.setItem('se_categoryAffinity',JSON.stringify({electronics:10})));
   await ux.reload({waitUntil:'domcontentloaded'});
   await ux.locator('.ref-home .ref-product').first().waitFor();
-  const feedIDs=await ux.locator('.ref-home .ref-product').evaluateAll(els=>els.map(x=>x.dataset.act.split(':')[1]));
+  const feedIDs=await ux.locator('.ref-home .ref-product').evaluateAll(els=>els.slice(0,50).map(x=>x.dataset.act.split(':')[1]));
   const catalog=await (await ux.request.get(BASE+'/data.json')).json();
   const kinds=Object.fromEntries(catalog.products.map(p=>[p.id,p.category]));
   const familiar=feedIDs.filter(id=>kinds[id]==='electronics').length;
   const newFinds=feedIDs.filter(id=>kinds[id]!=='electronics').length;
   const catalogFamiliar=catalog.products.filter(p=>p.category==='electronics').length;
-  assert.equal(familiar,Math.min(12,catalogFamiliar),'Personalized interest products must respect available stock: '+feedIDs);
-  assert.equal(newFinds,20-familiar,'Missing discovery products in the first 20-item feed: '+feedIDs);
+  assert.equal(familiar,Math.min(30,catalogFamiliar),'Personalized interest products must respect available stock: '+feedIDs);
+  assert.equal(newFinds,50-familiar,'Missing discovery products in the first 50-item feed: '+feedIDs);
 
   // Phase 11: expanded catalog, real gallery images, 20-at-a-time feed, and details.
   assert.equal(catalog.products.length,250,'Exactly 250 products expected');
-  assert.equal(await ux.locator('.ref-home .ref-product').count(),20,'Home should initially show 20 products');
-  await ux.evaluate(()=>document.querySelector('[data-act="more-products"]')?.click());
-  await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=40);
+  assert.ok(await ux.locator('.ref-home .ref-product').count()>=50,'Home should initially show at least 50 products');
+  // No scroll or click required: the next batch loads on a timer.
+  await ux.waitForFunction(()=>document.querySelectorAll('.ref-home .ref-product').length>=100);
   // Allow the native document View Transition to finish replacing old/new DOM.
   await ux.waitForTimeout(1050);
-  assert.equal(await ux.locator('.ref-home .ref-product').count(),40,'The next batch should add 20 products');
+  assert.ok(await ux.locator('.ref-home .ref-product').count()>=100,'Next 50 must load automatically');
   await ux.locator('.ref-featured-heading [data-act="browse-all"]').click();
   await ux.waitForURL('**/#/results');
   const productCard=ux.locator('.ref-product[data-act="product:portable-speaker"]').first();

@@ -566,3 +566,6 @@ button.ref-primary:active,.ref-category-tile:active,.ref-product:active,.ref-hea
 @media(prefers-reduced-motion:reduce){
   .ref-detail-upgraded .has-real-photos .ref-detail-main{transition:none!important}
 }
+
+/* Category-specific product options */
+.ref-variant-options{padding-bottom:14px}.ref-variant-options>p{font-size:12px;color:#6b607b;line-height:1.55}.ref-option-group{border:0;padding:0;margin:13px 0;min-width:0}.ref-option-group legend{font-size:13px;font-weight:700;margin-bottom:8px;color:#49305d}.ref-option-list{display:flex;flex-wrap:wrap;gap:7px}.ref-option-button{background:#fffaf0;color:#49305d;border:1px solid #e8d9f3;border-radius:12px;min-height:44px;padding:8px 13px;font:inherit;font-size:12px;transition:background .18s,box-shadow .18s}.ref-option-button.selected{background:#f8df79;border-color:#9b63c7;box-shadow:0 2px 6px #9b63c733;font-weight:700}.ref-option-button:focus-visible{outline:2px solid #7836a7;outline-offset:2px}.ref-feed-sentinel{min-height:30px;text-align:center}.ref-feed-sentinel small{color:#796c89}
