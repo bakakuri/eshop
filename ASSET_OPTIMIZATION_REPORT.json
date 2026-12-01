@@ -1,0 +1,4018 @@
+{
+  "count": 668,
+  "optimized": 569,
+  "preserved": 0,
+  "before_bytes": 131215364,
+  "after_bytes": 120749466,
+  "saved_bytes": 10465898,
+  "files": [
+    {
+      "path": "ShopEasy_Phase8_71-80_Preview.jpg",
+      "before": 713784,
+      "after": 688914,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-left-dark.png",
+      "before": 705,
+      "after": 327,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-left-gray.png",
+      "before": 733,
+      "after": 327,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-left-muted.png",
+      "before": 709,
+      "after": 324,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-left-purple.png",
+      "before": 708,
+      "after": 327,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-left-white.png",
+      "before": 476,
+      "after": 324,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-left-yellow.png",
+      "before": 637,
+      "after": 327,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-right-dark.png",
+      "before": 707,
+      "after": 323,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-right-gray.png",
+      "before": 729,
+      "after": 323,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-right-muted.png",
+      "before": 693,
+      "after": 320,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-right-purple.png",
+      "before": 688,
+      "after": 323,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-right-white.png",
+      "before": 469,
+      "after": 320,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/arrow-right-yellow.png",
+      "before": 629,
+      "after": 323,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/bell-dark.png",
+      "before": 2338,
+      "after": 1639,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/bell-gray.png",
+      "before": 2375,
+      "after": 1639,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/bell-muted.png",
+      "before": 2372,
+      "after": 1636,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/bell-purple.png",
+      "before": 2380,
+      "after": 1639,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/bell-white.png",
+      "before": 1621,
+      "after": 1621,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/icons/bell-yellow.png",
+      "before": 2027,
+      "after": 1639,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/cart-dark.png",
+      "before": 2079,
+      "after": 1696,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/cart-gray.png",
+      "before": 2160,
+      "after": 1696,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/cart-muted.png",
+      "before": 2113,
+      "after": 1693,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/cart-purple.png",
+      "before": 2098,
+      "after": 1696,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/cart-white.png",
+      "before": 1535,
+      "after": 1535,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/icons/cart-yellow.png",
+      "before": 1777,
+      "after": 1696,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-circle-dark.png",
+      "before": 3926,
+      "after": 2333,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-circle-gray.png",
+      "before": 4059,
+      "after": 2333,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-circle-muted.png",
+      "before": 3936,
+      "after": 2330,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-circle-purple.png",
+      "before": 3968,
+      "after": 2333,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-circle-white.png",
+      "before": 2618,
+      "after": 2330,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-circle-yellow.png",
+      "before": 3375,
+      "after": 2333,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-dark.png",
+      "before": 793,
+      "after": 399,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-gray.png",
+      "before": 849,
+      "after": 399,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-muted.png",
+      "before": 779,
+      "after": 396,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-purple.png",
+      "before": 793,
+      "after": 399,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-white.png",
+      "before": 486,
+      "after": 396,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/check-yellow.png",
+      "before": 708,
+      "after": 399,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-left-dark.png",
+      "before": 764,
+      "after": 300,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-left-gray.png",
+      "before": 723,
+      "after": 300,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-left-muted.png",
+      "before": 702,
+      "after": 297,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-left-purple.png",
+      "before": 736,
+      "after": 300,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-left-white.png",
+      "before": 406,
+      "after": 297,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-left-yellow.png",
+      "before": 628,
+      "after": 300,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-right-dark.png",
+      "before": 760,
+      "after": 296,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-right-gray.png",
+      "before": 728,
+      "after": 296,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-right-muted.png",
+      "before": 703,
+      "after": 293,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-right-purple.png",
+      "before": 732,
+      "after": 296,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-right-white.png",
+      "before": 412,
+      "after": 293,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/chevron-right-yellow.png",
+      "before": 628,
+      "after": 296,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/circle-dark.png",
+      "before": 3017,
+      "after": 1857,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/circle-gray.png",
+      "before": 3103,
+      "after": 1857,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/circle-muted.png",
+      "before": 3010,
+      "after": 1854,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/circle-purple.png",
+      "before": 2977,
+      "after": 1857,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/circle-white.png",
+      "before": 1890,
+      "after": 1854,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/circle-yellow.png",
+      "before": 2536,
+      "after": 1857,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/clock-dark.png",
+      "before": 3551,
+      "after": 2168,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/clock-gray.png",
+      "before": 3611,
+      "after": 2168,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/clock-muted.png",
+      "before": 3544,
+      "after": 2165,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/clock-purple.png",
+      "before": 3546,
+      "after": 2168,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/clock-white.png",
+      "before": 2390,
+      "after": 2165,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/clock-yellow.png",
+      "before": 3029,
+      "after": 2168,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/credit-card-dark.png",
+      "before": 1156,
+      "after": 773,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/credit-card-gray.png",
+      "before": 1199,
+      "after": 773,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/credit-card-muted.png",
+      "before": 1178,
+      "after": 770,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/credit-card-purple.png",
+      "before": 1187,
+      "after": 773,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/credit-card-white.png",
+      "before": 951,
+      "after": 770,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/credit-card-yellow.png",
+      "before": 1023,
+      "after": 773,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/eye-dark.png",
+      "before": 3335,
+      "after": 1902,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/eye-gray.png",
+      "before": 3471,
+      "after": 1902,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/eye-muted.png",
+      "before": 3358,
+      "after": 1899,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/eye-purple.png",
+      "before": 3313,
+      "after": 1902,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/eye-white.png",
+      "before": 1936,
+      "after": 1899,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/eye-yellow.png",
+      "before": 2787,
+      "after": 1902,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/filter-dark.png",
+      "before": 724,
+      "after": 332,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/filter-gray.png",
+      "before": 722,
+      "after": 332,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/filter-muted.png",
+      "before": 724,
+      "after": 329,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/filter-purple.png",
+      "before": 701,
+      "after": 332,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/filter-white.png",
+      "before": 630,
+      "after": 329,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/filter-yellow.png",
+      "before": 675,
+      "after": 332,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/fire-dark.png",
+      "before": 3138,
+      "after": 2108,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/fire-gray.png",
+      "before": 3168,
+      "after": 2108,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/fire-muted.png",
+      "before": 3161,
+      "after": 2105,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/fire-purple.png",
+      "before": 3155,
+      "after": 2108,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/fire-white.png",
+      "before": 2131,
+      "after": 2105,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/fire-yellow.png",
+      "before": 2652,
+      "after": 2108,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/gift-dark.png",
+      "before": 1993,
+      "after": 1297,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/gift-gray.png",
+      "before": 2066,
+      "after": 1297,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/gift-muted.png",
+      "before": 2024,
+      "after": 1300,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/gift-purple.png",
+      "before": 2022,
+      "after": 1306,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/gift-white.png",
+      "before": 1430,
+      "after": 1270,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/gift-yellow.png",
+      "before": 1713,
+      "after": 1297,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/grid-dark.png",
+      "before": 983,
+      "after": 614,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/grid-gray.png",
+      "before": 995,
+      "after": 614,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/grid-muted.png",
+      "before": 975,
+      "after": 614,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/grid-purple.png",
+      "before": 973,
+      "after": 614,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/grid-white.png",
+      "before": 836,
+      "after": 611,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/grid-yellow.png",
+      "before": 900,
+      "after": 614,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/heart-dark.png",
+      "before": 3712,
+      "after": 2208,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/heart-gray.png",
+      "before": 3813,
+      "after": 2208,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/heart-muted.png",
+      "before": 3611,
+      "after": 2205,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/heart-purple.png",
+      "before": 3595,
+      "after": 2208,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/heart-white.png",
+      "before": 2141,
+      "after": 2141,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/icons/heart-yellow.png",
+      "before": 3036,
+      "after": 2208,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/home-dark.png",
+      "before": 1493,
+      "after": 887,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/home-gray.png",
+      "before": 1492,
+      "after": 887,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/home-muted.png",
+      "before": 1463,
+      "after": 884,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/home-purple.png",
+      "before": 1477,
+      "after": 887,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/home-white.png",
+      "before": 1015,
+      "after": 884,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/home-yellow.png",
+      "before": 1307,
+      "after": 887,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/info-dark.png",
+      "before": 3494,
+      "after": 2130,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/info-gray.png",
+      "before": 3594,
+      "after": 2130,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/info-muted.png",
+      "before": 3461,
+      "after": 2127,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/info-purple.png",
+      "before": 3462,
+      "after": 2130,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/info-white.png",
+      "before": 2303,
+      "after": 2127,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/info-yellow.png",
+      "before": 2955,
+      "after": 2130,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/lock-dark.png",
+      "before": 1863,
+      "after": 1283,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/lock-gray.png",
+      "before": 1941,
+      "after": 1278,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/lock-muted.png",
+      "before": 1905,
+      "after": 1279,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/lock-purple.png",
+      "before": 1917,
+      "after": 1282,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/lock-white.png",
+      "before": 1403,
+      "after": 1275,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/lock-yellow.png",
+      "before": 1621,
+      "after": 1287,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mail-dark.png",
+      "before": 1760,
+      "after": 1126,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mail-gray.png",
+      "before": 1810,
+      "after": 1137,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mail-muted.png",
+      "before": 1778,
+      "after": 1131,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mail-purple.png",
+      "before": 1770,
+      "after": 1132,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mail-white.png",
+      "before": 1395,
+      "after": 1116,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mail-yellow.png",
+      "before": 1509,
+      "after": 1130,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mic-dark.png",
+      "before": 2517,
+      "after": 1736,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mic-gray.png",
+      "before": 2584,
+      "after": 1736,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mic-muted.png",
+      "before": 2566,
+      "after": 1733,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mic-purple.png",
+      "before": 2564,
+      "after": 1736,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/mic-white.png",
+      "before": 1716,
+      "after": 1716,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/icons/mic-yellow.png",
+      "before": 2199,
+      "after": 1736,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/minus-dark.png",
+      "before": 298,
+      "after": 212,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/minus-gray.png",
+      "before": 290,
+      "after": 212,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/minus-muted.png",
+      "before": 289,
+      "after": 209,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/minus-purple.png",
+      "before": 278,
+      "after": 212,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/minus-white.png",
+      "before": 252,
+      "after": 209,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/minus-yellow.png",
+      "before": 262,
+      "after": 212,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/package-dark.png",
+      "before": 2644,
+      "after": 1097,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/package-gray.png",
+      "before": 2586,
+      "after": 1097,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/package-muted.png",
+      "before": 2387,
+      "after": 1094,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/package-purple.png",
+      "before": 2431,
+      "after": 1097,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/package-white.png",
+      "before": 1588,
+      "after": 1094,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/package-yellow.png",
+      "before": 2204,
+      "after": 1097,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/percentage-dark.png",
+      "before": 1984,
+      "after": 1105,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/percentage-gray.png",
+      "before": 1956,
+      "after": 1105,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/percentage-muted.png",
+      "before": 1891,
+      "after": 1102,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/percentage-purple.png",
+      "before": 1913,
+      "after": 1105,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/percentage-white.png",
+      "before": 1205,
+      "after": 1102,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/percentage-yellow.png",
+      "before": 1624,
+      "after": 1105,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/phone-dark.png",
+      "before": 3542,
+      "after": 2062,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/phone-gray.png",
+      "before": 3547,
+      "after": 2062,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/phone-muted.png",
+      "before": 3339,
+      "after": 2059,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/phone-purple.png",
+      "before": 3331,
+      "after": 2062,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/phone-white.png",
+      "before": 2133,
+      "after": 2059,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/phone-yellow.png",
+      "before": 2819,
+      "after": 2062,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/pin-dark.png",
+      "before": 3756,
+      "after": 2262,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/pin-gray.png",
+      "before": 3888,
+      "after": 2262,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/pin-muted.png",
+      "before": 3744,
+      "after": 2259,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/pin-purple.png",
+      "before": 3753,
+      "after": 2262,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/pin-white.png",
+      "before": 2312,
+      "after": 2259,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/pin-yellow.png",
+      "before": 3145,
+      "after": 2262,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/plus-dark.png",
+      "before": 529,
+      "after": 270,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/plus-gray.png",
+      "before": 527,
+      "after": 270,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/plus-muted.png",
+      "before": 525,
+      "after": 267,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/plus-purple.png",
+      "before": 510,
+      "after": 270,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/plus-white.png",
+      "before": 464,
+      "after": 267,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/plus-yellow.png",
+      "before": 486,
+      "after": 270,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/refresh-dark.png",
+      "before": 2816,
+      "after": 1778,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/refresh-gray.png",
+      "before": 2968,
+      "after": 1778,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/refresh-muted.png",
+      "before": 2971,
+      "after": 1775,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/refresh-purple.png",
+      "before": 2949,
+      "after": 1778,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/refresh-white.png",
+      "before": 1968,
+      "after": 1775,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/refresh-yellow.png",
+      "before": 2479,
+      "after": 1778,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/scan-dark.png",
+      "before": 1079,
+      "after": 613,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/scan-gray.png",
+      "before": 1097,
+      "after": 613,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/scan-muted.png",
+      "before": 1125,
+      "after": 613,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/scan-purple.png",
+      "before": 1094,
+      "after": 613,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/scan-white.png",
+      "before": 882,
+      "after": 610,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/scan-yellow.png",
+      "before": 984,
+      "after": 613,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/search-dark.png",
+      "before": 2891,
+      "after": 1934,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/search-gray.png",
+      "before": 2949,
+      "after": 1925,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/search-muted.png",
+      "before": 2889,
+      "after": 1931,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/search-purple.png",
+      "before": 2883,
+      "after": 1934,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/search-white.png",
+      "before": 1875,
+      "after": 1875,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/icons/search-yellow.png",
+      "before": 2445,
+      "after": 1930,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/share-dark.png",
+      "before": 1388,
+      "after": 869,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/share-gray.png",
+      "before": 1442,
+      "after": 869,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/share-muted.png",
+      "before": 1445,
+      "after": 866,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/share-purple.png",
+      "before": 1415,
+      "after": 869,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/share-white.png",
+      "before": 1155,
+      "after": 866,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/share-yellow.png",
+      "before": 1255,
+      "after": 869,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/shield-dark.png",
+      "before": 2970,
+      "after": 1821,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/shield-gray.png",
+      "before": 2954,
+      "after": 1821,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/shield-muted.png",
+      "before": 2955,
+      "after": 1818,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/shield-purple.png",
+      "before": 2955,
+      "after": 1821,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/shield-white.png",
+      "before": 1983,
+      "after": 1818,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/shield-yellow.png",
+      "before": 2563,
+      "after": 1821,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/sort-dark.png",
+      "before": 1121,
+      "after": 578,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/sort-gray.png",
+      "before": 1130,
+      "after": 578,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/sort-muted.png",
+      "before": 1200,
+      "after": 575,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/sort-purple.png",
+      "before": 1150,
+      "after": 578,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/sort-white.png",
+      "before": 982,
+      "after": 575,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/sort-yellow.png",
+      "before": 1067,
+      "after": 578,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/star-dark.png",
+      "before": 3287,
+      "after": 2028,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/star-gray.png",
+      "before": 3453,
+      "after": 2028,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/star-muted.png",
+      "before": 3301,
+      "after": 2025,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/star-purple.png",
+      "before": 3257,
+      "after": 2028,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/star-white.png",
+      "before": 2042,
+      "after": 2025,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/star-yellow.png",
+      "before": 2716,
+      "after": 2028,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trash-dark.png",
+      "before": 1355,
+      "after": 917,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trash-gray.png",
+      "before": 1355,
+      "after": 917,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trash-muted.png",
+      "before": 1377,
+      "after": 914,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trash-purple.png",
+      "before": 1337,
+      "after": 917,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trash-white.png",
+      "before": 964,
+      "after": 914,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trash-yellow.png",
+      "before": 1151,
+      "after": 917,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trophy-dark.png",
+      "before": 1909,
+      "after": 1245,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trophy-gray.png",
+      "before": 1955,
+      "after": 1245,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trophy-muted.png",
+      "before": 1928,
+      "after": 1242,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trophy-purple.png",
+      "before": 1915,
+      "after": 1245,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trophy-white.png",
+      "before": 1320,
+      "after": 1242,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/trophy-yellow.png",
+      "before": 1674,
+      "after": 1245,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/truck-dark.png",
+      "before": 1369,
+      "after": 821,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/truck-gray.png",
+      "before": 1393,
+      "after": 836,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/truck-muted.png",
+      "before": 1395,
+      "after": 839,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/truck-purple.png",
+      "before": 1379,
+      "after": 830,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/truck-white.png",
+      "before": 1054,
+      "after": 813,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/truck-yellow.png",
+      "before": 1218,
+      "after": 830,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/user-dark.png",
+      "before": 2620,
+      "after": 1757,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/user-gray.png",
+      "before": 2614,
+      "after": 1739,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/user-muted.png",
+      "before": 2581,
+      "after": 1757,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/user-purple.png",
+      "before": 2609,
+      "after": 1752,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/user-white.png",
+      "before": 1677,
+      "after": 1677,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/icons/user-yellow.png",
+      "before": 2199,
+      "after": 1729,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/x-dark.png",
+      "before": 895,
+      "after": 443,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/x-gray.png",
+      "before": 1012,
+      "after": 443,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/x-muted.png",
+      "before": 919,
+      "after": 440,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/x-purple.png",
+      "before": 896,
+      "after": 443,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/x-white.png",
+      "before": 581,
+      "after": 440,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/icons/x-yellow.png",
+      "before": 806,
+      "after": 443,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/31_notifications_3d.png",
+      "before": 150680,
+      "after": 150656,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/32_security_3d.png",
+      "before": 163385,
+      "after": 163264,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/33_giftcard_3d.png",
+      "before": 157026,
+      "after": 157002,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/34_support_robot_3d.png",
+      "before": 186853,
+      "after": 186829,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/35_pickup_3d.png",
+      "before": 166693,
+      "after": 166669,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/36_legal_3d.png",
+      "before": 161647,
+      "after": 161623,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/37_analytics_3d.png",
+      "before": 138737,
+      "after": 138713,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/38_orders_3d.png",
+      "before": 153053,
+      "after": 153029,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/39_products_3d.png",
+      "before": 199944,
+      "after": 199908,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/40_inventory_3d.png",
+      "before": 148309,
+      "after": 148285,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/brand-bags.png",
+      "before": 90877,
+      "after": 87461,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/arched-floor-lamp-1.png",
+      "before": 8650,
+      "after": 8650,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/arched-floor-lamp-2.png",
+      "before": 8552,
+      "after": 8552,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/baseball-cap-1.png",
+      "before": 12611,
+      "after": 12611,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/baseball-cap-2.png",
+      "before": 13237,
+      "after": 13237,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/building-blocks-1.png",
+      "before": 11040,
+      "after": 11040,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/building-blocks-2.png",
+      "before": 10562,
+      "after": 10562,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/cat-eye-glasses-1.png",
+      "before": 11099,
+      "after": 11099,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/cat-eye-glasses-2.png",
+      "before": 9724,
+      "after": 9724,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/denim-jacket-1.png",
+      "before": 15628,
+      "after": 15628,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/denim-jacket-2.png",
+      "before": 15790,
+      "after": 15790,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/desktop-monitor-1.png",
+      "before": 9288,
+      "after": 9288,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/desktop-monitor-2.png",
+      "before": 9495,
+      "after": 9495,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/digital-camera-1.png",
+      "before": 16219,
+      "after": 16219,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/digital-camera-2.png",
+      "before": 12778,
+      "after": 12778,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/exercise-ball-1.png",
+      "before": 8746,
+      "after": 8746,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/exercise-ball-2.png",
+      "before": 9296,
+      "after": 9296,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/face-cream-1.png",
+      "before": 8842,
+      "after": 8842,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/face-cream-2.png",
+      "before": 8466,
+      "after": 8466,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/family-grocery-basket-1.png",
+      "before": 10662,
+      "after": 10662,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/family-grocery-basket-2.png",
+      "before": 11456,
+      "after": 11456,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/fresh-fruit-set-1.png",
+      "before": 11368,
+      "after": 11368,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/fresh-fruit-set-2.png",
+      "before": 10813,
+      "after": 10813,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/golden-handbag-1.png",
+      "before": 14898,
+      "after": 14897,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/golden-handbag-2.png",
+      "before": 12286,
+      "after": 12286,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/kettlebell-violet-1.png",
+      "before": 8218,
+      "after": 8218,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/kettlebell-violet-2.png",
+      "before": 8245,
+      "after": 8245,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/leather-belt-1.png",
+      "before": 12228,
+      "after": 12228,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/leather-belt-2.png",
+      "before": 13457,
+      "after": 13457,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/lipstick-gold-1.png",
+      "before": 8239,
+      "after": 8239,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/lipstick-gold-2.png",
+      "before": 8174,
+      "after": 8174,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/living-room-sofa-1.png",
+      "before": 8455,
+      "after": 8455,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/living-room-sofa-2.png",
+      "before": 8823,
+      "after": 8823,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/makeup-brush-kit-1.png",
+      "before": 11939,
+      "after": 11939,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/makeup-brush-kit-2.png",
+      "before": 14304,
+      "after": 14303,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/makeup-palette-1.png",
+      "before": 10667,
+      "after": 10667,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/makeup-palette-2.png",
+      "before": 10457,
+      "after": 10457,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/measuring-tape-1.png",
+      "before": 7544,
+      "after": 7544,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/measuring-tape-2.png",
+      "before": 6881,
+      "after": 6881,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/mechanical-keyboard-1.png",
+      "before": 11783,
+      "after": 11782,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/mechanical-keyboard-2.png",
+      "before": 10834,
+      "after": 10827,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/milk-breakfast-set-1.png",
+      "before": 13840,
+      "after": 13840,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/milk-breakfast-set-2.png",
+      "before": 12509,
+      "after": 12509,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/modular-shelves-1.png",
+      "before": 7522,
+      "after": 7522,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/modular-shelves-2.png",
+      "before": 7493,
+      "after": 7493,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/perfume-violet-1.png",
+      "before": 12825,
+      "after": 12825,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/perfume-violet-2.png",
+      "before": 11988,
+      "after": 11988,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/plant-corner-decor-1.png",
+      "before": 9242,
+      "after": 9242,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/plant-corner-decor-2.png",
+      "before": 9976,
+      "after": 9976,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/playtime-gift-set-1.png",
+      "before": 11241,
+      "after": 11241,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/playtime-gift-set-2.png",
+      "before": 11631,
+      "after": 11631,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/portable-speaker-1.png",
+      "before": 14292,
+      "after": 14291,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/portable-speaker-2.png",
+      "before": 15025,
+      "after": 15025,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/power-bank-1.png",
+      "before": 9031,
+      "after": 9031,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/power-bank-2.png",
+      "before": 8535,
+      "after": 8535,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/purple-sneakers-1.png",
+      "before": 14499,
+      "after": 14499,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/purple-sneakers-2.png",
+      "before": 10169,
+      "after": 10169,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/purple-toy-car-1.png",
+      "before": 9386,
+      "after": 9386,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/purple-toy-car-2.png",
+      "before": 9054,
+      "after": 9054,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/relax-armchair-1.png",
+      "before": 11897,
+      "after": 11897,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/relax-armchair-2.png",
+      "before": 11528,
+      "after": 11528,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/retro-console-1.png",
+      "before": 10986,
+      "after": 10986,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/retro-console-2.png",
+      "before": 12976,
+      "after": 12976,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/rocking-horse-1.png",
+      "before": 6702,
+      "after": 6702,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/rocking-horse-2.png",
+      "before": 6391,
+      "after": 6391,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/round-coffee-table-1.png",
+      "before": 9438,
+      "after": 9438,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/round-coffee-table-2.png",
+      "before": 9741,
+      "after": 9741,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/screwdriver-set-1.png",
+      "before": 6306,
+      "after": 6306,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/screwdriver-set-2.png",
+      "before": 5591,
+      "after": 5591,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/serum-bottle-1.png",
+      "before": 10639,
+      "after": 10639,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/serum-bottle-2.png",
+      "before": 9934,
+      "after": 9934,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/shaker-bottle-1.png",
+      "before": 12084,
+      "after": 12084,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/shaker-bottle-2.png",
+      "before": 11020,
+      "after": 11020,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/sofa-cushion-set-1.png",
+      "before": 8400,
+      "after": 8400,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/sofa-cushion-set-2.png",
+      "before": 9042,
+      "after": 9042,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/strength-dumbbell-1.png",
+      "before": 11722,
+      "after": 11722,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/strength-dumbbell-2.png",
+      "before": 12724,
+      "after": 12724,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/sundress-1.png",
+      "before": 14145,
+      "after": 14145,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/sundress-2.png",
+      "before": 13204,
+      "after": 13204,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/tablet-stand-1.png",
+      "before": 11956,
+      "after": 11956,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/tablet-stand-2.png",
+      "before": 7718,
+      "after": 7718,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/teddy-bear-1.png",
+      "before": 14702,
+      "after": 14702,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/teddy-bear-2.png",
+      "before": 15159,
+      "after": 15159,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/toolbox-kit-1.png",
+      "before": 9718,
+      "after": 9718,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/toolbox-kit-2.png",
+      "before": 8993,
+      "after": 8993,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/toy-rocket-1.png",
+      "before": 8883,
+      "after": 8882,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/toy-rocket-2.png",
+      "before": 8331,
+      "after": 8331,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/training-tape-1.png",
+      "before": 6249,
+      "after": 6249,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/training-tape-2.png",
+      "before": 6062,
+      "after": 6062,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/vanity-mirror-1.png",
+      "before": 12643,
+      "after": 12643,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/vanity-mirror-2.png",
+      "before": 11846,
+      "after": 11846,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/vegetable-egg-basket-1.png",
+      "before": 7485,
+      "after": 7485,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/vegetable-egg-basket-2.png",
+      "before": 6991,
+      "after": 6989,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/catalog/warm-hoodie-1.png",
+      "before": 16666,
+      "after": 16666,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/warm-hoodie-2.png",
+      "before": 14671,
+      "after": 14671,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/wireless-mouse-1.png",
+      "before": 11686,
+      "after": 11686,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/wireless-mouse-2.png",
+      "before": 8467,
+      "after": 8467,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/wrench-set-1.png",
+      "before": 11136,
+      "after": 11136,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/wrench-set-2.png",
+      "before": 10918,
+      "after": 10918,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/yoga-mat-1.png",
+      "before": 9333,
+      "after": 9333,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/catalog/yoga-mat-2.png",
+      "before": 10699,
+      "after": 10699,
+      "status": "already-optimal"
+    },
+    {
+      "path": "assets/img/categories/beauty.png",
+      "before": 60811,
+      "after": 20870,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/electronics.png",
+      "before": 71239,
+      "after": 23098,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/fashion.png",
+      "before": 37109,
+      "after": 12737,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/fitness.png",
+      "before": 29455,
+      "after": 9743,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/grocery.png",
+      "before": 24659,
+      "after": 8774,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/home.png",
+      "before": 35235,
+      "after": 12102,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/tools.png",
+      "before": 25402,
+      "after": 8615,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/categories/toys.png",
+      "before": 38895,
+      "after": 13266,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/cosmetics.png",
+      "before": 80216,
+      "after": 79744,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/delivery-bolt.png",
+      "before": 8821,
+      "after": 8642,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/delivery-box.png",
+      "before": 13617,
+      "after": 13391,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/delivery-truck.png",
+      "before": 12448,
+      "after": 12128,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/dumbbell.png",
+      "before": 82453,
+      "after": 82441,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/earbuds.png",
+      "before": 91398,
+      "after": 91244,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/groceries.png",
+      "before": 48851,
+      "after": 47437,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/headphones-black.png",
+      "before": 111635,
+      "after": 111623,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/headphones-pink.png",
+      "before": 115833,
+      "after": 115821,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/headphones-purple.png",
+      "before": 114730,
+      "after": 114718,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/login-lock.png",
+      "before": 61471,
+      "after": 58990,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase10-91.png",
+      "before": 179187,
+      "after": 179163,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase10-92.png",
+      "before": 225181,
+      "after": 225145,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase10-93.png",
+      "before": 220161,
+      "after": 220125,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase10-94.png",
+      "before": 251456,
+      "after": 251420,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase10-95.png",
+      "before": 211546,
+      "after": 211510,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase10-96.png",
+      "before": 214524,
+      "after": 214488,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase2-crown.png",
+      "before": 312597,
+      "after": 312549,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase2-support.png",
+      "before": 405845,
+      "after": 405773,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase2-van.png",
+      "before": 310292,
+      "after": 310244,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-bag.png",
+      "before": 222101,
+      "after": 219852,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-chair.png",
+      "before": 198097,
+      "after": 195293,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-gift.png",
+      "before": 203383,
+      "after": 198031,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-headphones.png",
+      "before": 215518,
+      "after": 212224,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-perfume.png",
+      "before": 224970,
+      "after": 221325,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-phone.png",
+      "before": 197926,
+      "after": 193711,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-shoppingbag.png",
+      "before": 188974,
+      "after": 184569,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-sneakers.png",
+      "before": 190826,
+      "after": 188734,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-van.png",
+      "before": 166589,
+      "after": 164980,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase3-watch.png",
+      "before": 202484,
+      "after": 199252,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-41_cms.png",
+      "before": 130852,
+      "after": 130840,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-42_roles.png",
+      "before": 134891,
+      "after": 134835,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-43_marketing.png",
+      "before": 154063,
+      "after": 154039,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-44_crm.png",
+      "before": 110853,
+      "after": 110750,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-45_coupons.png",
+      "before": 123956,
+      "after": 123944,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-46_refunds.png",
+      "before": 140688,
+      "after": 140588,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-47_sellers.png",
+      "before": 112676,
+      "after": 112664,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-48_analytics.png",
+      "before": 123680,
+      "after": 123531,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-49_finance.png",
+      "before": 151499,
+      "after": 151266,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase5-50_customer.png",
+      "before": 123022,
+      "after": 123010,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-51_support_bot.png",
+      "before": 182868,
+      "after": 179770,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-52_procurement.png",
+      "before": 162630,
+      "after": 158155,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-53_stock_transfers.png",
+      "before": 158519,
+      "after": 155538,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-54_shipping.png",
+      "before": 177554,
+      "after": 174215,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-55_media_manager.png",
+      "before": 151020,
+      "after": 146663,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-56_automation.png",
+      "before": 142541,
+      "after": 139690,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-57_ai_assistant.png",
+      "before": 177653,
+      "after": 175445,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-58_seo.png",
+      "before": 186515,
+      "after": 183395,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-59_security.png",
+      "before": 152152,
+      "after": 148669,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase6-60_backup.png",
+      "before": 158801,
+      "after": 155262,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-61_tax.png",
+      "before": 163924,
+      "after": 163572,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-62_b2b.png",
+      "before": 182804,
+      "after": 182348,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-63_subscription.png",
+      "before": 163626,
+      "after": 163467,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-64_channels.png",
+      "before": 158233,
+      "after": 157576,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-65_pos.png",
+      "before": 165554,
+      "after": 165142,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-66_team.png",
+      "before": 198022,
+      "after": 197048,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-67_payouts.png",
+      "before": 174139,
+      "after": 173809,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-68_audit.png",
+      "before": 167809,
+      "after": 167761,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-69_health.png",
+      "before": 150499,
+      "after": 149941,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase7-70_qa.png",
+      "before": 176288,
+      "after": 176146,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-71.png",
+      "before": 191243,
+      "after": 185712,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-72.png",
+      "before": 173470,
+      "after": 168890,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-73.png",
+      "before": 167118,
+      "after": 158957,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-74.png",
+      "before": 192320,
+      "after": 187308,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-75.png",
+      "before": 177946,
+      "after": 173018,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-76.png",
+      "before": 159441,
+      "after": 154265,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-77.png",
+      "before": 160837,
+      "after": 154936,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-78.png",
+      "before": 150739,
+      "after": 146049,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-79.png",
+      "before": 160197,
+      "after": 151427,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase8-80.png",
+      "before": 149917,
+      "after": 144121,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-81.png",
+      "before": 154461,
+      "after": 154424,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-82.png",
+      "before": 142406,
+      "after": 142280,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-83.png",
+      "before": 121999,
+      "after": 121848,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-84.png",
+      "before": 166908,
+      "after": 166823,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-85.png",
+      "before": 158029,
+      "after": 157910,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-86.png",
+      "before": 162194,
+      "after": 162170,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-87.png",
+      "before": 129645,
+      "after": 129577,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-88.png",
+      "before": 186850,
+      "after": 186826,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-89.png",
+      "before": 141673,
+      "after": 141649,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phase9-90.png",
+      "before": 163970,
+      "after": 163847,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/phone-purple.png",
+      "before": 24916,
+      "after": 23685,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_bag.png",
+      "before": 222101,
+      "after": 219852,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_headphones.png",
+      "before": 215518,
+      "after": 212224,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_perfume.png",
+      "before": 224970,
+      "after": 221325,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_phone.png",
+      "before": 197926,
+      "after": 193711,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_shoppingbag.png",
+      "before": 188974,
+      "after": 184569,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_sneakers.png",
+      "before": 190826,
+      "after": 188734,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/product_watch.png",
+      "before": 202484,
+      "after": 199252,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/promo-fire.png",
+      "before": 15741,
+      "after": 15373,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/promo-gift.png",
+      "before": 16303,
+      "after": 15891,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/promo-star.png",
+      "before": 17165,
+      "after": 16919,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/promo-trophy.png",
+      "before": 16960,
+      "after": 16559,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/register-user.png",
+      "before": 53870,
+      "after": 51599,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/shop-category-sprite.png",
+      "before": 112305,
+      "after": 112096,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/shopping-bags.png",
+      "before": 113667,
+      "after": 113613,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/sneakers.png",
+      "before": 108108,
+      "after": 106531,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/sofa.png",
+      "before": 79946,
+      "after": 79881,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/teddy.png",
+      "before": 146305,
+      "after": 146281,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/tools.png",
+      "before": 45160,
+      "after": 44481,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/tshirt.png",
+      "before": 90792,
+      "after": 89881,
+      "status": "optimized"
+    },
+    {
+      "path": "assets/img/watch-yellow.png",
+      "before": 111255,
+      "after": 111243,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/all_10_screens.jpg",
+      "before": 409412,
+      "after": 367794,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_comparison.png",
+      "before": 120472,
+      "after": 105244,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_favorites.png",
+      "before": 135683,
+      "after": 124736,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_loyalty.png",
+      "before": 163527,
+      "after": 133008,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_notifications.png",
+      "before": 149625,
+      "after": 104253,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_order-details.png",
+      "before": 149911,
+      "after": 114156,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_orders.png",
+      "before": 179559,
+      "after": 147620,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_profile.png",
+      "before": 156154,
+      "after": 108466,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_reviews.png",
+      "before": 135249,
+      "after": 107150,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_support.png",
+      "before": 172404,
+      "after": 158554,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/phase2_tracking.png",
+      "before": 189407,
+      "after": 174039,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_cart.png",
+      "before": 80741,
+      "after": 70378,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_categories.png",
+      "before": 93242,
+      "after": 88276,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_checkout.png",
+      "before": 77420,
+      "after": 62826,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_detail.png",
+      "before": 105460,
+      "after": 98570,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_home.png",
+      "before": 110698,
+      "after": 105325,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_login.png",
+      "before": 64901,
+      "after": 54513,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_register.png",
+      "before": 62801,
+      "after": 51674,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_results.png",
+      "before": 119543,
+      "after": 113841,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_search.png",
+      "before": 79501,
+      "after": 72877,
+      "status": "optimized"
+    },
+    {
+      "path": "previews/test_welcome.png",
+      "before": 81973,
+      "after": 74330,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase10/b2b-approvals.png",
+      "before": 180983,
+      "after": 167453,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase10/b2b-catalog.png",
+      "before": 197820,
+      "after": 188112,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase10/b2b-dashboard.png",
+      "before": 190813,
+      "after": 171184,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase10/b2b-invoices.png",
+      "before": 182598,
+      "after": 166653,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase10/b2b-orders.png",
+      "before": 183947,
+      "after": 171918,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase10/b2b-rfqs.png",
+      "before": 182748,
+      "after": 171934,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/addresses.png",
+      "before": 208206,
+      "after": 171246,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/brand-store.png",
+      "before": 269487,
+      "after": 252995,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/brands.png",
+      "before": 194790,
+      "after": 164731,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/categories.png",
+      "before": 172660,
+      "after": 157345,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/collections.png",
+      "before": 302615,
+      "after": 283747,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/edit-profile.png",
+      "before": 178408,
+      "after": 138859,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/payment-methods.png",
+      "before": 201090,
+      "after": 159436,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/profile.png",
+      "before": 154132,
+      "after": 106951,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/promotions.png",
+      "before": 270034,
+      "after": 255179,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/return-request.png",
+      "before": 155262,
+      "after": 127481,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/return-status.png",
+      "before": 146115,
+      "after": 109897,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase3/subcategories.png",
+      "before": 263150,
+      "after": 250378,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/account-security.png",
+      "before": 222741,
+      "after": 211988,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/admin-dashboard.png",
+      "before": 217828,
+      "after": 208169,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/admin-inventory.png",
+      "before": 214073,
+      "after": 203980,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/admin-orders.png",
+      "before": 201771,
+      "after": 187253,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/admin-products.png",
+      "before": 190447,
+      "after": 176272,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/delivery-pickup.png",
+      "before": 218342,
+      "after": 207717,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/gift-cards.png",
+      "before": 221308,
+      "after": 209074,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/help-center.png",
+      "before": 214228,
+      "after": 203795,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/legal-center.png",
+      "before": 221716,
+      "after": 211914,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/notification-settings.png",
+      "before": 227241,
+      "after": 215110,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase4/profile.png",
+      "before": 145918,
+      "after": 121281,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-analytics.png",
+      "before": 204296,
+      "after": 192117,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-coupons.png",
+      "before": 197047,
+      "after": 183838,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-customer.png",
+      "before": 197908,
+      "after": 185297,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-customers.png",
+      "before": 203516,
+      "after": 190597,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-finance.png",
+      "before": 186588,
+      "after": 175478,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-marketing.png",
+      "before": 199686,
+      "after": 187563,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-menu.png",
+      "before": 154570,
+      "after": 137398,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-refunds.png",
+      "before": 206228,
+      "after": 192512,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-roles.png",
+      "before": 193330,
+      "after": 181225,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-sellers.png",
+      "before": 201280,
+      "after": 189948,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase5/admin-theme.png",
+      "before": 212973,
+      "after": 202716,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/51_admin-helpdesk.png",
+      "before": 177609,
+      "after": 170913,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/52_admin-suppliers.png",
+      "before": 175753,
+      "after": 168673,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/53_admin-transfers.png",
+      "before": 171016,
+      "after": 164166,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/54_admin-logistics.png",
+      "before": 168658,
+      "after": 161843,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/55_admin-media.png",
+      "before": 176020,
+      "after": 169206,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/56_admin-automation.png",
+      "before": 170770,
+      "after": 163889,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/57_admin-ai.png",
+      "before": 170613,
+      "after": 164255,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/58_admin-seo.png",
+      "before": 182203,
+      "after": 166716,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/59_admin-security.png",
+      "before": 174539,
+      "after": 167306,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase6/60_admin-backups.png",
+      "before": 184101,
+      "after": 165047,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/Phase7_All_10_Preview.jpg",
+      "before": 405347,
+      "after": 390760,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-audit.png",
+      "before": 204367,
+      "after": 195746,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-b2b.png",
+      "before": 218978,
+      "after": 210639,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-devops.png",
+      "before": 205095,
+      "after": 197339,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-omnichannel.png",
+      "before": 195201,
+      "after": 188165,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-payouts.png",
+      "before": 212693,
+      "after": 205692,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-pos.png",
+      "before": 191524,
+      "after": 183247,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-qa.png",
+      "before": 199789,
+      "after": 191748,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-subscriptions.png",
+      "before": 209376,
+      "after": 200769,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-tax.png",
+      "before": 217629,
+      "after": 199889,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase7/admin-team.png",
+      "before": 211892,
+      "after": 203644,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-abandoned.png",
+      "before": 201752,
+      "after": 193719,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-import-export.png",
+      "before": 193005,
+      "after": 185356,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-integrations.png",
+      "before": 191240,
+      "after": 182583,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-localization.png",
+      "before": 197335,
+      "after": 187024,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-loyalty.png",
+      "before": 184772,
+      "after": 177184,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-moderation.png",
+      "before": 209036,
+      "after": 198334,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-pricing.png",
+      "before": 186021,
+      "after": 171280,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/admin-privacy.png",
+      "before": 202393,
+      "after": 187697,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/seller-dashboard.png",
+      "before": 190675,
+      "after": 183462,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase8/seller-products.png",
+      "before": 190778,
+      "after": 180886,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-analytics.png",
+      "before": 189634,
+      "after": 180599,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-commissions.png",
+      "before": 186006,
+      "after": 177908,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-editor.png",
+      "before": 186668,
+      "after": 168517,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-finances.png",
+      "before": 194123,
+      "after": 183577,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-inventory.png",
+      "before": 192404,
+      "after": 183553,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-messages.png",
+      "before": 188642,
+      "after": 174599,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-order-detail.png",
+      "before": 187345,
+      "after": 178625,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-orders.png",
+      "before": 188914,
+      "after": 173334,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-returns.png",
+      "before": 202165,
+      "after": 186978,
+      "status": "optimized"
+    },
+    {
+      "path": "previews_phase9/seller-store.png",
+      "before": 186081,
+      "after": 176560,
+      "status": "optimized"
+    },
+    {
+      "path": "references/01_welcome.png",
+      "before": 154959,
+      "after": 154782,
+      "status": "optimized"
+    },
+    {
+      "path": "references/02_login.png",
+      "before": 138805,
+      "after": 138756,
+      "status": "optimized"
+    },
+    {
+      "path": "references/03_registration.png",
+      "before": 141836,
+      "after": 141469,
+      "status": "optimized"
+    },
+    {
+      "path": "references/04_home.png",
+      "before": 178874,
+      "after": 178823,
+      "status": "optimized"
+    },
+    {
+      "path": "references/05_categories.png",
+      "before": 164705,
+      "after": 164681,
+      "status": "optimized"
+    },
+    {
+      "path": "references/06_search.png",
+      "before": 136530,
+      "after": 136337,
+      "status": "optimized"
+    },
+    {
+      "path": "references/07_search_results.png",
+      "before": 167063,
+      "after": 167039,
+      "status": "optimized"
+    },
+    {
+      "path": "references/08_product_details.png",
+      "before": 171382,
+      "after": 171358,
+      "status": "optimized"
+    },
+    {
+      "path": "references/09_cart.png",
+      "before": 158821,
+      "after": 158647,
+      "status": "optimized"
+    },
+    {
+      "path": "references/10_checkout.png",
+      "before": 160081,
+      "after": 160057,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/91_company_account_dashboard.png",
+      "before": 1703465,
+      "after": 1504374,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/92_wholesale_catalog.png",
+      "before": 1965861,
+      "after": 1788859,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/93_rfq_quote_requests.png",
+      "before": 1856493,
+      "after": 1652516,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/94_purchase_orders.png",
+      "before": 1859550,
+      "after": 1650971,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/95_team_approvals.png",
+      "before": 2093449,
+      "after": 1881626,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/96_invoices_payments.png",
+      "before": 1881620,
+      "after": 1690896,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase10/batch_10_preview.png",
+      "before": 906058,
+      "after": 884069,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/11_my_orders.png",
+      "before": 667123,
+      "after": 661760,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/12_order_details.png",
+      "before": 745914,
+      "after": 741005,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/13_tracking.png",
+      "before": 750979,
+      "after": 744606,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/14_wishlist.png",
+      "before": 642667,
+      "after": 638232,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/15_comparison.png",
+      "before": 661746,
+      "after": 656429,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/16_reviews.png",
+      "before": 843910,
+      "after": 839422,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/17_support.png",
+      "before": 649465,
+      "after": 644377,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/18_notifications.png",
+      "before": 637982,
+      "after": 628147,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/19_loyalty.png",
+      "before": 658444,
+      "after": 653104,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/20_profile.png",
+      "before": 591417,
+      "after": 587025,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase2/Preview_11-20.png",
+      "before": 1847758,
+      "after": 1623901,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/21_subcategories.png",
+      "before": 862697,
+      "after": 805743,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/22_brands.png",
+      "before": 609232,
+      "after": 566350,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/23_brand_store.png",
+      "before": 856512,
+      "after": 771420,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/24_promotions.png",
+      "before": 846611,
+      "after": 769333,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/25_collections.png",
+      "before": 988600,
+      "after": 902276,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/26_addresses.png",
+      "before": 511913,
+      "after": 452291,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/27_payment_methods.png",
+      "before": 501617,
+      "after": 400995,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/28_edit_profile.png",
+      "before": 349087,
+      "after": 290539,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/29_return_request.png",
+      "before": 397137,
+      "after": 337520,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/30_return_status.png",
+      "before": 446806,
+      "after": 362823,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase3/batch_03_preview.png",
+      "before": 947854,
+      "after": 946323,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/31_notification_settings.png",
+      "before": 572020,
+      "after": 536816,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/32_account_security.png",
+      "before": 577334,
+      "after": 539440,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/33_gift_cards.png",
+      "before": 596973,
+      "after": 544394,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/34_help_center.png",
+      "before": 583458,
+      "after": 540125,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/35_delivery_pickup.png",
+      "before": 552843,
+      "after": 512118,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/36_legal_center.png",
+      "before": 571761,
+      "after": 537171,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/37_admin_dashboard.png",
+      "before": 498265,
+      "after": 464170,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/38_admin_orders.png",
+      "before": 483254,
+      "after": 460915,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/39_admin_products.png",
+      "before": 421904,
+      "after": 408229,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/40_admin_inventory.png",
+      "before": 611856,
+      "after": 565876,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase4/batch_04_preview.png",
+      "before": 984251,
+      "after": 982651,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/41_theme_builder_cms.png",
+      "before": 1618309,
+      "after": 1408512,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/42_settings_roles.png",
+      "before": 1711323,
+      "after": 1490564,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/43_marketing_campaigns.png",
+      "before": 1667904,
+      "after": 1460378,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/44_customers_crm.png",
+      "before": 1642213,
+      "after": 1427947,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/45_discounts_coupons.png",
+      "before": 1654288,
+      "after": 1440016,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/46_returns_refunds.png",
+      "before": 1658579,
+      "after": 1440299,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/47_marketplace_sellers.png",
+      "before": 1615941,
+      "after": 1393091,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/48_analytics_reports.png",
+      "before": 1679288,
+      "after": 1474755,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/49_finance_payments.png",
+      "before": 1661330,
+      "after": 1447354,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/50_customer_profile_crm.png",
+      "before": 1698425,
+      "after": 1495070,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase5/batch_05_preview.png",
+      "before": 1091008,
+      "after": 1054343,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/51_support_helpdesk.png",
+      "before": 525376,
+      "after": 453357,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/52_suppliers_procurement.png",
+      "before": 536935,
+      "after": 468831,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/53_warehouse_transfers.png",
+      "before": 563003,
+      "after": 488577,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/54_shipping_logistics.png",
+      "before": 498923,
+      "after": 432269,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/55_media_library.png",
+      "before": 599263,
+      "after": 568309,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/56_workflow_automation.png",
+      "before": 515207,
+      "after": 448306,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/57_ai_commerce_assistant.png",
+      "before": 563981,
+      "after": 494117,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/58_seo_search_console.png",
+      "before": 503550,
+      "after": 444495,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/59_security_monitoring.png",
+      "before": 564667,
+      "after": 473756,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/60_backup_restore.png",
+      "before": 555581,
+      "after": 468945,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase6/batch_06_preview.png",
+      "before": 613936,
+      "after": 589449,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/61_tax_invoicing.png",
+      "before": 1737930,
+      "after": 1534893,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/62_b2b_accounts.png",
+      "before": 1850058,
+      "after": 1637835,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/63_subscriptions.png",
+      "before": 1808268,
+      "after": 1600760,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/64_omnichannel.png",
+      "before": 1752944,
+      "after": 1551537,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/65_pos_physical_stores.png",
+      "before": 1804330,
+      "after": 1605256,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/66_team_workforce.png",
+      "before": 1793754,
+      "after": 1585883,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/67_vendor_payouts.png",
+      "before": 1806653,
+      "after": 1596995,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/68_audit_logs.png",
+      "before": 1809862,
+      "after": 1594869,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/69_system_health_devops.png",
+      "before": 1698219,
+      "after": 1492806,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/70_qa_testing_center.png",
+      "before": 1772751,
+      "after": 1565692,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase7/batch_07_preview.png",
+      "before": 1002861,
+      "after": 976294,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/71_localization_currencies.png",
+      "before": 577332,
+      "after": 541737,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/72_review_moderation.png",
+      "before": 614643,
+      "after": 573191,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/73_pricing_management.png",
+      "before": 588407,
+      "after": 539014,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/74_abandoned_carts.png",
+      "before": 584644,
+      "after": 548436,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/75_loyalty_admin.png",
+      "before": 565355,
+      "after": 529752,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/76_data_import_export.png",
+      "before": 577471,
+      "after": 534068,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/77_gdpr_privacy_requests.png",
+      "before": 597527,
+      "after": 558941,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/78_api_integrations.png",
+      "before": 570397,
+      "after": 534133,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/79_seller_dashboard.png",
+      "before": 558812,
+      "after": 520807,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/80_seller_products.png",
+      "before": 590516,
+      "after": 547168,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase8/batch_08_preview.png",
+      "before": 806080,
+      "after": 797688,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/81_product_editor.png",
+      "before": 646009,
+      "after": 599402,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/82_seller_orders.png",
+      "before": 610011,
+      "after": 566119,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/83_seller_order_detail.png",
+      "before": 620858,
+      "after": 573373,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/84_seller_inventory.png",
+      "before": 606437,
+      "after": 562439,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/85_seller_finances.png",
+      "before": 602419,
+      "after": 560052,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/86_seller_commissions.png",
+      "before": 607258,
+      "after": 566268,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/87_seller_returns.png",
+      "before": 598820,
+      "after": 551754,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/88_seller_messages.png",
+      "before": 624321,
+      "after": 582899,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/89_seller_analytics.png",
+      "before": 591244,
+      "after": 548489,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/90_seller_store_settings.png",
+      "before": 615435,
+      "after": 567305,
+      "status": "optimized"
+    },
+    {
+      "path": "references_phase9/batch_09_preview.png",
+      "before": 962105,
+      "after": 957918,
+      "status": "optimized"
+    }
+  ]
+}
