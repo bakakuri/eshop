@@ -25,7 +25,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- '*.png' '*.jpg' '*.jpeg' ASSET_OPTIMIZATION_REPORT.json
+          git add -u
+          git add -- ASSET_OPTIMIZATION_REPORT.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Optimize image assets losslessly with pixel verification"
           git push origin HEAD:main
