@@ -1620,18 +1620,31 @@
       '<div class="ref-product-grid">'+personalizedFeed().map((p,i)=>referenceProductCard(p,i)).join('')+'</div>'+
       '<p class="ref-demo">საჩვენებელი პროდუქტები • გადახდები დემო რეჟიმშია</p></main>';
   }
+  // Compact 3-column ShopEasy category grid with the user's eight PNG illustrations.
   function referenceCategories(){
-    const display=[['electronics','headphones-purple.png','ტექნიკა'],['fashion','tshirt.png','მოდა'],
-      ['home','sofa.png','სახლი'],['beauty','cosmetics.png','სილამაზე'],['toys','teddy.png','ბავშვები'],
-      ['fitness','dumbbell.png','სპორტი'],['grocery','groceries.png','საკვები'],['tools','tools.png','ინსტრუმენტები']];
+    const display=[
+      ['electronics','ტექნიკა'],
+      ['fashion','მოდა'],
+      ['home','ავეჯი'],
+      ['beauty','სილამაზე'],
+      ['fitness','სპორტი'],
+      ['toys','ბავშვები'],
+      ['grocery','სასურსათო'],
+      ['tools','ინსტრუმენტები']
+    ];
     return '<main class="screen has-nav ref-screen ref-categories">'+
-      referenceTop('მოიძიე სასურველი','კატეგორიები','')+referenceSearchBox()+
+      '<div class="ref-categories-heading">'+
+      '<button class="ref-categories-go-back" type="button" data-act="back:home" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+'</button>'+
+      '<div class="ref-categories-heading-text"><h1>კატეგორიები</h1><small>მოიძიე სასურველი</small></div>'+
+      '<span class="ref-categories-heading-spacer" aria-hidden="true"></span></div>'+
+      referenceSearchBox()+
       '<button type="button" class="ref-category-promo" data-act="browse-all">'+
       '<div><span>⚡ ShopEasy არჩევანი</span><strong>ყველაფერი შენთვის</strong><small>იპოვე სასურველი ერთ სივრცეში</small>'+
       '<b class="ref-cta-small">დათვალიერება →</b></div>'+photo('shopping-bags.png')+'</button>'+
-      '<div class="ref-bigcategory-grid">'+display.map(([id,img,label],i)=>
-       '<button type="button" class="ref-bigcategory" style="--ref-delay:'+(i*45)+'ms" data-act="category:'+id+'">'+
-       '<span>'+photo(img)+'</span><b>'+safe(label)+'</b><i>→</i></button>').join('')+'</div></main>';
+      '<div class="ref-bigcategory-grid">'+display.map(([id,label],i)=>
+       '<button type="button" class="ref-bigcategory" style="--ref-delay:'+(i*45)+'ms" data-act="category:'+id+'" aria-label="'+safe(label)+'">'+
+       '<span class="ref-category-visual ref-category-visual-'+id+'" aria-hidden="true"></span>'+
+       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div></main>';
   }
   function referenceSearch(){
     return '<main class="screen has-nav ref-screen ref-search-page">'+

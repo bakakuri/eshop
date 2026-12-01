@@ -58,6 +58,12 @@ try {
   await page.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await page.locator('.ref-bigcategory').first().waitFor();
   assert.equal(await page.locator('.ref-bigcategory').count(),8,'Category list missing');
+  assert.equal(await page.locator('.ref-category-visual').count(),8,'New category images missing');
+  assert.equal(await page.locator('.ref-categories-heading-text h1').innerText(),'კატეგორიები','Category title missing');
+  assert.equal(await page.locator('.ref-categories-heading-text small').innerText(),'მოიძიე სასურველი','Category subtitle missing');
+  const gridColumns=await page.locator('.ref-bigcategory-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);
+  assert.equal(gridColumns,3,'Expected exactly three category columns');
+  assert.ok((await page.request.get(BASE+'/assets/img/shop-category-sprite.png')).ok(),'User category sprite missing');
   await page.screenshot({path:'qa_screenshots/categories-390.png'});
   const pages=['home','categories','search','results','detail','cart','favorites','profile','checkout','login','register','admin-dashboard','seller-dashboard','b2b-dashboard'];
   for(const name of pages){
