@@ -58,7 +58,7 @@ body{background:var(--shop-bg);color:var(--shop-ink);font-family:"Noto Sans Geor
 .ref-home-category-rail,.tree-cards-rail{scrollbar-width:thin!important;scrollbar-color:#c5a1df transparent}
 .ref-home .ref-home-category-rail::-webkit-scrollbar,.tree-cards-rail::-webkit-scrollbar{display:block;height:4px}
 .ref-home-category-rail::-webkit-scrollbar-thumb,.tree-cards-rail::-webkit-scrollbar-thumb{background:#c5a1df;border-radius:20px}
-.ref-categories .ref-bigcategory{min-height:158px;height:auto;aspect-ratio:1.08}
+.ref-categories .ref-bigcategory{width:100%;max-width:100%;min-height:158px;height:158px;aspect-ratio:auto}
 .tree-browse .tree-card-caption b{font-size:12px;line-height:1.2}
 .tree-browse .tree-card-caption small{font-size:11px;color:var(--shop-muted)}
 .tree-browse .tree-image-card{flex-basis:clamp(136px,37cqw,170px);height:118px}
@@ -118,7 +118,7 @@ body{background:var(--shop-bg);color:var(--shop-ink);font-family:"Noto Sans Geor
  .phone>.ref-header{padding-inline:clamp(24px,4vw,60px)}
  .phone>.screen{padding-inline:clamp(24px,4vw,60px)!important}
  .ref-categories .ref-bigcategory-grid,.tree-all-screen .tree-all-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
- .ref-categories .ref-bigcategory{max-height:205px}
+ .ref-categories .ref-bigcategory{height:205px;max-height:205px}
  .ref-home .ref-hero{height:250px;min-height:250px}
  .ref-home .ref-hero-copy{top:26px;left:36px}
  .ref-home .ref-hero .banner-headphones{width:320px;height:245px;right:5%;bottom:0}
@@ -168,4 +168,24 @@ body{background:var(--shop-bg);color:var(--shop-ink);font-family:"Noto Sans Geor
 }
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
+/* Contain min-content widths in compact category and checkout grids. */
+.ref-categories .ref-bigcategory-grid,.ref-categories .ref-simple-heading,.ref-categories .ref-search-row,.ref-categories .ref-category-promo{width:100%;max-width:100%;min-width:0}
+.ref-categories .ref-bigcategory>.ref-category-visual{min-width:0}
+.ref-categories .ref-category-promo>div{overflow-wrap:anywhere}
+.ref-categories .ref-category-promo img{max-width:46%;flex-shrink:0}
+.ref-categories .ref-search-input{min-width:0;max-width:100%}
+.ref-categories .ref-search-input span{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:365px){.ref-categories .ref-bigcategory{height:152px;min-height:152px}.ref-categories .ref-simple-heading{grid-template-columns:44px minmax(0,1fr) 44px}.ref-categories .ref-category-promo{padding-inline:10px}}
+/* Keep product information readable on large displays; a real two-column detail layout. */
+@media(min-width:960px){
+ .ref-detail-upgraded{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-content:start;align-items:start;gap:14px 28px}
+ .ref-detail-upgraded .ref-detail-toolbar,.ref-detail-upgraded .ref-detail-expanded:not(.ref-variant-options),.ref-detail-upgraded .ref-reviews-link,.ref-detail-upgraded .ref-related-head,.ref-detail-upgraded .ref-related-products{grid-column:1/-1;width:100%;max-width:none;margin-inline:0}
+ .ref-detail-upgraded .shop-detail-media,.ref-detail-upgraded .shop-detail-summary{min-width:0}
+ .ref-detail-upgraded .shop-detail-media{grid-column:1}
+ .ref-detail-upgraded .shop-detail-summary{grid-column:2}
+ .ref-detail-upgraded .shop-detail-media .ref-detail-visual{height:clamp(340px,48vh,480px)}
+ .ref-detail-upgraded .shop-detail-summary :is(.ref-detail-title,.ref-detail-cost,.ref-field-group,.ref-detail-qty,.ref-detail-benefits,.ref-variant-options){width:100%;max-width:none}
+ .ref-detail-upgraded .ref-related-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 }

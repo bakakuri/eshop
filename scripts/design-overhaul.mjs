@@ -32,9 +32,10 @@ try{
   }
   for(const route of ['categories','detail?id=portable-speaker','cart','profile','checkout','admin-dashboard','seller-dashboard','b2b-dashboard']){
    await page.goto(base+'/#/'+route);
+   await page.waitForFunction(name=>window.ShopEasyStudio?.state.page===name&&!!document.querySelector('main.screen'),route.split('?')[0]);
    await page.locator('main.screen').waitFor();
-   const overflow=await page.locator('main.screen').evaluate(s=>s.scrollWidth-s.clientWidth);
-   assert.ok(overflow<=2,route+' at '+width+'px has horizontal overflow '+overflow);
+   const layout=await page.locator('main.screen').evaluate(s=>{const r=s.getBoundingClientRect();return {overflow:s.scrollWidth-s.clientWidth,offenders:[...s.querySelectorAll('*')].filter(el=>{if(el.closest('.ref-home-category-rail,.tree-cards-rail,.ref-related-products,.tree-breadcrumb,.ref-detail-thumbs'))return false;const b=el.getBoundingClientRect();return b.width>0&&b.right>r.right+2}).slice(0,8).map(el=>[el.tagName,el.className,Math.round(el.getBoundingClientRect().right-r.right)])};});
+   assert.ok(layout.overflow<=2,route+' at '+width+'px has horizontal overflow '+JSON.stringify(layout));
    if(width===390||width===1440)await page.screenshot({path:'qa_screenshots/overhaul-'+route.split('?')[0]+'-'+width+'.png'});
   }
   assert.deepEqual(errors,[],'Browser errors at '+width);

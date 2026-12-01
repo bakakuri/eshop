@@ -1753,7 +1753,7 @@
       '<button type="button" data-act="back:results" class="ref-back-button" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+' <span>კატალოგი</span></button>'+
       '<div><button type="button" data-act="wish:'+safe(p.id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(p.id)?'purple':'dark')+'</button>'+
       '<button type="button" data-act="share" aria-label="გაზიარება">'+icon('share')+'</button></div></div>'+
-      '<div class="ref-detail-visual slide-'+slide+(gallery.length>1&&!allowsColor?' has-real-photos':'')+'" data-tone="'+selectedTone+'" data-slide="'+slide+
+      '<div class="shop-detail-media"><div class="ref-detail-visual slide-'+slide+(gallery.length>1&&!allowsColor?' has-real-photos':'')+'" data-tone="'+selectedTone+'" data-slide="'+slide+
       '" aria-label="პროდუქტის გალერეა — '+safe(slide===0?'სრული ხედი':'მეორე ფოტო')+'" tabindex="0">'+
       (discount?'<span class="ref-detail-offer">−'+discount+'%</span>':'')+
       '<span class="ref-visual-orbit" aria-hidden="true"></span>'+
@@ -1767,7 +1767,7 @@
         '" class="slide-'+i+' '+(slide===i?'selected':'')+'" aria-pressed="'+(slide===i)+
         '" aria-label="'+(i===0?'სრული ხედი':'დამატებითი ფოტო '+(i+1))+'">'+photo(allowsColor?master:img,'ref-detail-thumb-image')+
         '<small>'+(i===0?'სრული ხედი':'ფოტო '+(i+1))+'</small></button>').join('')+'</div>'+
-      '<div class="ref-detail-title"><small>'+safe(p.brand||'ShopEasy')+' • '+safe(label)+'</small>'+
+      '</div><div class="shop-detail-summary"><div class="ref-detail-title"><small>'+safe(p.brand||'ShopEasy')+' • '+safe(label)+'</small>'+
       '<h1>'+safe(p.title)+'</h1>'+
       '<div class="ref-detail-rating"><span>'+(Number(p.reviews||0)>0?'★ '+Number(p.rating||0).toFixed(1):'ახალი · დემო')+'</span>'+
       '<small>('+Number(p.reviews||0)+' შეფასება)</small><em>მარაგი: '+safe(p.stock??'დემო')+' · დემო</em></div></div>'+
@@ -1788,7 +1788,7 @@
       '<button data-act="detail-inc" aria-label="რაოდენობის გაზრდა">+</button></div></div>'+
       '<div class="ref-detail-benefits"><div>✦<b>სწრაფი არჩევა</b><small>მარტივი კალათა</small></div>'+
       '<div>♧<b>დაცული ფორმები</b><small>საჩვენებელი რეჟიმი</small></div>'+
-      '<div>↺<b>დაბრუნება</b><small>პირობები დასაზუსტებელია</small></div></div>'+
+      '<div>↺<b>დაბრუნება</b><small>პირობები დასაზუსტებელია</small></div></div></div>'+
       '<section class="ref-detail-expanded"><h2>პროდუქტის დეტალები</h2>'+
       '<p>'+safe(p.description||'საჩვენებელი პროდუქტის აღწერა. საბოლოო მახასიათებლები გამყიდველთან გადაამოწმე.')+'</p>'+
       (Array.isArray(p.features)?'<ul class="ref-product-feature-list">'+p.features.map(x=>'<li>'+safe(x)+'</li>').join('')+'</ul>':'')+
