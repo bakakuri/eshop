@@ -5,8 +5,14 @@ from PIL import Image
 ROOT=pathlib.Path('.')
 def fingerprint(path):
     with Image.open(path) as image:
-        image.load()
-        return (image.size, image.n_frames, hashlib.sha256(image.convert('RGBA').tobytes()).hexdigest(),
+        frames = getattr(image, 'n_frames', 1)
+        hashes=[]
+        for frame in range(frames):
+            image.seek(frame)
+            image.load()
+            hashes.append(hashlib.sha256(image.convert('RGBA').tobytes()).hexdigest())
+        image.seek(0)
+        return (image.size, frames, tuple(hashes),
                 image.info.get('icc_profile'), image.getexif().tobytes(), image.info.get('gamma'), image.info.get('srgb'))
 def optimize(path):
     before=path.stat().st_size
