@@ -144,7 +144,9 @@ try {
   assert.equal(await studio.locator('.studio-product-row').count(),62,'Original public catalog not loaded in admin');
   await studio.locator('[data-act="studio-product-create"]').click();
   await studio.locator('#studioProductForm input[name="title"]').fill('სატესტო მაღაზიის პროდუქტი');
-  await studio.locator('#studioProductForm input[name="brand"]').fill('ShopEasy QA');
+  await studio.locator('#studioProductForm select[name="category"]').selectOption('electronics');
+  await studio.locator('#studioProductForm select[name="subcategory"]').selectOption('electronics-audio');
+  await studio.locator('#studioProductForm select[name="brandId"]').selectOption({label:'SoundMax'});
   await studio.locator('#studioProductForm input[name="price"]').fill('49.90');
   await studio.locator('#studioProductForm input[name="oldPrice"]').fill('59.90');
   await studio.locator('#studioProductForm textarea[name="description"]').fill('სატესტო პროდუქტის სრული აღწერა');
@@ -195,6 +197,57 @@ try {
   await studio.goto(BASE+'/#/results',{waitUntil:'domcontentloaded'});
   await studio.locator('.ref-product').first().waitFor();
   assert.ok(await studio.locator('.ref-product[aria-label="გამყიდველის საცდელი პროდუქტი"]').count()===1,'Seller active product not published locally');
+  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.p8.sellerProducts===window.ShopEasyStudio.state.items),true,
+    'Seller and Admin must share the identical product collection');
+  // Offers page must contain discounted products only.
+  await studio.goto(BASE+'/#/offers',{waitUntil:'domcontentloaded'});
+  await studio.locator('.commerce-offers .ref-product').first().waitFor();
+  assert.ok(await studio.locator('.commerce-offers .ref-product').count()>0,'Offer listings missing');
+  assert.ok((await studio.locator('.commerce-offers').innerText()).includes('შემოთავაზებული პროდუქცია'),'Offer heading missing');
+  assert.ok(await studio.locator('.commerce-offers .ref-pretitle').count()===0,'Old catalog heading must be removed');
+  const offerIDs=await studio.locator('.commerce-offers .ref-product').evaluateAll(nodes=>nodes.map(el=>el.dataset.act.slice(8)));
+  assert.ok(await studio.evaluate(ids=>ids.every(id=>{const p=window.ShopEasyStudio.state.items.find(x=>x.id===id);return p&&p.oldPrice>p.price;}),offerIDs),'Non-discounted products visible in offers');
+  await studio.goto(BASE+'/#/popular',{waitUntil:'domcontentloaded'});
+  await studio.locator('.commerce-popular .ref-product').first().waitFor();
+  assert.equal(await studio.locator('.commerce-popular-title').count(),1,'Popular-only page missing');
+  assert.equal(await studio.locator('.commerce-popular .p3-hero').count(),0,'Old hero should not appear on popular-only page');
+  const popularCats=await studio.evaluate(()=>new Set([...document.querySelectorAll('.commerce-popular .ref-product')].map(e=>{
+    const p=window.ShopEasyStudio.state.items.find(x=>x.id===e.dataset.act.slice(8));return p?.category;
+  })).size);
+  assert.ok(popularCats>=8,'Popular section must include all active categories');
+  // Hero editor and nested catalog are accessible from the Admin Studio.
+  await studio.goto(BASE+'/#/admin-banners',{waitUntil:'domcontentloaded'});
+  await studio.locator('.commerce-banner-row').first().waitFor();
+  assert.equal(await studio.locator('.commerce-banner-row').count(),4,'Editable default banners missing');
+  await studio.locator('[data-act="banner-create"]').click();
+  await studio.locator('#commerceBannerForm input[name="eyebrow"]').fill('QA შეთავაზება');
+  await studio.locator('#commerceBannerForm textarea[name="title"]').fill('ბანერის სრული ტესტი');
+  await studio.locator('#commerceBannerForm select[name="targetType"]').selectOption('popular');
+  await studio.locator('#commerceBannerForm input[name="image"]').setInputFiles({
+    name:'banner-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
+  });
+  await studio.locator('#commerceBannerForm button[type="submit"]').click();
+  await studio.waitForFunction(()=>window.ShopEasyStudio.getBanners().length===5);
+  assert.equal(await studio.locator('.commerce-banner-row').count(),5,'Banner creation failed');
+  await studio.goto(BASE+'/#/admin-taxonomy',{waitUntil:'domcontentloaded'});
+  await studio.locator('.commerce-admin-sub').first().waitFor();
+  assert.ok(await studio.locator('.commerce-admin-sub').count()>=3,'Subcategory manager empty');
+  await studio.locator('[data-act="catalog-sub-new"]').click();
+  await studio.locator('#commerceTaxForm input[name="title"]').fill('ახალი QA ქვეტიპი');
+  await studio.locator('#commerceTaxForm button[type="submit"]').click();
+  assert.ok((await studio.locator('.commerce-admin-sub').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'Subcategory create failed');
+  await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
+  await studio.locator('[data-act="category:electronics"]').first().click();
+  await studio.waitForURL('**/#/browse-category');
+  assert.ok(await studio.locator('.commerce-browse .commerce-tax-scroll .commerce-pill').count()>3,'Category nested browse not connected');
+  await studio.goto(BASE+'/#/detail?id=watch',{waitUntil:'domcontentloaded'});
+  await studio.locator('.ref-detail-main').first().waitFor();
+  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'watch','Detail query ID not restored');
+  await studio.locator('[data-act="detail-inc"]').first().click();
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await studio.locator('.ref-detail-main').first().waitFor();
+  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.product),'watch','Detail product lost on refresh');
+  assert.equal(await studio.evaluate(()=>window.ShopEasyStudio.state.detailQty),2,'Detail quantity lost on refresh');
   await studio.close();
 
   await page.goto(BASE+'/#/detail',{waitUntil:'domcontentloaded'});
