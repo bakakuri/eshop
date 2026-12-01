@@ -5,7 +5,8 @@
   const $ = sel => document.querySelector(sel);
   const safe = str => String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const icon = (name, shade='dark', cls='') => `<img class="icon ${cls}" src="${ICON}${name}-${shade}.png" alt="" aria-hidden="true">`;
-  const photo = (name, cls='', extra='') => `<img class="${cls}" src="${IMG}${name}" alt="" ${extra}>`;
+  const sourceOf = name => window.ShopEasyStudio?.resolveImage?.(name) || IMG + name;
+  const photo = (name, cls='', extra='') => `<img class="${cls}" src="${safe(sourceOf(name))}" alt="" ${extra}>`;
   const pound = num => `£${Number(num).toFixed(2)}`;
   const read = (key, fallback) => { try { const r = JSON.parse(localStorage.getItem('se_'+key)); return r ?? fallback; } catch { return fallback; } };
   const save = () => { try { localStorage.setItem('se_cart',JSON.stringify(state.cart));localStorage.setItem('se_wishes',JSON.stringify([...state.wishes]));localStorage.setItem('se_history',JSON.stringify(state.history));localStorage.setItem('se_orders',JSON.stringify(state.orders));localStorage.setItem('se_points',JSON.stringify(state.points));localStorage.setItem('se_coupon',JSON.stringify(state.couponRedeemed));localStorage.setItem('se_reviews',JSON.stringify(state.reviews));localStorage.setItem('se_readNotices',JSON.stringify(state.readNotices));localStorage.setItem('se_profileName',JSON.stringify(state.profileName));localStorage.setItem('se_profileEmail',JSON.stringify(state.profileEmail));localStorage.setItem('se_compare',JSON.stringify(state.compare));localStorage.setItem('se_categoryAffinity',JSON.stringify(state.categoryAffinity));localStorage.setItem('se_selectedColors',JSON.stringify(state.selectedColors)); } catch(_){} };
@@ -1908,7 +1909,7 @@
     frame.setAttribute('aria-label','პროდუქტის გალერეა — '+(state.detailSlide===0?'სრული ხედი':'დამატებითი ფოტო '+(state.detailSlide+1)));
     if(p&&!detailSupportsColors(p)){
       const img=frame.querySelector('img.ref-detail-main');
-      if(img&&gallery[state.detailSlide])img.src=IMG+gallery[state.detailSlide];
+      if(img&&gallery[state.detailSlide])img.src=sourceOf(gallery[state.detailSlide]);
     }
     const counter=frame.querySelector('.ref-gallery-indicator');
     if(counter)counter.textContent=(state.detailSlide+1)+' / '+count;
