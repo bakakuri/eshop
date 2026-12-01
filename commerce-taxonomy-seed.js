@@ -328,9 +328,9 @@
  const audiences=[
   ['men','კაცი','catalog/denim-jacket-1.png'],
   ['women','ქალი','catalog/sundress-1.png'],
-  ['boys','ბავშვი ბიჭი','categories/toys.png'],
-  ['girls','ბავშვი გოგო','categories/toys.png'],
-  ['baby','ჩვილი','categories/toys.png'],
+  ['boys','ბავშვი ბიჭი','tshirt.png'],
+  ['girls','ბავშვი გოგო','catalog/sundress-1.png'],
+  ['baby','ჩვილი','catalog/teddy-bear-1.png'],
   ['unisex','უნისექსი','tshirt.png']
  ];
  const garment={
