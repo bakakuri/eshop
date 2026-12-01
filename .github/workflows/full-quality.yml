@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - run: git worktree add --detach /tmp/shopeasy-baseline b4085fc51496026bd48d8eda208ae04be4bd7781
+      - run: git worktree add --detach /tmp/shopeasy-baseline 9889cb4cbdafc14e97590d80ff90d2e47b8cbead
       - run: npm install --no-save playwright@1.58.2 axe-core@4.10.3 pngjs@7.0.0 pixelmatch@6.0.0
       - run: npx playwright install --with-deps chromium
       - run: node scripts/full-quality.mjs

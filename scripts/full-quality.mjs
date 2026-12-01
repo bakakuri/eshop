@@ -34,6 +34,11 @@ async function visit(page,origin,route){
  await page.waitForFunction(r=>window.ShopEasyStudio?.state.page===r&&!!document.querySelector('main.screen')&&window.ShopEasyStudio.state.items.length>=250,route);
  await page.evaluate(async()=>{await document.fonts.ready;const s=document.querySelector('main.screen');s.scrollTop=0;const top=s.getBoundingClientRect();const imgs=[...document.images].filter(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<top.bottom&&r.bottom>0&&r.left<innerWidth&&r.right>0;});await Promise.race([Promise.all(imgs.map(i=>i.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,2500))]);});
 }
+async function stabilizeVisual(page){
+ await page.evaluate(()=>{const api=window.ShopEasyStudio;if(!api)return;const s=api.state;if(s.page==='home'){s.promoPaused=true;s.promoIndex=0;api.render();}else if(s.page==='detail'){s.galleryPaused=true;s.detailSlide=0;api.render();}});
+ await page.waitForTimeout(300);
+ await page.evaluate(async()=>{await document.fonts.ready;const bounds=document.querySelector('main.screen').getBoundingClientRect();const imgs=[...document.images].filter(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.height>0&&r.top<bounds.bottom&&r.bottom>0&&r.left<innerWidth&&r.right>0;});await Promise.race([Promise.all(imgs.map(i=>i.decode().catch(()=>{}))),new Promise(r=>setTimeout(r,2500))]);});
+}
 async function shot(page){return page.screenshot({animations:'disabled',caret:'hide',timeout:15000});}
 try{
  await ready(base);if(mode==='visual')await ready(old);
@@ -51,6 +56,7 @@ try{
    await visit(page,base,route);await page.waitForTimeout(300);
    if(mode==='visual'){
     await visit(other,old,route);await other.waitForTimeout(300);
+    await Promise.all([stabilizeVisual(page),stabilizeVisual(other)]);
     const [a,b]=await Promise.all([shot(other),shot(page)]);fs.writeFileSync(out+'/'+route+'-after.png',b);
     const x=PNG.sync.read(a),y=PNG.sync.read(b),diff=new PNG({width:x.width,height:x.height});
     let exact=0;for(let i=0;i<x.data.length;i+=4)if(x.data[i]!==y.data[i]||x.data[i+1]!==y.data[i+1]||x.data[i+2]!==y.data[i+2]||x.data[i+3]!==y.data[i+3])exact++;
