@@ -69,7 +69,7 @@
 .tree-form-level{display:grid;gap:7px;color:#582876;font-size:12px;font-weight:900}
 .tree-form-level select{width:100%;min-height:44px;max-width:100%;border:1px solid #e4d2ec;
   border-radius:13px;background:#fff;color:#402056;padding:10px 12px;
-  font:700 13px inherit;box-sizing:border-box}
+  font-size:13px;font-weight:700;font-family:inherit;box-sizing:border-box}
 .tree-selector-cascade{display:grid;gap:10px;grid-template-columns:1fr}
 .tree-form-brand{margin-top:1px}
 .tree-form-helper{font-size:10px;color:#997baa;line-height:1.5}
@@ -79,7 +79,7 @@
   font-weight:850;color:#51266c}
 .tree-admin-navbar select,.tree-editor-modal input,.tree-editor-modal select,.tree-admin-search input{
   min-height:44px;width:100%;padding:10px 12px;border-radius:12px;box-sizing:border-box;
-  background:#fff;border:1px solid #e5d2f3;color:#421957;font:600 13px inherit}
+  background:#fff;border:1px solid #e5d2f3;color:#421957;font-size:13px;font-weight:600;font-family:inherit}
 .tree-admin-navbar>button{min-height:44px;background:linear-gradient(120deg,#ffdf40,#ffc519);
   color:#4c2759;border-radius:13px;font-size:12px;font-weight:950;padding:10px}
 .tree-admin-crumb{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;
