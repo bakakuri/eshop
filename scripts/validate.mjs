@@ -35,7 +35,14 @@ assert.equal(data.products.filter(p=>p.image.startsWith('catalog/')).length,50,'
 assert.ok(app.includes('function productGallery(')&&app.includes('gallery.map('),'Per-product gallery code missing');
 for(const p of data.products)assert.ok(fs.existsSync('assets/img/'+p.image),'Missing product PNG: '+p.image);
 for(const img of ['brand-bags.png','headphones-purple.png','phone-purple.png','watch-yellow.png','shopping-bags.png'])assert.ok(fs.existsSync('assets/img/'+img),'Missing hero PNG: '+img);
-assert.ok(app.includes('class="ref-category-visual ref-category-visual-')&&!app.includes('<small>მოიძიე სასურველი</small>'),'Category cards/header regression');
+assert.ok(app.includes('class="ref-category-visual"')&&!app.includes('<small>მოიძიე სასურველი</small>'),'Category cards/header regression');
+assert.ok(app.includes("photo('categories/'+id+'.png'"),'Home and category cards must share the same PNG assets');
 assert.ok(css.includes('grid-template-columns:repeat(2,minmax(0,1fr))'),'2-column category grid missing');
-assert.ok(fs.existsSync('assets/img/shop-category-sprite.png'),'User category illustrations missing');
+assert.ok(css.includes('.ref-categories .ref-bigcategory .ref-category-art')&&css.includes('object-fit:cover'),'Large category art layout missing');
+for(const cat of ['electronics','fashion','home','beauty','fitness','toys','grocery','tools']){
+  assert.ok(fs.existsSync('assets/img/categories/'+cat+'.png'),'Missing full-bleed category PNG: '+cat);
+}
+for(const route of ['orders','order-details','tracking','notifications']){
+  assert.ok(app.includes("'"+route+"'"),'Navigation route missing: '+route);
+}
 console.log('ShopEasy Reference static validation passed:',data.products.length,'products, premium routes, cache, assets.');
