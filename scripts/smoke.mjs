@@ -242,11 +242,27 @@ try {
   assert.ok(taxonomyCount>=700,'Expected large seeded marketplace taxonomy: '+taxonomyCount);
   await studio.locator('[data-act="tree-admin-add:electronics"]').click();
   await studio.locator('#treeAdminEditForm input[name="title"]').fill('ახალი QA ქვეტიპი');
+  await studio.locator('#treeAdminEditForm input[name="image"]').setInputFiles({
+    name:'tree-qa.png',mimeType:'image/png',buffer:readFileSync('assets/img/categories/beauty.png')
+  });
   await studio.locator('#treeAdminEditForm button[type="submit"]').click();
   assert.ok((await studio.locator('.tree-admin-row').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'New nested subcategory not created');
   await studio.reload({waitUntil:'domcontentloaded'});
   await studio.locator('.tree-admin-row').first().waitFor();
   assert.ok((await studio.locator('.tree-admin-row').allTextContents()).some(t=>t.includes('ახალი QA ქვეტიპი')),'New nested subcategory was not persisted');
+  const addedSubcategory=studio.locator('.tree-admin-row').filter({hasText:'ახალი QA ქვეტიპი'});
+  await addedSubcategory.scrollIntoViewIfNeeded();
+  await addedSubcategory.locator('.tree-admin-open').click();
+  await studio.locator('.tree-admin-brands').waitFor();
+  await studio.screenshot({path:'qa_screenshots/admin-taxonomy-390.png'});
+  await studio.locator('[data-act^="tree-admin-brand-new:"]').click();
+  await studio.locator('#treeAdminEditForm input[name="title"]').fill('QA Brand');
+  await studio.locator('#treeAdminEditForm button[type="submit"]').click();
+  assert.ok((await studio.locator('.tree-admin-brand b').allTextContents()).includes('QA Brand'),'Brand creation failed');
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await studio.locator('.tree-admin-row').first().waitFor();
+  await studio.locator('.tree-admin-row').filter({hasText:'ახალი QA ქვეტიპი'}).locator('.tree-admin-open').click();
+  assert.ok((await studio.locator('.tree-admin-brand b').allTextContents()).includes('QA Brand'),'Brand was not persisted');
   await studio.goto(BASE+'/#/categories',{waitUntil:'domcontentloaded'});
   await studio.locator('[data-act="category:electronics"]').first().click();
   await studio.waitForURL(url=>url.hash.startsWith('#/browse-category'));
@@ -269,6 +285,7 @@ try {
   await studio.locator('.tree-browse .tree-card-caption b').filter({hasText:'ბოტები'}).first().waitFor();
   assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
     'Third-level fashion shoe categories missing');
+  await studio.screenshot({path:'qa_screenshots/fashion-women-shoes-390.png'});
   await studio.reload({waitUntil:'domcontentloaded'});
   await studio.locator('.tree-browse .tree-image-card').first().waitFor();
   assert.ok((await studio.locator('.tree-browse .tree-card-caption b').allTextContents()).includes('ბოტები'),
