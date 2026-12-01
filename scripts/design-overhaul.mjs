@@ -18,6 +18,11 @@ try{
   assert.ok(metrics.overflow<=2,JSON.stringify({width,metrics}));
   assert.ok(metrics.width>=width-2,JSON.stringify({width,metrics}));
   assert.equal(metrics.columns,width>=1280?5:width>=960?4:width>=650?3:2);
+  for(let slide=0;slide<4;slide++){
+   const banner=await page.locator('.ref-hero').evaluate(el=>{const box=el.getBoundingClientRect(),cta=el.querySelector('.pill-cta').getBoundingClientRect(),controls=[...el.querySelectorAll('.ref-arrow,.shop-promo-toggle')].map(b=>b.getBoundingClientRect());const overlaps=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;return {ctaInside:cta.top>=box.top&&cta.bottom<=box.bottom+1&&cta.left>=box.left&&cta.right<=box.right+1,controlsSeparate:controls.every((a,i)=>controls.slice(i+1).every(b=>!overlaps(a,b))),ctaClear:controls.every(b=>!overlaps(cta,b))};});
+   assert.ok(banner.ctaInside&&banner.controlsSeparate&&banner.ctaClear,JSON.stringify({width,slide,banner}));
+   await page.locator('.ref-arrow-right').click();
+  }
   await page.waitForFunction(()=>Number(document.querySelector('#refHomeProductGrid')?.dataset.loaded)>=100);
   await page.screenshot({path:'qa_screenshots/overhaul-home-'+width+'.png'});
   if(width===390){

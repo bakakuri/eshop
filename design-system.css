@@ -189,3 +189,32 @@ body{background:var(--shop-bg);color:var(--shop-ink);font-family:"Noto Sans Geor
  .ref-detail-upgraded .shop-detail-summary :is(.ref-detail-title,.ref-detail-cost,.ref-field-group,.ref-detail-qty,.ref-detail-benefits,.ref-variant-options){width:100%;max-width:none}
  .ref-detail-upgraded .ref-related-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Screenshot QA: banner controls must never cover each other or clip the CTA. */
+.ref-home .ref-hero .ref-arrow-left{right:104px;bottom:10px}
+.ref-home .ref-hero .ref-arrow-right{right:56px;bottom:10px}
+.ref-home .ref-hero .shop-promo-toggle{right:8px;bottom:10px;z-index:10}
+.ref-home .ref-hero .ref-arrow,.ref-home .ref-hero .shop-promo-toggle{width:44px;height:44px}
+.ref-home .ref-hero-copy{display:flex;flex-direction:column;align-items:flex-start;gap:6px;bottom:12px;min-width:0}
+.ref-home .ref-hero .eyebrow{max-width:100%;white-space:normal}
+.ref-home .ref-hero .discount{margin:0;max-width:100%}
+.ref-home .ref-hero-sub{max-width:100%;margin:0}
+.ref-home .ref-hero .pill-cta{margin-top:auto!important;max-width:100%;width:max-content;white-space:normal;line-height:1.2;text-align:center;padding:5px 10px;flex-shrink:0}
+@media(max-width:649px){
+ .ref-home .ref-hero{height:208px;min-height:208px}
+ .ref-home .ref-hero-copy{left:12px;top:10px;bottom:10px;width:51%;max-width:51%;gap:5px}
+ .ref-home .ref-hero .discount{font-size:clamp(20px,5.4vw,25px)!important;line-height:1.06}
+ .ref-home .ref-hero .ref-hero-sub{font-size:11px;line-height:1.25}
+ .ref-home .ref-hero .pill-cta{font-size:11px!important;max-width:100%}
+ .ref-home .ref-hero .banner-headphones{right:-9px;bottom:15px;max-width:49%}
+}
+@media(max-width:365px){
+ .ref-logo-name small{white-space:normal;max-width:130px;line-height:1.2;font-size:9.5px}
+ .phone>.bottom-nav .navitem{padding:3px 0;font-size:9px!important}
+ .phone>.bottom-nav .navitem span:not(.count){white-space:nowrap;overflow-wrap:normal}
+ .ref-home .ref-hero .eyebrow{font-size:9px!important;padding:3px 5px}
+}
+@media(min-width:650px){
+ .ref-home .ref-hero-copy{width:50%;max-width:50%;top:18px;bottom:20px;gap:8px}
+ .ref-home .ref-hero .pill-cta{margin-top:8px!important}
+}
