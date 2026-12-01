@@ -1,0 +1,90 @@
+/* ShopEasy commerce v2 — lightweight mobile-first catalog taxonomy and banner tools. */
+.commerce-offers,.commerce-popular,.commerce-browse{padding-top:18px!important; padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+.commerce-offers .ref-simple-heading{margin:0 0 16px}
+.commerce-offers .ref-simple-heading .ref-categories-heading-text h1{
+  color:#38164e;font-size:clamp(16px,5.2cqw,22px)!important;
+  overflow-wrap:break-word;line-height:1.28;margin:0
+}
+.commerce-offers .ref-product-grid{margin-top:9px}
+.commerce-popular-title{font-size:clamp(19px,5.9cqw,26px);font-weight:950;color:#38134f;line-height:1.35;
+  letter-spacing:-.3px;margin:5px 0 15px}
+.commerce-popular .ref-product-grid{margin:0}
+.commerce-browse .ref-simple-heading{margin-bottom:13px}
+.commerce-browse-cover{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;
+  min-height:115px;background:linear-gradient(125deg,#8024cb,#a74de4);
+  color:#fff;box-shadow:0 8px 19px rgba(110,32,175,.17)}
+.commerce-browse-cover .commerce-browse-picture{width:37%;min-height:110px;max-height:144px;object-fit:contain!important;
+  object-position:center center!important;filter:none!important;flex:0 0 37%}
+.commerce-browse-cover>div{flex:1;min-width:0}
+.commerce-browse-cover h2{color:#fff;font-size:19px;line-height:1.35;margin:5px 0}
+.commerce-browse-cover p,.commerce-browse-cover small{font-size:11px;line-height:1.5;color:#f8e6ff;margin:0}
+.commerce-tax-section-title{display:flex;align-items:center;gap:8px;margin:19px 0 10px;
+  font-size:17px;font-weight:950;color:#3b194f}
+.commerce-tax-section-title small{font-size:11px;color:#987e9f}
+.commerce-tax-scroll{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;
+  scrollbar-width:none;padding:2px 0 7px;touch-action:pan-x}
+.commerce-tax-scroll::-webkit-scrollbar{display:none}
+.commerce-pill{min-height:44px;flex-shrink:0;padding:10px 14px;border:1px solid #ebd8f6;
+  background:#fff;color:#65327f;font-size:12px;font-weight:850;border-radius:15px;
+  box-shadow:0 3px 8px rgba(105,44,142,.06);scroll-snap-align:start}
+.commerce-pill.active{color:#fff;border-color:#9133d0;background:linear-gradient(130deg,#7d20bf,#a745da)}
+.commerce-browse .ref-product-grid{margin-top:8px}
+.commerce-admin-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0 12px}
+.commerce-admin-shortcuts button{min-height:48px;padding:9px;border-radius:13px;text-align:left;background:#f8e7ff;
+  color:#6926a3;border:1px solid #e8d0f7;font-size:11px;font-weight:850}
+.commerce-admin-filter{display:grid;gap:12px;padding:13px;border:1px solid #ecd7fa;border-radius:17px;
+  background:#fff;margin:12px 0}
+.commerce-admin-filter label,.commerce-modal form label{display:grid;gap:6px;color:#51266c;font-size:12px;font-weight:850}
+.commerce-admin-filter select,.commerce-modal form :is(select,input,textarea){width:100%;min-height:44px;border:1px solid #e5d1f1;
+  background:#fff;border-radius:12px;padding:9px 11px;font-family:inherit;font-size:12px;color:#3c184d;box-sizing:border-box}
+.commerce-admin-sub-list{display:grid;gap:10px;margin:14px 0}
+.commerce-admin-sub{padding:12px;background:#fff;border-radius:18px;border:1px solid #e9d8f5;min-width:0;
+  box-shadow:0 5px 13px rgba(133,75,154,.06)}
+.commerce-admin-sub>header{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.commerce-admin-sub h3{margin:0 0 4px;color:#38134f;font-size:14px}
+.commerce-admin-sub small{font-size:10px;color:#90739b}
+.commerce-small-actions{display:flex;gap:6px}
+.commerce-small-actions button,.commerce-brand-chips button{min-height:40px;padding:7px 9px;border-radius:12px;
+  border:1px solid #e2c7ee;background:#f9edff;color:#712ba9;font-size:11px;font-weight:900}
+.commerce-small-actions button.danger,.commerce-banner-actions .danger{color:#bc365c;background:#fff1f4;border-color:#fad7e3}
+.commerce-brand-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.commerce-brand-chips>span{display:flex;align-items:center;gap:4px;padding:3px 5px 3px 10px;border-radius:11px;
+  background:#f6edff;color:#632589;font-size:11px;font-weight:800;max-width:100%}
+.commerce-brand-chips>span>button{padding:1px 5px;min-height:31px;min-width:31px}
+.commerce-brand-chips .commerce-add-chip{border-style:dashed;background:#fff}
+.commerce-modal-mask{z-index:92}
+.commerce-modal{width:min(100%,440px);padding:17px 16px 27px;background:#fffaff;border-radius:21px 21px 0 0;
+  max-height:89dvh;overflow-y:auto;overscroll-behavior:contain}
+.commerce-modal h2{font-size:20px;color:#3f1756;margin:0 0 8px}
+.commerce-modal p{font-size:12px;line-height:1.55;color:#857194}
+.commerce-modal form{display:grid;gap:12px}
+.commerce-modal .studio-save,.commerce-modal .studio-cancel{width:100%;min-height:44px;border-radius:13px;
+  font-weight:900;font-size:12px}
+.commerce-modal .studio-cancel{background:#fff;border:1px solid #e4d0f1;color:#873cb4}
+.commerce-banner-list{display:grid;gap:10px;margin:14px 0}
+.commerce-banner-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:11px;
+  border-radius:17px;background:#fff;border:1px solid #ebd8f3;box-shadow:0 6px 12px rgba(129,59,171,.07)}
+.commerce-banner-image{width:84px;min-height:91px;flex:0 0 84px;border-radius:13px;overflow:hidden;
+  background:linear-gradient(125deg,#771cbd,#a146d5)}
+.commerce-banner-image img{display:block;width:100%;height:90px;object-fit:contain!important}
+.commerce-banner-copy{display:grid;gap:4px;flex:1;min-width:125px}
+.commerce-banner-copy b{font-size:13px;font-weight:900;color:#4c1b68;line-height:1.3}
+.commerce-banner-copy small{color:#9278a0;font-size:10px}
+.commerce-banner-copy p{color:#735986;font-size:11px;line-height:1.4;margin:0}
+.commerce-banner-actions{display:flex;gap:6px;width:100%;justify-content:space-between}
+.commerce-banner-actions button{min-width:44px;min-height:44px;padding:7px 10px;
+  border:1px solid #e6d2f3;border-radius:11px;background:#f7ecff;color:#7424ae;font-size:11px;font-weight:900}
+.commerce-banner-targets{display:grid;gap:10px}
+.commerce-banner-targets>label[hidden]{display:none}
+.commerce-banner-modal textarea{resize:vertical;min-height:65px}
+.commerce-banner-modal .studio-file-field{border:1px dashed #d1ade9;background:#fffafc}
+.ref-hero .banner-headphones{object-fit:contain}
+.ref-product-image .ref-product-png{object-fit:contain!important;object-position:center center!important}
+@media(min-width:500px){
+  .commerce-admin-sub-list,.commerce-banner-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:370px){
+  .commerce-banner-image{width:72px;flex-basis:72px}
+  .commerce-banner-copy{min-width:100px}
+  .commerce-small-actions{width:100%;justify-content:flex-end}
+}
