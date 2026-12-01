@@ -128,6 +128,20 @@
      '<h1 class="commerce-popular-title">პოპულარული პროდუქტები</h1>'+
      '<div class="ref-product-grid">'+rows.map(productCard).join('')+'</div></main>';
  }
+ function unifiedListView(mode){
+   const pricing=mode==='pricing',list=state.items.slice().sort((a,b)=>pricing?Number(a.price)-Number(b.price):Number(a.stock||0)-Number(b.stock||0));
+   return api.p4Page(pricing?'ფასების მართვა':'მარაგის მართვა',
+     pricing?'ერთი კატალოგის ფასები — ცვლილება პროდუქტის რედაქტორიდან':'ყველა პროდუქტის ნაშთი ერთი კატალოგიდან',
+     'UNIFIED PRODUCT STORE',
+     '<div class="studio-metrics">'+
+       '<div class="studio-metric"><small>პროდუქტები</small><strong>'+list.length+'</strong><span>ერთიანი კატალოგი</span></div>'+
+       '<div class="studio-metric"><small>დაბალი მარაგი</small><strong>'+list.filter(p=>Number(p.stock||0)<10).length+'</strong><span>10 ცალზე ნაკლები</span></div></div>'+
+     '<div class="commerce-unified-list">'+list.map(p=>'<article class="commerce-unified-row">'+
+       photo(p.image,'commerce-unified-photo')+'<div><b>'+safe(p.title)+'</b><small>'+safe(p.sku||p.id)+'</small>'+
+       '<strong>'+(pricing?pound(p.price):(Number(p.stock||0)+' ცალი'))+'</strong></div>'+
+       '<button type="button" data-act="studio-product-edit:'+safe(p.id)+'">რედაქტირება</button></article>').join('')+'</div>'+
+     '<p class="studio-note">მარაგისა და ფასის ცვლილება ინახება ერთსა და იმავე პროდუქტის ჩანაწერში, არა ცალკე სიაში.</p>',{admin:true});
+ }
  function setBrowse(cat,sub='',brand=''){
    activeCategory=cat;activeSub=sub;activeBrand=brand;
    state.category=cat;
@@ -215,6 +229,8 @@
  views['subcategories']=popularView;
  views['browse-category']=browseView;
  views['admin-taxonomy']=adminView;
+ views['admin-inventory']=()=>unifiedListView('stock');
+ views['admin-pricing']=()=>unifiedListView('pricing');
  document.addEventListener('change',e=>{
    if(e.target.id==='commerceAdminCat'){activeCategory=e.target.value;render();}
    if(e.target.matches('#commerceTaxForm select[name="category"]')&&!editing?.id){
