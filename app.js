@@ -1531,7 +1531,7 @@
   }
   function atelierCategories(){
     return '<main class="screen has-nav ae-category-page">'+
-     '<header class="ae-category-heading"><div><small>მოიძიე სასურველი</small><h1>კატეგორიები</h1></div>'+
+     '<header class="ae-category-heading"><div><h1>კატეგორიები</h1></div>'+
      '<button type="button" class="ae-action" data-act="route:search" aria-label="ძებნა">'+icon('search')+'</button></header>'+
      '<button class="ae-search ae-category-search" data-act="route:search">'+icon('search')+'<span>რას ეძებ დღეს?</span></button>'+
      '<section class="ae-category-feature"><div><small>ShopEasy არჩევანი</small><h2>ყველაფერი შენთვის</h2><p>იპოვე სასურველი ერთ სივრცეში</p></div>'+
