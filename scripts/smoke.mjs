@@ -124,7 +124,14 @@ try {
   await studio.reload({waitUntil:'domcontentloaded'});
   await studio.locator('.studio-category-row').first().waitFor();
   assert.equal(await studio.locator('.studio-category-row').count(),initialCategories+1,'Category did not persist after reload');
-  await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-category-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
+  console.log('CATEGORY UPLOAD DEBUG',JSON.stringify(await studio.evaluate(()=>{
+    const cat=window.ShopEasyStudio?.getCategories?.().find(x=>x[0]==='qa-catalog');
+    const card=[...document.querySelectorAll('.studio-category-row')].find(x=>x.textContent.includes('qa-catalog'));
+    const img=card?.querySelector('img');
+    return {image:cat?.[2],mediaSrc:cat?window.ShopEasyMedia?.source(cat[2]):null,
+      rendered:img?.src,complete:img?.complete,natural:img?.naturalWidth,files:document.querySelectorAll('.studio-category-row img').length};
+  })));
+  await studio.waitForFunction(()=>[...document.querySelectorAll('.studio-category-row img')].some(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0),null,{timeout:15000});
   await studio.goto(BASE+'/#/home',{waitUntil:'domcontentloaded'});
   assert.equal(await studio.locator('.ref-home-category-rail button').count(),initialCategories+1,'New category not visible in store');
   await studio.goto(BASE+'/#/admin-categories',{waitUntil:'domcontentloaded'});
