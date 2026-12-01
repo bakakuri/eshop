@@ -201,13 +201,31 @@
    }
    changes.migration=true;rebuild();saveTree();
  }
+ function migrateOldBrands(){
+   if(changes.legacyBrandsMigrated)return;
+   const oldTree=load('se_catalog_taxonomy_v2',null);
+   if(Array.isArray(oldTree?.brands)){
+     for(const original of oldTree.brands){
+       if(!original?.title||!original.categoryId)continue;
+       let n=node(original.subcategoryId);
+       if(!n){
+         const cat=original.categoryId,oldSub=String(original.subcategoryId||'');
+         const section=oldSub.startsWith(cat+'-')?oldSub.slice(cat.length+1):'';
+         n=cat==='fashion'?node('fashion--unisex--'+section):node(cat+'--'+section);
+       }
+       if(!n||n.rootId!==original.categoryId)continue;
+       ensureBrand(n.id,original.title);
+     }
+   }
+   changes.legacyBrandsMigrated=true;saveTree();
+ }
  function attachCatalog(){
    if(state.p8)state.p8.sellerProducts=state.items;
    try{localStorage.setItem('se_admin_catalog_products',JSON.stringify(state.items));saveTree();}
    catch(e){console.warn('Catalog persistence error',e);api.toast('კატალოგის ლოკალური შენახვის შეცდომა');}
  }
  function hydrate(){
-   initRoots();rebuild();migrateOld();
+   initRoots();rebuild();migrateOld();migrateOldBrands();
    for(const c of roots()){
      if(!allChildren(c[0]).length){
        // A merchant-created category starts with an editable 'Other' section.
@@ -316,6 +334,6 @@
    formFields:null,setBrowse:null,modal:null
  };
  window.ShopEasyTree=tree;
- initRoots();rebuild();migrateOld();
+ initRoots();rebuild();migrateOld();migrateOldBrands();
  if(state.items.length)hydrate();
 })();
