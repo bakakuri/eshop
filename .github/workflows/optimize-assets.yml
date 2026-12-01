@@ -1,0 +1,31 @@
+name: ShopEasy lossless asset optimization
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/optimize-assets.py'
+      - '.github/workflows/optimize-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compress:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: sudo apt-get update && sudo apt-get install -y optipng libjpeg-turbo-progs python3-pil
+      - run: /usr/bin/python3 scripts/optimize-assets.py
+      - run: node scripts/validate.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: asset-optimization-report
+          path: ASSET_OPTIMIZATION_REPORT.json
+      - name: Commit only verified lossless files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.png' '*.jpg' '*.jpeg' ASSET_OPTIMIZATION_REPORT.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Optimize image assets losslessly with pixel verification"
+          git push origin HEAD:main
