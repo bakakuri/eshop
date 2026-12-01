@@ -81,8 +81,9 @@ try {
     'Large category cards must show complete PNG images without cropping');
   const categoryImages=await page.locator('.ref-category-visual img').evaluateAll(imgs=>imgs.map(img=>img.getAttribute('src')));
   assert.ok(categoryImages.every(src=>src.startsWith('assets/img/')&&src.endsWith('.png')),'Category illustrations must reference valid PNG assets');
-  const fullBleed=await page.locator('.ref-bigcategory').first().evaluate(card=>{const img=card.querySelector('.ref-category-art'),visual=card.querySelector('.ref-category-visual'),caption=card.querySelector('b'),a=img.getBoundingClientRect(),v=visual.getBoundingClientRect(),t=caption.getBoundingClientRect();return a.width/v.width>0.98&&a.height/v.height>0.98&&a.bottom<=t.top+1;});
-  assert.ok(fullBleed,'Category imagery does not fill the card up to its bottom label');
+  const completeAvatars=await page.locator('.ref-bigcategory').evaluateAll(cards=>cards.every(card=>{const img=card.querySelector('.ref-category-art'),visual=card.querySelector('.ref-category-visual'),caption=card.querySelector('b'),a=img.getBoundingClientRect(),v=visual.getBoundingClientRect(),t=caption.getBoundingClientRect();return getComputedStyle(img).objectFit==='contain'&&a.width>0&&a.height>0&&a.left>=v.left-1&&a.right<=v.right+1&&a.top>=v.top-1&&a.bottom<=t.top+1;}));
+  assert.ok(completeAvatars,'Category images must remain inside their frames and above labels');
+  assert.equal(new Set(categoryImages.filter(x=>x.includes('categories/v38/'))).size,39,'Original category avatars missing');
   assert.equal(await page.locator('.ref-categories-heading-text h1').innerText(),'კატეგორიები','Category title missing');
   assert.equal(await page.locator('.ref-categories-heading-text small').count(),0,'Category subtitle should be removed');
   const gridColumns=await page.locator('.ref-bigcategory-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length);

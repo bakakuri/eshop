@@ -113,7 +113,7 @@
       '<label>სტატუსი<select name="status">'+opts([['active','გამოქვეყნებული'],['draft','დრაფტი']],p?.status||'active')+'</select></label></div>'+
       '<label>მოკლე აღწერა<textarea name="description" rows="3" maxlength="1500">'+esc(p?.description||'')+'</textarea></label>'+
       '<label>არჩევითი პარამეტრები (JSON: id, label, values; stockByValue — ზომების მარაგი; swatches — ფერის HEX)<textarea name="optionGroups" rows="8" placeholder="[]">'+esc(JSON.stringify(p?.optionGroups||[],null,2))+'</textarea></label>'+
-      variantEditor(p)+
+      variantEditor(p)+combinationEditor(p)+
       media.fileField('მთავარი PNG ფოტო','image1',p?.image||'',!p)+
       media.fileField('მეორე PNG ფოტო','image2',p?.images?.[1]||'')+
       media.fileField('მესამე PNG ფოტო','image3',p?.images?.[2]||'')+
@@ -132,6 +132,34 @@
   }
   document.addEventListener('input',e=>{if(e.target.matches('[data-variant-stock],[data-variant-price],[data-variant-image],[data-variant-color]'))e.target.dataset.edited='1';});
   document.addEventListener('change',e=>{if(e.target.matches('[data-variant-image]'))e.target.dataset.edited='1';});
+
+  function combinationRow(groups,images,v={}){
+    return '<fieldset class="shop-combination-row"><legend>ვარიანტის კომბინაცია</legend>'+groups.map(g=>'<label>'+esc(g.label)+'<select data-combo-group="'+esc(g.id)+'">'+opts(g.values.map(x=>[x,x]),v.options?.[g.id]||g.values[0])+'</select></label>').join('')+
+      '<label>მარაგი<input data-combo-stock type="number" min="0" step="1" value="'+esc(v.stock??'')+'" placeholder="უცნობი"></label>'+
+      '<label>ფასი (£)<input data-combo-price type="number" min="0" step=".01" value="'+esc(v.price??'')+'"></label>'+
+      '<label>ძველი ფასი (£)<input data-combo-old type="number" min="0" step=".01" value="'+esc(v.oldPrice??'')+'"></label>'+
+      '<label>ფოტო<select data-combo-image>'+opts([['','საერთო ფოტო'],...images.map(x=>[x,x])],v.images?.[0]||'')+'</select></label>'+
+      '<button type="button" data-combo-remove>კომბინაციის წაშლა</button></fieldset>';
+  }
+  function combinationEditor(p){
+    const groups=p?.optionGroups||[],images=[...new Set([p?.image,...(p?.images||[]),...(p?.variants||[]).flatMap(v=>v.images||[])].filter(Boolean))];
+    return '<details class="shop-variant-editor shop-combination-editor"><summary>ფერი–ზომა და სხვა სრული კომბინაციები</summary><div data-combo-rows>'+((p?.variants||[]).map(v=>combinationRow(groups,images,v)).join(''))+'</div><button type="button" data-combo-add data-images="'+esc(JSON.stringify(images))+'">კომბინაციის დამატება</button><p>ცარიელი ველი იყენებს საერთო პარამეტრს. ახალი ფოტო ჯერ შეინახე პროდუქტის გალერეაში.</p></details>';
+  }
+  document.addEventListener('click',e=>{
+    const add=e.target.closest('[data-combo-add]'),remove=e.target.closest('[data-combo-remove]');
+    if(remove){remove.closest('.shop-combination-row')?.remove();return;}
+    if(add){const form=add.closest('form');try{const groups=JSON.parse(form.elements.optionGroups.value);if(!Array.isArray(groups)||!groups.length||!groups.every(g=>Array.isArray(g.values)&&g.values.length&&g.id))throw Error('groups');add.previousElementSibling.insertAdjacentHTML('beforeend',combinationRow(groups,JSON.parse(add.dataset.images)));}catch{api.toast('ჯერ დაამატე არჩევითი პარამეტრები');}}
+  });
+  function collectCombinations(form,groups){
+    const rows=[...form.querySelectorAll('.shop-combination-row')],seen=new Set();
+    return rows.map(row=>{
+      const options=Object.fromEntries([...row.querySelectorAll('[data-combo-group]')].map(x=>[x.dataset.comboGroup,x.value]));
+      if(Object.keys(options).length!==groups.length||!groups.every(g=>g.values.includes(options[g.id])))throw Error('კომბინაცია არ შეესაბამება პარამეტრებს');
+      const key=JSON.stringify(groups.map(g=>options[g.id]));if(seen.has(key))throw Error('კომბინაცია მეორდება');seen.add(key);
+      const v={options};for(const [field,selector] of [['stock','stock'],['price','price'],['oldPrice','old']]){const value=row.querySelector('[data-combo-'+selector+']').value;if(value!==''){const n=Number(value);if(!Number.isFinite(n)||n<0||(field==='stock'&&!Number.isInteger(n)))throw Error('არასწორი რაოდენობა ან ფასი');v[field]=n;}}
+      const img=row.querySelector('[data-combo-image]').value;if(img)v.images=[img];return v;
+    });
+  }
   const show=(kind,id='')=>{overlay={kind,id};api.render();};
   const hide=()=>{overlay=null;api.render();};
   const persistCategories=()=>{localStorage.setItem('se_admin_categories',JSON.stringify(cats()));};
@@ -303,8 +331,9 @@
       try{optionGroups=JSON.parse(String(fd.get('optionGroups')||'[]'));if(!Array.isArray(optionGroups)||new Set(optionGroups.map(g=>g.id)).size!==optionGroups.length||!optionGroups.every(g=>g&&typeof g.id==='string'&&/^[a-zA-Z0-9_-]+$/.test(g.id)&&typeof g.label==='string'&&g.label.trim()&&Array.isArray(g.values)&&g.values.length&&g.values.every(v=>typeof v==='string'&&v.trim())&&new Set(g.values).size===g.values.length))throw Error('invalid');}
       catch(_){api.toast('არჩევითი პარამეტრების JSON არასწორია');return;}
       optionGroups=applyVariantEditor(form,optionGroups);
+      let variants;try{variants=collectCombinations(form,optionGroups);}catch(error){api.toast(error.message);return;}
       const record={id:prev?.id||'custom-'+Date.now().toString(36),title,name:title,sku:prev?.sku||'SKU-'+Date.now().toString(36),brand:brandEntry.title,brandId,subcategoryId,category,
-        price,oldPrice:Math.max(price,oldPrice),stock,image:main,images,optionGroups,optionMode:'custom',description:value('description',1500),
+        price,oldPrice:Math.max(price,oldPrice),stock,image:main,images,optionGroups,variants,optionMode:'custom',description:value('description',1500),
         rating:prev?.rating||0,reviews:prev?.reviews||0,status:value('status',10)==='draft'?'draft':'active'};
       if(prev)Object.assign(prev,record);else state.items.unshift(record);
       window.ShopEasyCatalog?.linkProduct?.(record);persistProducts();hide();api.toast('პროდუქტი და ფოტოები შენახულია ამ მოწყობილობაზე ✓');

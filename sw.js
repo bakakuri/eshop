@@ -1,22 +1,11 @@
-// ShopEasy UI refresh — network-first for application files, cache-first for PNG.
-const CACHE='shopeasy-category-v38';
-const CORE=['./','./index.html','./styles.css','./app.js','./studio-media.js','./admin-studio.js','./admin-studio.js?v=8','./commerce-catalog.js','./commerce-taxonomy-seed.js','./commerce-taxonomy-seed.js?v=38','./commerce-tree-core.js','./commerce-tree-core.js?v=38','./commerce-tree-ui.js','./commerce-banners.js','./manifest.webmanifest','./data.json','./variant-engine.js?v=2','./app.js?v=38','./styles.css?v=38','./studio-media.js?v=4','./assets/img/shop-category-sprite.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)));self.skipWaiting();});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('shopeasy-')&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
+// V39 versioned offline shell, network-first documents and bounded image cache.
+const CACHE='shopeasy-v39-shell',IMAGES='shopeasy-v39-images';
+const CORE=["./","./index.html","./styles.css?v=39","./variant-engine.js?v=2","./app.js?v=39","./studio-media.js?v=4","./admin-studio.js?v=39","./commerce-catalog.js?v=2","./commerce-taxonomy-seed.js?v=39","./commerce-tree-core.js?v=39","./commerce-tree-ui.js?v=3","./commerce-banners.js?v=2","./manifest.webmanifest","./data.json","./assets/img/brand-bags.png","./assets/img/shop-category-sprite.png","./assets/img/categories/v38/appliances.png","./assets/img/categories/v38/art.png","./assets/img/categories/v38/automotive.png","./assets/img/categories/v38/baby.png","./assets/img/categories/v38/beauty.png","./assets/img/categories/v38/bicycles.png","./assets/img/categories/v38/books.png","./assets/img/categories/v38/construction.png","./assets/img/categories/v38/crafts.png","./assets/img/categories/v38/electronics.png","./assets/img/categories/v38/eyewear.png","./assets/img/categories/v38/fashion.png","./assets/img/categories/v38/fitness.png","./assets/img/categories/v38/gaming.png","./assets/img/categories/v38/garden.png","./assets/img/categories/v38/gifts.png","./assets/img/categories/v38/grocery.png","./assets/img/categories/v38/health.png","./assets/img/categories/v38/hobbies.png","./assets/img/categories/v38/home.png","./assets/img/categories/v38/household.png","./assets/img/categories/v38/industry.png","./assets/img/categories/v38/jewelry.png","./assets/img/categories/v38/kitchen.png","./assets/img/categories/v38/music.png","./assets/img/categories/v38/office.png","./assets/img/categories/v38/outdoor.png","./assets/img/categories/v38/party.png","./assets/img/categories/v38/pets.png","./assets/img/categories/v38/photo-video.png","./assets/img/categories/v38/school.png","./assets/img/categories/v38/seasonal.png","./assets/img/categories/v38/security.png","./assets/img/categories/v38/smart-home.png","./assets/img/categories/v38/textiles.png","./assets/img/categories/v38/tools.png","./assets/img/categories/v38/toys.png","./assets/img/categories/v38/travel.png","./assets/img/categories/v38/wellness.png"];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('shopeasy-')&&k!==CACHE&&k!==IMAGES).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  const url=new URL(e.request.url);
-  if(url.origin!==self.location.origin)return;
-  const isDocument=e.request.mode==='navigate'||/\.(?:html|css|js|json|webmanifest)$/.test(url.pathname);
-  if(isDocument){
-    e.respondWith(fetch(e.request).then(response=>{
-      if(response.ok){const copy=response.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)));}
-      return response;
-    }).catch(()=>caches.match(e.request).then(async hit=>hit||await caches.match(e.request,{ignoreSearch:true})||(e.request.mode==='navigate'?await caches.match('./index.html'):Response.error()))));
-  } else {
-    e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(response=>{
-      if(response.ok){const copy=response.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)));}
-      return response;
-    })));
-  }
+ if(e.request.method!=='GET')return;const url=new URL(e.request.url);if(url.origin!==self.location.origin)return;
+ const doc=e.request.mode==='navigate'||/\.(html|css|js|json|webmanifest)$/.test(url.pathname);
+ if(doc){e.respondWith((async()=>{const cache=await caches.open(CACHE);try{const response=await fetch(e.request);if(response.ok){await cache.put(e.request,response.clone());return response;}const hit=await cache.match(e.request);return hit||response;}catch{return await cache.match(e.request)|| (e.request.mode==='navigate'?await cache.match('./index.html'):Response.error())||Response.error();}})());return;}
+ e.respondWith((async()=>{const shell=await caches.open(CACHE),cache=await caches.open(IMAGES);const hit=await shell.match(e.request)||await cache.match(e.request);if(hit)return hit;try{const response=await fetch(e.request);if(response.ok){await cache.put(e.request,response.clone());const keys=await cache.keys();for(const key of keys.slice(0,Math.max(0,keys.length-350)))await cache.delete(key);}return response;}catch{if(e.request.destination==='image')return await shell.match('./assets/img/brand-bags.png')||Response.error();return Response.error();}})());
 });

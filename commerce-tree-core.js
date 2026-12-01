@@ -255,9 +255,11 @@
  function imageFor(n){
    if(!n)return roots()[0]?.[2]||'shopping-bags.png';
    if(n.id===n.rootId)return roots().find(c=>c[0]===n.id)?.[2]||n.image||'shopping-bags.png';
-   const first=state.items.find(p=>visible(p)&&isIn(p.taxonomyNodeId,n.id)&&p.image);
+   const custom=changes.updated[n.id]?.image||changes.added.find(x=>x.id===n.id)?.image;
+   if(custom)return custom;
+   const first=state.items.find(p=>visible(p)&&p.taxonomyNodeId===n.id&&p.image)||state.items.find(p=>visible(p)&&isIn(p.taxonomyNodeId,n.id)&&p.image);
    if(first)return first.image;
-   if(n.image)return n.image;
+   if(n.image&&!roots().some(c=>c[2]===n.image))return n.image;
    const title=n.title||'';
    const patterns=[
      [/ფეხსაცმელ|ბოტ|სანდლ|ჩუსტ/i,'catalog/purple-sneakers-1.png'],
@@ -273,7 +275,7 @@
      [/საკვებ|სურსათ/i,'catalog/family-grocery-basket-1.png'],
      [/ინსტრუმენტ|იარაღ/i,'catalog/toolbox-kit-1.png']
    ];
-   return patterns.find(([rex])=>rex.test(title))?.[1]||roots().find(c=>c[0]===n.rootId)?.[2]||'shopping-bags.png';
+   const parent=node(n.parentId);return patterns.find(([rex])=>rex.test(title))?.[1]||(parent?imageFor(parent):null)||roots().find(c=>c[0]===n.rootId)?.[2]||'shopping-bags.png';
  }
  function updateNode(id,attrs){
    if(!node(id))return false;
