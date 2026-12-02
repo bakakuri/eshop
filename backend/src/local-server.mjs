@@ -5,6 +5,7 @@ import {resolve,sep,extname} from 'node:path';
 import {createPool} from './db.mjs';
 import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
+import {accountCommerce} from './account-commerce.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const allowed=new Set(['index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
@@ -18,7 +19,7 @@ async function readJson(req){
  try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
 }
 export function createLocalServer(pool){
- const auth=localAuth(pool),api=createApi(pool).listeners('request')[0];
+ const auth=localAuth(pool),commerce=accountCommerce(pool),api=createApi(pool).listeners('request')[0];
  return createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'local_host_only'});
@@ -38,6 +39,13 @@ export function createLocalServer(pool){
     }
     if(path==='/api/v1/auth/logout'){await auth.logout(token);return json(res,200,{ok:true},{'Set-Cookie':cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});}
     return json(res,404,{error:'not_found'});
+   }
+   if(path==='/api/v1/account/commerce'){
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
+    if(req.method==='GET')return json(res,200,await commerce.get(user.id));
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    return json(res,200,await commerce.change(user.id,await readJson(req)));
    }
    if(path.startsWith('/api/'))return api(req,res);
    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});

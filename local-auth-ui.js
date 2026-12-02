@@ -1,14 +1,25 @@
 (() => {
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
+ window.ShopEasyAccountLoading=true;
+ const guest={cart:{...api.state.cart},wishes:[...api.state.wishes]};
+ let account=null;
+ const commerce=async body=>{const r=await fetch('/api/v1/account/commerce',{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
+ const apply=d=>{api.state.cart=d.cart;api.state.wishes=new Set(d.wishes);api.state.cartSelected={};api.render();};
  const call=async(path,body)=>{
   const r=await fetch('/api/v1/auth/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});
   const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');return data;
  };
- function update(user){
+ async function update(user){
+  if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];}
+  account=user;
+  if(user){api.state.cart={};api.state.wishes=new Set();}else{api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);}
+  api.state.cartSelected={};
   api.state.loggedIn=!!user;
   api.state.profileName=user?.name||'სტუმარი';api.state.profileEmail=user?.email||'';
   api.render();
+  if(user)apply(await commerce());
+  window.ShopEasyAccountLoading=false;
  }
  let busy=false;
  document.addEventListener('submit',async e=>{
@@ -24,7 +35,7 @@
     if(password.length<12){api.toast('პაროლი მინიმუმ 12 სიმბოლო უნდა იყოს');return;}
     await call('register',{email,password,name:String(fd.get('fullname')||'')});
     api.go('login');api.toast('ანგარიში შეიქმნა');
-   }else{const {user}=await call('login',{email,password});update(user);api.go('profile');api.toast('შესვლა წარმატებულია');}
+   }else{const {user}=await call('login',{email,password});await update(user);api.go('profile');api.toast('შესვლა წარმატებულია');}
   }catch(e){api.toast(e.message==='invalid_credentials'?'არასწორი ელფოსტა ან პაროლი':e.message==='registration_failed'?'რეგისტრაცია ვერ მოხერხდა — გადაამოწმე ელფოსტა':'მოთხოვნა ვერ შესრულდა');}
   finally{busy=false;if(button)button.disabled=false;}
  },true);
@@ -34,7 +45,28 @@
   e.preventDefault();e.stopImmediatePropagation();
   if(action!=='logout'){api.toast('ლოკალურ რეჟიმში ელფოსტის აღდგენა და სოციალური ავტორიზაცია არ არის ჩართული');return;}
   if(busy)return;busy=true;
-  try{await call('logout',{});update(null);api.toast('გამოსვლა წარმატებულია');}catch{api.toast('გამოსვლა ვერ შესრულდა');}finally{busy=false;}
+  try{await call('logout',{});await update(null);api.toast('გამოსვლა წარმატებულია');}catch{api.toast('გამოსვლა ვერ შესრულდა');}finally{busy=false;}
  },true);
- call('me').then(({user})=>update(user)).catch(()=>update(null));
+ document.addEventListener('click',async e=>{
+  const raw=e.target.closest('[data-act]')?.dataset.act||'';
+  const [action,arg,arg2]=raw.split(':');
+  if(!['add','inc','dec','remove','wish','compare-cart','place-order'].includes(action))return;
+  if(window.ShopEasyAccountLoading){e.preventDefault();e.stopImmediatePropagation();api.toast('ანგარიში იტვირთება');return;}
+  if(!account)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(action==='place-order'){api.toast('რეალური შეკვეთის სისტემა ჯერ არ არის ჩართული');return;}
+  if(busy)return;busy=true;
+  try{
+   if(action==='compare-cart'){
+    for(const id of api.state.compare){apply(await commerce({userId:account.id,action:'add',key:api.accountCartKey(id),quantity:1}));}
+    api.go('cart');
+   }else{
+    const key=action==='add'?api.accountCartKey(arg):arg;
+    apply(await commerce({userId:account.id,action,key,quantity:action==='add'?Math.max(1,Number(arg2)||1):1}));
+    api.toast('ცვლილება შენახულია');
+   }
+  }catch(e){api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}
+  finally{busy=false;}
+ },true);
+ call('me').then(({user})=>update(user)).catch(()=>{account=null;api.state.loggedIn=false;api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);window.ShopEasyAccountLoading=false;api.render();});
 })();

@@ -44,6 +44,7 @@ jobs:
       - run: node src/local-migrate.mjs
       - run: node src/seed-v40.mjs
       - run: node --test test/local.test.mjs
+      - run: node --test test/account-commerce.test.mjs
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f test/supabase-fixture.sql
       - run: node src/migrate-v40.mjs
       - run: node src/migrate-v40.mjs
