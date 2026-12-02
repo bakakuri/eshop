@@ -43,7 +43,7 @@ export function createLocalServer(pool){
    if(path==='/api/v1/account/commerce'){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
-    if(req.method==='GET')return json(res,200,await commerce.get(user.id));
+    if(req.method==='GET'){const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await commerce.get(user.id));}
     if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
     return json(res,200,await commerce.change(user.id,await readJson(req)));
    }

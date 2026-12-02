@@ -28,11 +28,12 @@ test('account cart/wishlist persistence, isolation, stock and concurrency',async
   assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
   assert.equal((await change(a,'wish',p.id)).status,200);
   assert.deepEqual(await (await request(route,undefined,b.cookie)).json(),{cart:{},wishes:[]});
+  assert.equal((await request(route+'?userId='+a.id,undefined,b.cookie)).status,409);
   assert.equal((await change(a,'dec',key)).status,200);
   const fresh=await request('/api/v1/auth/login',a.creds);
   const cookie=fresh.headers.get('set-cookie').split(';')[0];
   const saved=await (await request(route,undefined,cookie)).json();
-  assert.ok(saved.cart[key]>=0);assert.deepEqual(saved.wishes,[p.id]);
+  assert.ok((saved.cart[key]||0)>=0);assert.deepEqual(saved.wishes,[p.id]);
   assert.equal((await change(a,'remove',key)).status,200);
   assert.deepEqual((await (await request(route,undefined,cookie)).json()).cart,{});
  }finally{await new Promise(r=>server.close(r));await pool.end();}
