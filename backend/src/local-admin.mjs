@@ -1,3 +1,4 @@
+import {refundCancelledOrder} from './local-finance.mjs';
 import {sellerDashboard,sellerApplications,reviewSeller} from './local-marketplace.mjs';
 import {randomUUID} from 'node:crypto';
 import {validateImage,mediaList,uploadMedia,archiveMedia} from './local-media.mjs';
@@ -145,6 +146,7 @@ export function localAdmin(pool){
       }
      }
      await c.query("UPDATE shop.local_orders SET status=$2,cancelled_at=CASE WHEN $2='cancelled' THEN now() ELSE NULL END WHERE id=$1",[target,next]);
+     if(next==='cancelled')await refundCancelledOrder(c,target,actor);
      await c.query('INSERT INTO shop.local_order_events(order_id,status) VALUES($1,$2)',[target,next]);
     }
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,b.entity+'.'+action,target]);

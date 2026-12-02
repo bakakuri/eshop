@@ -1,3 +1,4 @@
+import {refundCancelledOrder} from './local-finance.mjs';
 import {allocateSellerLines} from './local-marketplace.mjs';
 import {randomUUID} from 'node:crypto';
 import {liveVariants} from './product-options.mjs';
@@ -87,6 +88,7 @@ export function localOrders(pool){
     if(l.variant_id)await c.query('UPDATE shop.variant_inventory SET reserved=reserved-$2 WHERE variant_id=$1',[l.variant_id,l.quantity]);
    }
    await c.query("UPDATE shop.local_orders SET status='cancelled',cancelled_at=now() WHERE id=$1",[body.orderId]);
+   await refundCancelledOrder(c,body.orderId,id);
    await c.query("INSERT INTO shop.local_order_events(order_id,status) VALUES($1,'cancelled')",[body.orderId]);
    return {orders:await list(c,id)};
   })

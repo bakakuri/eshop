@@ -1,3 +1,4 @@
+import {sellerFinance} from './local-finance.mjs';
 import {randomUUID} from 'node:crypto';
 import {liveProducts} from './product-options.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -7,7 +8,7 @@ const description=v=>{if(typeof v!=='string'||v.length>1500)throw fail(400,'inva
 export async function sellerDashboard(c,actor){
  const {rows:[store]}=await c.query('SELECT id,name,description,status,commission_bps,created_at FROM shop.seller_stores WHERE owner_id=$1',[actor]);
  if(!store)return {store:null};
- const result={store};
+ const result={store,finance:await sellerFinance(c,store.id)};
  // A suspended seller can still read their own historical allocations, not mutate stock.
  const {rows:orders}=await c.query("SELECT o.id,o.status,o.created_at,s.gross_pence::text,s.discount_pence::text,s.commission_bps,s.commission_pence::text,l.line_key,l.title,l.quantity,l.unit_pence::text FROM shop.seller_order_lines s JOIN shop.local_order_lines l USING(order_id,line_key) JOIN shop.local_orders o ON o.id=s.order_id WHERE s.seller_id=$1 ORDER BY o.created_at DESC,o.id,l.line_key",[store.id]);
  result.orders=orders;
