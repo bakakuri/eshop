@@ -6,6 +6,7 @@ import {createPool} from './db.mjs';
 import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
 import {accountCommerce} from './account-commerce.mjs';
+import {localOrders} from './local-orders.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const allowed=new Set(['index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
@@ -19,7 +20,7 @@ async function readJson(req){
  try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
 }
 export function createLocalServer(pool){
- const auth=localAuth(pool),commerce=accountCommerce(pool),api=createApi(pool).listeners('request')[0];
+ const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),api=createApi(pool).listeners('request')[0];
  return createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'local_host_only'});
@@ -46,6 +47,17 @@ export function createLocalServer(pool){
     if(req.method==='GET'){const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await commerce.get(user.id));}
     if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
     return json(res,200,await commerce.change(user.id,await readJson(req)));
+   }
+   if(['/api/v1/account/orders','/api/v1/account/orders/quote','/api/v1/account/orders/cancel'].includes(path)){
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
+    if(req.method==='GET'&&path==='/api/v1/account/orders'){
+     const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});
+     return json(res,200,{orders:await orders.list(user.id)});
+    }
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    return json(res,200,await (path.endsWith('/quote')?orders.quote(user.id,body):path.endsWith('/cancel')?orders.cancel(user.id,body):orders.place(user.id,body)));
    }
    if(path.startsWith('/api/'))return api(req,res);
    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});
