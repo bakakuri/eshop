@@ -2,10 +2,8 @@
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
  const {safe:s,pound}=api;
- const friendly=e=>({invalid_credentials:'პაროლი არასწორია.',owner_admin_not_configured:'მართვის პანელი დროებით მიუწვდომელია.',owner_admin_locked:'პანელი ჩაიკეტა. ხელახლა გახსენი პროფილიდან.',founder_required:'წვდომა მხოლოდ დამაარსებელს აქვს.',forbidden:'ამ მოქმედებაზე წვდომა არ გაქვს.',png_size:'PNG ფაილი დასაშვებ ზომას აჭარბებს.'})[e]||'ამ მოქმედების შესრულება ვერ მოხერხდა.';
+ const friendly=e=>({owner_admin_not_configured:'მართვის პანელი დროებით მიუწვდომელია.',founder_required:'წვდომა მხოლოდ დამაარსებელს აქვს.',forbidden:'ამ მოქმედებაზე წვდომა არ გაქვს.',png_size:'PNG ფაილი დასაშვებ ზომას აჭარბებს.'})[e]||'ამ მოქმედების შესრულება ვერ მოხერხდა.';
  const roles=['admin','catalog_manager','order_manager'];
- const ownerLocked=()=>window.ShopEasyPublicStore&&api.state.publicFounder&&!allowed();
- const locksOnError=e=>{if(e==='owner_admin_locked'){data=null;owner=null;edit=null;window.dispatchEvent(new Event('eshop-owner-admin-locked'));}};
  const uploadMax=()=>window.ShopEasyCloudBackend?2_900_000:8*1024*1024;
  const statusNames={processing:'მიმდინარე',prepared:'გამზადებულია',shipped:'გაგზავნილია',delivered:'მიწოდებულია',cancelled:'გაუქმებული'};
  let data=null,owner=null,error='',busy=false,edit=null,search='';
@@ -42,7 +40,7 @@
  async function refresh(){
   if(!allowed()||busy)return;busy=true;const id=api.state.localUserId;
   try{const d=await request();if(id===api.state.localUserId){data=d;owner=id;error='';}}
-  catch(e){data=null;error=e.message;locksOnError(e.message);}
+  catch(e){data=null;error=e.message;}
   finally{busy=false;api.render();}
  }
  function filter(items,fn){const q=search.toLocaleLowerCase();return items.filter(x=>fn(x).toLocaleLowerCase().includes(q)).slice(0,200);}
@@ -58,7 +56,6 @@
  }
  function view(page){
   if(window.ShopEasyAccountLoading)return shell('იტვირთება','<p>ანგარიში მოწმდება…</p>');
-  if(ownerLocked())return '<main class="screen p4-screen se-admin"><div class="se-panel-empty"><h1>მართვის პანელი დაკეტილია</h1><p>გასახსნელად შეგაქვს შენი ანგარიშის პაროლი.</p>'+btn('პანელის გახსნა','owner-admin')+btn('პროფილი','route:profile')+'</div></main>';
   if(!allowed()||!permitted(page))return '<main class="screen p4-screen"><div class="p4-heading"><h1>წვდომა შეზღუდულია</h1><p>საჭიროა შესაბამისი ადმინისტრატორის უფლებები.</p></div>'+btn('პროფილი','route:profile')+'</main>';
   if(owner!==api.state.localUserId||!data){
    if(!busy&&!error)queueMicrotask(refresh);
@@ -91,13 +88,9 @@
  async function change(body){
   if(busy)return;busy=true;
   try{
-   try{data=await request(body);}catch(e){
-    if(e.message!=='owner_reauth_required'||!api.state.publicFounder||!api.confirmOwnerChange)throw e;
-    if(!await api.confirmOwnerChange())return;
-    data=await request(body);
-   }
+   data=await request(body);
    owner=api.state.localUserId;edit=null;error='';if(['product','category','brand','import','seller'].includes(body.entity))await api.reloadLocalCatalog?.();api.toast('ცვლილება შენახულია PostgreSQL-ში');}
-  catch(e){locksOnError(e.message);api.toast(friendly(e.message));if(['forbidden','account_changed','unauthorized'].includes(e.message)){data=null;owner=null;error=e.message;}}
+  catch(e){api.toast(friendly(e.message));if(['forbidden','account_changed','unauthorized'].includes(e.message)){data=null;owner=null;error=e.message;}}
   finally{busy=false;api.render();}
  }
  function syncVariants(f){if(!f?.elements.variantPick)return;try{const vs=JSON.parse(f.elements.variants.value);f.elements.variantPick.innerHTML=vs.map((v,i)=>'<option value="'+i+'">'+s(Object.values(v.options||{}).join(' / '))+'</option>').join('');}catch{f.elements.variantPick.innerHTML='';}}

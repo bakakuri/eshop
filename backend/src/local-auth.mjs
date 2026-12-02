@@ -62,13 +62,6 @@ export function localAuth(pool,{publicCloud=false}={}){
    await pool.query("INSERT INTO shop.local_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[(founder(u)||staff(u))?founderHash(token):hashToken(token),u.id]);
    return {token,user:account(u)};
   });},
-  async verifyFounderPassword(user,password){
-   if(!publicCloud||user?.founder!==true||typeof password!=='string'||password.length<1||password.length>256)return false;
-   return limit(async()=>{
-    const {rows:[row]}=await sessionQuery("SELECT password_hash FROM shop.local_users WHERE id=$1 AND is_founder AND role='admin' AND NOT blocked",[user.id]);
-    return !!row&&await matchPassword(password,row.password_hash);
-   });
-  },
   async me(token){
    if(!/^[a-f0-9]{64}$/.test(token||''))return null;
    const common=' FROM shop.local_sessions s JOIN shop.local_users u ON u.id=s.user_id WHERE s.expires_at>now() AND NOT u.blocked AND ';

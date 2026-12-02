@@ -6,7 +6,6 @@ import {createLocalServer} from '../src/local-server.mjs';
 import {localAuth} from '../src/local-auth.mjs';
 import {localOrders} from '../src/local-orders.mjs';
 import {localFinance} from '../src/local-finance.mjs';
-import {ownerAdminAuth} from '../cloud/owner-admin-auth.mjs';
 
 const db=new URL(process.env.DATABASE_URL);
 process.env.ESHOP_PUBLIC_AUTH_ENABLED='true';
@@ -32,15 +31,12 @@ try{
  const founder=await testAccount('admin'),catalog=await testAccount('catalog_manager'),orders=await testAccount('order_manager'),buyer=await testAccount('customer');
  await publicAuth.register({email:'other@example.invalid',name:'other',password});
  const other=await publicAuth.login({email:'other@example.invalid',password});
- const allow=[], lifecycle=ownerAdminAuth({pool:publicPool});
- assert.equal(await lifecycle.valid(founder.user,founder.token,null),false);
- const elevation=await lifecycle.unlock(founder.user,founder.token);
- assert.equal(await lifecycle.valid(founder.user,founder.token,elevation),true);
+ const allow=[];
  server=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:allow});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  allow.push('127.0.0.1:'+server.address().port);
- async function req(path,actor=null,body,elevate=false,status=200){
-  const r=await fetch('http://'+allow[0]+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token+(elevate?'; __Host-eshop-owner-admin='+elevation:'')}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:'https://'+allow[0]})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ async function req(path,actor=null,body,crossOrigin=false,status=200){
+  const r=await fetch('http://'+allow[0]+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:crossOrigin?'https://other.example.invalid':'https://'+allow[0]})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const payload=await r.json();assert.equal(r.status,status,path+' '+JSON.stringify(payload));return payload;
  }
  const profile='/api/v1/account/profile',adm='/api/v1/admin',ship='/api/v1/account/orders';
@@ -54,8 +50,7 @@ try{
  await req(profile,buyer,{userId:buyer.user.id,displayName:'changed',email:'other@example.invalid'},false,400);
  await req(profile+'?userId='+other.user.id,buyer,undefined,false,409);
  await req(adm+'?userId='+founder.user.id,founder);
- await req(adm,founder,{userId:founder.user.id,entity:'user',action:'assign-role',data:{id:catalog.user.id,role:'customer'}},false,403);
- await req(adm+'?userId='+founder.user.id,founder,undefined,true);
+ await req(adm,founder,{userId:founder.user.id,entity:'user',action:'assign-role',data:{id:catalog.user.id,role:'customer'}},true,403);
  await req(adm+'?userId='+buyer.user.id,buyer,undefined,false,403);
  assert.deepEqual(Object.keys(await req(adm+'?userId='+catalog.user.id,catalog)).sort(),['brands','categories','media','products','role']);
  assert.deepEqual(Object.keys(await req(adm+'?userId='+orders.user.id,orders)).sort(),['orders','role']);
@@ -119,10 +114,10 @@ try{
  await finance.review(ownerId,{action:'review',requestId:report.refunds[0].id,status:'approved'});
  assert.equal((await finance.account(buyerId)).orders[0].payment_status,'refunded');
  assert.equal((await root.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].on_hand,4);
- await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}},true);
+ await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
- await lifecycle.lock(founder.user,founder.token);assert.equal(await lifecycle.valid(founder.user,founder.token,elevation),false);
- console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, explicit founder elevation, and isolated quote → order → test payment → delivery → refund.');
+ await req(adm+'/unlock',founder,{},false,403);
+ console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));
  await Promise.all([root.end(),publicPool.end(),owners.end()]);

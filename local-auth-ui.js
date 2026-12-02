@@ -44,15 +44,6 @@
  }
  const guest={cart:{...api.state.cart},wishes:[...api.state.wishes],orders:[...api.state.orders]};
  let account=null,pendingOrder=null;
- const ownerPassword=()=>new Promise(resolve=>{
-  const dialog=document.createElement('dialog');dialog.className='se-owner-confirm';dialog.setAttribute('aria-labelledby','se-owner-confirm-title');
-  dialog.innerHTML='<form method="dialog"><div class="se-owner-lock-art"><img alt="" src="/assets/icons/lock-purple.png"></div><h2 id="se-owner-confirm-title">დაადასტურე უფლებების ცვლილება</h2><p>მომხმარებლის წვდომის შესაცვლელად კიდევ ერთხელ მიუთითე შენი პაროლი.</p><label>პაროლი<input class="phase-input" type="password" autocomplete="current-password" maxlength="256" required></label><div><button type="button" class="btn btn-white">გაუქმება</button><button type="submit" class="btn btn-purple" value="confirm">დადასტურება</button></div></form>';
-  document.body.append(dialog);
-  dialog.querySelector('button[type="button"]').addEventListener('click',()=>dialog.close('cancel'));
-  dialog.addEventListener('close',()=>{const input=dialog.querySelector('input');const value=dialog.returnValue==='confirm'?input.value:null;input.value='';dialog.remove();resolve(value);},{once:true});
-  dialog.showModal();
- });
- const ownerCall=async(action,body)=>{const r=await fetch('/api/v1/admin/'+action,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'unavailable');return d;};
  const orderCall=async(path='',body)=>{const r=await fetch('/api/v1/account/orders'+path+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify({userId:account.id,...body}),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
  const applyOrders=d=>{api.state.orders=d.orders.map(o=>({...o,date:new Date(o.date).toLocaleDateString('ka-GE')}));api.render();};
  const commerce=async body=>{const r=await fetch('/api/v1/account/commerce'+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
@@ -62,12 +53,6 @@
   const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');return data;
  };
  let revision=0;
- api.confirmOwnerChange=async()=>{
-  if(!account?.founder)return false;
-  const turn=revision,password=await ownerPassword();
-  if(password===null||turn!==revision)return false;
-  await ownerCall('unlock',{password});return turn===revision;
- };
  async function update(user){
   const turn=++revision;
   if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];guest.orders=[...api.state.orders];}
