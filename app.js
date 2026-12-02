@@ -1545,8 +1545,8 @@
       promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>':'')+
       '<div class="ref-caption-row"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
       '<button type="button" data-act="route:categories">ყველა <b>→</b></button></div>'+
-      '<div class="ref-category-tiles ref-home-category-rail" role="group" aria-label="კატეგორიების გვერდითი სქროლი">'+
-      categories.filter(c=>c[3]!==false).map(([id,label,img],i)=>
+      '<div class="ref-category-tiles ref-home-category-rail se-category-grid" role="group" aria-label="მთავარი კატეგორიები">'+
+      categories.filter(c=>c[3]!==false).slice(0,8).map(([id,label,img],i)=>
         '<button class="ref-category-tile" type="button" data-act="category:'+id+'" style="--ref-delay:'+(i*45)+'ms">'+
         '<span class="ref-tile-photo">'+photo(img,'ref-category-art','loading="lazy" decoding="async"')+'</span><b>'+safe(label)+'</b></button>').join('')+'</div>'+
       (homeFeedOrder.length?'<button type="button" class="ref-feature-strip" data-act="route:popular">'+
@@ -1558,19 +1558,25 @@
         '<div class="ref-feed-sentinel" id="refFeedSentinel" role="status"><small>ნაჩვენებია '+Math.min(state.homeVisibleCount,personalizedFeed().length)+' / '+personalizedFeed().length+'</small></div>':'')+
       (cloud&&!homeFeedOrder.length?'<div class="ref-empty" role="status"><h2>'+(state.catalogStatus==='unavailable'?'კატალოგთან კავშირი ვერ დამყარდა':state.catalogStatus==='loading'?'კატალოგი იტვირთება…':'პროდუქცია ჯერ არ არის')+'</h2></div>':!cloud?'<p class="ref-demo">საჩვენებელი პროდუქტები • გადახდები დემო რეჟიმშია</p>':'')+'</main>';
   }
-  // Compact 2-column ShopEasy category grid with the user's eight PNG illustrations.
+  // Compact two-row root-category pages; the full taxonomy remains reachable.
   function referenceCategories(){
-    const display=categories.filter(c=>c[3]!==false);
+    const display=categories.filter(c=>c[3]!==false),per=8,total=Math.max(1,Math.ceil(display.length/per));
+    const query=new URLSearchParams(location.hash.split('?')[1]||''),current=Math.min(total,Math.max(1,parseInt(query.get('page'),10)||1));
+    const visible=display.slice((current-1)*per,current*per);
+    const pager=total>1?'<nav class="se-category-pagination" aria-label="კატეგორიების გვერდები">'+
+     (current>1?'<a href="#/categories?page='+(current-1)+'" aria-label="წინა გვერდი">‹ <span>წინა</span></a>':'<span></span>')+
+     '<span role="status">გვერდი '+current+' / '+total+'</span>'+
+     (current<total?'<a href="#/categories?page='+(current+1)+'" aria-label="შემდეგი გვერდი"><span>შემდეგი</span> ›</a>':'<span></span>')+'</nav>':'';
     return '<main class="screen has-nav ref-screen ref-categories">'+
       referenceCompactHeading('კატეგორიები')+
       referenceSearchBox()+(cloud?'':
       '<button type="button" class="ref-category-promo" data-act="browse-all">'+
       '<div><span>⚡ ShopEasy არჩევანი</span><strong>ყველაფერი შენთვის</strong><small>იპოვე სასურველი ერთ სივრცეში</small>'+
       '<b class="ref-cta-small">დათვალიერება →</b></div>'+photo('shopping-bags.png')+'</button>')+
-      '<div class="ref-bigcategory-grid">'+display.map(([id,label,img],i)=>
+      '<div class="ref-bigcategory-grid se-category-grid">'+visible.map(([id,label,img],i)=>
        '<button type="button" class="ref-bigcategory" style="--ref-delay:'+(i*45)+'ms" data-act="category:'+id+'" aria-label="'+safe(label)+'">'+
        '<span class="ref-category-visual" aria-hidden="true">'+photo(img,'ref-category-art','loading="lazy" decoding="async"')+'</span>'+
-       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div></main>';
+       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div>'+(!visible.length?'<p class="ref-empty" role="status">კატეგორიები ჯერ არ არის დამატებული.</p>':'')+pager+'</main>';
   }
   function referenceSearch(){
     return '<main class="screen has-nav ref-screen ref-search-page">'+
@@ -1618,8 +1624,6 @@
       ['მოდელი',p.sku||p.id],
       ...optionGroups(p).map(g=>[g.label,Object.fromEntries(selectedOptions(p))[g.id]]),
       ...(optionGroups(p).length?[]:[['ფერი',allowsColor?toneName[detailTone(p)]:'როგორც სურათზე']]),
-      ['ფასი',pound(resolved.price)],
-      ['მარაგი',Number.isFinite(resolved.stock)?String(resolved.stock):'დასაზუსტებელია'],
       ['გარანტია',p.warranty||'პირობები დასაზუსტებელია'],
       ['მიწოდება',p.shipping||'დრო და ფასი საჩვენებელია'],
       ...Object.entries(p.specifications||{}).filter(([key])=>!['ბრენდი','კატეგორია','ფასი',...optionGroups(p).map(g=>g.label)].includes(key))
@@ -1634,20 +1638,21 @@
       (discount?'<span class="ref-detail-offer">−'+discount+'%</span>':'')+
       '<span class="ref-visual-orbit" aria-hidden="true"></span>'+
       '<div class="ref-product-figure">'+photo(master,'ref-detail-main','draggable="false" loading="eager" decoding="async"',p.title)+'</div>'+
-      '<button class="ref-gallery-prev" data-act="detail-slide-prev" type="button" aria-label="წინა ხედი">‹</button>'+
+      (gallery.length>1?'<button class="ref-gallery-prev" data-act="detail-slide-prev" type="button" aria-label="წინა ხედი">‹</button>'+
       '<button class="ref-gallery-next" data-act="detail-slide-next" type="button" aria-label="შემდეგი ხედი">›</button>'+
       '<span class="ref-gallery-indicator" aria-live="polite">'+(slide+1)+' / '+gallery.length+'</span>'+
-      '<div class="ref-gallery-progress" aria-hidden="true"><span></span></div>'+(gallery.length>1?'<button type="button" class="shop-gallery-toggle" data-act="gallery-pause" aria-label="გალერეის გაჩერება" aria-pressed="'+!!state.galleryPaused+'">'+(state.galleryPaused?'▶':'Ⅱ')+'</button>':'')+'</div>'+
+      '<div class="ref-gallery-progress" aria-hidden="true"><span></span></div><button type="button" class="shop-gallery-toggle" data-act="gallery-pause" aria-label="გალერეის გაჩერება" aria-pressed="'+!!state.galleryPaused+'">'+(state.galleryPaused?'▶':'Ⅱ')+'</button>':'')+'</div>'+
       '<div class="ref-gallery ref-detail-thumbs '+(gallery.length>1&&!allowsColor?'has-real-photos':'')+'" data-tone="'+selectedTone+'" role="group" aria-label="გალერეის ხედები">'+
       gallery.map((img,i)=>'<button type="button" data-act="detail-slide:'+i+
         '" class="slide-'+i+' '+(slide===i?'selected':'')+'" aria-pressed="'+(slide===i)+
         '" aria-label="'+(i===0?'სრული ხედი':'დამატებითი ფოტო '+(i+1))+'">'+photo(img,'ref-detail-thumb-image')+
         '<small>'+(i===0?'სრული ხედი':'ფოტო '+(i+1))+'</small></button>').join('')+'</div>'+
       '</div><div class="shop-detail-summary"><div class="ref-detail-title"><small>'+safe(p.brand||'ShopEasy')+' • '+safe(label)+'</small>'+
-      '<h1>'+safe(p.title)+'</h1>'+
-      '<div class="ref-detail-rating"><span>ახალი</span><em>მარაგი: '+safe(Number.isFinite(resolved.stock)?resolved.stock:'დასაზუსტებელია')+'</em></div></div>'+
+      '<h1>'+safe(p.title)+'</h1></div>'+
       '<div class="ref-detail-cost"><strong>'+pound(resolved.price)+'</strong>'+
-      (discount?'<del>'+pound(resolved.oldPrice)+'</del><span class="ref-price-save">−'+discount+'%</span>':'')+'</div>'+
+      (discount?'<del>'+pound(resolved.oldPrice)+'</del><span class="ref-price-save">−'+discount+'%</span>':'')+
+      '<span class="ref-detail-stock" data-stock="'+(!Number.isFinite(resolved.stock)?'unknown':resolved.stock<=0?'empty':'available')+'">'+
+      (Number.isFinite(resolved.stock)?(resolved.stock>0?'მარაგში: '+safe(resolved.stock):'მარაგი ამოიწურა'):'მარაგი დასაზუსტებელია')+'</span></div>'+
       (allowsColor&&!hasColorGroup?'<section class="ref-field-group ref-color-selection">'+
         '<div class="ref-field-heading"><b>ფერი</b></div>'+
         '<div class="ref-color-list">'+
@@ -1661,9 +1666,7 @@
       '<button data-act="detail-dec" aria-label="რაოდენობის შემცირება">−</button>'+
       '<span>'+Number(state.detailQty||1)+'</span>'+
       '<button data-act="detail-inc" aria-label="რაოდენობის გაზრდა">+</button></div></div>'+
-      '<div class="ref-detail-benefits"><div>✦<b>სწრაფი არჩევა</b><small>მარტივი კალათა</small></div>'+
-      '<div>♧<b>დაცული ფორმები</b><small>პირადი ანგარიში</small></div>'+
-      '<div>↺<b>დაბრუნება</b><small>პირობები დასაზუსტებელია</small></div></div></div>'+
+      '</div>'+
       '<section class="ref-detail-expanded"><h2>პროდუქტის დეტალები</h2>'+
       '<p>'+safe(p.description||'პროდუქტის აღწერა ჯერ არ არის დამატებული.')+'</p>'+
       (Array.isArray(p.features)?'<ul class="ref-product-feature-list">'+p.features.map(x=>'<li>'+safe(x)+'</li>').join('')+'</ul>':'')+
@@ -1854,7 +1857,7 @@
   }
   function scheduleDetail(){
     clearInterval(detailClock);
-    if(state.page!=='detail'||state.galleryPaused||productGallery(baseItem(state.product)||{}).length<2)return;
+    if(state.page!=='detail'||state.galleryPaused||window.matchMedia('(prefers-reduced-motion: reduce)').matches||productGallery(baseItem(state.product)||{}).length<2)return;
     detailClock=setInterval(()=>{
       const image=document.querySelector('.ref-detail-visual');
       if(!image||document.hidden||image.getBoundingClientRect().bottom<image.closest('.screen').getBoundingClientRect().top||image.contains(document.activeElement))return;

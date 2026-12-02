@@ -77,3 +77,49 @@
 .se-profile-compact .ref-profile-login[data-act="logout"]{display:inline-flex;width:auto;min-height:44px;margin:0 0 10px;padding:7px 12px;border:1px solid var(--profile-line);border-radius:12px;background:#fff;color:#5a2877;box-shadow:none;font-size:.8rem}
 .se-address-form textarea{width:100%;min-width:0;font:inherit;font-size:16px;padding:10px 12px;resize:vertical}
 @media(max-width:325px){.se-profile-compact .ref-profile-links,.se-profile-market nav{grid-template-columns:1fr}}
+
+/* Dashboard shortcuts and staged product editor. */
+.se-admin-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 15px}
+.se-admin-shortcut{display:grid;grid-template-columns:22px minmax(0,1fr) 12px;align-items:center;gap:7px;min-height:54px;text-align:start;padding:8px;background:#fff;color:#381956;border:1px solid #e6d9f3;border-radius:13px;font:inherit;box-shadow:0 5px 16px #43226b0d}
+.se-admin-shortcut:only-child,.se-admin-shortcut.is-primary{grid-column:1/-1}
+.se-admin-shortcut.is-primary{background:linear-gradient(115deg,#ffdf71,#ffc238);color:#381956;border-color:#ffc238;min-height:53px;padding:8px 11px}
+.se-admin-shortcut.is-primary img{background:#6223a7;border-radius:8px;padding:3px}
+.se-admin-shortcut img{width:22px;height:22px;object-fit:contain}
+.se-admin-shortcut b,.se-admin-shortcut small{display:block;overflow-wrap:anywhere;line-height:1.35}
+.se-admin-shortcut b{font-size:.77rem}
+.se-admin-shortcut small{font-size:.68rem;color:#69527f}
+.se-admin-shortcut i{color:#6323ac;font-style:normal}
+.se-admin-form-title{font-size:1.05rem;margin:0;color:#381956;text-shadow:none}
+.se-admin-form-details{min-width:0;border:1px solid #e6d9f3;border-radius:13px;background:#fbf6ff;padding:0 9px}
+.se-admin-form-details summary{cursor:pointer;min-height:42px;padding:10px 0;font-weight:800;font-size:.81rem;color:#53247f}
+.se-admin-form-details>div{display:grid;gap:8px;padding:4px 0 10px;min-width:0}
+.se-admin-form-details textarea{max-width:100%}
+@media(max-width:325px){.se-admin-quick{grid-template-columns:1fr}}
+
+/* Root categories: four cards across, two rows per page, no horizontal rail. */
+.phone .ref-home .ref-home-category-rail.se-category-grid,.phone .ref-categories:not(.tree-all-screen)>.ref-bigcategory-grid.se-category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;overflow:visible;margin-inline:0;padding:0 0 7px;align-items:stretch}
+.phone .se-category-grid:is(.ref-home-category-rail,.ref-bigcategory-grid)>button.ref-category-tile,.phone .se-category-grid>button.ref-bigcategory{width:auto;min-width:0;max-width:none;height:clamp(99px,30vw,150px);min-height:0;display:grid;grid-template-rows:minmax(0,1fr) 34px;gap:3px;align-items:stretch;padding:4px;border:1px solid #e8d9f3;border-radius:13px;background:#fff;box-shadow:0 4px 11px #4f236e0d}
+.phone .se-category-grid :is(.ref-tile-photo,.ref-category-visual){width:100%;height:100%;max-width:none;min-height:0;max-height:none;display:grid;place-items:center;overflow:hidden;border-radius:9px;position:relative;inset:auto;margin:0;padding:0;background:#f8f2fe}
+.phone .se-category-grid .ref-category-art{position:static;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain!important;object-position:center!important;transform:none!important;padding:2px}
+.phone .se-category-grid>button b{font-size:clamp(.63rem,2.7vw,.81rem);height:34px;min-height:0;max-height:none;padding:1px 2px;display:grid;place-items:center;text-align:center;line-height:1.13;white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:unset;color:#381956}
+.phone .se-category-grid>button i{display:none}
+.se-category-pagination{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;margin:6px 0 20px;font-size:.81rem;font-weight:800;color:#52277b}
+.se-category-pagination a{min-height:43px;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px;border:1px solid #e7d8f6;border-radius:12px;background:#fff;color:#5e2690;text-decoration:none}
+.se-category-pagination a:last-child{background:#ffdf71;border-color:#ffc238;color:#381956}
+/* Product gallery and purchasing summary; keep gallery swipe and variant hooks. */
+@media(max-width:760px){.ref-detail-upgraded .shop-detail-media .ref-detail-visual{height:clamp(275px,68vw,365px);border-radius:18px}}
+.ref-detail-upgraded .ref-product-figure{inset:10px 6px 53px;min-width:0;min-height:0}
+.ref-detail-upgraded .ref-detail-visual:not(:has(.ref-gallery-next)) .ref-product-figure{inset:8px 6px}
+.ref-detail-upgraded .ref-detail-visual .ref-detail-main{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain!important;object-position:center!important;transform:none!important}
+.ref-detail-upgraded .shop-detail-summary{min-width:0;background:#fff;border:1px solid #ecdef6;border-radius:18px;padding:12px 14px;box-shadow:0 6px 18px #3a145a0c}
+.ref-detail-upgraded .shop-detail-summary .ref-detail-cost{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;margin:9px 0;padding:9px 0;border-block:1px solid #f1e7f7}
+.ref-detail-upgraded .ref-detail-cost strong{font-size:clamp(22px,6.5vw,32px);line-height:1.15;overflow-wrap:anywhere}
+.ref-detail-upgraded .ref-detail-stock{margin-inline-start:auto;border-radius:999px;background:#e8f7ed;color:#14643a;padding:5px 8px;font-size:.75rem;font-weight:800;white-space:nowrap}
+.ref-detail-upgraded .ref-detail-stock[data-stock="empty"]{background:#ffedef;color:#9e2939}
+.ref-detail-upgraded .ref-detail-stock[data-stock="unknown"]{background:#f1edf4;color:#53465e}
+.ref-detail-upgraded .ref-variant-options{margin:8px 0;padding:0;border:0;box-shadow:none;background:none;min-width:0}
+.phone>.ref-detail-bar{padding:9px 14px calc(9px + env(safe-area-inset-bottom,0px));border-top:1px solid #eddef4;background:#fffcff}
+.phone>.ref-detail-bar button{min-height:49px;background:linear-gradient(115deg,#ffe087,#ffc238);color:#381956}
+.phone>.ref-detail-bar button:disabled{background:#f1edf4;color:#53465e;box-shadow:none;cursor:not-allowed}
+.phone>.ref-detail-bar button img{filter:brightness(.3)}
+@media(prefers-reduced-motion:reduce){.ref-detail-upgraded :is(.ref-detail-main,.ref-visual-orbit,.ref-gallery-progress span){animation:none!important;transition:none!important}}
