@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {createPool} from './db.mjs';
+import {createAuth} from './supabase-auth.mjs';
 function send(res,status,value) {
   const body=JSON.stringify(value);
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
@@ -12,7 +13,7 @@ function integer(value,fallback,min,max) {
   const n=Number(value);
   return Number.isSafeInteger(n)&&n>=min&&n<=max?n:null;
 }
-export function createApi(pool,{origin=''}={}) {
+export function createApi(pool,{origin='',auth=null}={}) {
   return createServer(async(req,res)=>{
     const allowedOrigin=origin&&req.headers.origin===origin;
     if(allowedOrigin) {
@@ -22,10 +23,16 @@ export function createApi(pool,{origin=''}={}) {
     try {
       if(req.method==='OPTIONS') {
         if(!allowedOrigin)return send(res,403,{error:'origin_not_allowed'});
-        res.writeHead(204,{'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type'});return res.end();
+        res.writeHead(204,{'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'});return res.end();
       }
       if(req.method!=='GET'){res.setHeader('Allow','GET, OPTIONS');return send(res,405,{error:'method_not_allowed'});}
       const url=new URL(req.url,'http://localhost');
+      if(url.pathname==='/api/v1/auth/me') {
+        if(!auth)return send(res,503,{error:'auth_not_configured'});
+        const match=(req.headers.authorization||'').match(/^Bearer (\S+)$/i);
+        const user=match?await auth.verify(match[1]):null;
+        return user?send(res,200,{user}):send(res,401,{error:'unauthorized'});
+      }
       if(url.pathname==='/api/health') {
         await pool.query('SELECT 1');
         return send(res,200,{status:'ok',version:'0.1.0'});
@@ -65,7 +72,8 @@ export function createApi(pool,{origin=''}={}) {
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const pool=createPool();
-  const server=createApi(pool,{origin:process.env.FRONTEND_ORIGIN||''});
+  const auth=process.env.SUPABASE_URL||process.env.SUPABASE_PUBLISHABLE_KEY?createAuth({url:process.env.SUPABASE_URL,key:process.env.SUPABASE_PUBLISHABLE_KEY}):null;
+  const server=createApi(pool,{origin:process.env.FRONTEND_ORIGIN||'',auth});
   const port=Number(process.env.PORT||8081);
   if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid PORT');
   server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('ShopEasy API listening on port '+port));
