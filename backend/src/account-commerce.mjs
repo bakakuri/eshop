@@ -35,6 +35,7 @@ export function accountCommerce(pool){
    const productId=variants.baseId(key);
    const {rows:[row]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id WHERE p.id=$1 AND p.status='active'",[productId]);
    if(!row)throw fail(404,'product_not_found');
+   const {rows:[seller]}=await c.query('SELECT d.seller_id,s.status FROM shop.product_details d LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=$1',[productId]);if(seller?.seller_id&&seller.status!=='approved')throw fail(404,'product_not_found');
    const p=await liveVariants(c,{...row.payload,stock:Math.max(0,row.on_hand-row.reserved)});
    if(action==='wish'){
     if(key!==productId)throw fail(400,'invalid_product');

@@ -52,7 +52,8 @@ export function createApi(pool,{origin='',auth=null,local=false}={}) {
         const sorts={id:'id ASC',price_asc:'price ASC,id ASC',price_desc:'price DESC,id ASC'};
         if(limit===null||offset===null||q.length>160||category.length>160||!Object.hasOwn(sorts,sort))return send(res,400,{error:'invalid_query'});
         const args=[category,q];
-        const where="status='active' AND ($1='' OR category=$1) AND ($2='' OR position(lower($2) in lower(title||' '||brand||' '||id))>0)";
+        const visible=local?" AND NOT EXISTS (SELECT 1 FROM shop.product_details d JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=shop.catalog_products.id AND s.status<>'approved')":"";
+        const where="status='active' AND ($1='' OR category=$1) AND ($2='' OR position(lower($2) in lower(title||' '||brand||' '||id))>0)"+visible;
         const count=await pool.query('SELECT count(*)::int AS total FROM shop.catalog_products WHERE '+where,args);
         const result=await pool.query('SELECT payload FROM shop.catalog_products WHERE '+where+' ORDER BY '+sorts[sort]+' LIMIT $3 OFFSET $4',[...args,limit,offset]);
         return send(res,200,{products:local?await localStock(pool,result.rows.map(r=>r.payload)):result.rows.map(r=>r.payload),total:count.rows[0].total,limit,offset});
@@ -61,7 +62,7 @@ export function createApi(pool,{origin='',auth=null,local=false}={}) {
       if(match){
         let id;try{id=decodeURIComponent(match[1]);}catch{return send(res,400,{error:'invalid_id'});}
         if(!id||id.length>160||id.includes('/'))return send(res,400,{error:'invalid_id'});
-        const {rows}=await pool.query("SELECT payload FROM shop.catalog_products WHERE id=$1 AND status='active'",[id]);
+        const {rows}=await pool.query("SELECT payload FROM shop.catalog_products WHERE id=$1 AND status='active'"+(local?" AND NOT EXISTS (SELECT 1 FROM shop.product_details d JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=shop.catalog_products.id AND s.status<>'approved')":""),[id]);
         return rows.length?send(res,200,{product:local?(await localStock(pool,[rows[0].payload]))[0]:rows[0].payload}):send(res,404,{error:'product_not_found'});
       }
       return send(res,404,{error:'not_found'});

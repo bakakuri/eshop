@@ -1,3 +1,4 @@
+import {allocateSellerLines} from './local-marketplace.mjs';
 import {randomUUID} from 'node:crypto';
 import {liveVariants} from './product-options.mjs';
 import {createRequire} from 'node:module';
@@ -31,8 +32,10 @@ export function localOrders(pool){
   for(const pid of ids){
    const {rows:[r]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.product_inventory i JOIN shop.catalog_products p ON p.id=i.product_id WHERE i.product_id=$1 AND p.status='active' FOR UPDATE OF i",[pid]);
    if(!r||r.payload.currency!=='GBP')throw fail(409,'product_unavailable');
+   const {rows:[seller]}=await c.query('SELECT d.seller_id,s.status,s.commission_bps FROM shop.product_details d LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=$1',[pid]);
+   if(seller?.seller_id&&seller.status!=='approved')throw fail(409,'product_unavailable');
    const {rows:held}=await c.query("SELECT l.line_key,sum(l.quantity)::int AS quantity FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status IN ('processing','prepared') GROUP BY l.line_key",[pid]);
-   products.set(pid,{p:await liveVariants(c,{...r.payload,stock:r.on_hand},{available:false}),available:r.on_hand-r.reserved,held:Object.fromEntries(held.map(x=>[x.line_key,x.quantity]))});
+   products.set(pid,{p:await liveVariants(c,{...r.payload,stock:r.on_hand},{available:false}),sellerId:seller?.seller_id||null,commissionBps:seller?.commission_bps??0,available:r.on_hand-r.reserved,held:Object.fromEntries(held.map(x=>[x.line_key,x.quantity]))});
   }
   let subtotal=0;const lines=[];
   for(const l of request.lines){
@@ -46,7 +49,7 @@ export function localOrders(pool){
    const resolved=variants.resolve(p,choices),unit=Math.round((v?.price!=null?Number(v.price):resolved.price)*100);
    if(!Number.isSafeInteger(unit)||unit<0||!Number.isSafeInteger(subtotal+unit*l.quantity))throw fail(409,'invalid_price');
    subtotal+=unit*l.quantity;entry.available-=l.quantity;entry.held[l.key]=(entry.held[l.key]||0)+l.quantity;
-   lines.push({...l,pid,choices,unit,title:p.title,image:v?.image_paths?.[0]||resolved.images[0]||p.image,variantId:v?.on_hand!=null?v.id:null});
+   lines.push({...l,pid,choices,unit,sellerId:entry.sellerId,commissionBps:entry.commissionBps,title:p.title,image:v?.image_paths?.[0]||resolved.images[0]||p.image,variantId:v?.on_hand!=null?v.id:null});
   }
   const discount=subtotal>=50000?6000:0,shipping=request.shipping==='express'?1000:0;
   return {lines,subtotal,discount,shipping,total:subtotal-discount+shipping};
@@ -68,6 +71,7 @@ export function localOrders(pool){
     if(l.variantId)await c.query('UPDATE shop.variant_inventory SET reserved=reserved+$2 WHERE variant_id=$1',[l.variantId,l.quantity]);
     await c.query('DELETE FROM shop.user_cart WHERE user_id=$1 AND line_key=$2',[id,l.key]);
    }
+   await allocateSellerLines(c,order,q);
    await c.query("INSERT INTO shop.local_order_events(order_id,status) VALUES($1,'processing')",[order]);
    return {id:order,orders:await list(c,id)};
   }),

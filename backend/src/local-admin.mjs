@@ -1,3 +1,4 @@
+import {sellerDashboard,sellerApplications,reviewSeller} from './local-marketplace.mjs';
 import {randomUUID} from 'node:crypto';
 import {validateImage,mediaList,uploadMedia,archiveMedia} from './local-media.mjs';
 import {gallery,normalizeOptions,saveOptions,liveProducts} from './product-options.mjs';
@@ -10,14 +11,17 @@ const boolean=v=>{if(typeof v!=='boolean')throw fail(400,'invalid_boolean');retu
 const uuid=v=>{if(typeof v!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i).test(v))throw fail(400,'invalid_id');return v;};
 const can=(role,section)=>role==='admin'||(section==='overview'&&['catalog_manager','order_manager'].includes(role))||(role==='catalog_manager'&&section==='catalog')||(role==='order_manager'&&section==='orders');
 export function localAdmin(pool){
- async function tx(actor,section,fn){
+ async function tx(actor,section,fn,sellerMode=false){
   const c=await pool.connect();try{
    await c.query('BEGIN');
    // Serialize admin operations and check current privileges inside the transaction.
    await c.query('SELECT pg_advisory_xact_lock(406000)');
    const {rows:[a]}=await c.query('SELECT role,blocked FROM shop.local_users WHERE id=$1 FOR SHARE',[actor]);
-   if(!a||a.blocked||!can(a.role,section))throw fail(403,'forbidden');
-   const r=await fn(c,a.role);await c.query('COMMIT');return r;
+   if(!a||a.blocked)throw fail(403,'forbidden');
+   let sellerId=null;
+   if(sellerMode){const {rows:[s]}=await c.query("SELECT id FROM shop.seller_stores WHERE owner_id=$1 AND status='approved'",[actor]);if(!s||section!=='catalog')throw fail(403,'forbidden');sellerId=s.id;}
+   else if(!can(a.role,section))throw fail(403,'forbidden');
+   const r=await fn(c,a.role,sellerId);await c.query('COMMIT');return r;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async function catalog(c){
@@ -32,19 +36,22 @@ export function localAdmin(pool){
   const result={role};
   if(can(role,'catalog'))Object.assign(result,await catalog(c));
   if(can(role,'orders'))result.orders=await orderList(c);
-  if(role==='admin'){result.users=await userList(c);result.audit=(await c.query('SELECT action,target,actor_id,created_at FROM shop.admin_audit ORDER BY id DESC LIMIT 100')).rows;}
+  if(role==='admin'){result.users=await userList(c);result.sellers=await sellerApplications(c);result.audit=(await c.query('SELECT action,target,actor_id,created_at FROM shop.admin_audit ORDER BY id DESC LIMIT 100')).rows;}
   return result;
  }
  return {
   get:actor=>tx(actor,'overview',async(c,role)=>dashboard(c,role)),
   // overview is available to any staff role; tx handles section check below.
-  change:(actor,b)=>{
-   const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
+  change:(actor,b,sellerMode=false)=>{
+   const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog',seller:'users'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
    if(!section)throw fail(400,'invalid_entity');
-   return tx(actor,section,async(c,role)=>{
+   if(sellerMode&&b.entity!=='product')throw fail(403,'forbidden');
+   return tx(actor,section,async(c,role,sellerId)=>{
     async function mutate(b){
     const action=b.action,d=b.data||{};if(typeof d!=='object'||Array.isArray(d))throw fail(400,'invalid_data');let target='';
-    if(b.entity==='import'){
+    if(b.entity==='seller'){
+     if(action!=='review')throw fail(400,'invalid_action');target=await reviewSeller(c,d);
+    }else if(b.entity==='import'){
      if(action!=='save'||!Array.isArray(d.products)||!d.products.length||d.products.length>100||d.products.some(p=>!p||typeof p.id!=='string')||new Set(d.products.map(p=>p.id)).size!==d.products.length)throw fail(400,'invalid_import');
      for(const product of [...d.products].sort((a,b)=>a.id.localeCompare(b.id)))await mutate({entity:'product',action:'save',data:product});
      target=String(d.products.length);
@@ -53,7 +60,8 @@ export function localAdmin(pool){
     }else if(b.entity==='product'){
      const id=slug(d.id||'product-'+randomUUID());
      target=id;
-     const {rows:[oldRow]}=await c.query('SELECT payload FROM shop.catalog_products WHERE id=$1',[id]);const old=oldRow?.payload;
+     const {rows:[oldRow]}=await c.query('SELECT p.payload,d.seller_id FROM shop.catalog_products p LEFT JOIN shop.product_details d ON d.product_id=p.id WHERE p.id=$1',[id]);const old=oldRow?.payload;
+     if(sellerMode&&old&&oldRow.seller_id!==sellerId)throw fail(404,'not_found');
      if(action==='archive'){
       if(!old)throw fail(404,'not_found');
       await c.query('SELECT product_id FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
@@ -81,6 +89,7 @@ export function localAdmin(pool){
       await c.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,$2) ON CONFLICT(product_id) DO UPDATE SET on_hand=EXCLUDED.on_hand,updated_at=now()',[id,stock]);
       await c.query('DELETE FROM shop.product_images WHERE product_id=$1',[id]);
       for(const [i,path] of images.entries())await c.query('INSERT INTO shop.product_images VALUES($1,$2,$3)',[id,i,path]);
+      if(sellerMode&&!old)await c.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,sellerId]);
       if(normalized)await saveOptions(c,id,normalized);
      }else throw fail(400,'invalid_action');
     }else if(b.entity==='category'){
@@ -140,8 +149,8 @@ export function localAdmin(pool){
     }
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,b.entity+'.'+action,target]);
     }
-    await mutate(b);return dashboard(c,role);
-   });
+    await mutate(b);return sellerMode?sellerDashboard(c,actor):dashboard(c,role);
+   },sellerMode);
   }
  };
 }
