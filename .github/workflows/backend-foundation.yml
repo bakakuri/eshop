@@ -1,7 +1,7 @@
 name: Backend foundation
 on:
   push:
-    branches: ['backend/**','cloud/**']
+    branches: ['backend/**']
     paths: ['backend/**', 'api/**', 'scripts/**', 'vercel.json', 'data.json', '.github/workflows/backend-foundation.yml']
   pull_request:
     paths: ['backend/**', 'data.json', '.github/workflows/backend-foundation.yml']

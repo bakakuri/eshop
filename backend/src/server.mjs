@@ -40,7 +40,7 @@ export function createApi(pool,{origin='',auth=null,local=false}={}) {
         return send(res,200,{status:'ok',version:'0.1.0'});
       }
       if(url.pathname==='/api/v1/categories') {
-        const {rows}=await pool.query("SELECT category,count(*)::int AS count FROM shop.catalog_products WHERE status='active' GROUP BY category ORDER BY category");
+        const {rows}=await pool.query(local?"SELECT c.id AS category,c.title,c.image,count(p.id)::int AS count FROM shop.categories c LEFT JOIN shop.catalog_products p ON p.category=c.id AND p.status='active' AND NOT EXISTS (SELECT 1 FROM shop.product_details d JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=p.id AND s.status<>'approved') WHERE c.parent_id IS NULL AND c.enabled GROUP BY c.id,c.title,c.image,c.position ORDER BY c.position,c.id":"SELECT category,count(*)::int AS count FROM shop.catalog_products WHERE status='active' GROUP BY category ORDER BY category");
         return send(res,200,{categories:rows});
       }
       if(url.pathname==='/api/v1/products'){
