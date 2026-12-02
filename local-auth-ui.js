@@ -5,10 +5,11 @@
  const originalProfile=api.views.profile;
  api.views.profile=()=>{
   const html=originalProfile();
-  return api.state.publicFounder?html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>'):html;
+  return api.state.publicFounder?html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>').replace('</main>',(ownerGate.enabled?'<div style="padding:0 12px 12px"><button class="ref-primary" data-act="owner-admin">'+(ownerGate.unlocked?'ადმინისტრაციის პანელი':'ადმინისტრაციის გახსნა')+'</button></div>':'')+'</main>'):html;
  };
  const guest={cart:{...api.state.cart},wishes:[...api.state.wishes],orders:[...api.state.orders]};
- let account=null,pendingOrder=null;
+ let account=null,pendingOrder=null,ownerGate={enabled:false,unlocked:false};
+ const ownerCall=async(action,body)=>{const r=await fetch('/api/v1/admin/'+action,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'unavailable');return d;};
  const orderCall=async(path='',body)=>{const r=await fetch('/api/v1/account/orders'+path+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify({userId:account.id,...body}),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
  const applyOrders=d=>{api.state.orders=d.orders.map(o=>({...o,date:new Date(o.date).toLocaleDateString('ka-GE')}));api.render();};
  const commerce=async body=>{const r=await fetch('/api/v1/account/commerce'+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
@@ -19,14 +20,14 @@
  };
  async function update(user){
   if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];guest.orders=[...api.state.orders];}
-  account=user;pendingOrder=null;api.state.publicFounder=user?.founder===true;api.state.localRole=user?.role||'customer';api.state.localUserId=user?.id||null;window.dispatchEvent(new Event('eshop-account-changed'));
+  account=user;pendingOrder=null;ownerGate={enabled:false,unlocked:false};api.state.publicFounder=user?.founder===true;api.state.localRole=user?.role||'customer';api.state.localUserId=user?.id||null;window.dispatchEvent(new Event('eshop-account-changed'));
   if(user){api.state.cart={};api.state.wishes=new Set();}else{api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);}
   api.state.orders=user?[]:[...guest.orders];api.state.activeOrder='';
   api.state.cartSelected={};
   api.state.loggedIn=!!user;
   api.state.profileName=user?.name||'სტუმარი';api.state.profileEmail=user?.email||'';
   api.render();
-  try{if(user){apply(await commerce());applyOrders(await orderCall());}}finally{window.ShopEasyAccountLoading=false;}
+  try{if(user){apply(await commerce());applyOrders(await orderCall());if(user.founder){ownerGate=await ownerCall('status').catch(()=>({enabled:false,unlocked:false}));if(ownerGate.unlocked)api.state.localRole='admin';api.render();}}}finally{window.ShopEasyAccountLoading=false;}
  }
  let busy=false;
  document.addEventListener('submit',async e=>{
@@ -48,6 +49,23 @@
  },true);
  document.addEventListener('click',async e=>{
   const action=e.target.closest('[data-act]')?.dataset.act;
+  if(action==='owner-admin'){
+   e.preventDefault();e.stopImmediatePropagation();
+   if(busy||!account?.founder||!ownerGate.enabled)return;
+   busy=true;
+   try{
+    ownerGate=await ownerCall('status');
+    if(!ownerGate.unlocked){
+     const code=window.prompt('შეიყვანე აუთენტიფიკატორის 6-ნიშნა კოდი');
+     if(code===null)return;
+     await ownerCall('unlock',{code:code.trim()});
+     ownerGate.unlocked=true;
+    }
+    api.state.localRole='admin';window.dispatchEvent(new Event('eshop-account-changed'));api.go('admin-dashboard');
+   }catch{api.toast('ადმინისტრაციის გახსნა ვერ მოხერხდა');}
+   finally{busy=false;}
+   return;
+  }
   if(!['logout','forgot','social'].includes(action))return;
   e.preventDefault();e.stopImmediatePropagation();
   if(action!=='logout'){api.toast('ლოკალურ რეჟიმში ელფოსტის აღდგენა და სოციალური ავტორიზაცია არ არის ჩართული');return;}

@@ -6,7 +6,9 @@ export default async function handle(req,res){
   if(!handler){
    const hosts=[process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL,process.env.VERCEL_ENV==='production'?process.env.VERCEL_PROJECT_PRODUCTION_URL:null,process.env.ESHOP_HOST].filter(Boolean);
    if(!hosts.length||!process.env.DATABASE_URL)throw Error('Cloud configuration required');
-   handler=createLocalServer(createCloudPool(process.env.DATABASE_URL),{cloud:true,hosts,publicCloud:process.env.VERCEL_ENV==='production'}).listeners('request')[0];
+   const publicCloud=process.env.VERCEL_ENV==='production';
+   const ownerPool=publicCloud&&process.env.ESHOP_OWNER_ADMIN_DATABASE_URL&&process.env.ESHOP_OWNER_ADMIN_TOTP_SECRET&&process.env.ESHOP_OWNER_ADMIN_SIGNING_KEY?createCloudPool(process.env.ESHOP_OWNER_ADMIN_DATABASE_URL):null;
+   handler=createLocalServer(createCloudPool(process.env.DATABASE_URL),{cloud:true,hosts,publicCloud,ownerPool}).listeners('request')[0];
   }
   const u=new URL(req.url,'https://'+req.headers.host);
   const route=req.query?.__route??u.searchParams.get('__route');
