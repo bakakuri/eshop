@@ -40,12 +40,12 @@ export function localOrders(pool){
    const canonical=groups.length?pid+'~variant~'+encodeURIComponent(JSON.stringify(groups.map(g=>[g.id,choices[g.id]]))):pid;
    if(pairs.length!==groups.length||canonical!==l.key||!variants.valid(p,choices))throw fail(409,'invalid_variant');
    if(entry.available<l.quantity||variants.remaining(p,pairs,entry.held)<l.quantity)throw fail(409,'stock_limit');
-   const {rows:[v]}=await c.query('SELECT v.id,i.on_hand,i.reserved FROM shop.variants v LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 AND v.options=$2::jsonb',[pid,JSON.stringify(choices)]);
+   const {rows:[v]}=await c.query('SELECT v.id,v.price,v.image_paths,i.on_hand,i.reserved FROM shop.variants v LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 AND v.options=$2::jsonb',[pid,JSON.stringify(choices)]);
    if(v&&v.on_hand!==null&&v.on_hand-v.reserved<l.quantity)throw fail(409,'stock_limit');
-   const resolved=variants.resolve(p,choices),unit=Math.round(resolved.price*100);
+   const resolved=variants.resolve(p,choices),unit=Math.round((v?.price!=null?Number(v.price):resolved.price)*100);
    if(!Number.isSafeInteger(unit)||unit<0||!Number.isSafeInteger(subtotal+unit*l.quantity))throw fail(409,'invalid_price');
    subtotal+=unit*l.quantity;entry.available-=l.quantity;entry.held[l.key]=(entry.held[l.key]||0)+l.quantity;
-   lines.push({...l,pid,choices,unit,title:p.title,image:resolved.images[0]||p.image,variantId:v?.on_hand!=null?v.id:null});
+   lines.push({...l,pid,choices,unit,title:p.title,image:v?.image_paths?.[0]||resolved.images[0]||p.image,variantId:v?.on_hand!=null?v.id:null});
   }
   const discount=subtotal>=50000?6000:0,shipping=request.shipping==='express'?1000:0;
   return {lines,subtotal,discount,shipping,total:subtotal-discount+shipping};

@@ -46,6 +46,9 @@ jobs:
       - run: node --test test/local.test.mjs
       - run: node --test test/account-commerce.test.mjs
       - run: node --test test/local-orders.test.mjs
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node test/order-browser.mjs
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f test/supabase-fixture.sql
       - run: node src/migrate-v40.mjs
       - run: node src/migrate-v40.mjs

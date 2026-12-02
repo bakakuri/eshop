@@ -63,7 +63,7 @@ export function createLocalServer(pool){
    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});
    if(path==='/data.json'){
     const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
-    const {rows}=await pool.query("SELECT payload FROM shop.catalog_products WHERE status='active' ORDER BY id");
+    const {rows}=await pool.query("SELECT jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id WHERE p.status='active' ORDER BY p.id");
     return json(res,200,{...original,productCount:rows.length,products:rows.map(r=>r.payload)});
    }
    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
