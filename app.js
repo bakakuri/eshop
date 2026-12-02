@@ -1722,7 +1722,7 @@
   function referenceProfile(){
     const links=[
       ['gift','ჩემი შეკვეთები','route:orders'],['heart','რჩეულები','route:favorites'],
-      ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],['info','მხარდაჭერა','route:support'],['gift','გამყიდველთან მიმოწერა','route:seller-messages'],
+      ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],['info','მხარდაჭერა','route:support'],['gift','გამყიდველთან მიმოწერა','route:seller-messages'],['grid','კორპორაციული ანგარიში','route:b2b-dashboard'],
       ['shield','უსაფრთხოება','route:account-security'],['grid',window.ShopEasyLocalBackend?'ადმინისტრაციის პანელი':'ადმინისტრატორის დემო','route:admin-dashboard'],['gift','გამყიდველის პანელი','route:seller-dashboard'],['grid','მაღაზიები','route:marketplace'],
       ['user','გამყიდველის დემო','route:seller-dashboard']];
     return '<main class="screen has-nav ref-screen ref-profile">'+
