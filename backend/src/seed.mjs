@@ -1,9 +1,9 @@
 import {readFile} from 'node:fs/promises';
 import {createPool} from './db.mjs';
 const data=JSON.parse(await readFile(new URL('../../data.json',import.meta.url),'utf8'));
-if (!Array.isArray(data.products) || !data.products.length ||
+if (!Array.isArray(data.products) ||
     new Set(data.products.map(p=>p.id)).size!==data.products.length ||
-    data.products.some(p=>typeof p.id!=='string'||!p.id||p.demo!==true)) throw new Error('Invalid demo catalog');
+    data.products.some(p=>typeof p.id!=='string'||!p.id||p.demo!==true)) throw new Error('Invalid seed catalog');
 const pool=createPool();
 try {
   const client=await pool.connect();
