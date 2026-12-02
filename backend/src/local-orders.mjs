@@ -1,3 +1,4 @@
+import {marketingInput,marketingQuote,recordMarketing} from './local-marketing.mjs';
 import {deliveryQuote,createShipments,bulkShipmentTransition} from './local-logistics.mjs';
 import {refundCancelledOrder} from './local-finance.mjs';
 import {allocateSellerLines} from './local-marketplace.mjs';
@@ -14,7 +15,7 @@ function input(body){
   return {key:l.key,quantity:l.quantity};
  }).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
  if(new Set(lines.map(l=>l.key)).size!==lines.length)throw fail(400,'duplicate_line');
- return {lines,shipping:body.shipping,...(body.addressId?{addressId:body.addressId}:{})};
+ return {lines,shipping:body.shipping,...(body.addressId?{addressId:body.addressId}:{}),...marketingInput(body)};
 }
 export function localOrders(pool){
  async function tx(id,fn){
@@ -53,12 +54,12 @@ export function localOrders(pool){
    subtotal+=unit*l.quantity;entry.available-=l.quantity;entry.held[l.key]=(entry.held[l.key]||0)+l.quantity;
    lines.push({...l,pid,choices,unit,sellerId:entry.sellerId,commissionBps:entry.commissionBps,title:p.title,image:v?.image_paths?.[0]||resolved.images[0]||p.image,variantId:v?.on_hand!=null?v.id:null});
   }
-  const delivery=await deliveryQuote(c,id,request),discount=subtotal>=50000?6000:0,shipping=delivery.pence;
-  return {lines,subtotal,discount,shipping,total:subtotal-discount+shipping,delivery};
+  const delivery=await deliveryQuote(c,id,request),marketing=await marketingQuote(c,id,request,subtotal),discount=marketing.total,shipping=delivery.pence;
+  return {lines,subtotal,discount,shipping,total:subtotal-discount+shipping,delivery,marketing};
  }
  return {
   list:id=>tx(id,c=>list(c,id)),
-  quote:(id,body)=>tx(id,async c=>{const q=await prepare(c,id,input(body));return {subtotal:q.subtotal,discount:q.discount,shipping:q.shipping,total:q.total,currency:'GBP'};}),
+  quote:(id,body)=>tx(id,async c=>{const q=await prepare(c,id,input(body));return {subtotal:q.subtotal,discount:q.discount,shipping:q.shipping,total:q.total,currency:'GBP',marketing:q.marketing};}),
   place:(id,body)=>tx(id,async c=>{
    if(!uuid(body.requestId)||!Number.isSafeInteger(body.expectedTotal))throw fail(400,'invalid_request');
    const request=input(body),fingerprint={...request,expectedTotal:body.expectedTotal};
@@ -73,6 +74,7 @@ export function localOrders(pool){
     if(l.variantId)await c.query('UPDATE shop.variant_inventory SET reserved=reserved+$2 WHERE variant_id=$1',[l.variantId,l.quantity]);
     await c.query('DELETE FROM shop.user_cart WHERE user_id=$1 AND line_key=$2',[id,l.key]);
    }
+   await recordMarketing(c,order,id,q.marketing);
    await allocateSellerLines(c,order,q);
    await createShipments(c,order,id,q);
    await c.query("INSERT INTO shop.local_order_events(order_id,status) VALUES($1,'processing')",[order]);

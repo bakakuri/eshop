@@ -1,3 +1,4 @@
+import {earnMarketing,restoreMarketing} from './local-marketing.mjs';
 import {randomUUID} from 'node:crypto';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
@@ -16,7 +17,7 @@ async function writeEvent(c,order,actor,kind){
  if(platform<fee)throw fail(409,'invalid_allocation');
  await c.query('INSERT INTO shop.test_financial_events(id,order_id,kind,amount_pence,seller_pence,platform_pence,commission_pence,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,order.id,kind,money(amount),money(seller),money(platform),money(fee),actor]);
  for(const r of entries)await c.query('INSERT INTO shop.test_seller_ledger VALUES($1,$2,$3,$4)',[id,r.seller_id,r.net_pence,r.commission_pence]);
- if(kind==='capture')await c.query('INSERT INTO shop.test_invoices(order_id) VALUES($1)',[order.id]);
+ if(kind==='capture'){await c.query('INSERT INTO shop.test_invoices(order_id) VALUES($1)',[order.id]);await earnMarketing(c,order.id);}else await restoreMarketing(c,order.id);
 }
 // Caller holds the order row lock and transaction. Cancellation and refund are atomic.
 export async function refundCancelledOrder(c,id,actor){
@@ -24,6 +25,7 @@ export async function refundCancelledOrder(c,id,actor){
  if(!order||order.status!=='cancelled')throw fail(409,'invalid_transition');
  const e=await events(c,id);
  if(e.some(x=>x.kind==='capture')&&!e.some(x=>x.kind==='refund'))await writeEvent(c,order,actor,'refund');
+ else await restoreMarketing(c,id);
 }
 export async function sellerFinance(c,id){
  const {rows:[totals]}=await c.query(`SELECT
