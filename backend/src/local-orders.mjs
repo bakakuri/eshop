@@ -59,7 +59,7 @@ export function localOrders(pool){
  }
  return {
   list:id=>tx(id,c=>list(c,id)),
-  quote:(id,body)=>tx(id,async c=>{const q=await prepare(c,id,input(body));return {subtotal:q.subtotal,discount:q.discount,shipping:q.shipping,total:q.total,currency:'GBP',marketing:q.marketing};}),
+  quote:(id,body)=>tx(id,async c=>{const q=await prepare(c,id,input(body));await c.query("SELECT shop.record_analytics_activity($1,'quote')",[id]);return {subtotal:q.subtotal,discount:q.discount,shipping:q.shipping,total:q.total,currency:'GBP',marketing:q.marketing};}),
   place:(id,body)=>tx(id,async c=>{
    if(!uuid(body.requestId)||!Number.isSafeInteger(body.expectedTotal))throw fail(400,'invalid_request');
    const request=input(body),fingerprint={...request,expectedTotal:body.expectedTotal};
