@@ -12,7 +12,7 @@
   const photo = (name, cls='', extra='', alt='') => `<img class="${cls}" src="${safe(sourceOf(name))}" alt="${safe(alt)}" ${extra}>`;
   const pound = num => `£${Number(num).toFixed(2)}`;
   const read = (key, fallback) => { try { const r = JSON.parse(localStorage.getItem('se_'+key)); return r ?? fallback; } catch { return fallback; } };
-  const save = () => { try { if(!state.loggedIn&&!window.ShopEasyAccountLoading){localStorage.setItem('se_cart',JSON.stringify(state.cart));localStorage.setItem('se_wishes',JSON.stringify([...state.wishes]));}localStorage.setItem('se_history',JSON.stringify(state.history));if(!state.loggedIn&&!window.ShopEasyAccountLoading)localStorage.setItem('se_orders',JSON.stringify(state.orders));localStorage.setItem('se_points',JSON.stringify(state.points));localStorage.setItem('se_coupon',JSON.stringify(state.couponRedeemed));localStorage.setItem('se_reviews',JSON.stringify(state.reviews));localStorage.setItem('se_readNotices',JSON.stringify(state.readNotices));localStorage.setItem('se_profileName',JSON.stringify(state.profileName));localStorage.setItem('se_profileEmail',JSON.stringify(state.profileEmail));localStorage.setItem('se_compare',JSON.stringify(state.compare));localStorage.setItem('se_categoryAffinity',JSON.stringify(state.categoryAffinity));localStorage.setItem('se_selectedColors',JSON.stringify(state.selectedColors)); } catch(_){} };
+  const save = () => { try { if(!state.loggedIn&&!window.ShopEasyAccountLoading){localStorage.setItem('se_cart',JSON.stringify(state.cart));localStorage.setItem('se_wishes',JSON.stringify([...state.wishes]));}localStorage.setItem('se_history',JSON.stringify(state.history));if(!state.loggedIn&&!window.ShopEasyAccountLoading)localStorage.setItem('se_orders',JSON.stringify(state.orders));localStorage.setItem('se_points',JSON.stringify(state.points));localStorage.setItem('se_coupon',JSON.stringify(state.couponRedeemed));localStorage.setItem('se_reviews',JSON.stringify(state.reviews));localStorage.setItem('se_readNotices',JSON.stringify(state.readNotices));if(!window.ShopEasyPublicStore){localStorage.setItem('se_profileName',JSON.stringify(state.profileName));localStorage.setItem('se_profileEmail',JSON.stringify(state.profileEmail));}localStorage.setItem('se_compare',JSON.stringify(state.compare));localStorage.setItem('se_categoryAffinity',JSON.stringify(state.categoryAffinity));localStorage.setItem('se_selectedColors',JSON.stringify(state.selectedColors)); } catch(_){} };
   const state = {
     page: 'welcome', items:[], product:'', cart:{},
     wishes:new Set(), history:[],
@@ -1714,6 +1714,7 @@
   }
   function referenceProfile(){
     const links=[
+      ...(state.loggedIn&&window.ShopEasyPublicStore?[['user','პროფილის რედაქტირება','route:edit-profile']]:[]),
       ['gift','ჩემი შეკვეთები','route:orders'],['heart','რჩეულები','route:favorites'],
       ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],['info','მხარდაჭერა','route:support'],['gift','გამყიდველთან მიმოწერა','route:seller-messages'],['grid','კორპორაციული ანგარიში','route:b2b-dashboard'],
       ['shield','უსაფრთხოება','route:account-security'],['grid',window.ShopEasyLocalBackend?'ადმინისტრაციის პანელი':'ადმინისტრატორის დემო','route:admin-dashboard'],['gift','გამყიდველის პანელი','route:seller-dashboard'],['grid','მაღაზიები','route:marketplace'],
