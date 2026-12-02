@@ -1,4 +1,4 @@
-/* Curated Georgian marketplace taxonomy. Extensible seed, not a claim to enumerate every sellable item. */
+/* Main categories only; no seeded subcategories. */
 (() => {
  'use strict';
  const roots=[
