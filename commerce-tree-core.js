@@ -235,7 +235,7 @@
    catch(e){console.warn('Catalog persistence error',e);api.toast('კატალოგის ლოკალური შენახვის შეცდომა');}
  }
  function hydrate(){
-   initRoots();rebuild();migrateOld();migrateOldBrands();
+   initRoots();rebuild();if(seed.version!==4){migrateOld();migrateOldBrands();}
    for(const c of roots()){
      if(!allChildren(c[0]).length){
        // A merchant-created category starts with an editable 'Other' section.
