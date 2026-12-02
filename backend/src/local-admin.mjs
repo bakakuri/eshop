@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {validateImage,mediaList,uploadMedia,archiveMedia} from './local-media.mjs';
-import {gallery,normalizeOptions,saveOptions,liveVariants} from './product-options.mjs';
+import {gallery,normalizeOptions,saveOptions,liveProducts} from './product-options.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const str=(v,max=160)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw fail(400,'invalid_text');return v.trim();};
 const slug=v=>{if(typeof v!=='string'||!(/^[a-z0-9][a-z0-9_-]{0,159}$/).test(v))throw fail(400,'invalid_id');return v;};
@@ -24,7 +24,7 @@ export function localAdmin(pool){
   const products=(await c.query("SELECT p.payload,i.on_hand,i.reserved,i.verified,d.category_id,d.brand_id::text FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id ORDER BY p.id")).rows.map(r=>({...r.payload,stock:r.on_hand,reserved:r.reserved,verified:r.verified,categoryId:r.category_id,brandId:r.brand_id}));
   const categories=(await c.query('SELECT * FROM shop.categories ORDER BY position,id')).rows;
   const brands=(await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY name')).rows;
-  return {products:await Promise.all(products.map(p=>liveVariants(c,p,{available:false}))),categories,brands,media:await mediaList(c)};
+  return {products:await liveProducts(c,products,{available:false}),categories,brands,media:await mediaList(c)};
  }
  async function orderList(c){return (await c.query("SELECT o.id,o.status,o.created_at,o.total_pence::text,u.email,u.display_name,(SELECT count(*)::int FROM shop.local_order_lines l WHERE l.order_id=o.id) AS line_count FROM shop.local_orders o JOIN shop.local_users u ON u.id=o.user_id ORDER BY o.created_at DESC")).rows;}
  async function userList(c){return (await c.query("SELECT id,email,display_name,role,blocked,created_at FROM shop.local_users ORDER BY created_at DESC")).rows;}

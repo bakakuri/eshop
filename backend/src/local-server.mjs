@@ -8,7 +8,7 @@ import {localAuth} from './local-auth.mjs';
 import {accountCommerce} from './account-commerce.mjs';
 import {localOrders} from './local-orders.mjs';
 import {localAdmin} from './local-admin.mjs';
-import {liveVariants} from './product-options.mjs';
+import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const allowed=new Set(['index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
@@ -22,7 +22,7 @@ async function readJson(req,limit=8192){
  try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
 }
 export function createLocalServer(pool){
- const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),api=createApi(pool).listeners('request')[0];
+ const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),api=createApi(pool,{local:true}).listeners('request')[0];
  return createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'local_host_only'});
@@ -78,7 +78,7 @@ export function createLocalServer(pool){
     const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
     const {rows}=await pool.query("SELECT jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id WHERE p.status='active' ORDER BY p.id");
     const categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
-    return json(res,200,{...original,localBackend:true,categories,productCount:rows.length,products:await Promise.all(rows.map(r=>liveVariants(pool,r.payload)))});
+    return json(res,200,{...original,localBackend:true,categories,productCount:rows.length,products:await liveProducts(pool,rows.map(r=>r.payload))});
    }
    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
    if(!allowed.has(name)&&!/^assets\/(img|icons)\//.test(name))return json(res,404,{error:'not_found'});

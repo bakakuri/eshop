@@ -55,7 +55,9 @@ export async function saveOptions(c,id,normalized){
   await c.query('INSERT INTO shop.variant_inventory(variant_id,product_id,on_hand) VALUES($1,$2,$3) ON CONFLICT(variant_id) DO UPDATE SET on_hand=EXCLUDED.on_hand',[r.id,id,v.stock]);
  }
 }
-export async function liveVariants(c,p,{available=true}={}){
- const {rows}=await c.query('SELECT v.options,v.price,v.old_price,v.image_paths,i.on_hand,i.reserved FROM shop.variants v JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 AND v.enabled ORDER BY v.id',[p.id]);
- return {...p,variants:rows.map(r=>({options:r.options,price:Number(r.price),oldPrice:Number(r.old_price),stock:r.on_hand-(available?r.reserved:0),...(r.image_paths?{images:r.image_paths}:{})}))};
+export async function liveProducts(c,products,{available=true}={}){
+ const {rows}=await c.query('SELECT v.product_id,v.options,v.price,v.old_price,v.image_paths,i.on_hand,i.reserved FROM shop.variants v JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=ANY($1::text[]) AND v.enabled ORDER BY v.id',[products.map(p=>p.id)]);
+ const byId=new Map();for(const r of rows){if(!byId.has(r.product_id))byId.set(r.product_id,[]);byId.get(r.product_id).push({options:r.options,price:Number(r.price),oldPrice:Number(r.old_price),stock:r.on_hand-(available?r.reserved:0),...(r.image_paths?{images:r.image_paths}:{})});}
+ return products.map(p=>({...p,variants:byId.get(p.id)||[]}));
 }
+export async function liveVariants(c,p,options){return (await liveProducts(c,[p],options))[0];}

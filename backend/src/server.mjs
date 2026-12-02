@@ -1,19 +1,21 @@
 import {createServer} from 'node:http';
 import {pathToFileURL} from 'node:url';
 import {createPool} from './db.mjs';
+import {liveProducts} from './product-options.mjs';
 import {createAuth} from './supabase-auth.mjs';
 function send(res,status,value) {
   const body=JSON.stringify(value);
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':Buffer.byteLength(body),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});
   res.end(body);
 }
+async function localStock(pool,products){const {rows}=await pool.query('SELECT product_id,on_hand-reserved AS stock FROM shop.product_inventory WHERE product_id=ANY($1::text[])',[products.map(p=>p.id)]);const stock=new Map(rows.map(r=>[r.product_id,r.stock]));return liveProducts(pool,products.map(p=>({...p,stock:stock.get(p.id)??0})));}
 function integer(value,fallback,min,max) {
   if(value===null)return fallback;
   if(!/^\d+$/.test(value))return null;
   const n=Number(value);
   return Number.isSafeInteger(n)&&n>=min&&n<=max?n:null;
 }
-export function createApi(pool,{origin='',auth=null}={}) {
+export function createApi(pool,{origin='',auth=null,local=false}={}) {
   return createServer(async(req,res)=>{
     const allowedOrigin=origin&&req.headers.origin===origin;
     if(allowedOrigin) {
@@ -53,14 +55,14 @@ export function createApi(pool,{origin='',auth=null}={}) {
         const where="status='active' AND ($1='' OR category=$1) AND ($2='' OR position(lower($2) in lower(title||' '||brand||' '||id))>0)";
         const count=await pool.query('SELECT count(*)::int AS total FROM shop.catalog_products WHERE '+where,args);
         const result=await pool.query('SELECT payload FROM shop.catalog_products WHERE '+where+' ORDER BY '+sorts[sort]+' LIMIT $3 OFFSET $4',[...args,limit,offset]);
-        return send(res,200,{products:result.rows.map(r=>r.payload),total:count.rows[0].total,limit,offset});
+        return send(res,200,{products:local?await localStock(pool,result.rows.map(r=>r.payload)):result.rows.map(r=>r.payload),total:count.rows[0].total,limit,offset});
       }
       const match=url.pathname.match(/^\/api\/v1\/products\/([^/]+)$/);
       if(match){
         let id;try{id=decodeURIComponent(match[1]);}catch{return send(res,400,{error:'invalid_id'});}
         if(!id||id.length>160||id.includes('/'))return send(res,400,{error:'invalid_id'});
         const {rows}=await pool.query("SELECT payload FROM shop.catalog_products WHERE id=$1 AND status='active'",[id]);
-        return rows.length?send(res,200,{product:rows[0].payload}):send(res,404,{error:'product_not_found'});
+        return rows.length?send(res,200,{product:local?(await localStock(pool,[rows[0].payload]))[0]:rows[0].payload}):send(res,404,{error:'product_not_found'});
       }
       return send(res,404,{error:'not_found'});
     } catch(e){
