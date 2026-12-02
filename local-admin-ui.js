@@ -2,6 +2,7 @@
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
  const {safe:s,pound}=api;
+ const friendly=e=>({owner_admin_locked:'პანელი ჩაიკეტა. ხელახლა გახსენი პროფილიდან.',founder_required:'წვდომა მხოლოდ დამაარსებელს აქვს.',forbidden:'ამ მოქმედებაზე წვდომა არ გაქვს.'})[e]||'ამ მოქმედების შესრულება ვერ მოხერხდა.';
  const roles=['admin','catalog_manager','order_manager'];
  const statusNames={processing:'მიმდინარე',prepared:'გამზადებულია',shipped:'გაგზავნილია',delivered:'მიწოდებულია',cancelled:'გაუქმებული'};
  let data=null,owner=null,error='',busy=false,edit=null,search='';
@@ -14,7 +15,21 @@
  const menu=[['admin-dashboard','პანელი'],['admin-products','პროდუქტები'],['admin-categories','კატეგორიები'],['admin-brands','ბრენდები'],['admin-inventory','მარაგი'],['admin-media','მედიათეკა'],['admin-import-export','იმპორტი / ექსპორტი'],['admin-orders','შეკვეთები'],['admin-logistics','ლოგისტიკა'],['admin-helpdesk','Helpdesk'],['admin-b2b','B2B'],['admin-analytics','ანალიტიკა'],['admin-marketing','მარკეტინგი'],['admin-coupons','კუპონები'],['admin-loyalty','ლოიალობა'],['admin-gift-cards','სასაჩუქრე კრედიტი'],['admin-customers','მომხმარებლები'],['admin-sellers','გამყიდველები'],['admin-finance','ფინანსები'],['admin-refunds','Refund'],['admin-tax','ინვოისები'],['admin-payouts','ბალანსები'],['admin-audit','აუდიტი'],['admin-roles','როლები']];
  const catalogPages=['admin-products','admin-categories','admin-brands','admin-inventory','admin-taxonomy','admin-media','admin-import-export'];
  function permitted(page){return api.state.localRole==='admin'||page==='admin-dashboard'||page==='admin-menu'||(api.state.localRole==='catalog_manager'&&catalogPages.includes(page))||(api.state.localRole==='order_manager'&&['admin-orders','admin-logistics'].includes(page));}
- const shell=(title,body)=>api.p4Page(title,'ლოკალური PostgreSQL მართვა','ADMIN / LOCAL', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">'+menu.filter(([p])=>permitted(p)).map(([p,t])=>btn(t,'route:'+p)).join('')+'</div>'+body,{admin:true}).replace('დემო პანელი: ყველა ციფრი და მონაცემი საჩვენებელია. ოპერაციები მხოლოდ ამ ბრაუზერში სრულდება.','ლოკალური მონაცემთა ბაზა · გადახდისა და რეალური მიწოდების გარეშე.');
+ const groups=[
+  ['კატალოგი','package',['admin-products','admin-categories','admin-brands','admin-inventory','admin-media','admin-import-export']],
+  ['შეკვეთები და მაღაზიები','truck',['admin-orders','admin-sellers']],
+  ['გუნდი და უსაფრთხოება','shield',['admin-customers','admin-roles','admin-audit']]
+ ];
+ const disabledPages=new Set(menu.filter(([p])=>p!=='admin-dashboard'&&!groups.some(g=>g[2].includes(p))).map(([p])=>p));
+ const publicMode=()=>window.ShopEasyPublicStore;
+ const nav=(title,glyph,ids)=>'<section class="se-admin-group"><h2><img alt="" src="/assets/icons/'+glyph+'-purple.png">'+s(title)+'</h2><div>'+ids.filter(permitted).map(id=>'<button type="button" class="se-admin-link" '+(api.state.page===id?'aria-current="page"':'')+' data-act="route:'+id+'">'+s(menu.find(x=>x[0]===id)?.[1]||'პანელი')+' <span aria-hidden="true">›</span></button>').join('')+'</div></section>';
+ const shell=(title,body)=>{
+  const hub=['admin-dashboard','admin-menu'].includes(api.state.page);
+  const menus=groups.map(([t,g,ids])=>nav(t,g,ids)).join('');
+  const pending='<details class="se-admin-pending"><summary>ჯერ მიუწვდომელი მოდულები</summary><p>'+menu.filter(([p])=>disabledPages.has(p)).map(([,t])=>s(t)).join(' · ')+'</p></details>';
+  return '<main class="screen p4-screen p4-admin-screen has-nav se-admin"><div class="se-admin-bar">'+btn(hub?'პროფილი':'პანელი',hub?'route:profile':'route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span>'+(api.state.publicFounder?btn('ჩაკეტვა','owner-admin-lock'):btn('პროფილი','route:profile'))+'</div><header class="se-admin-intro"><div><p>'+ (api.state.publicFounder?'დამაარსებლის სივრცე':'მართვის სივრცე')+'</p><h1>'+s(title)+'</h1></div><img alt="" src="/assets/img/37_analytics_3d.png"></header><div class="se-admin-content">'+body+'</div>'+(hub?'<div class="se-admin-groups">'+menus+'</div>':'')+(hub&&publicMode()?pending:'')+(hub&&!publicMode()?nav('დამატებითი მოდულები','grid',[...disabledPages]):'')+'</main>';
+ };
+ const metric=(t,v,glyph)=>'<article><img alt="" src="/assets/icons/'+glyph+'-purple.png"><b>'+s(v)+'</b><span>'+s(t)+'</span></article>';
  async function request(body){
   const id=api.state.localUserId;
   const r=await fetch('/api/v1/admin'+(body?'':'?userId='+encodeURIComponent(id)),{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',body:body?JSON.stringify({...body,userId:id}):undefined});
@@ -43,10 +58,11 @@
   if(!allowed()||!permitted(page))return '<main class="screen p4-screen"><div class="p4-heading"><h1>წვდომა შეზღუდულია</h1><p>საჭიროა შესაბამისი ადმინისტრატორის უფლებები.</p></div>'+btn('პროფილი','route:profile')+'</main>';
   if(owner!==api.state.localUserId||!data){
    if(!busy&&!error)queueMicrotask(refresh);
-   return shell('მართვის პანელი','<p>'+s(error||'მონაცემები იტვირთება…')+'</p>'+btn('განახლება','local-admin-refresh'));
+   return shell('მართვის პანელი','<p>'+s(error?friendly(error):'მონაცემები იტვირთება…')+'</p>'+btn('განახლება','local-admin-refresh'));
   }
   if(page==='admin-dashboard'||page==='admin-menu'){
-   return shell('მართვის პანელი',section('რეალური მონაცემები',row('პროდუქტები',String(data.products?.length??'—'))+row('კატეგორიები',String(data.categories?.length??'—'))+row('მომხმარებლები',String(data.users?.length??'—'))+row('შეკვეთები',String(data.orders?.length??'—'))+row('შეკვეთების ჯამი (არა მიღებული გადახდები)',pound((data.orders||[]).filter(o=>o.status!=='cancelled').reduce((n,o)=>n+Number(o.total_pence)/100,0))))+btn('განახლება','local-admin-refresh'));
+   return shell('მართვის პანელი','<section class="se-admin-overview"><div class="se-admin-section-head"><h2>მიმოხილვა</h2>'+btn('განახლება','local-admin-refresh')+'</div><div class="se-admin-metrics">'+metric('პროდუქტები',data.products?.length??'—','package')+metric('კატეგორიები',data.categories?.length??'—','grid')+metric('მომხმარებლები',data.users?.length??'—','user')+metric('შეკვეთები',data.orders?.length??'—','truck')+'</div></section>');
+
   }
   if(page==='admin-products'||page==='admin-inventory'){
    const rows=filter(data.products||[],p=>p.title+' '+p.id+' '+p.sku+' '+p.brand);
@@ -71,7 +87,7 @@
  async function change(body){
   if(busy)return;busy=true;
   try{data=await request(body);owner=api.state.localUserId;edit=null;error='';if(['product','category','brand','import','seller'].includes(body.entity))await api.reloadLocalCatalog?.();api.toast('ცვლილება შენახულია PostgreSQL-ში');}
-  catch(e){api.toast('ცვლილება ვერ შესრულდა: '+e.message);if(['forbidden','account_changed','unauthorized'].includes(e.message)){data=null;owner=null;error=e.message;}}
+  catch(e){api.toast(friendly(e.message));if(['forbidden','account_changed','unauthorized'].includes(e.message)){data=null;owner=null;error=e.message;}}
   finally{busy=false;api.render();}
  }
  function syncVariants(f){if(!f?.elements.variantPick)return;try{const vs=JSON.parse(f.elements.variants.value);f.elements.variantPick.innerHTML=vs.map((v,i)=>'<option value="'+i+'">'+s(Object.values(v.options||{}).join(' / '))+'</option>').join('');}catch{f.elements.variantPick.innerHTML='';}}

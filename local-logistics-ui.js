@@ -46,7 +46,7 @@
  }
  for(const p of Object.keys(pages)){const old=api.views[p];api.views[p]=()=>window.ShopEasyLocalBackend?view(p):old?old():'';}
  const oldCheckout=api.views.checkout;api.views.checkout=()=>{
-  const html=oldCheckout();if(!window.ShopEasyLocalBackend||!api.state.loggedIn)return html;
+  const html=oldCheckout();if(window.ShopEasyPublicStore||!window.ShopEasyLocalBackend||!api.state.loggedIn)return html;
   const d=cache.account;if(!d&&!busy&&!error)queueMicrotask(()=>load('account'));
   const opts=[['','სატესტო შეკვეთა მისამართის გარეშე'],...(d?.addresses||[]).map(a=>[a.id,addr(a)])];
   const marked=html.replace(/<section class="ref-checkout-address">[\s\S]*?<\/section>/,'<section class="ref-checkout-address">'+select('deliveryAddressId','მიწოდების მისამართი',opts,window.ShopEasyDeliveryAddressId||'')+btn('მისამართების მართვა','route:addresses')+'<p>საბოლოო ტარიფი სერვერზე გამოითვლება დადასტურებისას.</p></section>');

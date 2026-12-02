@@ -34,7 +34,7 @@
   api.state.loggedIn=!!user;
   api.state.profileName=user?.name||'სტუმარი';api.state.profileEmail=user?.email||'';
   api.render();
-  try{if(user){apply(await commerce());applyOrders(await orderCall());if(user.founder){ownerGate=await ownerCall('status').catch(()=>({enabled:false,unlocked:false}));if(ownerGate.unlocked)api.state.localRole='admin';api.render();}}}finally{window.ShopEasyAccountLoading=false;}
+  try{if(user){apply(await commerce());applyOrders(await orderCall());if(user.founder){ownerGate=await ownerCall('status').catch(()=>({enabled:false,unlocked:false}));if(ownerGate.unlocked)api.state.localRole='admin';api.render();}}}finally{window.ShopEasyAccountLoading=false;api.render();}
  }
  let busy=false;
  document.addEventListener('submit',async e=>{

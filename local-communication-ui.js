@@ -40,6 +40,7 @@
   ws.onclose=()=>{if(socket!==ws)return;socket=null;connected=false;if(epoch===generation&&account){render();reconnect=setTimeout(connect,2500);}};
  }
  function reset(){
+  if(window.ShopEasyPublicStore)return;
   generation++;stop();account=api.state.localUserId||null;data=null;chat=null;selected=null;busy=false;dirty=false;error='';archived=false;threadArchive=false;olderMessages=[];olderCursor=null;draft='';subjectDraft='';ticketDraft='';pending=null;queued=null;
   if(account){connect();refresh();}else render();
  }

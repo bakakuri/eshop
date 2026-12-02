@@ -1,0 +1,84 @@
+(() => {
+ 'use strict';
+ const api=window.ShopEasyStudio;
+ if(!api||!window.ShopEasyPublicStore)return;
+ const s=api.safe;
+ const button=(title,act,primary=false)=>'<button type="button" class="btn '+(primary?'btn-purple':'btn-white')+'" data-act="'+s(act)+'">'+s(title)+'</button>';
+ const icons={addresses:'pin',notifications:'bell',tracking:'truck',help:'mail',seller:'package'};
+ const title={addresses:'მისამართები',notifications:'შეტყობინებები',tracking:'ამანათები',help:'მხარდაჭერა',seller:'გამყიდველის სივრცე','delivery-pickup':'მიწოდება','admin-logistics':'ლოგისტიკა'};
+ const kind={message:'ახალი შეტყობინება',ticket:'მხარდაჭერის მოთხოვნა',order:'შეკვეთის განახლება',shipment:'ამანათის განახლება'};
+ const name={recipient:'მიმღები',street:'ქუჩა და ნომერი',city:'ქალაქი',postal_code:'საფოსტო ინდექსი',country:'ქვეყნის კოდი (მაგ. GE ან DE)'};
+ const errors={invalid_address:'შეამოწმე ველები და მიუთითე ქვეყნის ორნიშნა კოდი.',address_limit:'მაქსიმუმ 30 მისამართის შენახვა შეგიძლია.',address_not_found:'მისამართი აღარ არის შენს სიაში.',unauthorized:'საჭიროა ხელახლა შესვლა.'};
+ const paused={
+  tracking:['tracking','ამანათების თვალის დევნება ჯერ არ არის ჩართული.','შეკვეთები','route:orders'],
+  'delivery-pickup':['tracking','საჯარო საიტზე მიწოდების ტარიფები ჯერ არ მოქმედებს.','ჩემი მისამართები','route:addresses'],
+  support:['help','ონლაინ მხარდაჭერის ჩატი ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
+  'help-center':['help','ონლაინ მხარდაჭერის ჩატი ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
+  'communication-chat':['help','მიმოწერა ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
+  'seller-messages':['seller','გამყიდველებთან მიმოწერა ჯერ არ არის ჩართული.','მაღაზიები','route:marketplace']
+ };
+ let epoch=0,records={},pending={},failures={},edit=null,archive=false;
+ const art=g=>'<img alt="" src="/assets/icons/'+(icons[g]||'shield')+'-purple.png">';
+ const empty=(k,heading,detail,action='')=>'<section class="se-panel-empty">'+art(k)+'<h2>'+s(heading)+'</h2><p>'+s(detail)+'</p>'+action+'</section>';
+ function shell(label,k,body,admin=false){
+  return '<main class="screen p4-screen has-nav se-account-page'+(admin?' p4-admin-screen':'')+'"><div class="se-account-toolbar">'+button(admin?'მართვის პანელი':'პროფილი',admin?'route:admin-dashboard':'route:profile')+'<span>ShopEasy</span></div><header class="se-account-intro">'+art(k)+'<div><p>'+(admin?'მართვის სივრცე':'ჩემი ანგარიში')+'</p><h1>'+s(label)+'</h1></div></header>'+body+'</main>';
+ }
+ const derived=()=>api.state.page==='notification-settings'?'notifications':api.state.page;
+ const blocked=(p,k,msg,actionLabel,act,admin=false)=>shell(title[p]||title[k],k,empty(k,'ჯერ არ არის ჩართული',msg,button(actionLabel,act,true)),admin);
+ async function load(k,body=null){
+  const actor=api.state.localUserId,version=epoch;
+  if(!actor||pending[k])return;
+  pending[k]=true;
+  try{
+   const r=await fetch('/api/v1/account/'+k+(body?'':'?userId='+encodeURIComponent(actor)),{cache:'no-store',credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify({...body,userId:actor}):undefined});
+   const data=await r.json();if(!r.ok)throw Error(data.error);
+   if(version!==epoch)return;
+   records[k]=data;delete failures[k];if(body&&k==='addresses')edit=null;
+   if(body)api.toast('ცვლილება შენახულია');
+  }catch(e){if(version===epoch)failures[k]=errors[e.message]||'მონაცემების ჩატვირთვა ვერ მოხერხდა. სცადე ხელახლა.';}
+  finally{if(version===epoch){delete pending[k];if(derived()===k)api.render();}}
+ }
+ function render(k){
+  if(window.ShopEasyAccountLoading)return shell(title[k],k,'<p role="status">ანგარიში მოწმდება…</p>');
+  if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
+  if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
+  const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="status">'+s(failures[k])+'</p>':'';
+  if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
+  const controls='<div class="se-account-actions">'+(k==='addresses'?button('ახალი მისამართი','se-account-new',true):button(archive?'აქტიურები':'არქივი','se-account-toggle',true)+(!archive&&result.notices.some(n=>!n.archived_at&&!n.read_at)?button('ყველას წაკითხვა','se-account-notice:read-all'):''))+button('განახლება','se-account-refresh')+'</div>';
+  if(k==='addresses'){
+   const form=edit?'<form id="se-address-form" class="se-address-form"><h2>'+(edit.id?'მისამართის რედაქტირება':'ახალი მისამართი')+'</h2>'+Object.entries(name).map(([field,label],i)=>'<label>'+s(label)+'<input class="phase-input" name="'+field+'" required maxlength="'+[100,200,100,20,2][i]+'" value="'+s(edit[field]||'')+'"></label>').join('')+'<button type="submit" class="btn btn-purple">შენახვა</button>'+button('გაუქმება','se-account-cancel')+'</form>':'';
+   const list=result.addresses.map(a=>'<article class="se-account-row">'+art(k)+'<div><h2>'+s(a.recipient)+'</h2><p>'+s([a.street,a.postal_code,a.city,a.country].join(' · '))+'</p><div>'+button('რედაქტირება','se-account-edit:'+a.id)+button('არქივში გადატანა','se-account-archive:'+a.id)+'</div></div></article>').join('');
+   return shell(title[k],k,controls+warning+form+(list||(!edit?empty(k,'მისამართი ჯერ არ გაქვს','დაამატე მისამართი და შემდეგ აქედანვე შეძლებ მის რედაქტირებას.'):'')));
+  }
+  const notices=result.notices.filter(n=>!!n.archived_at===archive);
+  return shell(title[k],k,controls+warning+(notices.map(n=>'<article class="se-account-row">'+art(k)+'<div><h2>'+s(kind[n.kind]||'განახლება')+'</h2><p>'+s(new Date(n.created_at).toLocaleString('ka-GE'))+(!n.read_at?' · წაუკითხავი':'')+'</p><div>'+(!archive&&!n.read_at?button('წაკითხულად მონიშვნა','se-account-notice:read:'+n.id):'')+button(archive?'აღდგენა':'არქივში გადატანა','se-account-notice:'+(archive?'restore':'archive')+':'+n.id)+'</div></div></article>').join('')||empty(k,archive?'არქივი ცარიელია':'შეტყობინებები ჯერ არ არის',archive?'დაარქივებული შეტყობინებები აქ გამოჩნდება.':'ანგარიშის ახალი განახლებები აქ გამოჩნდება.')));
+ }
+ for(const p of ['addresses','notifications','notification-settings'])api.views[p]=()=>render(p==='addresses'?'addresses':'notifications');
+ for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>blocked(p,k,msg,label,act);
+ const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','helpdesk','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
+ for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}
+ for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&p!=='seller-messages'))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');
+ window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;});
+ window.addEventListener('hashchange',()=>{edit=null;archive=false;});
+ document.addEventListener('click',e=>{
+  const act=e.target.closest('[data-act]')?.dataset.act||'';
+  if(!act.startsWith('se-account-'))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const k=derived(),[a,b,c]=act.split(':');
+  if(!api.state.localUserId||pending[k])return;
+  if(a==='se-account-refresh'){load(k);return;}
+  if(a==='se-account-new')edit={};
+  if(a==='se-account-edit')edit=records.addresses?.addresses.find(x=>x.id===b)||null;
+  if(a==='se-account-cancel')edit=null;
+  if(a==='se-account-toggle')archive=!archive;
+  if(a==='se-account-archive'){if(confirm('გადავიტანოთ მისამართი არქივში?'))load(k,{action:'archive',id:b});return;}
+  if(a==='se-account-notice'){load(k,{action:b,id:c});return;}
+  api.render();if(edit)document.querySelector('#se-address-form input')?.focus();
+ },true);
+ document.addEventListener('submit',e=>{
+  if(e.target.id!=='se-address-form')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const fields=Object.fromEntries(new FormData(e.target));edit={...edit,...fields};
+  load('addresses',{...fields,action:'save',id:edit?.id});
+ },true);
+})();

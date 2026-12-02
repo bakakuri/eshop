@@ -12,7 +12,7 @@
  const form=(id,body)=>'<form id="'+id+'" class="p4-white-list" style="padding:12px;display:grid;gap:8px">'+body+'<button class="btn btn-purple btn-full" type="submit">შენახვა</button></form>';
  const section=(t,b)=>'<div class="p4-section"><h2>'+s(t)+'</h2></div><div class="p4-white-list">'+b+'</div>';
  const menu=[['seller-dashboard','პანელი'],['seller-store','მაღაზია'],['seller-products','პროდუქტები'],['seller-inventory','მარაგი'],['seller-orders','შეკვეთები'],['seller-shipments','ამანათები'],['seller-messages','მიმოწერა'],['seller-commissions','საკომისიო'],['seller-finances','ფინანსები'],['seller-analytics','სტატისტიკა']];
- const shell=(title,body,pub=false)=>api.p4Page(title,'ლოკალური Marketplace','MARKETPLACE / LOCAL',(pub?btn('მთავარზე','route:home')+btn('მაღაზიები','route:marketplace'):menu.map(([r,t])=>btn(t,'route:'+r)).join(''))+body,{admin:false}).replace('ShopEasy — დიზაინის დემო. რეალური ანგარიშის ან გადახდის სერვისები არ არის დაკავშირებული.','ლოკალური აღრიცხვა · გადახდებისა და რეალური მიწოდების გარეშე.');
+ const shell=(title,body,pub=false)=>api.p4Page(title,pub?'აღმოაჩინე ჩვენი პარტნიორი მაღაზიები':'მაღაზიის მართვა',pub?'SHOP EASY / მაღაზიები':'გამყიდველის სივრცე',(pub?btn('მთავარზე','route:home')+btn('მაღაზიები','route:marketplace'):menu.map(([r,t])=>btn(t,'route:'+r)).join(''))+body,{admin:false}).replace('ShopEasy — დიზაინის დემო. რეალური ანგარიშის ან გადახდის სერვისები არ არის დაკავშირებული.','ლოკალური აღრიცხვა · გადახდებისა და რეალური მიწოდების გარეშე.');
  async function request(body){
   const id=api.state.localUserId;
   const r=await fetch('/api/v1/seller'+(body?'':'?userId='+encodeURIComponent(id)),{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',body:body?JSON.stringify({...body,userId:id}):undefined});
@@ -57,7 +57,7 @@
   if(publicKey!==key||!publicData){queueMicrotask(()=>loadPublic(key));return shell('მაღაზიები','<p>იტვირთება…</p>',true);}
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
-  if(!single)return shell('მაღაზიები',section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<p>მაღაზიები არ არის.</p>'),true);
+  if(!single)return shell('მაღაზიები',section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
   return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
  }
  for(const k of Object.keys(api.views).filter(k=>k.startsWith('seller-'))){const old=api.views[k];api.views[k]=()=>window.ShopEasyLocalBackend?view(k):old();}

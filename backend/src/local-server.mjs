@@ -1,3 +1,4 @@
+import {accountPage} from '../cloud/public-account-pages.mjs';
 import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -74,6 +75,17 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      return json(res,200,await ownerAdmin.get(user.id));
     }
     return json(res,200,await ownerAdmin.change(user.id,body));
+   }
+   const accountPageName=publicCloud&&{'/api/v1/account/addresses':'addresses','/api/v1/account/notifications':'notifications'}[path];
+   if(accountPageName){
+    if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
+    const body=req.method==='POST'?await readJson(req,4096):null;
+    if(req.method==='POST'&&(!body||Array.isArray(body)||typeof body!=='object'))return json(res,400,{error:'invalid_action'});
+    const expected=body?.userId??url.searchParams.get('userId');
+    if(expected!==user.id)return json(res,409,{error:'account_changed'});
+    return json(res,200,await accountPage(pool,user.id,accountPageName,body));
    }
    if(publicCloud&&!publicRouteAllowed(path,req.method))return json(res,403,{error:'not_open_during_public_testing'});
    if(path.startsWith('/api/v1/auth/')){
