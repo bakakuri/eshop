@@ -9,6 +9,8 @@ import {localFinance} from '../src/local-finance.mjs';
 import {ownerAdminAuth} from '../cloud/owner-admin-auth.mjs';
 
 const db=new URL(process.env.DATABASE_URL);
+process.env.ESHOP_PUBLIC_AUTH_ENABLED='true';
+process.env.ESHOP_PUBLIC_AUTH_RATE_KEY=randomBytes(32).toString('hex');
 if(!['127.0.0.1','localhost'].includes(db.hostname)||process.env.ESHOP_DISPOSABLE_DB!=='yes')throw Error('Requires explicitly disposable local PostgreSQL');
 const root=new pg.Pool({connectionString:db.href});
 const testRolePassword=randomBytes(24).toString('hex');
@@ -16,7 +18,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -38,7 +40,7 @@ try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  allow.push('127.0.0.1:'+server.address().port);
  async function req(path,actor=null,body,elevate=false,status=200){
-  const r=await fetch('http://'+allow[0]+path,{method:body===undefined?'GET':'POST',headers:{...(actor?{cookie:'eshop_local_session='+actor.token+(elevate?'; __Host-eshop-owner-admin='+elevation:'')}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:'https://'+allow[0]})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+  const r=await fetch('http://'+allow[0]+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token+(elevate?'; __Host-eshop-owner-admin='+elevation:'')}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:'https://'+allow[0]})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const payload=await r.json();assert.equal(r.status,status,path+' '+JSON.stringify(payload));return payload;
  }
  const profile='/api/v1/account/profile',adm='/api/v1/admin',ship='/api/v1/account/orders';
@@ -51,7 +53,8 @@ try{
  }
  await req(profile,buyer,{userId:buyer.user.id,displayName:'changed',email:'other@example.invalid'},false,400);
  await req(profile+'?userId='+other.user.id,buyer,undefined,false,409);
- await req(adm+'?userId='+founder.user.id,founder,undefined,false,403);
+ await req(adm+'?userId='+founder.user.id,founder);
+ await req(adm,founder,{userId:founder.user.id,entity:'user',action:'assign-role',data:{id:catalog.user.id,role:'customer'}},false,403);
  await req(adm+'?userId='+founder.user.id,founder,undefined,true);
  await req(adm+'?userId='+buyer.user.id,buyer,undefined,false,403);
  assert.deepEqual(Object.keys(await req(adm+'?userId='+catalog.user.id,catalog)).sort(),['brands','categories','media','products','role']);
@@ -71,6 +74,24 @@ try{
  assert.equal((await req('/data.json')).products.length,0);
  await root.query("UPDATE shop.categories SET enabled=true WHERE id='qa-root'");
  const buyerId=buyer.user.id,catalogId=catalog.user.id,staffId=orders.user.id,ownerId=founder.user.id;
+ const form='/api/v1/account/store-application',market='/api/v1/marketplace/stores';
+ await req(form+'?userId='+buyerId,null,undefined,false,401);
+ assert.equal((await req(form+'?userId='+buyerId,buyer)).store,null);
+ await req(form+'?userId='+buyerId,other,undefined,false,409);
+ await req(form,buyer,{userId:buyerId,name:'Attempt',status:'approved'},false,400);
+ const details={userId:buyerId,name:'QA Store',description:'Isolated test application'};
+ const fresh=(await req(form,buyer,details,false,201)).store;
+ assert.equal(fresh.status,'pending');
+ assert.equal((await req(form,buyer,details)).store.id,fresh.id);
+ await req(form,buyer,{...details,name:'Different'},false,409);
+ assert.equal((await req(form+'?userId='+other.user.id,other)).store,null);
+ assert.equal((await req(market)).stores.length,0);
+ await req(adm,founder,{userId:ownerId,entity:'seller',action:'review',data:{id:fresh.id,status:'approved',commissionBps:1000}});
+ assert.equal((await req(market)).stores[0].id,fresh.id);
+ assert.equal((await req(form+'?userId='+buyerId,buyer)).store.status,'approved');
+ const mine=(await req(form,founder,{userId:ownerId,name:'Founder store',description:''},false,201)).store;
+ assert.equal(mine.status,'pending');
+
  await req('/api/v1/account/addresses',buyer,{userId:buyerId,action:'save',recipient:'Test only',street:'Sample 52',city:'Tbilisi',postal_code:'0100',country:'GE'});
  const address=(await req('/api/v1/account/addresses?userId='+buyerId,buyer)).addresses[0].id;
  await req('/api/v1/account/notifications?userId='+buyerId,buyer);

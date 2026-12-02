@@ -18,13 +18,13 @@ export function publicAuthGuard(pool,env){
   if(env.ESHOP_PUBLIC_AUTH_ENABLED!=='true'||typeof secret!=='string'||Buffer.byteLength(secret)<32){
    throw fail(503,'public_auth_not_open');
   }
-  if(!['register','login'].includes(kind))throw fail(400,'invalid_request');
+  if(!['register','login','store-apply'].includes(kind))throw fail(400,'invalid_request');
   // Vercel sets this independently of forwarded headers from an upstream proxy.
   const ip=headers['x-vercel-forwarded-for'];
   if(typeof ip!=='string'||!isIP(ip.trim()))throw fail(403,'trusted_client_address_required');
   const account=typeof email==='string'?email.trim().toLowerCase().slice(0,254):'';
   const bucket=(scope,value)=>createHmac('sha256',secret).update(kind+':'+scope+':'+value).digest('hex');
-  for(const [key,limit] of [[bucket('ip',ip.trim()),kind==='register'?10:40],[bucket('account',account),kind==='register'?4:12]]){
+  for(const [key,limit] of [[bucket('ip',ip.trim()),kind==='store-apply'?20:kind==='register'?10:40],[bucket('account',account),kind==='store-apply'?6:kind==='register'?4:12]]){
    const {rowCount}=await pool.query(query,[key,windowSeconds,limit]);
    if(!rowCount)throw fail(429,'try_again_later');
   }

@@ -57,7 +57,7 @@
   if(publicKey!==key||!publicData){queueMicrotask(()=>loadPublic(key));return shell('მაღაზიები','<p>იტვირთება…</p>',true);}
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
-  if(!single)return shell('მაღაზიები',section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
+  if(!single)return shell('მაღაზიები',(window.ShopEasyPublicStore?btn('მაღაზიის რეგისტრაცია','route:store-application'):'')+section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
   return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
  }
  for(const k of Object.keys(api.views).filter(k=>k.startsWith('seller-'))){const old=api.views[k];api.views[k]=()=>window.ShopEasyLocalBackend?view(k):old();}

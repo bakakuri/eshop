@@ -2,7 +2,7 @@
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
  const {safe:s,pound}=api;
- const friendly=e=>({owner_admin_locked:'პანელი ჩაიკეტა. ხელახლა გახსენი პროფილიდან.',founder_required:'წვდომა მხოლოდ დამაარსებელს აქვს.',forbidden:'ამ მოქმედებაზე წვდომა არ გაქვს.',png_size:'PNG ფაილი დასაშვებ ზომას აჭარბებს.'})[e]||'ამ მოქმედების შესრულება ვერ მოხერხდა.';
+ const friendly=e=>({invalid_credentials:'პაროლი არასწორია.',owner_admin_not_configured:'მართვის პანელი დროებით მიუწვდომელია.',owner_admin_locked:'პანელი ჩაიკეტა. ხელახლა გახსენი პროფილიდან.',founder_required:'წვდომა მხოლოდ დამაარსებელს აქვს.',forbidden:'ამ მოქმედებაზე წვდომა არ გაქვს.',png_size:'PNG ფაილი დასაშვებ ზომას აჭარბებს.'})[e]||'ამ მოქმედების შესრულება ვერ მოხერხდა.';
  const roles=['admin','catalog_manager','order_manager'];
  const ownerLocked=()=>window.ShopEasyPublicStore&&api.state.publicFounder&&!allowed();
  const locksOnError=e=>{if(e==='owner_admin_locked'){data=null;owner=null;edit=null;window.dispatchEvent(new Event('eshop-owner-admin-locked'));}};
@@ -30,7 +30,7 @@
   const hub=['admin-dashboard','admin-menu'].includes(api.state.page);
   const menus=groups.filter(([, ,ids])=>ids.some(permitted)).map(([t,g,ids])=>nav(t,g,ids)).join('');
   const pending='<details class="se-admin-pending"><summary>ჯერ მიუწვდომელი მოდულები</summary><p>'+menu.filter(([p])=>disabledPages.has(p)).map(([,t])=>s(t)).join(' · ')+'</p></details>';
-  return '<main class="screen p4-screen p4-admin-screen has-nav se-admin"><div class="se-admin-bar">'+btn(hub?'პროფილი':'პანელი',hub?'route:profile':'route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span>'+(api.state.publicFounder?btn('ჩაკეტვა','owner-admin-lock'):btn('პროფილი','route:profile'))+'</div><header class="se-admin-intro"><div><p>'+ (api.state.publicFounder?'დამაარსებლის სივრცე':'მართვის სივრცე')+'</p><h1>'+s(title)+'</h1></div><img alt="" src="/assets/img/37_analytics_3d.png"></header><div class="se-admin-content">'+body+'</div>'+(hub?'<div class="se-admin-groups">'+menus+'</div>':'')+(hub&&publicMode()&&api.state.publicFounder?pending:'')+(hub&&!publicMode()?nav('დამატებითი მოდულები','grid',[...disabledPages]):'')+'</main>';
+  return '<main class="screen p4-screen p4-admin-screen has-nav se-admin"><div class="se-admin-bar">'+btn(hub?'პროფილი':'პანელი',hub?'route:profile':'route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span>'+(hub?'<span></span>':btn('პროფილი','route:profile'))+'</div><header class="se-admin-intro"><div><p>'+ (api.state.publicFounder?'დამაარსებლის სივრცე':'მართვის სივრცე')+'</p><h1>'+s(title)+'</h1></div><img alt="" src="/assets/img/37_analytics_3d.png"></header><div class="se-admin-content">'+body+'</div>'+(hub?'<div class="se-admin-groups">'+menus+'</div>':'')+(hub&&publicMode()&&api.state.publicFounder?pending:'')+(hub&&!publicMode()?nav('დამატებითი მოდულები','grid',[...disabledPages]):'')+'</main>';
  };
  const metric=(t,v,glyph)=>'<article><img alt="" src="/assets/icons/'+glyph+'-purple.png"><b>'+s(v)+'</b><span>'+s(t)+'</span></article>';
  async function request(body){
@@ -90,7 +90,13 @@
  for(const page of pages){const original=api.views[page];api.views[page]=()=>window.ShopEasyLocalBackend?view(page):(original?original():view(page));}
  async function change(body){
   if(busy)return;busy=true;
-  try{data=await request(body);owner=api.state.localUserId;edit=null;error='';if(['product','category','brand','import','seller'].includes(body.entity))await api.reloadLocalCatalog?.();api.toast('ცვლილება შენახულია PostgreSQL-ში');}
+  try{
+   try{data=await request(body);}catch(e){
+    if(e.message!=='owner_reauth_required'||!api.state.publicFounder||!api.confirmOwnerChange)throw e;
+    if(!await api.confirmOwnerChange())return;
+    data=await request(body);
+   }
+   owner=api.state.localUserId;edit=null;error='';if(['product','category','brand','import','seller'].includes(body.entity))await api.reloadLocalCatalog?.();api.toast('ცვლილება შენახულია PostgreSQL-ში');}
   catch(e){locksOnError(e.message);api.toast(friendly(e.message));if(['forbidden','account_changed','unauthorized'].includes(e.message)){data=null;owner=null;error=e.message;}}
   finally{busy=false;api.render();}
  }

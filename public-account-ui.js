@@ -7,9 +7,11 @@
  const icons={addresses:'pin',notifications:'bell',tracking:'truck',help:'mail',seller:'package'};
  const title={addresses:'მისამართები',notifications:'შეტყობინებები',tracking:'ამანათები',help:'მხარდაჭერა',seller:'გამყიდველის სივრცე','delivery-pickup':'მიწოდება','admin-logistics':'ლოგისტიკა'};
  Object.assign(title,{'account-security':'უსაფრთხოება',checkout:'შეკვეთის გაფორმება',reviews:'შეფასებები','payment-methods':'გადახდის მეთოდები','payment-history':'გადახდის ისტორია','local-invoices':'ინვოისები','return-request':'დაბრუნება','return-status':'დაბრუნების სტატუსი',loyalty:'ლოიალობა','gift-cards':'სასაჩუქრე ბარათები',promotions:'აქციები',profile:'პროფილი',b2b:'კორპორაციული ანგარიში'});
+ title['store-application']='მაღაზიის რეგისტრაცია';icons['store-application']='package';
  const kind={message:'ახალი შეტყობინება',ticket:'მხარდაჭერის მოთხოვნა',order:'შეკვეთის განახლება',shipment:'ამანათის განახლება'};
  const name={recipient:'მიმღები',street:'ქუჩა და ნომერი',city:'ქალაქი',postal_code:'საფოსტო ინდექსი',country:'ქვეყნის კოდი (მაგ. GE ან DE)'};
  const errors={invalid_address:'შეამოწმე ველები და მიუთითე ქვეყნის ორნიშნა კოდი.',address_limit:'მაქსიმუმ 30 მისამართის შენახვა შეგიძლია.',address_not_found:'მისამართი აღარ არის შენს სიაში.',unauthorized:'საჭიროა ხელახლა შესვლა.'};
+ Object.assign(errors,{invalid_store_application:'შეამოწმე მაღაზიის სახელი და აღწერა.',store_application_exists:'შენს ანგარიშზე განაცხადი უკვე არსებობს.',try_again_later:'დაელოდე რამდენიმე წუთს და სცადე ხელახლა.'});
  const paused={
   checkout:['tracking','ამ ვერსიაში შეკვეთის გაფორმება და გადახდა ჯერ არ არის ჩართული.','კალათაში დაბრუნება','route:cart'],
   reviews:['notifications','დადასტურებული მომხმარებლის შეფასებების სისტემა ჯერ არ არის ჩართული.','კატალოგი','route:categories'],
@@ -29,7 +31,7 @@
   'communication-chat':['help','მიმოწერა ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
   'seller-messages':['seller','გამყიდველებთან მიმოწერა ჯერ არ არის ჩართული.','მაღაზიები','route:marketplace']
  };
- let epoch=0,records={},pending={},failures={},edit=null,archive=false;
+ let epoch=0,records={},pending={},failures={},edit=null,archive=false,storeDraft={};
  const art=g=>'<img alt="" src="/assets/icons/'+(icons[g]||'shield')+'-purple.png">';
  const empty=(k,heading,detail,action='')=>'<section class="se-panel-empty">'+art(k)+'<h2>'+s(heading)+'</h2><p>'+s(detail)+'</p>'+action+'</section>';
  function shell(label,k,body,admin=false){
@@ -45,11 +47,36 @@
    const r=await fetch('/api/v1/account/'+k+(body?'':'?userId='+encodeURIComponent(actor)),{cache:'no-store',credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify({...body,userId:actor}):undefined});
    const data=await r.json();if(!r.ok)throw Error(data.error);
    if(version!==epoch)return;
-   records[k]=data;delete failures[k];if(body&&k==='addresses')edit=null;
-   if(body)api.toast('ცვლილება შენახულია');
+   records[k]=data;delete failures[k];if(body&&k==='addresses')edit=null;if(body&&k==='store-application')storeDraft={};
+   if(body)api.toast(k==='store-application'?'განაცხადი მიღებულია.':'ცვლილება შენახულია');
   }catch(e){if(version===epoch)failures[k]=errors[e.message]||'მონაცემების ჩატვირთვა ვერ მოხერხდა. სცადე ხელახლა.';}
   finally{if(version===epoch){delete pending[k];if(derived()===k)api.render();}}
  }
+ function storeApplication(){
+  const k='store-application';
+  if(window.ShopEasyAccountLoading)return shell(title[k],k,'<p role="status">ანგარიში მოწმდება…</p>');
+  if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','მაღაზიის რეგისტრაციისთვის საჭიროა ანგარიშში შესვლა.',button('შესვლა','route:login',true)));
+  if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
+  const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="alert">'+s(failures[k])+'</p>':'';
+  if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
+  const store=result.store;
+  const statusText={pending:'განაცხადი განხილვაშია',approved:'მაღაზია დამტკიცებულია',rejected:'განაცხადი არ დამტკიცდა',suspended:'მაღაზია შეჩერებულია'};
+  const notes={pending:'მაღაზია სიაში მხოლოდ დამტკიცების შემდეგ გამოჩნდება.',approved:'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სრულ მართვის პანელს ჯერ ვერ გამოიყენებ.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
+  const card=store?empty(k,statusText[store.status]||'განაცხადის სტატუსი',store.name+' · '+(notes[store.status]||'სტატუსის გადამოწმება შეგიძლია განახლების ღილაკით.'),store.status==='approved'?button('პარტნიორი მაღაზიები','route:marketplace',true):button('სტატუსის განახლება','se-account-refresh')):'';
+  const form=!store?'<form id="se-store-form" class="se-address-form"><h2>განაცხადი</h2><p>სახელი და აღწერა მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ. აღწერაში პირადი მონაცემები არ მიუთითო.</p><label>მაღაზიის სახელი<input class="phase-input" name="name" required minlength="2" maxlength="100" value="'+s(storeDraft.name||'')+'"></label><label>მოკლე აღწერა<textarea class="phase-input" name="description" maxlength="500" rows="4">'+s(storeDraft.description||'')+'</textarea></label><button class="btn btn-purple" type="submit">განაცხადის გაგზავნა</button></form>':'';
+  return shell(title[k],k,warning+card+form);
+ }
+ api.views['store-application']=storeApplication;
+ document.addEventListener('submit',async e=>{
+  if(e.target.id!=='se-store-form')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(pending['store-application']||!e.target.reportValidity())return;
+  const d=new FormData(e.target),name=String(d.get('name')||'').trim();
+  if([...name].length<2){api.toast('ჩაწერე მაღაზიის სახელი');return;}
+  const submit=e.target.querySelector('button[type="submit"]');submit.disabled=true;
+  storeDraft={name,description:String(d.get('description')||'').trim()};
+  try{await load('store-application',storeDraft);}finally{submit.disabled=false;}
+ },true);
  function render(k){
   if(window.ShopEasyAccountLoading)return shell(title[k],k,'<p role="status">ანგარიში მოწმდება…</p>');
   if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
@@ -71,7 +98,7 @@
  const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','helpdesk','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
  for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&p!=='seller-messages'))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');
- window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;});
+ window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;storeDraft={};});
  window.addEventListener('hashchange',()=>{edit=null;archive=false;});
  document.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]')?.dataset.act||'';

@@ -1,6 +1,7 @@
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
 import {profilePage} from '../cloud/profile-page.mjs';
+import {storeApplication} from '../cloud/store-application.mjs';
 import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -64,8 +65,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     }
     if(!user?.founder)return json(res,403,{error:'founder_required'});
     const enabled=!!(ownerAuth&&ownerAdmin);
-    const unlocked=enabled&&await ownerAuth.valid(user,token,findCookie(ownerCookie));
-    if(path.endsWith('/status')&&req.method==='GET')return json(res,200,{enabled,unlocked});
+    if(path.endsWith('/status')&&req.method==='GET'){const unlocked=enabled&&await ownerAuth.valid(user,token,findCookie(ownerCookie));return json(res,200,{enabled,unlocked});}
     if(!enabled)return json(res,503,{error:'owner_admin_not_configured'});
     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
     if(path.endsWith('/unlock')&&req.method==='POST'){
@@ -76,18 +76,30 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      return json(res,200,{unlocked:true},{'Set-Cookie':ownerAuth.cookie(signed)});
     }
     if(path.endsWith('/lock')&&req.method==='POST'){await ownerAuth.lock(user,token);return json(res,200,{unlocked:false},{'Set-Cookie':ownerAuth.cookie('',0)});}
-    if(path!=='/api/v1/admin'||!unlocked)return json(res,403,{error:'owner_admin_locked'});
+    if(path!=='/api/v1/admin')return json(res,405,{error:'method_not_allowed'});
     if(req.method==='GET'){
      if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});
      return json(res,200,await ownerAdmin.get(user.id,'admin'));
     }
     const body=await readJson(req,4*1024*1024);
-    if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    if(!body||body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    if(body.entity==='user'&&!await ownerAuth.valid(user,token,findCookie(ownerCookie)))return json(res,403,{error:'owner_reauth_required'});
     if(body.entity==='user'&&body.action==='assign-role'){
      await assignOwnerRole(ownerPool,user.id,body.data);
      return json(res,200,await ownerAdmin.get(user.id,'admin'));
     }
     return json(res,200,await ownerAdmin.change(user.id,body,false,'admin'));
+   }
+   if(publicCloud&&path==='/api/v1/account/store-application'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST'});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
+    const body=req.method==='POST'?await readJson(req,4096):null;
+    if((req.method==='POST'?body?.userId:url.searchParams.get('userId'))!==user.id)return json(res,409,{error:'account_changed'});
+    if(req.method==='POST')await guard('store-apply',req.headers,user.id);
+    const {store,created}=await storeApplication(pool,user.id,body);
+    return json(res,created?201:200,{store});
    }
    if(path==='/api/v1/account/profile'){
     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
