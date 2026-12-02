@@ -14,6 +14,7 @@
     "check": "node --check src/server.mjs && node --check src/db.mjs && node --check src/migrate.mjs && node --check src/seed.mjs"
   },
   "dependencies": {
-    "pg": "^8.13.0"
+    "pg": "^8.13.0",
+    "pngjs": "7.0.0"
   }
 }

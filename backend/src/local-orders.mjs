@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {liveVariants} from './product-options.mjs';
 import {createRequire} from 'node:module';
 const variants=createRequire(import.meta.url)('../../variant-engine.js');
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -31,7 +32,7 @@ export function localOrders(pool){
    const {rows:[r]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.product_inventory i JOIN shop.catalog_products p ON p.id=i.product_id WHERE i.product_id=$1 AND p.status='active' FOR UPDATE OF i",[pid]);
    if(!r||r.payload.currency!=='GBP')throw fail(409,'product_unavailable');
    const {rows:held}=await c.query("SELECT l.line_key,sum(l.quantity)::int AS quantity FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status IN ('processing','prepared') GROUP BY l.line_key",[pid]);
-   products.set(pid,{p:{...r.payload,stock:r.on_hand},available:r.on_hand-r.reserved,held:Object.fromEntries(held.map(x=>[x.line_key,x.quantity]))});
+   products.set(pid,{p:await liveVariants(c,{...r.payload,stock:r.on_hand},{available:false}),available:r.on_hand-r.reserved,held:Object.fromEntries(held.map(x=>[x.line_key,x.quantity]))});
   }
   let subtotal=0;const lines=[];
   for(const l of request.lines){
@@ -40,7 +41,7 @@ export function localOrders(pool){
    const canonical=groups.length?pid+'~variant~'+encodeURIComponent(JSON.stringify(groups.map(g=>[g.id,choices[g.id]]))):pid;
    if(pairs.length!==groups.length||canonical!==l.key||!variants.valid(p,choices))throw fail(409,'invalid_variant');
    if(entry.available<l.quantity||variants.remaining(p,pairs,entry.held)<l.quantity)throw fail(409,'stock_limit');
-   const {rows:[v]}=await c.query('SELECT v.id,v.price,v.image_paths,i.on_hand,i.reserved FROM shop.variants v LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 AND v.options=$2::jsonb',[pid,JSON.stringify(choices)]);
+   const {rows:[v]}=await c.query('SELECT v.id,v.price,v.image_paths,i.on_hand,i.reserved FROM shop.variants v LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 AND v.options=$2::jsonb AND v.enabled',[pid,JSON.stringify(choices)]);
    if(v&&v.on_hand!==null&&v.on_hand-v.reserved<l.quantity)throw fail(409,'stock_limit');
    const resolved=variants.resolve(p,choices),unit=Math.round((v?.price!=null?Number(v.price):resolved.price)*100);
    if(!Number.isSafeInteger(unit)||unit<0||!Number.isSafeInteger(subtotal+unit*l.quantity))throw fail(409,'invalid_price');

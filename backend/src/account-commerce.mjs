@@ -1,4 +1,5 @@
 import {createRequire} from 'node:module';
+import {liveVariants} from './product-options.mjs';
 const require=createRequire(import.meta.url),variants=require('../../variant-engine.js');
 const fail=(status,message)=>Object.assign(Error(message),{status});
 export function accountCommerce(pool){
@@ -34,7 +35,7 @@ export function accountCommerce(pool){
    const productId=variants.baseId(key);
    const {rows:[row]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id WHERE p.id=$1 AND p.status='active'",[productId]);
    if(!row)throw fail(404,'product_not_found');
-   const p={...row.payload,stock:Math.max(0,row.on_hand-row.reserved)};
+   const p=await liveVariants(c,{...row.payload,stock:Math.max(0,row.on_hand-row.reserved)});
    if(action==='wish'){
     if(key!==productId)throw fail(400,'invalid_product');
     await c.query('INSERT INTO shop.user_wishlist VALUES($1,$2) ON CONFLICT DO NOTHING',[id,productId]);return snapshot(c,id);

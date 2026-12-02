@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import {access} from 'node:fs/promises';
+import {validateImage,mediaList,uploadMedia,archiveMedia} from './local-media.mjs';
+import {gallery,normalizeOptions,saveOptions,liveVariants} from './product-options.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const str=(v,max=160)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw fail(400,'invalid_text');return v.trim();};
 const slug=v=>{if(typeof v!=='string'||!(/^[a-z0-9][a-z0-9_-]{0,159}$/).test(v))throw fail(400,'invalid_id');return v;};
@@ -7,10 +8,6 @@ const integer=v=>{if(!Number.isInteger(v)||v<0||v>1000000)throw fail(400,'invali
 const price=v=>{if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000||Math.abs(v*100-Math.round(v*100))>0.00001)throw fail(400,'invalid_price');return v;};
 const boolean=v=>{if(typeof v!=='boolean')throw fail(400,'invalid_boolean');return v;};
 const uuid=v=>{if(typeof v!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i).test(v))throw fail(400,'invalid_id');return v;};
-async function image(v){
- if(typeof v!=='string'||!(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/).test(v)||v.length>300)throw fail(400,'invalid_image');
- try{await access(new URL('../../assets/img/'+v,import.meta.url));}catch{throw fail(400,'image_missing');}return v;
-}
 const can=(role,section)=>role==='admin'||(section==='overview'&&['catalog_manager','order_manager'].includes(role))||(role==='catalog_manager'&&section==='catalog')||(role==='order_manager'&&section==='orders');
 export function localAdmin(pool){
  async function tx(actor,section,fn){
@@ -27,7 +24,7 @@ export function localAdmin(pool){
   const products=(await c.query("SELECT p.payload,i.on_hand,i.reserved,i.verified,d.category_id,d.brand_id::text FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id ORDER BY p.id")).rows.map(r=>({...r.payload,stock:r.on_hand,reserved:r.reserved,verified:r.verified,categoryId:r.category_id,brandId:r.brand_id}));
   const categories=(await c.query('SELECT * FROM shop.categories ORDER BY position,id')).rows;
   const brands=(await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY name')).rows;
-  return {products,categories,brands};
+  return {products:await Promise.all(products.map(p=>liveVariants(c,p,{available:false}))),categories,brands,media:await mediaList(c)};
  }
  async function orderList(c){return (await c.query("SELECT o.id,o.status,o.created_at,o.total_pence::text,u.email,u.display_name,(SELECT count(*)::int FROM shop.local_order_lines l WHERE l.order_id=o.id) AS line_count FROM shop.local_orders o JOIN shop.local_users u ON u.id=o.user_id ORDER BY o.created_at DESC")).rows;}
  async function userList(c){return (await c.query("SELECT id,email,display_name,role,blocked,created_at FROM shop.local_users ORDER BY created_at DESC")).rows;}
@@ -42,11 +39,18 @@ export function localAdmin(pool){
   get:actor=>tx(actor,'overview',async(c,role)=>dashboard(c,role)),
   // overview is available to any staff role; tx handles section check below.
   change:(actor,b)=>{
-   const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
+   const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
    if(!section)throw fail(400,'invalid_entity');
    return tx(actor,section,async(c,role)=>{
+    async function mutate(b){
     const action=b.action,d=b.data||{};if(typeof d!=='object'||Array.isArray(d))throw fail(400,'invalid_data');let target='';
-    if(b.entity==='product'){
+    if(b.entity==='import'){
+     if(action!=='save'||!Array.isArray(d.products)||!d.products.length||d.products.length>100||d.products.some(p=>!p||typeof p.id!=='string')||new Set(d.products.map(p=>p.id)).size!==d.products.length)throw fail(400,'invalid_import');
+     for(const product of [...d.products].sort((a,b)=>a.id.localeCompare(b.id)))await mutate({entity:'product',action:'save',data:product});
+     target=String(d.products.length);
+    }else if(b.entity==='media'){
+     if(action==='upload')target=await uploadMedia(c,actor,d);else if(action==='archive')target=await archiveMedia(c,d.hash,d.archived);else throw fail(400,'invalid_action');
+    }else if(b.entity==='product'){
      const id=slug(d.id||'product-'+randomUUID());
      target=id;
      const {rows:[old]}=await c.query('SELECT payload FROM shop.catalog_products WHERE id=$1',[id]);
@@ -68,14 +72,16 @@ export function localAdmin(pool){
       const status=d.status||'active';if(!['active','draft','archived'].includes(status))throw fail(400,'invalid_status');
       const {rows:[inv]}=await c.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
       if(inv&&stock<inv.reserved)throw fail(409,'stock_reserved');
-      const img=old&&d.image===old.image?old.image:await image(d.image);
-      const images=[img,...(old?.images||[]).filter(x=>x!==img)];
-      const p={...(old||{id,slug:id,currency:'GBP',demo:true,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||''};
+      const images=d.images!==undefined?await gallery(c,d.images):[old&&d.image===old.image?old.image:await validateImage(c,d.image),...(old?.images||[]).filter(x=>x!==d.image)];
+      const img=images[0];
+      const normalized=d.optionGroups!==undefined||d.variants!==undefined?await normalizeOptions(c,d.optionGroups??old?.optionGroups??[],d.variants??old?.variants??[]):null;
+      const p={...(old||{id,slug:id,currency:'GBP',demo:true,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
       await c.query('INSERT INTO shop.catalog_products(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload',[id,JSON.stringify(p)]);
       await c.query('INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo) VALUES($1,$2,$3,$4,$5,true) ON CONFLICT(product_id) DO UPDATE SET root_id=EXCLUDED.root_id,category_id=EXCLUDED.category_id,brand_id=EXCLUDED.brand_id,sku=EXCLUDED.sku',[id,cat.root_id,category,brandId,sku]);
       await c.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,$2) ON CONFLICT(product_id) DO UPDATE SET on_hand=EXCLUDED.on_hand,updated_at=now()',[id,stock]);
       await c.query('DELETE FROM shop.product_images WHERE product_id=$1',[id]);
       for(const [i,path] of images.entries())await c.query('INSERT INTO shop.product_images VALUES($1,$2,$3)',[id,i,path]);
+      if(normalized)await saveOptions(c,id,normalized);
      }else throw fail(400,'invalid_action');
     }else if(b.entity==='category'){
      const id=slug(d.id),title=str(d.title,100);target=id;
@@ -86,7 +92,7 @@ export function localAdmin(pool){
       if(r.rowCount)throw fail(409,'category_in_use');
      }
      if(action!=='save')throw fail(400,'invalid_action');
-     const img=d.image===old?.image?old.image:d.image?await image(d.image):'';
+     const img=old&&d.image===old.image?old.image:d.image?await validateImage(c,d.image):'';
      if(old){
       await c.query('UPDATE shop.categories SET title=$2,image=$3,enabled=$4 WHERE id=$1',[id,title,img,enabled]);
       // Keep public payload path labels consistent for descendants.
@@ -133,7 +139,8 @@ export function localAdmin(pool){
      await c.query('INSERT INTO shop.local_order_events(order_id,status) VALUES($1,$2)',[target,next]);
     }
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,b.entity+'.'+action,target]);
-    return dashboard(c,role);
+    }
+    await mutate(b);return dashboard(c,role);
    });
   }
  };
