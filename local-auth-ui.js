@@ -60,13 +60,13 @@
   try{
    if(action==='place-order'){
     if(!pendingOrder){
-     const request={lines:api.selectedOrderLines(),shipping:api.state.shipping,...(window.ShopEasyDeliveryAddressId?{addressId:window.ShopEasyDeliveryAddressId}:{})};
+     const request={lines:api.selectedOrderLines(),shipping:api.state.shipping,...(window.ShopEasyDeliveryAddressId?{addressId:window.ShopEasyDeliveryAddressId}:{}),...(window.ShopEasyMarketingSelection?.()||{})};
      if(!request.lines.length){api.toast('მონიშნე პროდუქტი');return;}
      const q=await orderCall('/quote',request);
      if(!window.confirm('პროდუქტები: £'+(q.subtotal/100).toFixed(2)+'\nფასდაკლება: £'+(q.discount/100).toFixed(2)+'\nმიწოდება (საჩვენებელი): £'+(q.shipping/100).toFixed(2)+'\nჯამი: £'+(q.total/100).toFixed(2)+'\nლოკალური შეკვეთა — გადახდისა და გაგზავნის გარეშე. დავადასტუროთ?'))return;
      pendingOrder={...request,requestId:crypto.randomUUID(),expectedTotal:q.total};
     }
-    const result=await orderCall('',pendingOrder);pendingOrder=null;applyOrders(result);
+    const result=await orderCall('',pendingOrder);pendingOrder=null;window.dispatchEvent(new Event('eshop-order-created'));applyOrders(result);
     const o=result.orders.find(o=>o.id===result.id);api.state.activeOrder=result.id;api.state.lastTotal=o.price;api.state.orderTab='all';
     await commerce().then(apply).catch(()=>{});api.go('success');api.toast('შეკვეთა შენახულია');
    }else if(action==='local-order-cancel'){
@@ -80,7 +80,7 @@
     apply(await commerce({userId:account.id,action,key,quantity:action==='add'?Math.max(1,Number(arg2)||1):1}));
     api.toast('ცვლილება შენახულია');
    }
-  }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}}
+  }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable','coupon_unavailable','points_unavailable','gift_unavailable','invalid_coupon','invalid_number'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}}
   finally{busy=false;}
  },true);
  call('me').then(({user})=>update(user)).catch(()=>{account=null;api.state.localRole='customer';api.state.localUserId=null;window.dispatchEvent(new Event('eshop-account-changed'));api.state.loggedIn=false;api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);api.state.orders=[...guest.orders];window.ShopEasyAccountLoading=false;api.render();});
