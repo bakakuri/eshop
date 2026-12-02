@@ -90,7 +90,7 @@ export function createLocalServer(pool){
    if(name==='index.html')body=Buffer.from(body.toString('utf8').replace('<head>','<head><script>window.ShopEasyLocalBackend=true;</script>'));
    res.writeHead(200,{'Content-Type':type,'Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});
    res.end(req.method==='HEAD'?undefined:body);
-  }catch(e){if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'service_unavailable'});else res.end();}
+  }catch(e){if(!e.status)console.error('Local API error:',e.code||e.name);if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'service_unavailable'});else res.end();}
  });
 }
 export function startLocal(){

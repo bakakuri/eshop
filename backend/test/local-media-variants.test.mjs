@@ -35,9 +35,11 @@ test('PNG validation, deduplication, gallery, variant orders and atomic import',
   assert.equal((await req(cart,{userId:b.id,action:'add',key,quantity:2},b.cookie)).status,200);
   const o=await req(order,{userId:b.id,requestId:randomUUID(),lines:[{key,quantity:2}],shipping:'courier',expectedTotal:2468},b.cookie);assert.equal(o.status,200,await o.text().then(x=>x));
   const orderId=(await pool.query('SELECT id FROM shop.local_orders WHERE user_id=$1',[b.id])).rows[0].id;
-  assert.equal((await change(a,'product','save',{...p,variants:[{...p.variants[0],stock:1}]})).status,409);
+  const heldEdit=await change(a,'product','save',{...p,variants:[{...p.variants[0],stock:1}]});assert.equal(heldEdit.status,409,await heldEdit.text());
   const publicData=await (await req('/data.json')).json();assert.equal(publicData.products.find(x=>x.id===p.id).variants[0].stock,0);
   assert.equal((await req(order+'/cancel',{userId:b.id,orderId},b.cookie)).status,200);
+  const updated=await change(a,'product','save',{...p,title:'Variant QA updated',price:11});assert.equal(updated.status,200,await updated.text());
+  const stored=(await pool.query('SELECT payload FROM shop.catalog_products WHERE id=$1',[p.id])).rows[0].payload;assert.equal(stored.currency,'GBP');assert.equal(stored.id,p.id);assert.equal(stored.variants.length,1);
   const bad={...p,id:'zz-qa-invalid',price:-1};
   const good={...p,id:'aa-qa-rollback'};
   assert.equal((await change(a,'import','save',{products:[good,bad]})).status,400);

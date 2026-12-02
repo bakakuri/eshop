@@ -53,7 +53,7 @@ export function localAdmin(pool){
     }else if(b.entity==='product'){
      const id=slug(d.id||'product-'+randomUUID());
      target=id;
-     const {rows:[old]}=await c.query('SELECT payload FROM shop.catalog_products WHERE id=$1',[id]);
+     const {rows:[oldRow]}=await c.query('SELECT payload FROM shop.catalog_products WHERE id=$1',[id]);const old=oldRow?.payload;
      if(action==='archive'){
       if(!old)throw fail(404,'not_found');
       await c.query('SELECT product_id FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
