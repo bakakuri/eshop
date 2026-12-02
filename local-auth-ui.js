@@ -5,10 +5,17 @@
  const originalProfile=api.views.profile;
  api.views.profile=()=>{
   const html=originalProfile();
-  return api.state.publicFounder?html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>').replace('</main>',(ownerGate.enabled?'<div style="padding:0 12px 12px"><button class="ref-primary" data-act="owner-admin">'+(ownerGate.unlocked?'ადმინისტრაციის პანელი':'ადმინისტრაციის გახსნა')+'</button></div>':'')+'</main>'):html;
+  return api.state.publicFounder?html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>').replace('</main>',(ownerGate.enabled?'<div style="padding:0 12px 12px"><button class="ref-primary" data-act="owner-admin">'+(ownerGate.unlocked?'ადმინისტრაციის პანელი':'ადმინისტრაციის გახსნა')+'</button>'+(ownerGate.unlocked?'<button class="btn btn-white" data-act="owner-admin-lock">პანელის ჩაკეტვა</button>':'')+'</div>':'')+'</main>'):html;
  };
  const guest={cart:{...api.state.cart},wishes:[...api.state.wishes],orders:[...api.state.orders]};
  let account=null,pendingOrder=null,ownerGate={enabled:false,unlocked:false};
+ const ownerPassword=()=>new Promise(resolve=>{
+  const dialog=document.createElement('dialog');
+  dialog.innerHTML='<form method="dialog" style="padding:16px"><label>შეიყვანე E-Shop-ის პაროლი <input name="ownerPassword" type="password" autocomplete="current-password" maxlength="256" autofocus></label><div><button value="cancel">გაუქმება</button> <button value="confirm">გახსნა</button></div></form>';
+  document.body.append(dialog);
+  dialog.addEventListener('close',()=>{const input=dialog.querySelector('input');const value=dialog.returnValue==='confirm'?input.value:null;input.value='';dialog.remove();resolve(value);},{once:true});
+  dialog.showModal();
+ });
  const ownerCall=async(action,body)=>{const r=await fetch('/api/v1/admin/'+action,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'unavailable');return d;};
  const orderCall=async(path='',body)=>{const r=await fetch('/api/v1/account/orders'+path+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify({userId:account.id,...body}),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
  const applyOrders=d=>{api.state.orders=d.orders.map(o=>({...o,date:new Date(o.date).toLocaleDateString('ka-GE')}));api.render();};
@@ -49,6 +56,12 @@
  },true);
  document.addEventListener('click',async e=>{
   const action=e.target.closest('[data-act]')?.dataset.act;
+  if(action==='owner-admin-lock'){
+   e.preventDefault();e.stopImmediatePropagation();
+   if(busy||!account?.founder)return;
+   busy=true;try{await ownerCall('lock',{});ownerGate.unlocked=false;api.state.localRole='customer';window.dispatchEvent(new Event('eshop-account-changed'));api.go('profile');}catch{api.toast('ჩაკეტვა ვერ შესრულდა');}finally{busy=false;}
+   return;
+  }
   if(action==='owner-admin'){
    e.preventDefault();e.stopImmediatePropagation();
    if(busy||!account?.founder||!ownerGate.enabled)return;
@@ -56,9 +69,9 @@
    try{
     ownerGate=await ownerCall('status');
     if(!ownerGate.unlocked){
-     const code=window.prompt('შეიყვანე აუთენტიფიკატორის 6-ნიშნა კოდი');
-     if(code===null)return;
-     await ownerCall('unlock',{code:code.trim()});
+     const password=await ownerPassword();
+     if(password===null)return;
+     await ownerCall('unlock',{password});
      ownerGate.unlocked=true;
     }
     api.state.localRole='admin';window.dispatchEvent(new Event('eshop-account-changed'));api.go('admin-dashboard');

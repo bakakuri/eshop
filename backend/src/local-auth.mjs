@@ -22,8 +22,9 @@ function credentials(body){
 }
 export function localAuth(pool,{publicCloud=false}={}){
  const founder=u=>publicCloud&&u?.is_founder===true&&u.role==='admin';
- const account=u=>({id:u.id,email:u.email,name:u.name,role:publicCloud?'customer':u.role,...(founder(u)?{founder:true}:{})});
+ const account=u=>({id:u.id,email:u.email,name:u.name,role:publicCloud?'customer':u.role,...(founder(u)?{founder:true}:staff(u)?{assignedRole:u.role}:{})});
  const founderHash=t=>hashToken('eshop-public-founder-v1:'+t);
+ const staff=u=>publicCloud&&['catalog_manager','order_manager'].includes(u?.role);
  // Scope founder visibility to this query transaction, including under Supavisor.
  const sessionQuery=async(sql,params)=>{
   if(!publicCloud)return pool.query(sql,params);
@@ -55,23 +56,30 @@ export function localAuth(pool,{publicCloud=false}={}){
    const {email,password}=credentials(body);
    const {rows:[u]}=await sessionQuery('SELECT id,email,display_name AS name,password_hash,role,blocked'+(publicCloud?',is_founder':'')+' FROM shop.local_users WHERE email=$1',[email]);
    const valid=await matchPassword(password,u?.password_hash||'00000000000000000000000000000000:'+('00'.repeat(64)));
-   if(!u||!valid||u.blocked||(publicCloud&&u.role!=='customer'&&!founder(u)))throw fail(401,'invalid_credentials');
+   if(!u||!valid||u.blocked||(publicCloud&&u.role!=='customer'&&!founder(u)&&!staff(u)))throw fail(401,'invalid_credentials');
    const token=randomBytes(32).toString('hex');
    await pool.query('DELETE FROM shop.local_sessions WHERE expires_at<=now()');
-   await pool.query("INSERT INTO shop.local_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[founder(u)?founderHash(token):hashToken(token),u.id]);
+   await pool.query("INSERT INTO shop.local_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[(founder(u)||staff(u))?founderHash(token):hashToken(token),u.id]);
    return {token,user:account(u)};
   });},
+  async verifyFounderPassword(user,password){
+   if(!publicCloud||user?.founder!==true||typeof password!=='string'||password.length<1||password.length>256)return false;
+   return limit(async()=>{
+    const {rows:[row]}=await sessionQuery("SELECT password_hash FROM shop.local_users WHERE id=$1 AND is_founder AND role='admin' AND NOT blocked",[user.id]);
+    return !!row&&await matchPassword(password,row.password_hash);
+   });
+  },
   async me(token){
    if(!/^[a-f0-9]{64}$/.test(token||''))return null;
    const common=' FROM shop.local_sessions s JOIN shop.local_users u ON u.id=s.user_id WHERE s.expires_at>now() AND NOT u.blocked AND ';
    const {rows:[u]}=publicCloud
-    ?await sessionQuery('SELECT u.id,u.email,u.display_name AS name,u.role,u.is_founder'+common+"((s.token_hash=$1 AND u.role='customer') OR (s.token_hash=$2 AND u.role='admin' AND u.is_founder))",[hashToken(token),founderHash(token)])
+    ?await sessionQuery('SELECT u.id,u.email,u.display_name AS name,u.role,u.is_founder'+common+"((s.token_hash=$1 AND u.role='customer') OR (s.token_hash=$2 AND ((u.role='admin' AND u.is_founder) OR u.role IN ('catalog_manager','order_manager'))))",[hashToken(token),founderHash(token)])
     :await pool.query('SELECT u.id,u.email,u.display_name AS name,u.role'+common+'s.token_hash=$1',[hashToken(token)]);
    return u?account(u):null;
   },
   async logout(token){
    if(!/^[a-f0-9]{64}$/.test(token||''))return;
-   if(publicCloud)await sessionQuery("DELETE FROM shop.local_sessions s USING shop.local_users u WHERE s.user_id=u.id AND ((s.token_hash=$1 AND u.role='customer') OR (s.token_hash=$2 AND u.role='admin' AND u.is_founder))",[hashToken(token),founderHash(token)]);
+   if(publicCloud)await sessionQuery("DELETE FROM shop.local_sessions s USING shop.local_users u WHERE s.user_id=u.id AND ((s.token_hash=$1 AND u.role='customer') OR (s.token_hash=$2 AND ((u.role='admin' AND u.is_founder) OR u.role IN ('catalog_manager','order_manager'))))",[hashToken(token),founderHash(token)]);
    else await pool.query('DELETE FROM shop.local_sessions WHERE token_hash=$1',[hashToken(token)]);
   }
  };

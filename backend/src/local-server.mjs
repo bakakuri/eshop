@@ -6,6 +6,7 @@ import {createPool} from './db.mjs';
 import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
 import {publicRouteAllowed} from '../cloud/public-route-allowlist.mjs';
+import {assignOwnerRole} from '../cloud/owner-roles.mjs';
 import {ownerAdminAuth,ownerCookie} from '../cloud/owner-admin-auth.mjs';
 import {publicAuthGuard} from '../cloud/public-auth-guard.mjs';
 import {accountCommerce} from './account-commerce.mjs';
@@ -35,7 +36,7 @@ async function readJson(req,limit=8192){
 }
 export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null}={}){
  const guard=publicCloud?publicAuthGuard(pool,process.env):null;
- const ownerAuth=publicCloud?ownerAdminAuth({env:process.env,pool}):null;
+ const ownerAuth=publicCloud&&ownerPool?ownerAdminAuth({pool}):null;
  const ownerAdmin=ownerAuth&&ownerPool?localAdmin(ownerPool):null;
  const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
  const server=createServer(async(req,res)=>{
@@ -49,17 +50,18 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const token=findCookie(cookie), user=await auth.me(token);
     if(!user?.founder)return json(res,403,{error:'founder_required'});
     const enabled=!!(ownerAuth&&ownerAdmin);
-    const unlocked=enabled&&ownerAuth.valid(user,token,findCookie(ownerCookie));
+    const unlocked=enabled&&await ownerAuth.valid(user,token,findCookie(ownerCookie));
     if(path.endsWith('/status')&&req.method==='GET')return json(res,200,{enabled,unlocked});
     if(!enabled)return json(res,503,{error:'owner_admin_not_configured'});
     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
     if(path.endsWith('/unlock')&&req.method==='POST'){
      await guard('login',req.headers,user.email);
-     const body=await readJson(req,512);
-     const signed=await ownerAuth.unlock(user,token,body.code);
+     const body=await readJson(req,1600);
+     if(!await auth.verifyFounderPassword(user,body.password))return json(res,401,{error:'invalid_credentials'});
+     const signed=await ownerAuth.unlock(user,token);
      return json(res,200,{unlocked:true},{'Set-Cookie':ownerAuth.cookie(signed)});
     }
-    if(path.endsWith('/lock')&&req.method==='POST')return json(res,200,{unlocked:false},{'Set-Cookie':ownerAuth.cookie('',0)});
+    if(path.endsWith('/lock')&&req.method==='POST'){await ownerAuth.lock(user,token);return json(res,200,{unlocked:false},{'Set-Cookie':ownerAuth.cookie('',0)});}
     if(path!=='/api/v1/admin'||!unlocked)return json(res,403,{error:'owner_admin_locked'});
     if(req.method==='GET'){
      if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});
@@ -67,6 +69,10 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     }
     const body=await readJson(req,4*1024*1024);
     if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    if(body.entity==='user'&&body.action==='assign-role'){
+     await assignOwnerRole(ownerPool,user.id,body.data);
+     return json(res,200,await ownerAdmin.get(user.id));
+    }
     return json(res,200,await ownerAdmin.change(user.id,body));
    }
    if(publicCloud&&!publicRouteAllowed(path,req.method))return json(res,403,{error:'not_open_during_public_testing'});
@@ -83,7 +89,10 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(path==='/api/v1/auth/register'){await auth.register(body);return json(res,201,{ok:true});}
     if(path==='/api/v1/auth/login'){
      const {token:t,user}=await auth.login(body);
-     return json(res,200,{user},{'Set-Cookie':cookie+'='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(cloud?'; Secure':'')});
+     const mainCookie=cookie+'='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(cloud?'; Secure':'');
+     const cookies=[mainCookie];
+     if(ownerAuth&&user.founder){try{cookies.push(ownerAuth.cookie(await ownerAuth.unlock(user,t)));}catch(e){console.error('Owner session setup:',e.code||e.name);}}
+     return json(res,200,{user},{'Set-Cookie':cookies});
     }
     if(path==='/api/v1/auth/logout'){await auth.logout(token);live.revoke(token);return json(res,200,{ok:true},{'Set-Cookie':cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(cloud?'; Secure':'')});}
     return json(res,404,{error:'not_found'});
