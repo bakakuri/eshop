@@ -5,6 +5,7 @@ import {resolve,sep,extname} from 'node:path';
 import {createPool} from './db.mjs';
 import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
+import {publicAuthGuard} from '../cloud/public-auth-guard.mjs';
 import {accountCommerce} from './account-commerce.mjs';
 import {localOrders} from './local-orders.mjs';
 import {localAnalytics} from './local-analytics.mjs';
@@ -30,7 +31,8 @@ async function readJson(req,limit=8192){
  let n=0,parts=[];for await(const chunk of req){n+=chunk.length;if(n>limit)throw Object.assign(Error('body_too_large'),{status:413});parts.push(chunk);}
  try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
 }
-export function createLocalServer(pool,{cloud=false,hosts=[]}={}){
+export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false}={}){
+ const guard=publicCloud?publicAuthGuard(pool,process.env):null;
  const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
  const server=createServer(async(req,res)=>{
   const host=req.headers.host||'';
@@ -45,6 +47,9 @@ export function createLocalServer(pool,{cloud=false,hosts=[]}={}){
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);
+    if(guard&&(path==='/api/v1/auth/register'||path==='/api/v1/auth/login')){
+     await guard(path.endsWith('/register')?'register':'login',req.headers,body.email);
+    }
     if(path==='/api/v1/auth/register'){await auth.register(body);return json(res,201,{ok:true});}
     if(path==='/api/v1/auth/login'){
      const {token:t,user}=await auth.login(body);
