@@ -34,7 +34,7 @@ async function readJson(req,limit=8192){
 }
 export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false}={}){
  const guard=publicCloud?publicAuthGuard(pool,process.env):null;
- const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
+ const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
  const server=createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(cloud?!hosts.includes(host):!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'host_not_allowed'});

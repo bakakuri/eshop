@@ -2,6 +2,11 @@
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
  window.ShopEasyAccountLoading=true;
+ const originalProfile=api.views.profile;
+ api.views.profile=()=>{
+  const html=originalProfile();
+  return api.state.publicFounder?html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>'):html;
+ };
  const guest={cart:{...api.state.cart},wishes:[...api.state.wishes],orders:[...api.state.orders]};
  let account=null,pendingOrder=null;
  const orderCall=async(path='',body)=>{const r=await fetch('/api/v1/account/orders'+path+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify({userId:account.id,...body}),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
@@ -14,7 +19,7 @@
  };
  async function update(user){
   if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];guest.orders=[...api.state.orders];}
-  account=user;pendingOrder=null;api.state.localRole=user?.role||'customer';api.state.localUserId=user?.id||null;window.dispatchEvent(new Event('eshop-account-changed'));
+  account=user;pendingOrder=null;api.state.publicFounder=user?.founder===true;api.state.localRole=user?.role||'customer';api.state.localUserId=user?.id||null;window.dispatchEvent(new Event('eshop-account-changed'));
   if(user){api.state.cart={};api.state.wishes=new Set();}else{api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);}
   api.state.orders=user?[]:[...guest.orders];api.state.activeOrder='';
   api.state.cartSelected={};
@@ -83,5 +88,5 @@
   }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable','coupon_unavailable','points_unavailable','gift_unavailable','invalid_coupon','invalid_number'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}}
   finally{busy=false;}
  },true);
- call('me').then(({user})=>update(user)).catch(()=>{account=null;api.state.localRole='customer';api.state.localUserId=null;window.dispatchEvent(new Event('eshop-account-changed'));api.state.loggedIn=false;api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);api.state.orders=[...guest.orders];window.ShopEasyAccountLoading=false;api.render();});
+ call('me').then(({user})=>update(user)).catch(()=>{account=null;api.state.publicFounder=false;api.state.localRole='customer';api.state.localUserId=null;window.dispatchEvent(new Event('eshop-account-changed'));api.state.loggedIn=false;api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);api.state.orders=[...guest.orders];window.ShopEasyAccountLoading=false;api.render();});
 })();
