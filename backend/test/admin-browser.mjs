@@ -18,8 +18,10 @@ try{
  await page.waitForFunction(()=>window.ShopEasyStudio.state.localRole==='admin'&&window.ShopEasyStudio.state.page==='profile');
  await page.evaluate(()=>location.hash='/admin-brands');
  await page.locator('[data-act="local-admin-edit:brand"]').click();
- await page.locator('#localAdminForm [name=name]').fill('Browser QA Brand');await page.locator('#localAdminForm button[type=submit]').click();
- await page.waitForFunction(()=>!document.querySelector('#localAdminForm'));
+ await page.locator('#localAdminForm [name=name]').fill('Browser QA Brand');
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/admin')&&r.request().method()==='POST');
+ await page.locator('#localAdminForm button[type=submit]').click();const saved=await response;assert.equal(saved.status(),200,await saved.text());
+ await page.getByText('Browser QA Brand',{exact:true}).waitFor();
  assert.equal((await pool.query("SELECT count(*) FROM shop.brands WHERE name='Browser QA Brand'")).rows[0].count,'1');
  console.log('Admin browser flow passed');
 }finally{await browser?.close();await new Promise(r=>server.close(r));await pool.end();}

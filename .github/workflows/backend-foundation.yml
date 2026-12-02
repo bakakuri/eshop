@@ -35,7 +35,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
-      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && node --check src/local-admin.mjs && node --check ../local-admin-ui.js && bash -n ../start_termux.sh
+      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && node --check src/local-admin.mjs && node --check src/local-media.mjs && node --check src/product-options.mjs && node --check ../local-admin-ui.js && bash -n ../start_termux.sh
       - run: npm run migrate
       - run: npm run seed
       - run: npm run seed
@@ -56,4 +56,5 @@ jobs:
       - run: node src/seed-v40.mjs
       - run: node --test test/v40.test.mjs
       - run: node --test test/local-admin.test.mjs
+      - run: node --test test/local-media-variants.test.mjs
       - run: node test/admin-browser.mjs
