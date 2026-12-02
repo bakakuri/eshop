@@ -29,7 +29,7 @@
  function shipments(d,scope){return section('ამანათები',d.shipments.map(x=>row(x.tracking,labels[x.status]+' · '+x.order_id,scope!=='account'?(({processing:['prepared'],prepared:['shipped'],shipped:['delivered']}[x.status]||[]).map(t=>btn(labels[t],'local-logistics-status:'+x.id+':'+t)).join('')+(scope==='admin'&&['processing','prepared'].includes(x.status)?btn('განაწილება','local-logistics-edit:shipment:'+x.id):'')):'')+'<div style="padding:10px 12px;border-bottom:1px solid #ddd">'+(scope==='seller'?'': '<small>'+s(addr(x.address_snapshot))+'</small>')+'<p>'+s(x.warehouse||'საწყობი არ არის მითითებული')+' · '+s(x.courier||'კურიერი არ არის მითითებული')+'</p>'+x.lines.map(l=>'<p>'+s(l.title)+' × '+l.quantity+'</p>').join('')+x.events.map(e=>'<small style="display:block">'+s(labels[e.status]||e.status)+' · '+s(new Date(e.created_at).toLocaleString('ka-GE'))+' '+s(e.note||'')+'</small>').join('')+'</div>').join(''));}
  function view(page){const scope=pages[page],wait=ready(scope);if(wait)return wait;const d=cache[scope];
   if(page==='addresses')return shell('მისამართები',btn('ახალი მისამართი','local-logistics-edit:address')+(edit?.type==='address'?addressForm(edit.record):'')+section('ჩემი მისამართები',d.addresses.map(a=>row(a.recipient,addr(a),btn('არჩევა','local-logistics-select:'+a.id)+btn('რედაქტირება','local-logistics-edit:address:'+a.id)+btn('არქივი','local-logistics-archive:'+a.id))).join(''))+btn('შეკვეთის გაფორმება','route:checkout'),scope);
-  if(page==='delivery-pickup')return shell('მიწოდების ტარიფები',section('აქტიური ტარიფები',d.rates.map(r=>row(r.country==='*'?'ნაგულისხმევი სატესტო ზონა':r.country,labels[r.method]+' · '+cash(r.pence))).join('')),scope);
+  if(page==='delivery-pickup')return shell('მიწოდების ტარიფები',section('აქტიური ტარიფები',d.rates.filter(r=>r.active&&r.zone_active).map(r=>row(r.country==='*'?'ნაგულისხმევი სატესტო ზონა':r.country,labels[r.method]+' · '+cash(r.pence))).join('')),scope);
   if(page==='tracking'||page==='seller-shipments')return shell('ამანათების ისტორია',shipments(d,scope),scope);
   if(page==='admin-logistics'){const x=edit?.type==='shipment'?edit.record:null;return shell('ამანათების მართვა',(x?form('shipment_assign',field('id','ამანათი',x.id,'text','readonly')+select('warehouseId','საწყობი',[['','არ არის'],...d.warehouses.filter(w=>w.active).map(w=>[w.id,w.name])],x.warehouse_id)+select('courierId','კურიერი',[['','არ არის'],...d.couriers.filter(w=>w.active).map(w=>[w.id,w.name])],x.courier_id)):'')+shipments(d,scope),scope);}
   if(api.state.localRole!=='admin')return shell('წვდომა შეზღუდულია','<p>საჭიროა ადმინისტრატორის უფლება.</p>',scope);
@@ -49,10 +49,21 @@
   const html=oldCheckout();if(!window.ShopEasyLocalBackend||!api.state.loggedIn)return html;
   const d=cache.account;if(!d&&!busy&&!error)queueMicrotask(()=>load('account'));
   const opts=[['','სატესტო შეკვეთა მისამართის გარეშე'],...(d?.addresses||[]).map(a=>[a.id,addr(a)])];
-  return html.replace(/<section class="ref-checkout-address">[\s\S]*?<\/section>/,'<section class="ref-checkout-address">'+select('deliveryAddressId','მიწოდების მისამართი',opts,window.ShopEasyDeliveryAddressId||'')+btn('მისამართების მართვა','route:addresses')+'<p>საბოლოო ტარიფი სერვერზე გამოითვლება დადასტურებისას.</p></section>');
+  const marked=html.replace(/<section class="ref-checkout-address">[\s\S]*?<\/section>/,'<section class="ref-checkout-address">'+select('deliveryAddressId','მიწოდების მისამართი',opts,window.ShopEasyDeliveryAddressId||'')+btn('მისამართების მართვა','route:addresses')+'<p>საბოლოო ტარიფი სერვერზე გამოითვლება დადასტურებისას.</p></section>');
+  const template=document.createElement('template');template.innerHTML=marked;
+  const country=d?.addresses.find(a=>a.id===window.ShopEasyDeliveryAddressId)?.country||'*';
+  const zone=d?.rates.some(r=>r.country===country)?country:'*';
+  for(const button of template.content.querySelectorAll('.ref-delivery')){
+   const method=button.dataset.act.split(':')[1],rate=d?.rates.find(r=>r.country===zone&&r.method===method&&r.active&&r.zone_active);
+   button.querySelector('small').textContent='ლოკალური სატესტო მიწოდება';
+   button.querySelector('strong').textContent=d?(rate?cash(rate.pence):'მიუწვდომელია'):'—';
+   if(d&&!rate)button.disabled=true;
+  }
+  const total=template.content.querySelector('.ref-checkout-total strong');if(total)total.textContent='დადასტურებისას';
+  return template.innerHTML;
  };
  for(const p of ['order-details','success']){const old=api.views[p];api.views[p]=()=>{const html=old();return window.ShopEasyLocalBackend&&api.state.loggedIn?html.replace('</main>','<div style="padding:12px">'+btn('Tracking / ამანათები','route:tracking')+'</div></main>'):html;};}
- document.addEventListener('change',e=>{if(e.target.name==='deliveryAddressId')window.ShopEasyDeliveryAddressId=e.target.value||null;});
+ document.addEventListener('change',e=>{if(e.target.name==='deliveryAddressId'){window.ShopEasyDeliveryAddressId=e.target.value||null;api.render();}});
  document.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]')?.dataset.act||'';if(!window.ShopEasyLocalBackend||!act.startsWith('local-logistics-'))return;
   e.preventDefault();e.stopImmediatePropagation();if(busy)return;const [a,b,c]=act.split(':'),scope=pages[api.state.page]||'account',d=cache[scope];if(a==='local-logistics-refresh'){error='';load(scope);return;}if(!d)return;

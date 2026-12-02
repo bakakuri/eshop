@@ -10,7 +10,7 @@ export async function sellerDashboard(c,actor){
  if(!store)return {store:null};
  const result={store,finance:await sellerFinance(c,store.id)};
  // A suspended seller can still read their own historical allocations, not mutate stock.
- const {rows:orders}=await c.query("SELECT o.id,o.status,o.created_at,s.gross_pence::text,s.discount_pence::text,s.commission_bps,s.commission_pence::text,l.line_key,l.title,l.quantity,l.unit_pence::text FROM shop.seller_order_lines s JOIN shop.local_order_lines l USING(order_id,line_key) JOIN shop.local_orders o ON o.id=s.order_id WHERE s.seller_id=$1 ORDER BY o.created_at DESC,o.id,l.line_key",[store.id]);
+ const {rows:orders}=await c.query("SELECT o.id,COALESCE(sh.status,o.status) AS status,o.created_at,s.gross_pence::text,s.discount_pence::text,s.commission_bps,s.commission_pence::text,l.line_key,l.title,l.quantity,l.unit_pence::text FROM shop.seller_order_lines s JOIN shop.local_order_lines l USING(order_id,line_key) JOIN shop.local_orders o ON o.id=s.order_id LEFT JOIN shop.shipments sh ON sh.order_id=o.id AND sh.seller_id=s.seller_id WHERE s.seller_id=$1 ORDER BY o.created_at DESC,o.id,l.line_key",[store.id]);
  result.orders=orders;
  result.stats=orders.reduce((a,o)=>{if(o.status==='cancelled')return a;a.gross+=Number(o.gross_pence);a.discount+=Number(o.discount_pence);a.commission+=Number(o.commission_pence);a.net+=Number(o.gross_pence)-Number(o.discount_pence)-Number(o.commission_pence);if(o.status==='delivered')a.deliveredNet+=Number(o.gross_pence)-Number(o.discount_pence)-Number(o.commission_pence);return a;},{gross:0,discount:0,commission:0,net:0,deliveredNet:0});
  result.orderCount=new Set(orders.filter(o=>o.status!=='cancelled').map(o=>o.id)).size;

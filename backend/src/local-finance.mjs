@@ -30,9 +30,9 @@ export async function sellerFinance(c,id){
  COALESCE(sum(l.net_pence) FILTER(WHERE e.kind='capture'),0)::text AS captured,
  COALESCE(sum(l.net_pence) FILTER(WHERE e.kind='refund'),0)::text AS refunded,
  COALESCE(sum(CASE WHEN e.kind='capture' THEN l.commission_pence ELSE -l.commission_pence END),0)::text AS commission,
- COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE o.status='delivered'),0)::text AS delivered_balance,
- COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE o.status IN ('processing','prepared','shipped')),0)::text AS pending_balance
- FROM shop.test_seller_ledger l JOIN shop.test_financial_events e ON e.id=l.event_id JOIN shop.local_orders o ON o.id=e.order_id WHERE l.seller_id=$1`,[id]);
+ COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE COALESCE(sh.status,o.status)='delivered'),0)::text AS delivered_balance,
+ COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE COALESCE(sh.status,o.status) IN ('processing','prepared','shipped')),0)::text AS pending_balance
+ FROM shop.test_seller_ledger l JOIN shop.test_financial_events e ON e.id=l.event_id JOIN shop.local_orders o ON o.id=e.order_id LEFT JOIN shop.shipments sh ON sh.order_id=o.id AND sh.seller_id=l.seller_id WHERE l.seller_id=$1`,[id]);
  const {rows:journal}=await c.query("SELECT e.id,e.order_id,e.kind,e.created_at,l.net_pence::text,l.commission_pence::text FROM shop.test_seller_ledger l JOIN shop.test_financial_events e ON e.id=l.event_id WHERE l.seller_id=$1 ORDER BY e.created_at DESC,e.id",[id]);
  return {totals,journal};
 }
@@ -57,9 +57,9 @@ async function adminReport(c){
  const {rows:refunds}=await c.query('SELECT r.id,r.order_id,r.status,r.reason,r.created_at,r.reviewed_at,o.total_pence::text FROM shop.test_refund_requests r JOIN shop.local_orders o ON o.id=r.order_id ORDER BY r.created_at DESC');
  const {rows:invoices}=await c.query("SELECT i.invoice_no::text,i.order_id,i.issued_at,o.total_pence::text,EXISTS(SELECT 1 FROM shop.test_financial_events e WHERE e.order_id=o.id AND e.kind='refund') AS refunded FROM shop.test_invoices i JOIN shop.local_orders o ON o.id=i.order_id ORDER BY i.invoice_no DESC");
  const {rows:sellers}=await c.query(`SELECT s.id,s.name,
- COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE o.status='delivered'),0)::text AS delivered_balance,
- COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE o.status IN ('processing','prepared','shipped')),0)::text AS pending_balance
- FROM shop.seller_stores s LEFT JOIN shop.test_seller_ledger l ON l.seller_id=s.id LEFT JOIN shop.test_financial_events e ON e.id=l.event_id LEFT JOIN shop.local_orders o ON o.id=e.order_id GROUP BY s.id ORDER BY s.name,s.id`);
+ COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE COALESCE(sh.status,o.status)='delivered'),0)::text AS delivered_balance,
+ COALESCE(sum(CASE WHEN e.kind='capture' THEN l.net_pence ELSE -l.net_pence END) FILTER(WHERE COALESCE(sh.status,o.status) IN ('processing','prepared','shipped')),0)::text AS pending_balance
+ FROM shop.seller_stores s LEFT JOIN shop.test_seller_ledger l ON l.seller_id=s.id LEFT JOIN shop.test_financial_events e ON e.id=l.event_id LEFT JOIN shop.local_orders o ON o.id=e.order_id LEFT JOIN shop.shipments sh ON sh.order_id=o.id AND sh.seller_id=s.id GROUP BY s.id ORDER BY s.name,s.id`);
  return {totals,journal,refunds,invoices,sellers,mode:'test'};
 }
 export function localFinance(pool){

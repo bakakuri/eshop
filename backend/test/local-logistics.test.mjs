@@ -50,9 +50,12 @@ test('address isolation, rates, seller shipments, stock and return inspection',a
   assert.equal((await change(b,orders+'/cancel',{orderId:order})).status,409);
   await ok(await log(c,'seller','shipment_status',{id:own.id,status:'shipped'}));
   await ok(await log(c,'seller','shipment_status',{id:own.id,status:'delivered'}));
+  await ok(await change(b,finance,{action:'pay',orderId:order,outcome:'success',requestId:randomUUID()}));
+  assert.equal((await report(c,seller)).finance.totals.delivered_balance,'9000');
+  assert.equal((await pool.query('SELECT status FROM shop.local_orders WHERE id=$1',[order])).rows[0].status,'processing');
   for(const status of ['prepared','shipped','delivered'])await ok(await log(a,'admin','shipment_status',{id:platform.id,status}));
   assert.equal((await pool.query('SELECT status FROM shop.local_orders WHERE id=$1',[order])).rows[0].status,'delivered');
-  await ok(await change(b,finance,{action:'pay',orderId:order,outcome:'success',requestId:randomUUID()}));await ok(await change(b,finance,{action:'refund_request',orderId:order,reason:'Test return'}));
+  await ok(await change(b,finance,{action:'refund_request',orderId:order,reason:'Test return'}));
   const refund=(await report(a,staff)).refunds.find(r=>r.order_id===order);
   await ok(await change(a,staff,{action:'review',requestId:refund.id,status:'approved'}));
   await ok(await log(a,'admin','inspect_return',{orderId:order,lineKey:p.id,condition:'resellable',quantity:1}));

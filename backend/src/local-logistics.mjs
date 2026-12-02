@@ -72,7 +72,7 @@ async function report(c,actor,scope){
  const shipments=await shipmentReport(c,actor,scope);
  if(scope==='account'){
   const addresses=(await c.query('SELECT id,recipient,street,city,postal_code,country FROM shop.delivery_addresses WHERE user_id=$1 AND active ORDER BY id',[actor])).rows;
-  const rates=(await c.query('SELECT z.country,r.method,r.pence FROM shop.delivery_rates r JOIN shop.delivery_zones z ON z.id=r.zone_id WHERE z.active AND r.active ORDER BY z.country,r.method')).rows;
+  const rates=(await c.query('SELECT z.country,z.active AS zone_active,r.method,r.pence,r.active FROM shop.delivery_zones z LEFT JOIN shop.delivery_rates r ON r.zone_id=z.id ORDER BY z.country,r.method')).rows;
   return {shipments,addresses,rates};
  }
  if(scope==='seller')return {shipments};

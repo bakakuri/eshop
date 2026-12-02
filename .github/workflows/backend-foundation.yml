@@ -63,3 +63,4 @@ jobs:
       - run: node --test test/local-finance.test.mjs
       - run: node test/finance-browser.mjs
       - run: node --test test/local-logistics.test.mjs
+      - run: node test/logistics-browser.mjs
