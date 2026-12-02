@@ -5,7 +5,7 @@
  const labels={unpaid:'გადასახდელი',paid:'სატესტოდ გადახდილი',refunded:'სატესტოდ დაბრუნებული',pending:'განხილვაში',approved:'დამტკიცებული',rejected:'უარყოფილი',capture:'სატესტო გადახდა',refund:'სატესტო დაბრუნება',success:'წარმატებული',declined:'უარყოფილი'};
  const adminPages=['admin-finance','admin-refunds','admin-tax','admin-payouts'];
  const accountPages=['payment-methods','payment-history','return-request','return-status','local-invoices'];
- let data=null,key='',busy=false,error='',invoiceId=null;
+ let data=null,key='',busy=false,error='',invoiceId=null,pendingPayment=null;
  const button=(t,a)=>'<button type="button" class="btn btn-white" data-act="'+s(a)+'">'+s(t)+'</button>';
  const row=(t,d,b='')=>'<div class="p4-setting-row"><div style="min-width:0;overflow-wrap:anywhere"><b>'+s(t)+'</b><small>'+s(d)+'</small></div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">'+b+'</div></div>';
  const section=(t,b)=>'<div class="p4-section"><h2>'+s(t)+'</h2></div><div class="p4-white-list">'+(b||'<p>ჩანაწერები არ არის.</p>')+'</div>';
@@ -19,7 +19,7 @@
   try{
    const r=await fetch('/api/v1/'+(admin?'admin':'account')+'/finance'+(body?'':'?userId='+encodeURIComponent(id)),{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',body:body?JSON.stringify({...body,userId:id}):undefined});
    const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');
-   if(context(admin)!==k)return;data=d;key=k;error='';if(body)api.toast('სატესტო ოპერაცია შენახულია');
+   if(context(admin)!==k)return;data=d;key=k;error='';if(body?.action==='pay')pendingPayment=null;if(body)api.toast('სატესტო ოპერაცია შენახულია');
   }catch(e){if(context(admin)===k){error=e.message;api.toast('ოპერაცია ვერ შესრულდა: '+e.message);}}
   finally{busy=false;api.render();}
  }
@@ -55,13 +55,13 @@
   const [a,id,status]=act.split(':');
   if(a==='local-finance-refresh'){error='';refresh(isAdmin());return;}
   if(!data||key!==context(isAdmin()))return;
-  if(a==='local-finance-pay'){if(confirm('მხოლოდ სატესტო გადახდა — რეალური თანხა არ ჩამოიჭრება.'))refresh(false,{action:'pay',orderId:id,outcome:status,requestId:crypto.randomUUID()});}
+  if(a==='local-finance-pay'){if(confirm('მხოლოდ სატესტო გადახდა — რეალური თანხა არ ჩამოიჭრება.')){if(!pendingPayment||pendingPayment.orderId!==id||pendingPayment.outcome!==status)pendingPayment={action:'pay',orderId:id,outcome:status,requestId:crypto.randomUUID()};refresh(false,pendingPayment);}}
   if(a==='local-finance-refund'){const reason=prompt('დაბრუნების მიზეზი (არ მიუთითო პირადი მონაცემები)');if(reason?.trim())refresh(false,{action:'refund_request',orderId:id,reason:reason.trim()});}
   if(a==='local-finance-review'&&confirm('დავადასტუროთ სატესტო დაბრუნების გადაწყვეტილება?'))refresh(true,{action:'review',requestId:id,status});
   if(a==='local-finance-invoice'){invoiceId=id;api.go('local-invoices');api.render();}
   if(a==='local-finance-invoice-download'){const o=data.orders?.find(x=>x.id===id&&x.invoice_no);if(o)download('TEST-INV-'+o.invoice_no+'.json',{mode:'test',notTaxInvoice:true,currency:'GBP',...o});}
   if(a==='local-finance-export'&&isAdmin())download('eshop-test-finance.json',data);
  },true);
- window.addEventListener('eshop-account-changed',()=>{data=null;key='';error='';invoiceId=null;});
+ window.addEventListener('eshop-account-changed',()=>{data=null;key='';error='';invoiceId=null;pendingPayment=null;});
  window.addEventListener('hashchange',()=>{const p=location.hash.replace(/^#\/?/,'').split('?')[0];if([...accountPages,...adminPages].includes(p)){data=null;key='';error='';if(!busy&&api.state.localUserId)refresh(adminPages.includes(p));}});
 })();

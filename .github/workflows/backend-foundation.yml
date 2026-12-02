@@ -61,3 +61,4 @@ jobs:
       - run: node --test test/local-marketplace.test.mjs
       - run: node test/seller-browser.mjs
       - run: node --test test/local-finance.test.mjs
+      - run: node test/finance-browser.mjs

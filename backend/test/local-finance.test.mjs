@@ -49,6 +49,17 @@ test('test payments, invoice, refund reversals, seller ledger and authorization'
   assert.equal((await report(c,seller)).finance.totals.delivered_balance,'0');assert.equal((await report(b)).orders.find(o=>o.id===id2).payment_status,'refunded');
   assert.equal((await pool.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[p.id])).rows[0].on_hand,before);
   const totals=(await report(a,staff)).totals;assert.equal(totals.captured,'22000');assert.equal(totals.refunded,'22000');assert.equal(totals.net,'0');assert.equal(totals.commission,'0');
+  const id3=await order();assert.equal((await change(b,finance,{action:'pay',orderId:id3,outcome:'success',requestId:randomUUID()})).status,200);
+  assert.equal((await change(a,admin,{entity:'order',action:'status',data:{id:id3,status:'cancelled'}})).status,200);
+  assert.equal((await report(b)).orders.find(o=>o.id===id3).payment_status,'refunded');
+  const id4=await order();assert.equal((await change(b,finance,{action:'pay',orderId:id4,outcome:'success',requestId:randomUUID()})).status,200);
+  for(const status of ['prepared','shipped','delivered'])assert.equal((await change(a,admin,{entity:'order',action:'status',data:{id:id4,status}})).status,200);
+  assert.equal((await change(b,finance,{action:'refund_request',orderId:id4,reason:'Test rejection'})).status,200);
+  const reject=(await report(a,staff)).refunds.find(x=>x.order_id===id4);
+  assert.equal((await change(a,staff,{action:'review',requestId:reject.id,status:'rejected'})).status,200);
+  assert.equal((await change(a,staff,{action:'review',requestId:reject.id,status:'approved'})).status,409);
+  assert.equal((await report(b)).orders.find(o=>o.id===id4).payment_status,'paid');
+  assert.equal((await report(c,seller)).finance.totals.delivered_balance,'9000');
   await assert.rejects(pool.query("UPDATE shop.test_financial_events SET amount_pence=0 WHERE order_id=$1",[id]),e=>e.code==='23514');
  }finally{await new Promise(r=>server.close(r));await pool.end();}
 });
