@@ -7,7 +7,7 @@
  if(!api||!old||!seed)return;
  const {state,safe}=api,KEY='se_tree_config_v3',ROOT_FLAG='se_tree_roots_installed_v3';
  const load=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}};
- let changes=load(KEY,{added:[],updated:{},deleted:[],brands:[],migration:false});
+ let changes=window.ShopEasyCatalogOnly?{added:[],updated:{},deleted:[],brands:[],migration:true}:load(KEY,{added:[],updated:{},deleted:[],brands:[],migration:false});
  if(!changes||typeof changes!=='object'||Array.isArray(changes))changes={};
  for(const [k,v] of Object.entries({added:[],updated:{},deleted:[],brands:[],migration:false})){
    if(!(k in changes)||Array.isArray(v)!==Array.isArray(changes[k]))changes[k]=v;
@@ -20,7 +20,7 @@
  function saveTree(){try{localStorage.setItem(KEY,JSON.stringify(changes));}catch(e){console.warn('Tree storage error',e);api.toast('კატეგორიების შენახვის შეცდომა');}}
  function initRoots(){
    const existing=roots();
-   const initializedBefore=localStorage.getItem(ROOT_FLAG)==='yes';
+   const initializedBefore=!window.ShopEasyCatalogOnly&&localStorage.getItem(ROOT_FLAG)==='yes';
    let altered=false;
    // Migrate old cached category artwork once, including existing installations.
    const artworkVersion='se_category_artwork_v38';
@@ -348,6 +348,6 @@
  };
  tree.applyLocalTaxonomy=rows=>{if(!Array.isArray(rows))return;api.setCategories(rows.filter(n=>!n.parent_id).map(n=>[n.id,n.title,n.image,n.enabled]));seed.roots=[];seed.nodes=rows.filter(n=>n.parent_id).map(n=>({id:n.id,parentId:n.parent_id,rootId:n.root_id,title:n.title,image:n.image,enabled:n.enabled,order:n.position}));changes.added=[];changes.updated={};changes.deleted=[];changes.brands=[];rebuild();for(const p of state.items)linkProduct(p);};
  window.ShopEasyTree=tree;
- initRoots();rebuild();migrateOld();migrateOldBrands();
+ initRoots();rebuild();if(!window.ShopEasyCatalogOnly){migrateOld();migrateOldBrands();}
  if(state.items.length)hydrate();
 })();

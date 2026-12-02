@@ -99,7 +99,7 @@
    const hasChildren=children.length>0;
    const brands=!hasChildren&&id?tree.getBrands(id):[];
    const selectedBrand=brands.find(b=>b.id===brand);
-   const subtitle=hasChildren?'აირჩიე შემდეგი განყოფილება':'აირჩიე ბრენდი ან დაათვალიერე პროდუქცია';
+   const subtitle=hasChildren?'აირჩიე შემდეგი განყოფილება':items.length?'დაათვალიერე პროდუქცია':'პროდუქტები ჯერ არ არის დამატებული';
    return '<main class="screen has-nav ref-screen commerce-browse tree-browse">'+
      referenceCompactHeading(root?.[1]||'კატეგორიები','categories')+
      '<div class="tree-breadcrumb" aria-label="კატეგორიის დონეები">'+trail.map((v,i)=>
