@@ -40,7 +40,7 @@
    if(st.status!=='approved')return shell('წვდომა შეზღუდულია','<p>მაღაზია შეჩერებულია.</p>');
    return shell('პროდუქტები და მარაგები',btn('ახალი პროდუქტი','local-seller-edit')+(edit?productForm(edit):'')+section('ჩემი პროდუქტები',(data.products||[]).map(p=>row(p.title,p.sku+' · '+pound(p.price)+' · სრული '+p.stock+' · დაჯავშნილი '+p.reserved+' · '+p.status,btn('რედაქტირება','local-seller-edit:'+p.id)+(p.status==='archived'?'':btn('არქივი','local-seller-archive:'+p.id)))).join('')));
   }
-  if(page==='seller-orders'||page==='seller-order-detail')return shell('ჩემი შეკვეთები',section('მხოლოდ საკუთარი პროდუქტის ხაზები',(data.orders||[]).map(o=>row(o.title,o.id+' · '+states[o.status]+' · '+o.quantity+' ცალი · '+pound(Number(o.gross_pence)/100))).join('')||'<p>შეკვეთები არ არის.</p>')+btn('განახლება','local-seller-refresh'));
+  if(page==='seller-orders'||page==='seller-order-detail')return shell('ჩემი შეკვეთები',section('მხოლოდ საკუთარი პროდუქტის ხაზები',(data.orders||[]).map(o=>row(o.title,o.id+' · '+states[o.status]+' · '+o.quantity+' ცალი · '+pound(Number(o.gross_pence)/100)+' · საკომისიო '+pound(Number(o.commission_pence)/100)+' · წმინდა '+pound((Number(o.gross_pence)-Number(o.discount_pence)-Number(o.commission_pence))/100))).join('')||'<p>შეკვეთები არ არის.</p>')+btn('განახლება','local-seller-refresh'));
   if(['seller-dashboard','seller-finances','seller-commissions','seller-analytics'].includes(page)){
    const a=data.stats||{};
    return shell('გაყიდვების აღრიცხვა',row(st.name,states[st.status]) +section('რეალური მონაცემები',row('შეკვეთები',String(data.orderCount||0))+row('პროდუქტები',String(data.products?.length??'—'))+row('გაყიდვების მთლიანი ღირებულება',pound((a.gross||0)/100))+row('ფასდაკლებები',pound((a.discount||0)/100))+row('საკომისიო',pound((a.commission||0)/100))+row('წმინდა აღრიცხული თანხა',pound((a.net||0)/100))+row('მიწოდებულის წმინდა ღირებულება',pound((a.deliveredNet||0)/100)))+'<p>ეს არ არის გადახდილი თანხა ან ხელმისაწვდომი გასატანი ბალანსი.</p>'+btn('განახლება','local-seller-refresh'));
@@ -58,13 +58,14 @@
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
   if(!single)return shell('მაღაზიები',section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<p>მაღაზიები არ არის.</p>'),true);
-  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price)+' · '+p.stock+' ცალი',btn('ნახვა','product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
+  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
  }
  for(const k of Object.keys(api.views).filter(k=>k.startsWith('seller-'))){const old=api.views[k];api.views[k]=()=>window.ShopEasyLocalBackend?view(k):old();}
  api.views.marketplace=()=>publicView(false);api.views['marketplace-store']=()=>publicView(true);
  document.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]')?.dataset.act||'';if(!window.ShopEasyLocalBackend||!act.startsWith('local-seller-'))return;
   e.preventDefault();e.stopImmediatePropagation();const [a,id]=act.split(':');
+  if(a==='local-seller-product'){api.reloadLocalCatalog().then(()=>{api.state.product=id;api.go('detail');}).catch(()=>api.toast('პროდუქტის ჩატვირთვა ვერ მოხერხდა'));return;}
   if(a==='local-seller-public'){publicData=null;location.hash='/marketplace-store?id='+encodeURIComponent(id);return;}
   if(busy)return;
   if(a==='local-seller-refresh'){error='';refresh();}
