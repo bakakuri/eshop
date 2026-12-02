@@ -11,6 +11,7 @@ try{
   }
   const {rows}=await c.query('SELECT payload FROM shop.catalog_products ORDER BY id');
   for(const {payload:p} of rows){
+   if((await c.query('SELECT 1 FROM shop.product_details WHERE product_id=$1',[p.id])).rowCount)continue;
    if(taxonomy.known.get(p.taxonomyNodeId)!==p.category)throw Error('Unresolved category for '+p.id+': '+p.taxonomyNodeId);
    await c.query('INSERT INTO shop.brands(name) VALUES($1) ON CONFLICT(name) DO NOTHING',[p.brand]);
    await c.query('INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo) SELECT $1,$2,$3,id,$5,$6 FROM shop.brands WHERE name=$4 ON CONFLICT(product_id) DO NOTHING',[p.id,p.category,p.taxonomyNodeId,p.brand,p.sku,p.demo!==false]);

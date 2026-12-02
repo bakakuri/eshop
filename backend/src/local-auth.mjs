@@ -38,17 +38,17 @@ export function localAuth(pool){
   });},
   async login(body){return limit(async()=>{
    const {email,password}=credentials(body);
-   const {rows:[u]}=await pool.query('SELECT id,email,display_name,password_hash FROM shop.local_users WHERE email=$1',[email]);
+   const {rows:[u]}=await pool.query('SELECT id,email,display_name,password_hash,role,blocked FROM shop.local_users WHERE email=$1',[email]);
    const valid=await matchPassword(password,u?.password_hash||'00000000000000000000000000000000:'+('00'.repeat(64)));
-   if(!u||!valid)throw fail(401,'invalid_credentials');
+   if(!u||!valid||u.blocked)throw fail(401,'invalid_credentials');
    const token=randomBytes(32).toString('hex');
    await pool.query('DELETE FROM shop.local_sessions WHERE expires_at<=now()');
    await pool.query("INSERT INTO shop.local_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')",[hashToken(token),u.id]);
-   return {token,user:{id:u.id,email:u.email,name:u.display_name}};
+   return {token,user:{id:u.id,email:u.email,name:u.display_name,role:u.role}};
   });},
   async me(token){
    if(!/^[a-f0-9]{64}$/.test(token||''))return null;
-   const {rows:[u]}=await pool.query('SELECT u.id,u.email,u.display_name AS name FROM shop.local_sessions s JOIN shop.local_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()',[hashToken(token)]);
+   const {rows:[u]}=await pool.query('SELECT u.id,u.email,u.display_name AS name,u.role FROM shop.local_sessions s JOIN shop.local_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now() AND NOT u.blocked',[hashToken(token)]);
    return u||null;
   },
   async logout(token){if(/^[a-f0-9]{64}$/.test(token||''))await pool.query('DELETE FROM shop.local_sessions WHERE token_hash=$1',[hashToken(token)]);}

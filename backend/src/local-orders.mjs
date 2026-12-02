@@ -30,7 +30,7 @@ export function localOrders(pool){
   for(const pid of ids){
    const {rows:[r]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.product_inventory i JOIN shop.catalog_products p ON p.id=i.product_id WHERE i.product_id=$1 AND p.status='active' FOR UPDATE OF i",[pid]);
    if(!r||r.payload.currency!=='GBP')throw fail(409,'product_unavailable');
-   const {rows:held}=await c.query("SELECT l.line_key,sum(l.quantity)::int AS quantity FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status='processing' GROUP BY l.line_key",[pid]);
+   const {rows:held}=await c.query("SELECT l.line_key,sum(l.quantity)::int AS quantity FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status IN ('processing','prepared') GROUP BY l.line_key",[pid]);
    products.set(pid,{p:{...r.payload,stock:r.on_hand},available:r.on_hand-r.reserved,held:Object.fromEntries(held.map(x=>[x.line_key,x.quantity]))});
   }
   let subtotal=0;const lines=[];
@@ -75,6 +75,7 @@ export function localOrders(pool){
    const {rows:[o]}=await c.query('SELECT status FROM shop.local_orders WHERE id=$1 AND user_id=$2 FOR UPDATE',[body.orderId,id]);
    if(!o)throw fail(404,'order_not_found');
    if(o.status==='cancelled')return {orders:await list(c,id)};
+   if(!['processing','prepared'].includes(o.status))throw fail(409,'invalid_transition');
    const {rows}=await c.query('SELECT product_id,variant_id,quantity FROM shop.local_order_lines WHERE order_id=$1 ORDER BY product_id,line_key',[body.orderId]);
    for(const l of rows){
     await c.query('UPDATE shop.product_inventory SET reserved=reserved-$2,updated_at=now() WHERE product_id=$1',[l.product_id,l.quantity]);
