@@ -42,7 +42,7 @@ function view(){
  '<p>შეკვეთები დათვლილია შექმნის თარიღით და მიმდინარე სტატუსით; ფინანსები — ტრანზაქციის თარიღით. პროდუქტების რაოდენობაში სრული Refund არ აკლებს ისტორიულ შეკვეთილ ერთეულებს.</p>');
 }
 const old=api.views['admin-analytics'];api.views['admin-analytics']=()=>window.ShopEasyLocalBackend?view():old();
-function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function download(name,content,type){const url=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(url);},2000);}
 function csv(rows){
  if(!rows.length)return '';
  const columns=Object.keys(rows[0]),quote=v=>{let t=String(v??'');if(typeof v==='string'&&/^[\s]*[=+\-@\t\r\n]/.test(t)&&! /^-?\d+(\.\d+)?$/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
@@ -50,7 +50,7 @@ function csv(rows){
 }
 document.addEventListener('submit',e=>{if(!window.ShopEasyLocalBackend||e.target.id!=='localAnalyticsFilter')return;e.preventDefault();e.stopImmediatePropagation();if(busy)return;const d=Object.fromEntries(new FormData(e.target));from=d.from;to=d.to;data=null;load();},true);
 document.addEventListener('click',e=>{
- const act=e.target.closest('[data-act]')?.dataset.act||'';if(!window.ShopEasyLocalBackend||!act.startsWith('local-analytics-'))return;e.preventDefault();e.stopImmediatePropagation();if(busy)return;const [a,k]=act.split(':');
+ const act=e.target.closest('[data-act]')?.dataset.act||'';if(!window.ShopEasyLocalBackend||!act.startsWith('local-analytics-'))return;e.preventDefault();e.stopImmediatePropagation();const [a,k]=act.split(':');if(busy&&a!=='local-analytics-export')return;
  if(a==='local-analytics-period'){from=past(Number(k)-1);to=today();data=null;load();}
  if(a==='local-analytics-refresh')load();
  if(a==='local-analytics-export'&&data){const name='eshop-analytics-'+data.period.from+'_'+data.period.to;if(k==='json')download(name+'.json',JSON.stringify(data,null,2),'application/json');else if(['daily','products','inventory','sellerPerformance','summary','activityDaily'].includes(k)){const rows=k==='summary'?['orders','finance','activity','inventorySummary'].flatMap(group=>Object.entries(data[group]).map(([metric,value])=>({group,metric,value}))):data[k];download(name+'-'+k+'.csv',csv(rows),'text/csv;charset=utf-8');}}

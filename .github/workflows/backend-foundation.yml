@@ -46,6 +46,7 @@ jobs:
       - run: node src/local-migrate.mjs
       - run: node src/seed-v40.mjs
       - run: node --test test/local.test.mjs
+      - run: node --test test/cloud-adapter.test.mjs
       - run: node --test test/account-commerce.test.mjs
       - run: node --test test/local-orders.test.mjs
       - run: npm install --no-save playwright@1.58.2

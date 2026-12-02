@@ -126,5 +126,5 @@
   change({entity,action:'save',data:d});
  },true);
  window.addEventListener('eshop-account-changed',()=>{data=null;owner=null;error='';edit=null;search='';});
- window.addEventListener('hashchange',()=>{edit=null;search='';if(location.hash.includes('admin-')&&allowed()){data=null;error='';if(!busy)refresh();}});
+ window.addEventListener('hashchange',()=>{edit=null;search='';if(location.hash.includes('admin-')&&!location.hash.includes('admin-analytics')&&allowed()){data=null;error='';if(!busy)refresh();}});
 })();
