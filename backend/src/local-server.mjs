@@ -1,4 +1,6 @@
+import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
+import {profilePage} from '../cloud/profile-page.mjs';
 import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -23,7 +25,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['clean-storefront.js','clean-storefront.css','index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
+const allowed=new Set(['clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 function json(res,status,body,headers={}){
@@ -38,8 +40,8 @@ async function readJson(req,limit=8192){
 export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null}={}){
  const guard=publicCloud?publicAuthGuard(pool,process.env):null;
  const ownerAuth=publicCloud&&ownerPool?ownerAdminAuth({pool}):null;
- const ownerAdmin=ownerAuth&&ownerPool?localAdmin(ownerPool):null;
- const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
+ const ownerAdmin=ownerAuth&&ownerPool?localAdmin(ownerPool,{mediaMaxBytes:2900000}):null;
+ const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool,{publicCloud}),orders=localOrders(pool,{publicCloud}),admin=localAdmin(pool,{mediaMaxBytes:cloud?2900000:8388608}),marketplace=localMarketplace(pool,{publicCloud}),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true,publicCloud}).listeners('request')[0];
  const server=createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(cloud?!hosts.includes(host):!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'host_not_allowed'});
@@ -49,6 +51,17 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    if(publicCloud&&['/api/v1/admin','/api/v1/admin/status','/api/v1/admin/unlock','/api/v1/admin/lock'].includes(path)){
     const findCookie=(key)=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1);
     const token=findCookie(cookie), user=await auth.me(token);
+    if(path==='/api/v1/admin'&&['catalog_manager','order_manager'].includes(user?.assignedRole)){
+     if(!ownerAdmin)return json(res,503,{error:'staff_admin_not_configured'});
+     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
+     if(req.method==='GET'){
+      if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});
+      return json(res,200,await ownerAdmin.get(user.id,user.assignedRole));
+     }
+     const body=await readJson(req,user.assignedRole==='order_manager'?8192:4*1024*1024);
+     if(!body||body.userId!==user.id)return json(res,409,{error:'account_changed'});
+     return json(res,200,await ownerAdmin.change(user.id,body,false,user.assignedRole));
+    }
     if(!user?.founder)return json(res,403,{error:'founder_required'});
     const enabled=!!(ownerAuth&&ownerAdmin);
     const unlocked=enabled&&await ownerAuth.valid(user,token,findCookie(ownerCookie));
@@ -66,15 +79,23 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(path!=='/api/v1/admin'||!unlocked)return json(res,403,{error:'owner_admin_locked'});
     if(req.method==='GET'){
      if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});
-     return json(res,200,await ownerAdmin.get(user.id));
+     return json(res,200,await ownerAdmin.get(user.id,'admin'));
     }
     const body=await readJson(req,4*1024*1024);
     if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     if(body.entity==='user'&&body.action==='assign-role'){
      await assignOwnerRole(ownerPool,user.id,body.data);
-     return json(res,200,await ownerAdmin.get(user.id));
+     return json(res,200,await ownerAdmin.get(user.id,'admin'));
     }
-    return json(res,200,await ownerAdmin.change(user.id,body));
+    return json(res,200,await ownerAdmin.change(user.id,body,false,'admin'));
+   }
+   if(path==='/api/v1/account/profile'){
+    if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
+    const body=req.method==='POST'?await readJson(req,1024):null;
+    if((req.method==='POST'?body?.userId:url.searchParams.get('userId'))!==user.id)return json(res,409,{error:'account_changed'});
+    return json(res,200,await profilePage(pool,user,body));
    }
    const accountPageName=publicCloud&&{'/api/v1/account/addresses':'addresses','/api/v1/account/notifications':'notifications'}[path];
    if(accountPageName){
@@ -102,11 +123,9 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(path==='/api/v1/auth/login'){
      const {token:t,user}=await auth.login(body);
      const mainCookie=cookie+'='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(cloud?'; Secure':'');
-     const cookies=[mainCookie];
-     if(ownerAuth&&user.founder){try{cookies.push(ownerAuth.cookie(await ownerAuth.unlock(user,t)));}catch(e){console.error('Owner session setup:',e.code||e.name);}}
-     return json(res,200,{user},{'Set-Cookie':cookies});
+     return json(res,200,{user},{'Set-Cookie':ownerAuth?[mainCookie,ownerAuth.cookie('',0)]:mainCookie});
     }
-    if(path==='/api/v1/auth/logout'){await auth.logout(token);live.revoke(token);return json(res,200,{ok:true},{'Set-Cookie':cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(cloud?'; Secure':'')});}
+    if(path==='/api/v1/auth/logout'){await auth.logout(token);live.revoke(token);const clear=cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(cloud?'; Secure':'');return json(res,200,{ok:true},{'Set-Cookie':ownerAuth?[clear,ownerAuth.cookie('',0)]:clear});}
     return json(res,404,{error:'not_found'});
    }
    if(path==='/api/v1/account/commerce'){
@@ -206,10 +225,10 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    if(path.startsWith('/api/'))return api(req,res);
    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});
    const media=path.match(/^\/assets\/img\/media\/([a-f0-9]{64})\.png$/);
-   if(media){const {rows:[r]}=await pool.query('SELECT content FROM shop.local_media WHERE hash=$1',[media[1]]);if(!r)return json(res,404,{error:'not_found'});res.writeHead(200,{'Content-Type':'image/png','Content-Length':r.content.length,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'});return res.end(req.method==='HEAD'?undefined:r.content);}
+   if(media){const {rows:[r]}=await pool.query('SELECT content FROM shop.local_media WHERE hash=$1'+(publicCloud?' AND NOT archived':''),[media[1]]);if(!r)return json(res,404,{error:'not_found'});res.writeHead(200,{'Content-Type':'image/png','Content-Length':r.content.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicCloud?'no-store':'public, max-age=31536000, immutable'});return res.end(req.method==='HEAD'?undefined:r.content);}
    if(path==='/data.json'){
     const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
-    const {rows}=await pool.query("SELECT jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved') ORDER BY p.id");
+    const {rows}=await pool.query("SELECT jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+' ORDER BY p.id');
     const categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
     return json(res,200,{...original,localBackend:true,categories,productCount:rows.length,products:await liveProducts(pool,rows.map(r=>r.payload))});
    }

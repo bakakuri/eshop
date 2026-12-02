@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const api=window.ShopEasyStudio;if(!api)return;
+ const api=window.ShopEasyStudio;if(!api||window.ShopEasyPublicStore)return;
  const s=api.safe, cash=v=>{const n=BigInt(v||0),a=n<0n?-n:n;return (n<0n?'-':'')+'£'+(a/100n).toString()+'.'+String(a%100n).padStart(2,'0');};
  const labels={unpaid:'გადასახდელი',paid:'სატესტოდ გადახდილი',refunded:'სატესტოდ დაბრუნებული',pending:'განხილვაში',approved:'დამტკიცებული',rejected:'უარყოფილი',capture:'სატესტო გადახდა',refund:'სატესტო დაბრუნება',success:'წარმატებული',declined:'უარყოფილი'};
  const adminPages=['admin-finance','admin-refunds','admin-tax','admin-payouts'];

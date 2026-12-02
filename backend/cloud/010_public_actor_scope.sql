@@ -1,0 +1,21 @@
+-- Deploy compatible server first: all affected public queries set actor scopes.
+REVOKE UPDATE (id) ON shop.local_users FROM eshop_public_app;
+DROP POLICY IF EXISTS eshop_public_customer ON shop.local_users;
+DROP POLICY IF EXISTS eshop_public_customer_select ON shop.local_users;
+DROP POLICY IF EXISTS eshop_public_customer_insert ON shop.local_users;
+CREATE POLICY eshop_public_customer_select ON shop.local_users FOR SELECT TO eshop_public_app USING (role='customer');
+CREATE POLICY eshop_public_customer_insert ON shop.local_users FOR INSERT TO eshop_public_app WITH CHECK (role='customer' AND NOT is_founder AND NOT blocked);
+DROP POLICY IF EXISTS eshop_public_runtime ON shop.local_orders;
+DROP POLICY IF EXISTS eshop_public_runtime ON shop.local_order_lines;
+DROP POLICY IF EXISTS eshop_public_order_actor ON shop.local_orders;
+DROP POLICY IF EXISTS eshop_public_order_line_actor ON shop.local_order_lines;
+CREATE POLICY eshop_public_order_actor ON shop.local_orders FOR SELECT TO eshop_public_app USING (user_id=nullif(current_setting('eshop.profile_actor',true),'')::uuid);
+CREATE POLICY eshop_public_order_line_actor ON shop.local_order_lines FOR SELECT TO eshop_public_app USING (EXISTS (SELECT 1 FROM shop.local_orders o WHERE o.id=local_order_lines.order_id AND o.user_id=nullif(current_setting('eshop.profile_actor',true),'')::uuid));
+DROP POLICY IF EXISTS eshop_elevation_session_access ON shop.owner_admin_sessions;
+CREATE POLICY eshop_elevation_session_access ON shop.owner_admin_sessions TO eshop_public_app USING (user_id=nullif(current_setting('eshop.elevation_actor',true),'')::uuid AND sign_in_hash=current_setting('eshop.elevation_login',true)) WITH CHECK (user_id=nullif(current_setting('eshop.elevation_actor',true),'')::uuid AND sign_in_hash=current_setting('eshop.elevation_login',true));
+DROP POLICY IF EXISTS eshop_public_runtime ON shop.user_cart;
+DROP POLICY IF EXISTS eshop_public_runtime ON shop.user_wishlist;
+DROP POLICY IF EXISTS eshop_public_cart_actor ON shop.user_cart;
+DROP POLICY IF EXISTS eshop_public_wishlist_actor ON shop.user_wishlist;
+CREATE POLICY eshop_public_cart_actor ON shop.user_cart TO eshop_public_app USING (user_id=nullif(current_setting('eshop.profile_actor',true),'')::uuid) WITH CHECK (user_id=nullif(current_setting('eshop.profile_actor',true),'')::uuid);
+CREATE POLICY eshop_public_wishlist_actor ON shop.user_wishlist TO eshop_public_app USING (user_id=nullif(current_setting('eshop.profile_actor',true),'')::uuid) WITH CHECK (user_id=nullif(current_setting('eshop.profile_actor',true),'')::uuid);

@@ -2,11 +2,34 @@
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
  window.ShopEasyAccountLoading=true;
+ const escape=api.safe;
+ const publicMode=()=>window.ShopEasyPublicStore;
  const originalProfile=api.views.profile;
  api.views.profile=()=>{
   const html=originalProfile();
-  return api.state.publicFounder?html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>').replace('</main>',(ownerGate.enabled?'<div style="padding:0 12px 12px"><button class="ref-primary" data-act="owner-admin">'+(ownerGate.unlocked?'ადმინისტრაციის პანელი':'ადმინისტრაციის გახსნა')+'</button>'+(ownerGate.unlocked?'<button class="btn btn-white" data-act="owner-admin-lock">პანელის ჩაკეტვა</button>':'')+'</div>':'')+'</main>'):html;
+  if(!api.state.publicFounder||!publicMode())return html;
+  const actions=ownerGate.enabled?('<div class="se-owner-entry" style="padding:0 12px 12px"><button class="ref-primary" data-act="owner-admin">'+(ownerGate.unlocked?'ადმინისტრაციის პანელი':'ადმინისტრაციის გახსნა')+'</button>'+(ownerGate.unlocked?'<button class="btn btn-white" data-act="owner-admin-lock">პანელის ჩაკეტვა</button>':'')+'</div>'):'';
+  return html.replace('</h2>','</h2><p><strong>დამაარსებელი</strong></p>').replace('</main>',actions+'</main>');
  };
+ const previousEdit=api.views['edit-profile'];
+ api.views['edit-profile']=()=>{
+  if(!publicMode())return previousEdit();
+  if(!account)return api.p4Page('პროფილი','ანგარიშის პარამეტრები','ჩემი ანგარიში','<button type="button" class="btn btn-purple" data-act="route:login">შესვლა</button>').replace(/<p class="p4-disclaimer">.*?<\/p>/,'');
+  return '<main class="screen p4-screen se-account-page has-nav"><div class="se-account-toolbar"><button type="button" class="btn btn-white" data-act="route:profile">პროფილი</button><span>ShopEasy</span></div><header class="se-account-intro"><div><p>ჩემი ანგარიში</p><h1>პროფილის რედაქტირება</h1></div></header><form id="se-profile-form" class="se-address-form"><label>სახელი და გვარი<input name="displayName" class="phase-input" type="text" autocomplete="name" maxlength="80" required value="'+escape(account.name||'')+'"></label><label>ელფოსტა<input class="phase-input" type="email" readonly value="'+escape(account.email||'')+'"></label><button class="btn btn-purple" type="submit">ცვლილებების შენახვა</button><p id="se-profile-status" role="status"></p></form></main>';
+ };
+ for(const name of ['login','register']){
+  const old=api.views[name];api.views[name]=()=>{
+   if(!publicMode()||!window.ShopEasyLocalBackend)return old();
+   const t=document.createElement('template');t.innerHTML=old();
+   t.content.querySelectorAll('.auth-options,.auth-alternative,.social,.ref-auth-social,.ref-auth-options,[data-act="forgot"],[data-act="social"],input[name="remember"],input[name="phone"]').forEach(el=>{
+    if(el.matches('input')){(el.closest('label')||el).remove();}else el.remove();
+   });
+   const email=t.content.querySelector('input[name="email"]');if(email){email.type='email';email.autocomplete='email';email.placeholder='ელფოსტა';email.setAttribute('aria-label','ელფოსტა');}
+   const pw=t.content.querySelector('input[name="password"]');if(pw){pw.autocomplete=name==='login'?'current-password':'new-password';pw.maxLength=256;if(name==='register'){pw.minLength=12;pw.placeholder='პაროლი (მინიმუმ 12 სიმბოლო)';pw.setAttribute('aria-label',pw.placeholder);}}
+   const repeat=t.content.querySelector('input[name="repeat"]');if(repeat){repeat.minLength=12;repeat.maxLength=256;repeat.autocomplete='new-password';}
+   return t.innerHTML;
+  };
+ }
  const guest={cart:{...api.state.cart},wishes:[...api.state.wishes],orders:[...api.state.orders]};
  let account=null,pendingOrder=null,ownerGate={enabled:false,unlocked:false};
  const ownerPassword=()=>new Promise(resolve=>{
@@ -25,17 +48,55 @@
   const r=await fetch('/api/v1/auth/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});
   const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');return data;
  };
+ let revision=0, ownerTimer;
+ function lockUi(){window.clearTimeout(ownerTimer);ownerGate.unlocked=false;api.state.localRole='customer';api.render();}
+ function scheduleOwnerLock(){window.clearTimeout(ownerTimer);ownerTimer=window.setTimeout(()=>{if(account?.founder)lockUi();},15*60*1000);}
  async function update(user){
+  const turn=++revision;window.clearTimeout(ownerTimer);
   if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];guest.orders=[...api.state.orders];}
-  account=user;pendingOrder=null;ownerGate={enabled:false,unlocked:false};api.state.publicFounder=user?.founder===true;api.state.localRole=user?.role||'customer';api.state.localUserId=user?.id||null;window.dispatchEvent(new Event('eshop-account-changed'));
-  if(user){api.state.cart={};api.state.wishes=new Set();}else{api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);}
-  api.state.orders=user?[]:[...guest.orders];api.state.activeOrder='';
-  api.state.cartSelected={};
-  api.state.loggedIn=!!user;
-  api.state.profileName=user?.name||'სტუმარი';api.state.profileEmail=user?.email||'';
+  account=user;pendingOrder=null;ownerGate={enabled:false,unlocked:false};
+  api.state.publicFounder=user?.founder===true;
+  api.state.localRole=publicMode()?(user?.assignedRole||'customer'):(user?.role||'customer');
+  api.state.localUserId=user?.id||null;
+  api.state.cart=user?{}:{...guest.cart};
+  api.state.wishes=user?new Set():new Set(guest.wishes);
+  api.state.orders=user?[]:[...guest.orders];api.state.activeOrder='';api.state.cartSelected={};
+  api.state.loggedIn=!!user;api.state.profileName=user?.name||'სტუმარი';api.state.profileEmail=user?.email||'';
+  window.ShopEasyAccountLoading=false;
+  window.dispatchEvent(new Event('eshop-account-changed'));
   api.render();
-  try{if(user){apply(await commerce());applyOrders(await orderCall());if(user.founder){ownerGate=await ownerCall('status').catch(()=>({enabled:false,unlocked:false}));if(ownerGate.unlocked)api.state.localRole='admin';api.render();}}}finally{window.ShopEasyAccountLoading=false;api.render();}
+  if(!user)return;
+  await Promise.allSettled([
+   commerce().then(d=>{if(turn===revision)apply(d);}),
+   orderCall().then(d=>{if(turn===revision)applyOrders(d);}),
+   ...(user.founder?[ownerCall('status').then(gate=>{if(turn!==revision)return;ownerGate=gate;api.state.localRole=gate.unlocked?'admin':'customer';api.render();})]:[])
+  ]);
  }
+ window.addEventListener('eshop-owner-admin-locked',()=>{
+  if(!account?.founder)return;
+  lockUi();
+ });
+ const saveProfile=async(displayName,id)=>{
+  const response=await fetch('/api/v1/account/profile',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:id,displayName})});
+  const data=await response.json();if(!response.ok)throw Error(data.error||'request_failed');return data.profile;
+ };
+ document.addEventListener('submit',async e=>{
+  if(e.target.id!=='se-profile-form')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!account||!e.target.reportValidity())return;
+  const form=e.target,id=account.id,turn=revision,button=form.querySelector('button[type="submit"]'),status=form.querySelector('[role=status]');
+  if(button.disabled)return;button.disabled=true;
+  const value=String(new FormData(form).get('displayName')||'').trim();
+  try{
+   const entry=await saveProfile(value,id);
+   if(account?.id!==id||turn!==revision)return;
+   account.name=entry.displayName;account.email=entry.email;
+   api.state.profileName=entry.displayName;api.state.profileEmail=entry.email;
+   if(status.isConnected)status.textContent='ცვლილებები შენახულია.';
+   else if(api.state.page==='edit-profile')api.toast('ცვლილებები შენახულია');
+  }catch(e){if(account?.id===id&&status.isConnected)status.textContent=['invalid_display_name','invalid_profile'].includes(e.message)?'მიუთითე სახელი და გვარი.':'შენახვა ვერ მოხერხდა. სცადე ხელახლა.';}
+  finally{button.disabled=false;}
+ },true);
  let busy=false;
  document.addEventListener('submit',async e=>{
   if(!['loginForm','registerForm'].includes(e.target.id))return;
@@ -64,15 +125,16 @@
   }
   if(action==='owner-admin'){
    e.preventDefault();e.stopImmediatePropagation();
-   if(busy||!account?.founder||!ownerGate.enabled)return;
+   if(busy||!account?.founder)return;
    busy=true;
    try{
     ownerGate=await ownerCall('status');
+    if(!ownerGate.enabled){api.toast('ადმინისტრაცია დროებით მიუწვდომელია');return;}
     if(!ownerGate.unlocked){
      const password=await ownerPassword();
      if(password===null)return;
      await ownerCall('unlock',{password});
-     ownerGate.unlocked=true;
+     ownerGate.unlocked=true;scheduleOwnerLock();
     }
     api.state.localRole='admin';window.dispatchEvent(new Event('eshop-account-changed'));api.go('admin-dashboard');
    }catch{api.toast('ადმინისტრაციის გახსნა ვერ მოხერხდა');}
@@ -89,6 +151,7 @@
   const raw=e.target.closest('[data-act]')?.dataset.act||'';
   const [action,arg,arg2]=raw.split(':');
   if(!['add','inc','dec','remove','wish','compare-cart','place-order','local-order-cancel'].includes(action))return;
+  if(publicMode()&&(action==='place-order'||action==='local-order-cancel')){e.preventDefault();e.stopImmediatePropagation();api.toast('საჯარო საიტზე შეკვეთის გაფორმება და გაუქმება ჯერ არ არის ჩართული');return;}
   if(window.ShopEasyAccountLoading){e.preventDefault();e.stopImmediatePropagation();api.toast('ანგარიში იტვირთება');return;}
   if(!account){if(action==='place-order'){e.preventDefault();e.stopImmediatePropagation();api.go('login');api.toast('შეკვეთისთვის შედი ანგარიშში');}return;}
   e.preventDefault();e.stopImmediatePropagation();
@@ -119,5 +182,5 @@
   }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable','coupon_unavailable','points_unavailable','gift_unavailable','invalid_coupon','invalid_number'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}}
   finally{busy=false;}
  },true);
- call('me').then(({user})=>update(user)).catch(()=>{account=null;api.state.publicFounder=false;api.state.localRole='customer';api.state.localUserId=null;window.dispatchEvent(new Event('eshop-account-changed'));api.state.loggedIn=false;api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);api.state.orders=[...guest.orders];window.ShopEasyAccountLoading=false;api.render();});
+ call('me').then(({user})=>update(user)).catch(()=>update(null));
 })();

@@ -1,0 +1,43 @@
+name: E-Shop public release checks
+on:
+  push:
+    branches: ['cloud/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  public-release:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: eshop_ci
+          POSTGRES_PASSWORD: local-only
+          POSTGRES_DB: eshop_release
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U eshop_ci -d eshop_release"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://eshop_ci:local-only@127.0.0.1:5432/eshop_release
+      ESHOP_DISPOSABLE_DB: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - run: VERCEL_ENV=production npm run build
+      - run: |
+          test ! -f public/data.json
+          test ! -d public/backend
+          for file in app.js local-*-ui.js public-account-ui.js api/*.mjs; do node --check "$file"; done
+      - run: |
+          node src/migrate.mjs
+          node src/local-migrate.mjs
+          node --test test/{public-auth-guard,public-founder,public-route-allowlist,owner-admin-auth}.test.mjs
+          node test/public-release-db.mjs
+        working-directory: backend

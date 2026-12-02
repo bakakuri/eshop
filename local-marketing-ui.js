@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const api=window.ShopEasyStudio;if(!api)return;
+ const api=window.ShopEasyStudio;if(!api||window.ShopEasyPublicStore)return;
  const s=api.safe,cash=p=>api.pound(Number(p)/100),kinds={coupon:'კუპონი',automatic:'ავტომატური',flash:'Flash Sale',personal:'ინდივიდუალური'},eventNames={earn:'დარიცხვა',spend:'გამოყენება',restore:'აღდგენა',reverse:'უკუჩანაწერი'};
  const pages={'admin-marketing':true,'admin-coupons':true,'admin-loyalty':true,'admin-gift-cards':true,loyalty:false,'gift-cards':false,promotions:false};
  let data={},busy=false,error='',selection={coupon:'',points:0,giftId:''};

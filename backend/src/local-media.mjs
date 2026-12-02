@@ -13,16 +13,17 @@ export async function validateImage(c,v){
 export async function mediaList(c){
  return (await c.query("SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at FROM shop.local_media ORDER BY created_at DESC")).rows.map(r=>({...r,path:'media/'+r.hash+'.png'}));
 }
-export async function uploadMedia(c,actor,d){
+export async function uploadMedia(c,actor,d,maxBytes=8388608){
  if(typeof d.filename!=='string'||!d.filename.trim()||d.filename.length>180||typeof d.base64!=='string'||d.base64.length>11184812||!/^[A-Za-z0-9+/]+={0,2}$/.test(d.base64)||d.base64.length%4!==0)throw fail(400,'invalid_png');
  const raw=Buffer.from(d.base64,'base64');
- if(raw.length<33||raw.length>8388608||!raw.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||raw.readUInt32BE(8)!==13||raw.toString('ascii',12,16)!=='IHDR')throw fail(400,'invalid_png');
+ if(raw.length>maxBytes)throw fail(413,'png_size');
+ if(raw.length<33||!raw.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||raw.readUInt32BE(8)!==13||raw.toString('ascii',12,16)!=='IHDR')throw fail(400,'invalid_png');
  const width=raw.readUInt32BE(16),height=raw.readUInt32BE(20);
  if(width<1||height<1||width>2048||height>2048)throw fail(400,'png_dimensions');
  // Reject interlaced PNGs for bounded local decode; preserve alpha in RGBA output.
  if(raw[28]!==0)throw fail(400,'png_interlace_unsupported');
  let content;try{const decoded=PNG.sync.read(raw,{checkCRC:true});content=PNG.sync.write(decoded,{colorType:6,inputColorType:6});}catch{throw fail(400,'invalid_png');}
- if(content.length>8388608)throw fail(400,'png_size');
+ if(content.length>maxBytes)throw fail(400,'png_size');
  const hash=createHash('sha256').update(content).digest('hex');
  const old=(await c.query('SELECT hash FROM shop.local_media WHERE hash=$1',[hash])).rowCount;
  if(!old){

@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const api=window.ShopEasyStudio;if(!api)return;
+const api=window.ShopEasyStudio;if(!api||window.ShopEasyPublicStore)return;
 const s=api.safe, cash=v=>{const n=BigInt(v||0),a=n<0n?-n:n;return (n<0n?'-':'')+'£'+String(a/100n)+'.'+String(a%100n).padStart(2,'0');};
 const today=()=>new Date().toISOString().slice(0,10),past=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
 let from=past(29),to=today(),data=null,busy=false,error='',epoch=0;

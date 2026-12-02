@@ -17,9 +17,9 @@ function input(body){
  if(new Set(lines.map(l=>l.key)).size!==lines.length)throw fail(400,'duplicate_line');
  return {lines,shipping:body.shipping,...(body.addressId?{addressId:body.addressId}:{}),...marketingInput(body)};
 }
-export function localOrders(pool){
+export function localOrders(pool,{publicCloud=false}={}){
  async function tx(id,fn){
-  const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[id]);const r=await fn(c);await c.query('COMMIT');return r;}
+  const c=await pool.connect();try{await c.query('BEGIN');if(publicCloud)await c.query("SELECT set_config('eshop.profile_actor',$1,true)",[id]);const actor=await c.query("SELECT id FROM shop.local_users WHERE id=$1"+(publicCloud?' AND NOT blocked':'')+' FOR NO KEY UPDATE',[id]);if(publicCloud&&!actor.rowCount)throw fail(403,'forbidden');const r=await fn(c);await c.query('COMMIT');return r;}
   catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async function list(c,id){

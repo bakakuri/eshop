@@ -1,3 +1,4 @@
+import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {sellerFinance} from './local-finance.mjs';
 import {randomUUID} from 'node:crypto';
 import {liveProducts} from './product-options.mjs';
@@ -36,7 +37,7 @@ export async function reviewSeller(c,d){
  await c.query('UPDATE shop.seller_stores SET status=$2,commission_bps=$3,updated_at=now() WHERE id=$1',[d.id,d.status,d.commissionBps]);
  return d.id;
 }
-export function localMarketplace(pool){
+export function localMarketplace(pool,{publicCloud=false}={}){
  async function tx(actor,fn){
   const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(406000)');const {rows:[u]}=await c.query('SELECT blocked FROM shop.local_users WHERE id=$1 FOR SHARE',[actor]);if(!u||u.blocked)throw fail(403,'forbidden');const r=await fn(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
@@ -56,7 +57,7 @@ export function localMarketplace(pool){
    if(!uuid(id))throw fail(400,'invalid_id');
    const {rows:[s]}=await pool.query("SELECT id,name,description FROM shop.seller_stores WHERE id=$1 AND status='approved'",[id]);
    if(!s)throw fail(404,'store_not_found');
-   const {rows}=await pool.query("SELECT jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)) AS payload FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id JOIN shop.product_inventory i ON i.product_id=p.id WHERE d.seller_id=$1 AND p.status='active' ORDER BY p.id",[id]);
+   const {rows}=await pool.query("SELECT jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)) AS payload FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id JOIN shop.product_inventory i ON i.product_id=p.id WHERE d.seller_id=$1 AND p.status='active'"+(publicCloud?publicCatalogProduct:'')+' ORDER BY p.id',[id]);
    return {store:s,products:await liveProducts(pool,rows.map(x=>x.payload))};
   }
  };

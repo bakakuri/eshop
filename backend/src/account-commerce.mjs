@@ -1,8 +1,9 @@
+import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {createRequire} from 'node:module';
 import {liveVariants} from './product-options.mjs';
 const require=createRequire(import.meta.url),variants=require('../../variant-engine.js');
 const fail=(status,message)=>Object.assign(Error(message),{status});
-export function accountCommerce(pool){
+export function accountCommerce(pool,{publicCloud=false}={}){
  async function snapshot(c,id){
   const cart=await c.query('SELECT line_key,quantity FROM shop.user_cart WHERE user_id=$1 ORDER BY line_key',[id]);
   const wishes=await c.query('SELECT product_id FROM shop.user_wishlist WHERE user_id=$1 ORDER BY product_id',[id]);
@@ -12,7 +13,9 @@ export function accountCommerce(pool){
   const c=await pool.connect();try{
    await c.query('BEGIN');
    // Serialize all cart/wishlist changes for one account, including multiple tabs.
-   await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[id]);
+   if(publicCloud)await c.query("SELECT set_config('eshop.profile_actor',$1,true)",[id]);
+   const actor=await c.query("SELECT id FROM shop.local_users WHERE id=$1"+(publicCloud?' AND NOT blocked':'')+' FOR NO KEY UPDATE',[id]);
+   if(publicCloud&&!actor.rowCount)throw fail(403,'forbidden');
    const result=await fn(c);await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
@@ -33,7 +36,7 @@ export function accountCommerce(pool){
     await c.query('DELETE FROM shop.user_wishlist WHERE user_id=$1 AND product_id=$2',[id,key]);return snapshot(c,id);
    }
    const productId=variants.baseId(key);
-   const {rows:[row]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id WHERE p.id=$1 AND p.status='active'",[productId]);
+   const {rows:[row]}=await c.query("SELECT p.payload,i.on_hand,i.reserved FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id WHERE p.id=$1 AND p.status='active'"+(publicCloud?publicCatalogProduct:''),[productId]);
    if(!row)throw fail(404,'product_not_found');
    const {rows:[seller]}=await c.query('SELECT d.seller_id,s.status FROM shop.product_details d LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=$1',[productId]);if(seller?.seller_id&&seller.status!=='approved')throw fail(404,'product_not_found');
    const p=await liveVariants(c,{...row.payload,stock:Math.max(0,row.on_hand-row.reserved)});

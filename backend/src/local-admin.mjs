@@ -12,14 +12,14 @@ const price=v=>{if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>1000000||Mat
 const boolean=v=>{if(typeof v!=='boolean')throw fail(400,'invalid_boolean');return v;};
 const uuid=v=>{if(typeof v!=='string'||!(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i).test(v))throw fail(400,'invalid_id');return v;};
 const can=(role,section)=>role==='admin'||(section==='overview'&&['catalog_manager','order_manager'].includes(role))||(role==='catalog_manager'&&section==='catalog')||(role==='order_manager'&&section==='orders');
-export function localAdmin(pool){
- async function tx(actor,section,fn,sellerMode=false){
+export function localAdmin(pool,{mediaMaxBytes=8388608}={}){
+ async function tx(actor,section,fn,sellerMode=false,expectedRole=null){
   const c=await pool.connect();try{
    await c.query('BEGIN');
    // Serialize admin operations and check current privileges inside the transaction.
    await c.query('SELECT pg_advisory_xact_lock(406000)');
    const {rows:[a]}=await c.query('SELECT role,blocked FROM shop.local_users WHERE id=$1 FOR SHARE',[actor]);
-   if(!a||a.blocked)throw fail(403,'forbidden');
+   if(!a||a.blocked||(expectedRole!==null&&a.role!==expectedRole))throw fail(403,'forbidden');
    let sellerId=null;
    if(sellerMode){const {rows:[s]}=await c.query("SELECT id FROM shop.seller_stores WHERE owner_id=$1 AND status='approved'",[actor]);if(!s||section!=='catalog')throw fail(403,'forbidden');sellerId=s.id;}
    else if(!can(a.role,section))throw fail(403,'forbidden');
@@ -32,19 +32,20 @@ export function localAdmin(pool){
   const brands=(await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY name')).rows;
   return {products:await liveProducts(c,products,{available:false}),categories,brands,media:await mediaList(c)};
  }
- async function orderList(c){return (await c.query("SELECT o.id,o.status,o.created_at,o.total_pence::text,u.email,u.display_name,(SELECT count(*)::int FROM shop.local_order_lines l WHERE l.order_id=o.id) AS line_count FROM shop.local_orders o JOIN shop.local_users u ON u.id=o.user_id ORDER BY o.created_at DESC")).rows;}
+ async function orderList(c,role){const contact=role==='admin'?'u.email,u.display_name,':"''::text AS email,''::text AS display_name,";return (await c.query("SELECT o.id,o.status,o.created_at,o.total_pence::text,"+contact+"(SELECT count(*)::int FROM shop.local_order_lines l WHERE l.order_id=o.id) AS line_count FROM shop.local_orders o JOIN shop.local_users u ON u.id=o.user_id ORDER BY o.created_at DESC")).rows;}
  async function userList(c){return (await c.query("SELECT id,email,display_name,role,blocked,created_at FROM shop.local_users ORDER BY created_at DESC")).rows;}
  async function dashboard(c,role){
   const result={role};
   if(can(role,'catalog'))Object.assign(result,await catalog(c));
-  if(can(role,'orders'))result.orders=await orderList(c);
+  if(can(role,'orders'))result.orders=await orderList(c,role);
   if(role==='admin'){result.users=await userList(c);result.sellers=await sellerApplications(c);result.audit=(await c.query('SELECT action,target,actor_id,created_at FROM shop.admin_audit ORDER BY id DESC LIMIT 100')).rows;}
   return result;
  }
  return {
-  get:actor=>tx(actor,'overview',async(c,role)=>dashboard(c,role)),
+  get:(actor,expectedRole=null)=>tx(actor,'overview',async(c,role)=>dashboard(c,role),false,expectedRole),
   // overview is available to any staff role; tx handles section check below.
-  change:(actor,b,sellerMode=false)=>{
+  change:(actor,b,sellerMode=false,expectedRole=null)=>{
+   if(expectedRole==='order_manager'&&(b.entity!=='order'||b.action!=='status'||!['prepared','shipped','delivered'].includes(b.data?.status)))throw fail(403,'forbidden');
    const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog',seller:'users'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
    if(!section)throw fail(400,'invalid_entity');
    if(sellerMode&&b.entity!=='product')throw fail(403,'forbidden');
@@ -58,7 +59,7 @@ export function localAdmin(pool){
      for(const product of [...d.products].sort((a,b)=>a.id.localeCompare(b.id)))await mutate({entity:'product',action:'save',data:product});
      target=String(d.products.length);
     }else if(b.entity==='media'){
-     if(action==='upload')target=await uploadMedia(c,actor,d);else if(action==='archive')target=await archiveMedia(c,d.hash,d.archived);else throw fail(400,'invalid_action');
+     if(action==='upload')target=await uploadMedia(c,actor,d,mediaMaxBytes);else if(action==='archive')target=await archiveMedia(c,d.hash,d.archived);else throw fail(400,'invalid_action');
     }else if(b.entity==='product'){
      const id=slug(d.id||'product-'+randomUUID());
      target=id;
@@ -85,9 +86,9 @@ export function localAdmin(pool){
       const images=d.images!==undefined?await gallery(c,d.images):[old&&d.image===old.image?old.image:await validateImage(c,d.image),...(old?.images||[]).filter(x=>x!==d.image)];
       const img=images[0];
       const normalized=d.optionGroups!==undefined||d.variants!==undefined?await normalizeOptions(c,d.optionGroups??old?.optionGroups??[],d.variants??old?.variants??[]):null;
-      const p={...(old||{id,slug:id,currency:'GBP',demo:true,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
+      const p={...(old||{id,slug:id,currency:'GBP',demo:false,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
       await c.query('INSERT INTO shop.catalog_products(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload',[id,JSON.stringify(p)]);
-      await c.query('INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo) VALUES($1,$2,$3,$4,$5,true) ON CONFLICT(product_id) DO UPDATE SET root_id=EXCLUDED.root_id,category_id=EXCLUDED.category_id,brand_id=EXCLUDED.brand_id,sku=EXCLUDED.sku',[id,cat.root_id,category,brandId,sku]);
+      await c.query('INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(product_id) DO UPDATE SET root_id=EXCLUDED.root_id,category_id=EXCLUDED.category_id,brand_id=EXCLUDED.brand_id,sku=EXCLUDED.sku',[id,cat.root_id,category,brandId,sku,old?.demo===true]);
       await c.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,$2) ON CONFLICT(product_id) DO UPDATE SET on_hand=EXCLUDED.on_hand,updated_at=now()',[id,stock]);
       await c.query('DELETE FROM shop.product_images WHERE product_id=$1',[id]);
       for(const [i,path] of images.entries())await c.query('INSERT INTO shop.product_images VALUES($1,$2,$3)',[id,i,path]);
@@ -154,7 +155,7 @@ export function localAdmin(pool){
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,b.entity+'.'+action,target]);
     }
     await mutate(b);return sellerMode?sellerDashboard(c,actor):dashboard(c,role);
-   },sellerMode);
+   },sellerMode,expectedRole);
   }
  };
 }

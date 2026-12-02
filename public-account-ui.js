@@ -6,10 +6,22 @@
  const button=(title,act,primary=false)=>'<button type="button" class="btn '+(primary?'btn-purple':'btn-white')+'" data-act="'+s(act)+'">'+s(title)+'</button>';
  const icons={addresses:'pin',notifications:'bell',tracking:'truck',help:'mail',seller:'package'};
  const title={addresses:'მისამართები',notifications:'შეტყობინებები',tracking:'ამანათები',help:'მხარდაჭერა',seller:'გამყიდველის სივრცე','delivery-pickup':'მიწოდება','admin-logistics':'ლოგისტიკა'};
+ Object.assign(title,{'account-security':'უსაფრთხოება',checkout:'შეკვეთის გაფორმება',reviews:'შეფასებები','payment-methods':'გადახდის მეთოდები','payment-history':'გადახდის ისტორია','local-invoices':'ინვოისები','return-request':'დაბრუნება','return-status':'დაბრუნების სტატუსი',loyalty:'ლოიალობა','gift-cards':'სასაჩუქრე ბარათები',promotions:'აქციები',profile:'პროფილი',b2b:'კორპორაციული ანგარიში'});
  const kind={message:'ახალი შეტყობინება',ticket:'მხარდაჭერის მოთხოვნა',order:'შეკვეთის განახლება',shipment:'ამანათის განახლება'};
  const name={recipient:'მიმღები',street:'ქუჩა და ნომერი',city:'ქალაქი',postal_code:'საფოსტო ინდექსი',country:'ქვეყნის კოდი (მაგ. GE ან DE)'};
  const errors={invalid_address:'შეამოწმე ველები და მიუთითე ქვეყნის ორნიშნა კოდი.',address_limit:'მაქსიმუმ 30 მისამართის შენახვა შეგიძლია.',address_not_found:'მისამართი აღარ არის შენს სიაში.',unauthorized:'საჭიროა ხელახლა შესვლა.'};
  const paused={
+  checkout:['tracking','ამ ვერსიაში შეკვეთის გაფორმება და გადახდა ჯერ არ არის ჩართული.','კალათაში დაბრუნება','route:cart'],
+  reviews:['notifications','დადასტურებული მომხმარებლის შეფასებების სისტემა ჯერ არ არის ჩართული.','კატალოგი','route:categories'],
+  'account-security':['profile','მართე ანგარიში პროფილიდან. დამატებითი უსაფრთხოების პარამეტრები ჯერ არ არის ჩართული.','პროფილი','route:profile'],
+  'payment-methods':['tracking','გადახდა ჯერ არ არის ჩართული.','პროფილი','route:profile'],
+  'payment-history':['tracking','საჯარო გადახდები ჯერ არ არის ჩართული.','ჩემი შეკვეთები','route:orders'],
+  'local-invoices':['tracking','ინვოისები ჯერ არ არის ხელმისაწვდომი.','ჩემი შეკვეთები','route:orders'],
+  'return-request':['tracking','დაბრუნების მოთხოვნები ჯერ არ არის ჩართული.','ჩემი შეკვეთები','route:orders'],
+  'return-status':['tracking','დაბრუნების თვალის დევნება ჯერ არ არის ჩართული.','ჩემი შეკვეთები','route:orders'],
+  loyalty:['profile','ლოიალობის პროგრამა ჯერ არ არის ჩართული.','პროფილი','route:profile'],
+  'gift-cards':['profile','სასაჩუქრე ბარათები ჯერ არ არის ხელმისაწვდომი.','პროფილი','route:profile'],
+  promotions:['profile','აქციების პროგრამა ჯერ არ არის ჩართული.','კატალოგი','route:categories'],
   tracking:['tracking','ამანათების თვალის დევნება ჯერ არ არის ჩართული.','შეკვეთები','route:orders'],
   'delivery-pickup':['tracking','საჯარო საიტზე მიწოდების ტარიფები ჯერ არ მოქმედებს.','ჩემი მისამართები','route:addresses'],
   support:['help','ონლაინ მხარდაჭერის ჩატი ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
@@ -55,6 +67,7 @@
  }
  for(const p of ['addresses','notifications','notification-settings'])api.views[p]=()=>render(p==='addresses'?'addresses':'notifications');
  for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>blocked(p,k,msg,label,act);
+ for(const p of Object.keys(api.views).filter(p=>p.startsWith('b2b-')))api.views[p]=()=>blocked(p,'b2b','კორპორაციული ანგარიშები ჯერ არ არის ჩართული.','პროფილი','route:profile');
  const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','helpdesk','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
  for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&p!=='seller-messages'))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');

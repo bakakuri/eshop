@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const api=window.ShopEasyStudio;if(!api)return;
+const api=window.ShopEasyStudio;if(!api||window.ShopEasyPublicStore)return;
 const s=api.safe,cash=v=>api.pound(Number(v||0)/100),pages=['b2b-dashboard','b2b-catalog','b2b-rfqs','b2b-orders','b2b-approvals','b2b-invoices','admin-b2b'];
 const statuses={pending:'განხილვაში',approved:'დამტკიცებული',rejected:'უარყოფილი',suspended:'შეჩერებული',invited:'მოწვეული',active:'აქტიური',revoked:'გაუქმებული',quoted:'შეთავაზება მიღებულია',converted:'მოთხოვნად გარდაქმნილი',cancelled:'გაუქმებული'},roles={owner:'მფლობელი',buyer:'შემსყიდველი',approver:'დამმტკიცებელი',viewer:'დამკვირვებელი'};
 let data={},busy=false,error='',uid=null,draftQuote=null;

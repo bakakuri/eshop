@@ -48,3 +48,5 @@
 @media(min-width:650px){.se-admin-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .phone:has(>.se-admin)>.ref-header,.phone:has(>.se-account-page .se-panel-empty [data-act="route:marketplace"])>.p4-admin-nav{display:none}
 .p4-screen:has(.se-panel-empty)>.p4-disclaimer{display:none}
+
+.se-checkout-status{padding:10px 12px;border:1px solid #e7d8f6;border-radius:12px;background:#faf5ff;color:#4c2b64;font-size:.875rem;line-height:1.55}

@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const api=window.ShopEasyStudio;if(!api)return;
+ const api=window.ShopEasyStudio;if(!api||window.ShopEasyPublicStore)return;
  const s=api.safe,labels={processing:'მზადდება',prepared:'გამზადებულია',shipped:'გაგზავნილია',delivered:'მიწოდებულია',cancelled:'გაუქმებული',courier:'კურიერი',post:'პაკეტის მიღება',express:'სწრაფი მიწოდება',resellable:'გასაყიდად ვარგისი',damaged:'დაზიანებული'};
  const pages={addresses:'account',tracking:'account','delivery-pickup':'account','admin-logistics':'admin','admin-warehouses':'admin','admin-delivery-rates':'admin','admin-couriers':'admin','admin-return-inspection':'admin','seller-shipments':'seller'};
  let cache={},busy=false,error='',edit=null,scopeKey='';
