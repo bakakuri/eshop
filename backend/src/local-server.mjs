@@ -5,6 +5,7 @@ import {resolve,sep,extname} from 'node:path';
 import {createPool} from './db.mjs';
 import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
+import {publicRouteAllowed} from '../cloud/public-route-allowlist.mjs';
 import {publicAuthGuard} from '../cloud/public-auth-guard.mjs';
 import {accountCommerce} from './account-commerce.mjs';
 import {localOrders} from './local-orders.mjs';
@@ -40,6 +41,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false}=
   const origin=(cloud?'https://':'http://')+host;
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
+   if(publicCloud&&!publicRouteAllowed(path,req.method))return json(res,403,{error:'not_open_during_public_testing'});
    if(path.startsWith('/api/v1/auth/')){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     if(path==='/api/v1/auth/me'&&req.method==='GET'){
