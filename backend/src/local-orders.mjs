@@ -1,3 +1,4 @@
+import {deliveryQuote,createShipments,bulkShipmentTransition} from './local-logistics.mjs';
 import {refundCancelledOrder} from './local-finance.mjs';
 import {allocateSellerLines} from './local-marketplace.mjs';
 import {randomUUID} from 'node:crypto';
@@ -13,7 +14,7 @@ function input(body){
   return {key:l.key,quantity:l.quantity};
  }).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
  if(new Set(lines.map(l=>l.key)).size!==lines.length)throw fail(400,'duplicate_line');
- return {lines,shipping:body.shipping};
+ return {lines,shipping:body.shipping,...(body.addressId?{addressId:body.addressId}:{})};
 }
 export function localOrders(pool){
  async function tx(id,fn){
@@ -35,7 +36,7 @@ export function localOrders(pool){
    if(!r||r.payload.currency!=='GBP')throw fail(409,'product_unavailable');
    const {rows:[seller]}=await c.query('SELECT d.seller_id,s.status,s.commission_bps FROM shop.product_details d LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE d.product_id=$1',[pid]);
    if(seller?.seller_id&&seller.status!=='approved')throw fail(409,'product_unavailable');
-   const {rows:held}=await c.query("SELECT l.line_key,sum(l.quantity)::int AS quantity FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status IN ('processing','prepared') GROUP BY l.line_key",[pid]);
+   const {rows:held}=await c.query("SELECT l.line_key,sum(l.quantity)::int AS quantity FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status IN ('processing','prepared') AND NOT EXISTS(SELECT 1 FROM shop.shipment_lines sl JOIN shop.shipments s ON s.id=sl.shipment_id WHERE sl.order_id=l.order_id AND sl.line_key=l.line_key AND s.status IN ('shipped','delivered','cancelled')) GROUP BY l.line_key",[pid]);
    products.set(pid,{p:await liveVariants(c,{...r.payload,stock:r.on_hand},{available:false}),sellerId:seller?.seller_id||null,commissionBps:seller?.commission_bps??0,available:r.on_hand-r.reserved,held:Object.fromEntries(held.map(x=>[x.line_key,x.quantity]))});
   }
   let subtotal=0;const lines=[];
@@ -52,8 +53,8 @@ export function localOrders(pool){
    subtotal+=unit*l.quantity;entry.available-=l.quantity;entry.held[l.key]=(entry.held[l.key]||0)+l.quantity;
    lines.push({...l,pid,choices,unit,sellerId:entry.sellerId,commissionBps:entry.commissionBps,title:p.title,image:v?.image_paths?.[0]||resolved.images[0]||p.image,variantId:v?.on_hand!=null?v.id:null});
   }
-  const discount=subtotal>=50000?6000:0,shipping=request.shipping==='express'?1000:0;
-  return {lines,subtotal,discount,shipping,total:subtotal-discount+shipping};
+  const delivery=await deliveryQuote(c,id,request),discount=subtotal>=50000?6000:0,shipping=delivery.pence;
+  return {lines,subtotal,discount,shipping,total:subtotal-discount+shipping,delivery};
  }
  return {
   list:id=>tx(id,c=>list(c,id)),
@@ -73,6 +74,7 @@ export function localOrders(pool){
     await c.query('DELETE FROM shop.user_cart WHERE user_id=$1 AND line_key=$2',[id,l.key]);
    }
    await allocateSellerLines(c,order,q);
+   await createShipments(c,order,id,q);
    await c.query("INSERT INTO shop.local_order_events(order_id,status) VALUES($1,'processing')",[order]);
    return {id:order,orders:await list(c,id)};
   }),
@@ -82,6 +84,7 @@ export function localOrders(pool){
    if(!o)throw fail(404,'order_not_found');
    if(o.status==='cancelled')return {orders:await list(c,id)};
    if(!['processing','prepared'].includes(o.status))throw fail(409,'invalid_transition');
+   if(await bulkShipmentTransition(c,body.orderId,'cancelled',id))return {orders:await list(c,id)};
    const {rows}=await c.query('SELECT product_id,variant_id,quantity FROM shop.local_order_lines WHERE order_id=$1 ORDER BY product_id,line_key',[body.orderId]);
    for(const l of rows){
     await c.query('UPDATE shop.product_inventory SET reserved=reserved-$2,updated_at=now() WHERE product_id=$1',[l.product_id,l.quantity]);

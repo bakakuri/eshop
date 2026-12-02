@@ -7,12 +7,13 @@ import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
 import {accountCommerce} from './account-commerce.mjs';
 import {localOrders} from './local-orders.mjs';
+import {localLogistics} from './local-logistics.mjs';
 import {localFinance} from './local-finance.mjs';
 import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js']);
+const allowed=new Set(['index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 function json(res,status,body,headers={}){
@@ -24,7 +25,7 @@ async function readJson(req,limit=8192){
  try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
 }
 export function createLocalServer(pool){
- const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),api=createApi(pool,{local:true}).listeners('request')[0];
+ const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
  return createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'local_host_only'});
@@ -84,6 +85,15 @@ export function createLocalServer(pool){
     if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await (staff?finance.review(user.id,body):finance.change(user.id,body)));
+   }
+   if(['/api/v1/account/logistics','/api/v1/seller/logistics','/api/v1/admin/logistics'].includes(path)){
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
+    const scope=path.split('/')[3];
+    if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await logistics.get(user.id,scope));}
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    return json(res,200,await logistics.change(user.id,scope,body));
    }
    if(path==='/api/v1/admin'){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);

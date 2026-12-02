@@ -1,3 +1,4 @@
+import {bulkShipmentTransition} from './local-logistics.mjs';
 import {refundCancelledOrder} from './local-finance.mjs';
 import {sellerDashboard,sellerApplications,reviewSeller} from './local-marketplace.mjs';
 import {randomUUID} from 'node:crypto';
@@ -137,6 +138,7 @@ export function localAdmin(pool){
      const next=d.status;
      const transitions={processing:['prepared','cancelled'],prepared:['shipped','cancelled'],shipped:['delivered'],delivered:[],cancelled:[]};
      if(!transitions[fresh.status]?.includes(next))throw fail(409,'invalid_transition');
+     if(await bulkShipmentTransition(c,target,next,actor)){await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,'order.status',target]);return;}
      if(next==='shipped'||next==='cancelled'){
       const {rows}=await c.query('SELECT product_id,variant_id,quantity FROM shop.local_order_lines WHERE order_id=$1 ORDER BY product_id,line_key',[target]);
       for(const l of rows){
