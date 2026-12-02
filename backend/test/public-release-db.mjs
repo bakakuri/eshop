@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
 import {localAuth} from '../src/local-auth.mjs';
@@ -11,14 +11,15 @@ import {ownerAdminAuth} from '../cloud/owner-admin-auth.mjs';
 const db=new URL(process.env.DATABASE_URL);
 if(!['127.0.0.1','localhost'].includes(db.hostname)||process.env.ESHOP_DISPOSABLE_DB!=='yes')throw Error('Requires explicitly disposable local PostgreSQL');
 const root=new pg.Pool({connectionString:db.href});
-const mk=role=>{const target=new URL(db);target.username=role;return new pg.Pool({connectionString:target.href});};
+const testRolePassword=randomBytes(24).toString('hex');
+const mk=role=>{const target=new URL(db);target.username=role;target.password=testRolePassword;return new pg.Pool({connectionString:target.href});};
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
  for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
- await root.query('ALTER ROLE eshop_public_app LOGIN; ALTER ROLE eshop_owner_runtime LOGIN;');
+ await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
