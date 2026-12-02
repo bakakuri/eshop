@@ -35,6 +35,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && bash -n ../start_termux.sh
       - run: npm run migrate
       - run: npm run seed
       - run: npm run seed
