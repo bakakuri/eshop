@@ -13,7 +13,20 @@ try{
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
  await page.goto(base+'/');
+ await page.waitForFunction(()=>window.ShopEasyStudio?.state.catalogStatus==='ready');
+ await page.locator('.ref-home').waitFor();
+ assert.equal(await page.locator('.ref-home-category-rail button').count(),39);
+ assert.equal(await page.locator('.ref-hero').count(),0);
+ assert.equal(await page.locator('.ref-product-grid article').count(),0);
+ for(const [route,heading] of [['cart','კალათა'],['favorites','რჩეულები'],['profile','პროფილი']]){
+  await page.locator('.bottom-nav [data-act="route:'+route+'"]').click();
+  await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+ }
+ await page.locator('.ref-profile-login').click();
+ await page.locator('#loginForm').waitFor();
+ await page.goto(base+'/#/categories');
  await page.waitForFunction(()=>window.ShopEasyStudio?.getCategories().length===39&&document.querySelectorAll('.ref-bigcategory').length===39);
+ await page.locator('.bottom-nav').waitFor();
  assert.equal(await page.locator('.ref-product-grid article').count(),0);
  assert.equal(await page.locator('.ref-category-promo').count(),0);
  await page.locator('[data-act="category:electronics"]').click();
