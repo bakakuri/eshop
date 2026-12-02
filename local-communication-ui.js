@@ -20,8 +20,8 @@
   if(!account)return;if(busy){if(body)queued=body;else dirty=true;return;}busy=true;const epoch=generation;
   try{
    const next=await request(body);if(epoch!==generation)return;
-   data=next;error='';
-   if(next.opened){if(selected!==next.opened){olderMessages=[];olderCursor=null;draft='';}selected=next.opened;api.go('communication-chat');}
+   const changed=JSON.stringify(data)!==JSON.stringify(next);data=next;error='';
+   if(next.opened){if(selected!==next.opened){olderMessages=[];olderCursor=null;draft='';}selected=next.opened;if(api.state.page!=='communication-chat')api.go('communication-chat');}
    if(selected&&api.state.page==='communication-chat'){
     const result=await request(null,selected);if(epoch!==generation)return;chat=result;
    }

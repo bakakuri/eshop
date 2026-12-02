@@ -8,7 +8,7 @@ const base='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
- const buyer=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'}),admin=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+ const buyer=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'}),admin=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
  async function login(page,email,role){
   await page.goto(base+'/#/login');
   await page.waitForFunction(()=>window.ShopEasyStudio&&!window.ShopEasyAccountLoading);

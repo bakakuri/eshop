@@ -35,7 +35,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
-      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && node --check src/local-admin.mjs && node --check src/local-marketplace.mjs && node --check src/local-finance.mjs && node --check src/local-logistics.mjs && node --check src/local-marketing.mjs && node --check src/local-communication.mjs && node --check src/local-communication-ws.mjs && node --check ../local-communication-ui.js && node --check ../local-marketing-ui.js && node --check ../local-logistics-ui.js && node --check ../local-finance-ui.js && node --check ../local-seller-ui.js && node --check src/local-media.mjs && node --check src/product-options.mjs && node --check ../local-admin-ui.js && bash -n ../start_termux.sh
+      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && node --check src/local-admin.mjs && node --check src/local-marketplace.mjs && node --check src/local-finance.mjs && node --check src/local-logistics.mjs && node --check src/local-marketing.mjs && node --check src/local-b2b.mjs && node --check ../local-b2b-ui.js && node --check src/local-communication.mjs && node --check src/local-communication-ws.mjs && node --check ../local-communication-ui.js && node --check ../local-marketing-ui.js && node --check ../local-logistics-ui.js && node --check ../local-finance-ui.js && node --check ../local-seller-ui.js && node --check src/local-media.mjs && node --check src/product-options.mjs && node --check ../local-admin-ui.js && bash -n ../start_termux.sh
       - run: npm run migrate
       - run: npm run seed
       - run: npm run seed
@@ -67,4 +67,5 @@ jobs:
       - run: node --test test/local-marketing.test.mjs
       - run: node test/marketing-browser.mjs
       - run: node --test test/local-communication.test.mjs
+      - run: node --test test/local-b2b.test.mjs
       - run: node test/communication-browser.mjs
