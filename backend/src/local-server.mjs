@@ -1,0 +1,68 @@
+import {createServer} from 'node:http';
+import {readFile,realpath} from 'node:fs/promises';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {resolve,sep,extname} from 'node:path';
+import {createPool} from './db.mjs';
+import {createApi} from './server.mjs';
+import {localAuth} from './local-auth.mjs';
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const allowed=new Set(['index.html','styles.css','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js']);
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
+const cookie='eshop_local_session';
+function json(res,status,body,headers={}){
+ res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});res.end(JSON.stringify(body));
+}
+async function readJson(req){
+ if((req.headers['content-type']||'').split(';')[0]!=='application/json')throw Object.assign(Error('json_required'),{status:415});
+ let n=0,parts=[];for await(const chunk of req){n+=chunk.length;if(n>8192)throw Object.assign(Error('body_too_large'),{status:413});parts.push(chunk);}
+ try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
+}
+export function createLocalServer(pool){
+ const auth=localAuth(pool),api=createApi(pool).listeners('request')[0];
+ return createServer(async(req,res)=>{
+  const host=req.headers.host||'';
+  if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'local_host_only'});
+  try{
+   const url=new URL(req.url,'http://'+host),path=url.pathname;
+   if(path.startsWith('/api/v1/auth/')){
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    if(path==='/api/v1/auth/me'&&req.method==='GET'){
+     const user=await auth.me(token);return json(res,user?200:401,{user});
+    }
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    const body=await readJson(req);
+    if(path==='/api/v1/auth/register'){await auth.register(body);return json(res,201,{ok:true});}
+    if(path==='/api/v1/auth/login'){
+     const {token:t,user}=await auth.login(body);
+     return json(res,200,{user},{'Set-Cookie':cookie+'='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'});
+    }
+    if(path==='/api/v1/auth/logout'){await auth.logout(token);return json(res,200,{ok:true},{'Set-Cookie':cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});}
+    return json(res,404,{error:'not_found'});
+   }
+   if(path.startsWith('/api/'))return api(req,res);
+   if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});
+   if(path==='/data.json'){
+    const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
+    const {rows}=await pool.query("SELECT payload FROM shop.catalog_products WHERE status='active' ORDER BY id");
+    return json(res,200,{...original,productCount:rows.length,products:rows.map(r=>r.payload)});
+   }
+   const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
+   if(!allowed.has(name)&&!/^assets\/(img|icons)\//.test(name))return json(res,404,{error:'not_found'});
+   let file;try{file=await realpath(resolve(root,name));}catch{return json(res,404,{error:'not_found'});}
+   const base=await realpath(root);
+   if(!file.startsWith(base+sep)||(!allowed.has(name)&&!file.startsWith(resolve(base,'assets')+sep)))return json(res,403,{error:'forbidden'});
+   const type=types[extname(file)];if(!type)return json(res,404,{error:'not_found'});
+   const body=await readFile(file);
+   res.writeHead(200,{'Content-Type':type,'Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});
+   res.end(req.method==='HEAD'?undefined:body);
+  }catch(e){if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'service_unavailable'});else res.end();}
+ });
+}
+export function startLocal(){
+ const pool=createPool(),port=Number(process.env.PORT||8080);
+ if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT');
+ const server=createLocalServer(pool);
+ server.listen(port,'127.0.0.1',()=>console.log('ShopEasy: http://127.0.0.1:'+port));
+ const stop=()=>server.close(()=>pool.end());process.once('SIGINT',stop);process.once('SIGTERM',stop);
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)startLocal();
