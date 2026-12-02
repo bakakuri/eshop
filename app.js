@@ -2171,5 +2171,5 @@
     render();
     toast('პროდუქტების JSON ვერ ჩაიტვირთა. შეამოწმე კავშირი ან განაახლე გვერდი.');
   });
-  if('serviceWorker' in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+  if(!window.ShopEasyCloudBackend&&'serviceWorker' in navigator&&location.protocol!=='file:')window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();

@@ -1,8 +1,8 @@
 name: Backend foundation
 on:
   push:
-    branches: ['backend/**']
-    paths: ['backend/**', 'data.json', '.github/workflows/backend-foundation.yml']
+    branches: ['backend/**','cloud/**']
+    paths: ['backend/**', 'api/**', 'scripts/**', 'vercel.json', 'data.json', '.github/workflows/backend-foundation.yml']
   pull_request:
     paths: ['backend/**', 'data.json', '.github/workflows/backend-foundation.yml']
 permissions:
@@ -35,6 +35,8 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: node --check ../api/handler.mjs && node ../scripts/build-cloud.mjs
+      - run: test ! -f ../public/data.json && test ! -d ../public/backend && test -f ../public/index.html
       - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && node --check src/local-admin.mjs && node --check src/local-marketplace.mjs && node --check src/local-finance.mjs && node --check src/local-logistics.mjs && node --check src/local-marketing.mjs && node --check src/local-analytics.mjs && node --check ../local-analytics-ui.js && node --check src/local-b2b.mjs && node --check ../local-b2b-ui.js && node --check src/local-communication.mjs && node --check src/local-communication-ws.mjs && node --check ../local-communication-ui.js && node --check ../local-marketing-ui.js && node --check ../local-logistics-ui.js && node --check ../local-finance-ui.js && node --check ../local-seller-ui.js && node --check src/local-media.mjs && node --check src/product-options.mjs && node --check ../local-admin-ui.js && bash -n ../start_termux.sh
       - run: npm run migrate
       - run: npm run seed

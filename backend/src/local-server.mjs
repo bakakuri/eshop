@@ -26,14 +26,16 @@ function json(res,status,body,headers={}){
 }
 async function readJson(req,limit=8192){
  if((req.headers['content-type']||'').split(';')[0]!=='application/json')throw Object.assign(Error('json_required'),{status:415});
+ if(req.body!==undefined){const raw=typeof req.body==='string'?req.body:Buffer.isBuffer(req.body)?req.body.toString('utf8'):JSON.stringify(req.body);if(Buffer.byteLength(raw)>limit)throw Object.assign(Error('body_too_large'),{status:413});try{const b=JSON.parse(raw);if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}}
  let n=0,parts=[];for await(const chunk of req){n+=chunk.length;if(n>limit)throw Object.assign(Error('body_too_large'),{status:413});parts.push(chunk);}
  try{const b=JSON.parse(Buffer.concat(parts));if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;}catch{throw Object.assign(Error('invalid_json'),{status:400});}
 }
-export function createLocalServer(pool){
+export function createLocalServer(pool,{cloud=false,hosts=[]}={}){
  const auth=localAuth(pool),commerce=accountCommerce(pool),orders=localOrders(pool),admin=localAdmin(pool),marketplace=localMarketplace(pool),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true}).listeners('request')[0];
  const server=createServer(async(req,res)=>{
   const host=req.headers.host||'';
-  if(!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'local_host_only'});
+  if(cloud?!hosts.includes(host):!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'host_not_allowed'});
+  const origin=(cloud?'https://':'http://')+host;
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
    if(path.startsWith('/api/v1/auth/')){
@@ -41,21 +43,21 @@ export function createLocalServer(pool){
     if(path==='/api/v1/auth/me'&&req.method==='GET'){
      const user=await auth.me(token);return json(res,user?200:401,{user});
     }
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);
     if(path==='/api/v1/auth/register'){await auth.register(body);return json(res,201,{ok:true});}
     if(path==='/api/v1/auth/login'){
      const {token:t,user}=await auth.login(body);
-     return json(res,200,{user},{'Set-Cookie':cookie+'='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'});
+     return json(res,200,{user},{'Set-Cookie':cookie+'='+t+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'+(cloud?'; Secure':'')});
     }
-    if(path==='/api/v1/auth/logout'){await auth.logout(token);live.revoke(token);return json(res,200,{ok:true},{'Set-Cookie':cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});}
+    if(path==='/api/v1/auth/logout'){await auth.logout(token);live.revoke(token);return json(res,200,{ok:true},{'Set-Cookie':cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'+(cloud?'; Secure':'')});}
     return json(res,404,{error:'not_found'});
    }
    if(path==='/api/v1/account/commerce'){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     if(req.method==='GET'){const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await commerce.get(user.id));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     return json(res,200,await commerce.change(user.id,await readJson(req)));
    }
    if(['/api/v1/account/orders','/api/v1/account/orders/quote','/api/v1/account/orders/cancel'].includes(path)){
@@ -65,7 +67,7 @@ export function createLocalServer(pool){
      const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});
      return json(res,200,{orders:await orders.list(user.id)});
     }
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await (path.endsWith('/quote')?orders.quote(user.id,body):path.endsWith('/cancel')?orders.cancel(user.id,body):orders.place(user.id,body)));
    }
@@ -75,7 +77,7 @@ export function createLocalServer(pool){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await marketplace.get(user.id));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req,1024*1024);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     if(body.entity==='store'&&body.action==='apply')return json(res,200,await marketplace.apply(user.id,body.data||{}));
     if(body.entity==='product')return json(res,200,await admin.change(user.id,body,true));
@@ -87,7 +89,7 @@ export function createLocalServer(pool){
     const staff=path.includes('/admin/');
     if(staff&&user.role!=='admin')return json(res,403,{error:'forbidden'});
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await (staff?finance.admin(user.id):finance.account(user.id)));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await (staff?finance.review(user.id,body):finance.change(user.id,body)));
    }
@@ -96,7 +98,7 @@ export function createLocalServer(pool){
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     const scope=path.split('/')[3];
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await logistics.get(user.id,scope));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await logistics.change(user.id,scope,body));
    }
@@ -106,7 +108,7 @@ export function createLocalServer(pool){
     const staff=path.includes('/admin/');
     if(staff&&user.role!=='admin')return json(res,403,{error:'forbidden'});
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await marketing.get(user.id,staff));}
-    if(!staff||req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'forbidden'});
+    if(!staff||req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'forbidden'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await marketing.change(user.id,body));
    }
@@ -114,7 +116,7 @@ export function createLocalServer(pool){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await communication.get(user.id,{thread:url.searchParams.get('thread'),before:url.searchParams.get('before')}));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await communication.change(user.id,body));
    }
@@ -124,7 +126,7 @@ export function createLocalServer(pool){
     const staff=path.includes('/admin/');
     if(staff&&user.role!=='admin')return json(res,403,{error:'forbidden'});
     if(req.method==='GET'&&!path.endsWith('/quote')){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await b2b.get(user.id,staff));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await (path.endsWith('/quote')?b2b.quote(user.id,body):b2b.change(user.id,staff,body)));
    }
@@ -140,9 +142,9 @@ export function createLocalServer(pool){
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await admin.get(user.id));}
-    if(req.method!=='POST'||req.headers.origin!=='http://'+host)return json(res,403,{error:'same_origin_required'});
+    if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     if(!['admin','catalog_manager','order_manager'].includes(user.role))return json(res,403,{error:'forbidden'});
-    const body=await readJson(req,user.role==='order_manager'?8192:12*1024*1024);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    const body=await readJson(req,user.role==='order_manager'?8192:cloud?4*1024*1024:12*1024*1024);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await admin.change(user.id,body));
    }
    if(path.startsWith('/api/'))return api(req,res);
@@ -167,7 +169,7 @@ export function createLocalServer(pool){
    res.end(req.method==='HEAD'?undefined:body);
   }catch(e){if(!e.status)console.error('Local API error:',e.code||e.name);if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'service_unavailable'});else res.end();}
  });
- const live=attachCommunicationSocket(server,pool,auth);return server;
+ const live=cloud?{revoke(){}}:attachCommunicationSocket(server,pool,auth);return server;
 }
 export function startLocal(){
  const pool=createPool(),port=Number(process.env.PORT||8080);

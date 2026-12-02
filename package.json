@@ -1,0 +1,16 @@
+{
+  "name": "eshop-cloud",
+  "version": "41.4.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "node scripts/build-cloud.mjs"
+  },
+  "dependencies": {
+    "pg": "8.16.3",
+    "pngjs": "7.0.0",
+    "ws": "8.18.3"
+  }
+}

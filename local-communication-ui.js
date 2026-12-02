@@ -31,6 +31,7 @@
  }
  function stop(){clearTimeout(reconnect);reconnect=null;const old=socket;socket=null;connected=false;if(old)old.close();}
  function connect(){
+  if(window.ShopEasyCloudBackend){if(!account||reconnect)return;const epoch=generation;reconnect=setTimeout(()=>{reconnect=null;if(epoch===generation&&account){if(!document.hidden)refresh();connect();}},5000);return;}
   if(!account||!window.ShopEasyLocalBackend||socket)return;
   const epoch=generation,ws=new WebSocket('ws://'+location.host+'/api/v1/communication/live?userId='+encodeURIComponent(account));socket=ws;
   ws.onopen=()=>{if(epoch!==generation)return;connected=true;render();};

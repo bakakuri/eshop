@@ -1,0 +1,48 @@
+{
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/handler.mjs": {
+      "includeFiles": "{data.json,assets/img/**}",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/data.json",
+      "destination": "/api/handler?__route=__catalog"
+    },
+    {
+      "source": "/assets/img/media/:hash",
+      "destination": "/api/handler?__route=__media/:hash"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "/api/handler?__route=:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
+  ]
+}
