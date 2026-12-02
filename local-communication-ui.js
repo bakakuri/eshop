@@ -3,7 +3,7 @@
  const api=window.ShopEasyStudio;if(!api)return;
  const s=api.safe,pages=new Set(['notifications','support','help-center','admin-helpdesk','seller-messages','communication-chat','notification-settings']);
  const titles={message:'ახალი შეტყობინება',ticket:'მხარდაჭერის ბილეთი',order:'შეკვეთა',shipment:'ამანათი'},states={open:'ღია',closed:'დახურული',processing:'მზადდება',prepared:'გამზადებულია',shipped:'გაგზავნილია',delivered:'მიწოდებულია',cancelled:'გაუქმებული'},authors={admin:'ადმინისტრაცია',seller:'გამყიდველი',customer:'მომხმარებელი'};
- let account=null,data=null,chat=null,selected=null,busy=false,dirty=false,error='',socket=null,reconnect=null,generation=0,archived=false,threadArchive=false,olderMessages=[],olderCursor=null,draft='',subjectDraft='',ticketDraft='',pending=null,connected=false;
+ let account=null,data=null,chat=null,selected=null,busy=false,dirty=false,error='',socket=null,reconnect=null,generation=0,archived=false,threadArchive=false,olderMessages=[],olderCursor=null,draft='',subjectDraft='',ticketDraft='',pending=null,connected=false,queued=null;
  const button=(t,a)=>'<button type="button" class="btn btn-white" style="min-height:44px" data-act="'+s(a)+'">'+s(t)+'</button>';
  const row=(t,d,b='')=>'<div class="p4-setting-row"><div style="min-width:0;overflow-wrap:anywhere"><b>'+s(t)+'</b><small>'+s(d)+'</small></div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">'+b+'</div></div>';
  const section=(t,b)=>'<div class="p4-section"><h2>'+s(t)+'</h2></div><div class="p4-white-list">'+(b||'<p style="padding:12px">ჩანაწერები არ არის.</p>')+'</div>';
@@ -17,7 +17,7 @@
   const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');if(account!==uid)throw Error('account_changed');return d;
  }
  async function refresh(body){
-  if(!account)return;if(busy){dirty=true;return;}busy=true;const epoch=generation;
+  if(!account)return;if(busy){if(body)queued=body;else dirty=true;return;}busy=true;const epoch=generation;
   try{
    const next=await request(body);if(epoch!==generation)return;
    data=next;error='';
@@ -25,9 +25,9 @@
    if(selected&&api.state.page==='communication-chat'){
     const result=await request(null,selected);if(epoch!==generation)return;chat=result;
    }
-   if(body){pending=null;if(body.action==='send')draft='';if(body.action==='support_create'){subjectDraft='';ticketDraft='';}}
+   if(body){pending=null;if(body.action==='send'&&draft===body.body)draft='';if(body.action==='support_create'){if(subjectDraft===body.subject)subjectDraft='';if(ticketDraft===body.body)ticketDraft='';}}
   }catch(e){if(epoch===generation){error=e.message;if(body)api.toast('ოპერაცია ვერ შესრულდა: '+e.message);}}
-  finally{if(epoch===generation){busy=false;render();if(dirty){dirty=false;queueMicrotask(()=>refresh());}}}
+  finally{if(epoch===generation){busy=false;render();if(queued){const next=queued;queued=null;queueMicrotask(()=>refresh(next));}else if(dirty){dirty=false;queueMicrotask(()=>refresh());}}}
  }
  function stop(){clearTimeout(reconnect);reconnect=null;const old=socket;socket=null;connected=false;if(old)old.close();}
  function connect(){
@@ -39,7 +39,7 @@
   ws.onclose=()=>{if(socket!==ws)return;socket=null;connected=false;if(epoch===generation&&account){render();reconnect=setTimeout(connect,2500);}};
  }
  function reset(){
-  generation++;stop();account=api.state.localUserId||null;data=null;chat=null;selected=null;busy=false;dirty=false;error='';archived=false;threadArchive=false;olderMessages=[];olderCursor=null;draft='';subjectDraft='';ticketDraft='';pending=null;
+  generation++;stop();account=api.state.localUserId||null;data=null;chat=null;selected=null;busy=false;dirty=false;error='';archived=false;threadArchive=false;olderMessages=[];olderCursor=null;draft='';subjectDraft='';ticketDraft='';pending=null;queued=null;
   if(account){connect();refresh();}else render();
  }
  function listThreads(kind){
@@ -73,13 +73,13 @@
  document.addEventListener('input',e=>{if(e.target.id==='localChatBody')draft=e.target.value;if(e.target.id==='localTicketSubject')subjectDraft=e.target.value;if(e.target.id==='localTicketBody')ticketDraft=e.target.value;});
  document.addEventListener('submit',e=>{
   const id=e.target.getAttribute('id');if(!window.ShopEasyLocalBackend||!['localChatForm','localTicketForm'].includes(id))return;
-  e.preventDefault();e.stopImmediatePropagation();if(busy||!account)return;
+  e.preventDefault();e.stopImmediatePropagation();if(!account)return;
   const d=Object.fromEntries(new FormData(e.target));const b=id==='localTicketForm'?{action:'support_create',subject:d.subject,body:d.localTicketBody}:{action:'send',threadId:selected,body:d.localChatBody};
   const key=JSON.stringify(b);if(!pending||pending.key!==key)pending={key,request:{...b,requestId:crypto.randomUUID()}};refresh(pending.request);
  },true);
  document.addEventListener('click',async e=>{
   const act=e.target.closest('[data-act]')?.dataset.act||'';if(!window.ShopEasyLocalBackend||!act.startsWith('local-comm-'))return;
-  e.preventDefault();e.stopImmediatePropagation();if(busy||!account)return;const [a,b,c]=act.split(':');
+  e.preventDefault();e.stopImmediatePropagation();if(!account)return;const [a,b,c]=act.split(':');
   if(a==='local-comm-refresh'){error='';refresh();}
   if(a==='local-comm-toggle-notices'){archived=!archived;render();}
   if(a==='local-comm-toggle-threads'){threadArchive=!threadArchive;render();}
@@ -90,7 +90,7 @@
   if(a==='local-comm-thread-archive')refresh({action:'thread_archive',threadId:b,archived:c==='true'});
   if(a==='local-comm-notice-read'||a==='local-comm-notice-archive')refresh({action:a==='local-comm-notice-read'?'notification_read':'notification_archive',notificationId:b,value:c==='true'});
   if(a==='local-comm-read-all')refresh({action:'notifications_read_all'});
-  if(a==='local-comm-older'&&chat){busy=true;const epoch=generation,tid=selected;try{const d=await request(null,tid,olderMessages.length?olderCursor:chat.older);if(epoch===generation&&selected===tid){olderMessages=[...d.messages,...olderMessages];olderCursor=d.older;}}catch(e){api.toast(e.message);}finally{if(epoch===generation){busy=false;render();if(dirty){dirty=false;refresh();}}}}
+  if(a==='local-comm-older'&&chat&&!busy){busy=true;const epoch=generation,tid=selected;try{const d=await request(null,tid,olderMessages.length?olderCursor:chat.older);if(epoch===generation&&selected===tid){olderMessages=[...d.messages,...olderMessages];olderCursor=d.older;}}catch(e){api.toast(e.message);}finally{if(epoch===generation){busy=false;render();if(dirty){dirty=false;refresh();}}}}
  },true);
  window.addEventListener('eshop-account-changed',reset);
  window.addEventListener('hashchange',()=>{if(pages.has(location.hash.replace(/^#\/?/,'').split('?')[0])&&account)refresh();});
