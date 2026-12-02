@@ -133,7 +133,7 @@ export function localAdmin(pool){
      target=uuid(d.id);if(action!=='status')throw fail(400,'invalid_action');
      const {rows:[o]}=await c.query('SELECT user_id,status FROM shop.local_orders WHERE id=$1',[target]);
      if(!o)throw fail(404,'not_found');
-     await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR UPDATE',[o.user_id]);
+     await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[o.user_id]);
      const {rows:[fresh]}=await c.query('SELECT status FROM shop.local_orders WHERE id=$1 FOR UPDATE',[target]);
      const next=d.status;
      const transitions={processing:['prepared','cancelled'],prepared:['shipped','cancelled'],shipped:['delivered'],delivered:[],cancelled:[]};

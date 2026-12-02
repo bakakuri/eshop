@@ -12,7 +12,7 @@ export function accountCommerce(pool){
   const c=await pool.connect();try{
    await c.query('BEGIN');
    // Serialize all cart/wishlist changes for one account, including multiple tabs.
-   await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR UPDATE',[id]);
+   await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[id]);
    const result=await fn(c);await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }

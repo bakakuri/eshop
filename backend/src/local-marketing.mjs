@@ -87,7 +87,7 @@ async function adminReport(c){
 export function localMarketing(pool){
  async function tx(actor,admin,fn){
   const c=await pool.connect();try{await c.query('BEGIN');
-   const {rows:[u]}=await c.query('SELECT role,blocked FROM shop.local_users WHERE id=$1 FOR UPDATE',[actor]);
+   const {rows:[u]}=await c.query('SELECT role,blocked FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
    if(!u||u.blocked||(admin&&u.role!=='admin'))throw fail(403,'forbidden');
    await c.query('SELECT pg_advisory_xact_lock(411000)');
    const r=await fn(c);await c.query('COMMIT');return r;

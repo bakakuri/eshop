@@ -19,7 +19,7 @@ function input(body){
 }
 export function localOrders(pool){
  async function tx(id,fn){
-  const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR UPDATE',[id]);const r=await fn(c);await c.query('COMMIT');return r;}
+  const c=await pool.connect();try{await c.query('BEGIN');await c.query('SELECT id FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[id]);const r=await fn(c);await c.query('COMMIT');return r;}
   catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async function list(c,id){

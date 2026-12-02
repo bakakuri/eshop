@@ -47,7 +47,7 @@ export function localCommunication(pool){
   const c=await pool.connect();try{
    await c.query('BEGIN');
    // Serialize actor requests without locking unrelated participants.
-   const {rows:[u]}=await c.query('SELECT id,role,blocked FROM shop.local_users WHERE id=$1 FOR UPDATE',[actor]);
+   const {rows:[u]}=await c.query('SELECT id,role,blocked FROM shop.local_users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
    if(!u||u.blocked)throw fail(403,'forbidden');
    const r=await fn(c,u);await c.query('COMMIT');return r;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
