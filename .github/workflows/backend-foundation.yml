@@ -1,0 +1,41 @@
+name: Backend foundation
+on:
+  push:
+    branches: ['backend/**']
+    paths: ['backend/**', 'data.json', '.github/workflows/backend-foundation.yml']
+  pull_request:
+    paths: ['backend/**', 'data.json', '.github/workflows/backend-foundation.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: shopeasy
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: shopeasy
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U shopeasy -d shopeasy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://shopeasy:ci-only-password@127.0.0.1:5432/shopeasy
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm run migrate
+      - run: npm run seed
+      - run: npm run seed
+      - run: npm test
