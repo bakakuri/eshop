@@ -34,10 +34,11 @@ function view(){
  section('ფინანსები',metrics(d.finance,Object.keys(d.finance)))+
  chart(d.daily,['placed'],'შეკვეთების დინამიკა')+chart(d.daily,['captured','refunded'],'გადახდები და დაბრუნებები',true)+chart(d.daily,['commission'],'წმინდა საკომისიო',true)+
  section('მომხმარებელთა აქტივობა და კონვერსია',metrics(d.activity)+row('Checkout კონვერსია',conversion===null?'მონაცემები არ არის':conversion+'%')+'<p>ავტორიზებული ანგარიშები, რომლებმაც მიიღეს ფასი და შემდეგ შექმნეს შეკვეთა ამავე პერიოდში. სტუმრები არ ითვლება. აქტივობის აღრიცხვა დაიწყო '+s(new Date(d.coverage_started_at).toLocaleString('ka-GE'))+'.</p>')+
+ chart(d.activityDaily,['active_accounts','quote_accounts'],'აქტივობის ყოველდღიური დინამიკა')+
  section('პოპულარული პროდუქტები (Top 100)',d.products.map(p=>row(p.title,p.units+' ცალი · '+p.orders+' შეკვეთა · '+cash(p.gross_pence))).join(''))+
  section('მარაგი — მიმდინარე მდგომარეობა',metrics(d.inventorySummary)+d.inventory.slice(0,100).map(p=>row(p.title,'სრული '+p.on_hand+' · დაჯავშნილი '+p.reserved+' · თავისუფალი '+p.available+' · '+p.status+(p.verified?'':' · დაუდასტურებელი'))).join('')+'<p>პირველი 100 პროდუქტი; სრული მარაგი ექსპორტშია. ისტორიული მარაგი არ აღირიცხება.</p>')+
  section('გამყიდველები',d.sellerPerformance.map(p=>row(p.name,p.orders+' შეკვეთა · '+p.delivered+' მიწოდებული · წმინდა '+cash(p.net)+' · საკომისიო '+cash(p.commission))).join(''))+
- section('ექსპორტი',btn('სრული JSON','local-analytics-export:json')+['daily','products','inventory','sellerPerformance','summary'].map((k,i)=>btn(['დღიური CSV','პროდუქტების CSV','მარაგის CSV','გამყიდველების CSV','ჯამების CSV'][i],'local-analytics-export:'+k)).join(''))+
+ section('ექსპორტი',btn('სრული JSON','local-analytics-export:json')+['daily','products','inventory','sellerPerformance','summary','activityDaily'].map((k,i)=>btn(['დღიური CSV','პროდუქტების CSV','მარაგის CSV','გამყიდველების CSV','ჯამების CSV','აქტივობის CSV'][i],'local-analytics-export:'+k)).join(''))+
  '<p>შეკვეთები დათვლილია შექმნის თარიღით და მიმდინარე სტატუსით; ფინანსები — ტრანზაქციის თარიღით. პროდუქტების რაოდენობაში სრული Refund არ აკლებს ისტორიულ შეკვეთილ ერთეულებს.</p>');
 }
 const old=api.views['admin-analytics'];api.views['admin-analytics']=()=>window.ShopEasyLocalBackend?view():old();
@@ -52,7 +53,7 @@ document.addEventListener('click',e=>{
  const act=e.target.closest('[data-act]')?.dataset.act||'';if(!window.ShopEasyLocalBackend||!act.startsWith('local-analytics-'))return;e.preventDefault();e.stopImmediatePropagation();if(busy)return;const [a,k]=act.split(':');
  if(a==='local-analytics-period'){from=past(Number(k)-1);to=today();data=null;load();}
  if(a==='local-analytics-refresh')load();
- if(a==='local-analytics-export'&&data){const name='eshop-analytics-'+data.period.from+'_'+data.period.to;if(k==='json')download(name+'.json',JSON.stringify(data,null,2),'application/json');else if(['daily','products','inventory','sellerPerformance','summary'].includes(k)){const rows=k==='summary'?['orders','finance','activity','inventorySummary'].flatMap(group=>Object.entries(data[group]).map(([metric,value])=>({group,metric,value}))):data[k];download(name+'-'+k+'.csv',csv(rows),'text/csv;charset=utf-8');}}
+ if(a==='local-analytics-export'&&data){const name='eshop-analytics-'+data.period.from+'_'+data.period.to;if(k==='json')download(name+'.json',JSON.stringify(data,null,2),'application/json');else if(['daily','products','inventory','sellerPerformance','summary','activityDaily'].includes(k)){const rows=k==='summary'?['orders','finance','activity','inventorySummary'].flatMap(group=>Object.entries(data[group]).map(([metric,value])=>({group,metric,value}))):data[k];download(name+'-'+k+'.csv',csv(rows),'text/csv;charset=utf-8');}}
 },true);
 window.addEventListener('eshop-account-changed',()=>{epoch++;data=null;busy=false;error='';});
 window.addEventListener('hashchange',()=>{if(location.hash.replace(/^#\/?/,'').split('?')[0]==='admin-analytics'&&!busy){data=null;error='';load();}});
