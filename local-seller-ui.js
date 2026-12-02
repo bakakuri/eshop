@@ -11,7 +11,7 @@
  const json=(n,t,v)=>'<label class="phase-label">'+s(t)+'<textarea class="phase-input" style="min-height:100px;width:100%" name="'+n+'">'+s(JSON.stringify(v,null,2))+'</textarea></label>';
  const form=(id,body)=>'<form id="'+id+'" class="p4-white-list" style="padding:12px;display:grid;gap:8px">'+body+'<button class="btn btn-purple btn-full" type="submit">შენახვა</button></form>';
  const section=(t,b)=>'<div class="p4-section"><h2>'+s(t)+'</h2></div><div class="p4-white-list">'+b+'</div>';
- const menu=[['seller-dashboard','პანელი'],['seller-store','მაღაზია'],['seller-products','პროდუქტები'],['seller-inventory','მარაგი'],['seller-orders','შეკვეთები'],['seller-commissions','საკომისიო'],['seller-finances','ფინანსები'],['seller-analytics','სტატისტიკა']];
+ const menu=[['seller-dashboard','პანელი'],['seller-store','მაღაზია'],['seller-products','პროდუქტები'],['seller-inventory','მარაგი'],['seller-orders','შეკვეთები'],['seller-shipments','ამანათები'],['seller-commissions','საკომისიო'],['seller-finances','ფინანსები'],['seller-analytics','სტატისტიკა']];
  const shell=(title,body,pub=false)=>api.p4Page(title,'ლოკალური Marketplace','MARKETPLACE / LOCAL',(pub?btn('მთავარზე','route:home')+btn('მაღაზიები','route:marketplace'):menu.map(([r,t])=>btn(t,'route:'+r)).join(''))+body,{admin:false}).replace('ShopEasy — დიზაინის დემო. რეალური ანგარიშის ან გადახდის სერვისები არ არის დაკავშირებული.','ლოკალური აღრიცხვა · გადახდებისა და რეალური მიწოდების გარეშე.');
  async function request(body){
   const id=api.state.localUserId;

@@ -60,7 +60,7 @@
   try{
    if(action==='place-order'){
     if(!pendingOrder){
-     const request={lines:api.selectedOrderLines(),shipping:api.state.shipping};
+     const request={lines:api.selectedOrderLines(),shipping:api.state.shipping,...(window.ShopEasyDeliveryAddressId?{addressId:window.ShopEasyDeliveryAddressId}:{})};
      if(!request.lines.length){api.toast('მონიშნე პროდუქტი');return;}
      const q=await orderCall('/quote',request);
      if(!window.confirm('პროდუქტები: £'+(q.subtotal/100).toFixed(2)+'\nფასდაკლება: £'+(q.discount/100).toFixed(2)+'\nმიწოდება (საჩვენებელი): £'+(q.shipping/100).toFixed(2)+'\nჯამი: £'+(q.total/100).toFixed(2)+'\nლოკალური შეკვეთა — გადახდისა და გაგზავნის გარეშე. დავადასტუროთ?'))return;
@@ -80,7 +80,7 @@
     apply(await commerce({userId:account.id,action,key,quantity:action==='add'?Math.max(1,Number(arg2)||1):1}));
     api.toast('ცვლილება შენახულია');
    }
-  }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}}
+  }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast(e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა');try{apply(await commerce());}catch{}}}
   finally{busy=false;}
  },true);
  call('me').then(({user})=>update(user)).catch(()=>{account=null;api.state.localRole='customer';api.state.localUserId=null;window.dispatchEvent(new Event('eshop-account-changed'));api.state.loggedIn=false;api.state.cart={...guest.cart};api.state.wishes=new Set(guest.wishes);api.state.orders=[...guest.orders];window.ShopEasyAccountLoading=false;api.render();});
