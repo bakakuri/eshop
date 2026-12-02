@@ -24,7 +24,7 @@ test('campaign limits, personal offers, gifts, points, cancellation and full ref
   const campaign=(u,d)=>change(u,marketing,{action:'campaign_create',data:d});
   assert.equal((await campaign(b,rule)).status,403);
   await ok(await campaign(a,rule));
-  const setup=await ok(await campaign(a,{...rule,name:'QA personal',kind:'personal',target_user:b.id,amount:2000,max_uses:10}));
+  const setup=await ok(await campaign(a,{...rule,name:'QA personal',kind:'personal',target_user:b.id,amount:2000,max_uses:10,per_user:10}));
   assert.equal((await report(b,accountPath)).offers.some(x=>x.kind==='personal'),true);
   assert.equal((await report(c,accountPath)).offers.some(x=>x.kind==='personal'),false);
   const gift=(await ok(await change(a,marketing,{action:'gift_issue',data:{userId:b.id,label:'QA gift',value_pence:500,expires_at:rule.ends_at}}))).cards.find(g=>g.user_id===b.id);

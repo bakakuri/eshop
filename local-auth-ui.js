@@ -63,7 +63,7 @@
      const request={lines:api.selectedOrderLines(),shipping:api.state.shipping,...(window.ShopEasyDeliveryAddressId?{addressId:window.ShopEasyDeliveryAddressId}:{}),...(window.ShopEasyMarketingSelection?.()||{})};
      if(!request.lines.length){api.toast('მონიშნე პროდუქტი');return;}
      const q=await orderCall('/quote',request);
-     if(!window.confirm('პროდუქტები: £'+(q.subtotal/100).toFixed(2)+'\nფასდაკლება: £'+(q.discount/100).toFixed(2)+'\nმიწოდება (საჩვენებელი): £'+(q.shipping/100).toFixed(2)+'\nჯამი: £'+(q.total/100).toFixed(2)+'\nლოკალური შეკვეთა — გადახდისა და გაგზავნის გარეშე. დავადასტუროთ?'))return;
+     if(!window.confirm('პროდუქტები: £'+(q.subtotal/100).toFixed(2)+'\nფასდაკლება: £'+(q.discount/100).toFixed(2)+(q.marketing?'\nაქცია: '+(q.marketing.campaignName||'—')+' · £'+(q.marketing.campaignPence/100).toFixed(2)+'\nქულები: '+q.marketing.points+'\nსასაჩუქრე კრედიტი: £'+(q.marketing.gift/100).toFixed(2):'')+'\nმიწოდება (საჩვენებელი): £'+(q.shipping/100).toFixed(2)+'\nჯამი: £'+(q.total/100).toFixed(2)+'\nლოკალური შეკვეთა — გადახდისა და გაგზავნის გარეშე. დავადასტუროთ?'))return;
      pendingOrder={...request,requestId:crypto.randomUUID(),expectedTotal:q.total};
     }
     const result=await orderCall('',pendingOrder);pendingOrder=null;window.dispatchEvent(new Event('eshop-order-created'));applyOrders(result);
