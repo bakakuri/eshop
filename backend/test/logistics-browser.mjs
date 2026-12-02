@@ -25,7 +25,7 @@ try{
  await page.locator('[data-act^="local-logistics-select:"]').click();
  await page.waitForFunction(()=>window.ShopEasyStudio.state.page==='checkout');
  await page.locator('[name=deliveryAddressId]').waitFor();
- assert.equal(await page.locator('[name=deliveryAddressId]').inputValue()!=='',true);
+ await page.waitForFunction(()=>!!document.querySelector('[name=deliveryAddressId]')?.value);
  await page.locator('[data-act="shipping:courier"] strong').getByText('£7.50',{exact:true}).waitFor();
  await page.evaluate(async()=>{const uid=window.ShopEasyStudio.state.localUserId;const r=await fetch('/api/v1/account/commerce',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:uid,action:'add',key:'logistics-qa-platform',quantity:1})});if(!r.ok)throw Error(await r.text());});
  // Login again to refresh the real cart, then select the saved address in checkout.
