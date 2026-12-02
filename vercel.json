@@ -4,7 +4,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/handler.mjs": {
-      "includeFiles": "{data.json,assets/img/**}",
+      "includeFiles": "{data.json,assets/img/**,backend/cloud/supabase-root-2021.crt}",
       "maxDuration": 30
     }
   },

@@ -1,4 +1,4 @@
-import {createPool} from '../backend/src/db.mjs';
+import {createCloudPool} from '../backend/cloud/pool.mjs';
 import {createLocalServer} from '../backend/src/local-server.mjs';
 let handler;
 export default async function handle(req,res){
@@ -6,7 +6,7 @@ export default async function handle(req,res){
   if(!handler){
    const hosts=[process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL,process.env.VERCEL_ENV==='production'?process.env.VERCEL_PROJECT_PRODUCTION_URL:null,process.env.ESHOP_HOST].filter(Boolean);
    if(!hosts.length||!process.env.DATABASE_URL)throw Error('Cloud configuration required');
-   handler=createLocalServer(createPool(),{cloud:true,hosts}).listeners('request')[0];
+   handler=createLocalServer(createCloudPool(process.env.DATABASE_URL),{cloud:true,hosts}).listeners('request')[0];
   }
   const u=new URL(req.url,'https://'+req.headers.host);
   const route=req.query?.__route??u.searchParams.get('__route');
