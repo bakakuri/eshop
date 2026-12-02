@@ -35,7 +35,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
-      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && bash -n ../start_termux.sh
+      - run: node --check src/local-server.mjs && node --check src/local-auth.mjs && node --check ../local-auth-ui.js && node --check ../app.js && node --check src/account-commerce.mjs && node --check src/local-orders.mjs && node --check src/local-admin.mjs && node --check ../local-admin-ui.js && bash -n ../start_termux.sh
       - run: npm run migrate
       - run: npm run seed
       - run: npm run seed
@@ -49,6 +49,7 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install --with-deps chromium
       - run: node test/order-browser.mjs
+      - run: node --test test/local-admin.test.mjs
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f test/supabase-fixture.sql
       - run: node src/migrate-v40.mjs
       - run: node src/migrate-v40.mjs

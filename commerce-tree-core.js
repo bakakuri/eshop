@@ -346,6 +346,7 @@
    countNodes,changes,initRoots,
    formFields:null,setBrowse:null,modal:null
  };
+ tree.applyLocalTaxonomy=rows=>{if(!Array.isArray(rows))return;api.setCategories(rows.filter(n=>!n.parent_id).map(n=>[n.id,n.title,n.image,n.enabled]));seed.roots=[];seed.nodes=rows.filter(n=>n.parent_id).map(n=>({id:n.id,parentId:n.parent_id,rootId:n.root_id,title:n.title,image:n.image,enabled:n.enabled,order:n.position}));changes.added=[];changes.updated={};changes.deleted=[];changes.brands=[];rebuild();for(const p of state.items)linkProduct(p);};
  window.ShopEasyTree=tree;
  initRoots();rebuild();migrateOld();migrateOldBrands();
  if(state.items.length)hydrate();
