@@ -49,10 +49,11 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install --with-deps chromium
       - run: node test/order-browser.mjs
-      - run: node --test test/local-admin.test.mjs
       - run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f test/supabase-fixture.sql
       - run: node src/migrate-v40.mjs
       - run: node src/migrate-v40.mjs
       - run: node src/seed-v40.mjs
       - run: node src/seed-v40.mjs
       - run: node --test test/v40.test.mjs
+      - run: node --test test/local-admin.test.mjs
+      - run: node test/admin-browser.mjs

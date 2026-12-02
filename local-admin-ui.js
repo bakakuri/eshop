@@ -39,7 +39,7 @@
  }
  function view(page){
   if(window.ShopEasyAccountLoading)return shell('იტვირთება','<p>ანგარიში მოწმდება…</p>');
-  if(!allowed()||!permitted(page))return shell('წვდომა შეზღუდულია','<p>საჭიროა შესაბამისი ადმინისტრატორის უფლებები.</p>'+btn('პროფილი','route:profile'));
+  if(!allowed()||!permitted(page))return '<main class="screen p4-screen"><div class="p4-heading"><h1>წვდომა შეზღუდულია</h1><p>საჭიროა შესაბამისი ადმინისტრატორის უფლებები.</p></div>'+btn('პროფილი','route:profile')+'</main>';
   if(owner!==api.state.localUserId||!data){
    if(!busy&&!error)queueMicrotask(refresh);
    return shell('მართვის პანელი','<p>'+s(error||'მონაცემები იტვირთება…')+'</p>'+btn('განახლება','local-admin-refresh'));
@@ -95,4 +95,5 @@
   change({entity,action:'save',data:d});
  },true);
  window.addEventListener('eshop-account-changed',()=>{data=null;owner=null;error='';edit=null;search='';});
+ window.addEventListener('hashchange',()=>{edit=null;search='';if(location.hash.includes('admin-')&&allowed()){data=null;error='';if(!busy)refresh();}});
 })();

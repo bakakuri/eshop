@@ -42,16 +42,17 @@ export function localAdmin(pool){
   get:actor=>tx(actor,'overview',async(c,role)=>dashboard(c,role)),
   // overview is available to any staff role; tx handles section check below.
   change:(actor,b)=>{
-   const section=({product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders'})[b.entity];
+   const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
    if(!section)throw fail(400,'invalid_entity');
    return tx(actor,section,async(c,role)=>{
-    const action=b.action,d=b.data||{};let target='';
+    const action=b.action,d=b.data||{};if(typeof d!=='object'||Array.isArray(d))throw fail(400,'invalid_data');let target='';
     if(b.entity==='product'){
      const id=slug(d.id||'product-'+randomUUID());
      target=id;
      const {rows:[old]}=await c.query('SELECT payload FROM shop.catalog_products WHERE id=$1',[id]);
      if(action==='archive'){
       if(!old)throw fail(404,'not_found');
+      await c.query('SELECT product_id FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
       await c.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"archived\"') WHERE id=$1",[id]);
      }else if(action==='save'){
       const title=str(d.title,160),sku=str(d.sku,160),amount=price(d.price),stock=integer(d.stock);
@@ -67,7 +68,7 @@ export function localAdmin(pool){
       const status=d.status||'active';if(!['active','draft','archived'].includes(status))throw fail(400,'invalid_status');
       const {rows:[inv]}=await c.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
       if(inv&&stock<inv.reserved)throw fail(409,'stock_reserved');
-      const img=d.image===old?.image?old.image:await image(d.image);
+      const img=old&&d.image===old.image?old.image:await image(d.image);
       const images=[img,...(old?.images||[]).filter(x=>x!==img)];
       const p={...(old||{id,slug:id,currency:'GBP',demo:true,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||''};
       await c.query('INSERT INTO shop.catalog_products(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload',[id,JSON.stringify(p)]);

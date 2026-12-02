@@ -82,7 +82,8 @@ export function createLocalServer(pool){
    const base=await realpath(root);
    if(!file.startsWith(base+sep)||(!allowed.has(name)&&!file.startsWith(resolve(base,'assets')+sep)))return json(res,403,{error:'forbidden'});
    const type=types[extname(file)];if(!type)return json(res,404,{error:'not_found'});
-   const body=await readFile(file);
+   let body=await readFile(file);
+   if(name==='index.html')body=Buffer.from(body.toString('utf8').replace('<head>','<head><script>window.ShopEasyLocalBackend=true;</script>'));
    res.writeHead(200,{'Content-Type':type,'Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});
    res.end(req.method==='HEAD'?undefined:body);
   }catch(e){if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'service_unavailable'});else res.end();}
