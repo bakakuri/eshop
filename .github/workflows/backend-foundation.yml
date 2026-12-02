@@ -68,4 +68,5 @@ jobs:
       - run: node test/marketing-browser.mjs
       - run: node --test test/local-communication.test.mjs
       - run: node --test test/local-b2b.test.mjs
+      - run: node test/b2b-browser.mjs
       - run: node test/communication-browser.mjs

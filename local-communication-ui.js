@@ -17,17 +17,17 @@
   const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');if(account!==uid)throw Error('account_changed');return d;
  }
  async function refresh(body){
-  if(!account)return;if(busy){if(body)queued=body;else dirty=true;return;}busy=true;const epoch=generation;
+  if(!account)return;if(busy){if(body)queued=body;else dirty=true;return;}busy=true;const epoch=generation,previous=JSON.stringify([data,chat,error]);
   try{
    const next=await request(body);if(epoch!==generation)return;
-   const changed=JSON.stringify(data)!==JSON.stringify(next);data=next;error='';
+   data=next;error='';
    if(next.opened){if(selected!==next.opened){olderMessages=[];olderCursor=null;draft='';}selected=next.opened;if(api.state.page!=='communication-chat')api.go('communication-chat');}
    if(selected&&api.state.page==='communication-chat'){
     const result=await request(null,selected);if(epoch!==generation)return;chat=result;
    }
    if(body){pending=null;if(body.action==='send'&&draft===body.body)draft='';if(body.action==='support_create'){if(subjectDraft===body.subject)subjectDraft='';if(ticketDraft===body.body)ticketDraft='';}}
   }catch(e){if(epoch===generation){error=e.message;if(body)api.toast('ოპერაცია ვერ შესრულდა: '+e.message);}}
-  finally{if(epoch===generation){busy=false;render();if(queued){const next=queued;queued=null;queueMicrotask(()=>refresh(next));}else if(dirty){dirty=false;queueMicrotask(()=>refresh());}}}
+  finally{if(epoch===generation){busy=false;if(body||previous!==JSON.stringify([data,chat,error]))render();else badge();if(queued){const next=queued;queued=null;queueMicrotask(()=>refresh(next));}else if(dirty){dirty=false;queueMicrotask(()=>refresh());}}}
  }
  function stop(){clearTimeout(reconnect);reconnect=null;const old=socket;socket=null;connected=false;if(old)old.close();}
  function connect(){
