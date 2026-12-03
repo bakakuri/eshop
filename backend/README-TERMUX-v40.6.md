@@ -1,5 +1,0 @@
-# V40.6 Local administration
-Register a normal account first, then in Termux run:
-cd backend
-node --env-file=.env.local src/grant-local-role.mjs YOUR_EMAIL admin
-Sign in again; old sessions are revoked. Roles: admin, catalog_manager, order_manager, customer. No default administrator/password; role changes are CLI-only. Admin routes require server authorization; staff scopes are enforced server-side. Core panel supports catalog CRUD (archive instead of destructive delete), existing PNG paths, categories and brands add/edit/disable when unused, inventory and prices, customer blocking/unblocking, order status transitions and audit. Shipment status is a local bookkeeping action, not carrier dispatch. Advanced original admin modules are retained as source but not connected; their routes display an explicit unavailable screen in local mode. Variant editor, upload/media, refunds, finance, seller and B2B are future work. Local user deletion and staff privilege changes through the browser are intentionally disabled. Existing JSON files and source assets are preserved. No cloud. Use only loopback.
