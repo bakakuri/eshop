@@ -189,21 +189,36 @@
   const options=(pairs,v)=>pairs.map(([value,label])=>'<option value="'+attr(value)+'"'+(value===v?' selected':'')+'>'+safe(label)+'</option>').join('');
   const input=(key,label,value,max,required=false)=>'<label>'+safe(label)+'<input class="phase-input" name="'+key+'" value="'+attr(value||'')+'" maxlength="'+max+'"'+(required?' required':'')+'></label>';
   let records=null,owner=null,error='',editing=null,busy=false,dirty=false,requestEpoch=0;
-  let publicRows=[],publicBusy=false,publicTimer,lastPublicLoad=-Infinity;
-  function schedulePublic(){clearTimeout(publicTimer);if(!document.hidden&&state.page==='home')publicTimer=setTimeout(loadPublic,60_000);}
+  let publicRows=[],publicBusy=false,publicTimer,lastPublicLoad=-Infinity,publicState='loading',retryCount=0;
+  const setPublicState=next=>{
+   if(next===publicState)return;publicState=next;if(state.page==='home'&&!publicRows.length)render();
+  };
+  api.homeBannerNotice=()=>publicState==='loading'?'<p class="se-seller-offer-notice" role="status">შეთავაზებები იტვირთება…</p>':publicState==='error'?'<section class="se-seller-offer-notice" aria-label="მთავარი გვერდის შეთავაზებები"><p role="status">შეთავაზებები ვერ ჩაიტვირთა.</p>'+btn('ხელახლა ცდა','pub-home-banner-retry')+'</section>':'';
+  function schedulePublic(delay=60_000,force=false){clearTimeout(publicTimer);if(!document.hidden&&(force||state.page==='home'))publicTimer=setTimeout(()=>{publicTimer=null;void loadPublic(force);},delay);}
   async function loadPublic(force=false){
    if(document.hidden||publicBusy)return;
-   if(!force&&Date.now()-lastPublicLoad<8000){schedulePublic();return;}
-   publicBusy=true;lastPublicLoad=Date.now();
+   if(!force&&Date.now()-lastPublicLoad<8000){if(!publicTimer)schedulePublic();return;}
+   publicBusy=true;lastPublicLoad=Date.now();const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
    try{
-    const r=await fetch('/api/v1/banners',{cache:'no-store',credentials:'omit'});
+    const r=await fetch('/api/v1/banners',{cache:'no-store',credentials:'omit',signal:controller.signal});
     if(!r.ok)throw Error('banners_unavailable');
-    const data=await r.json();
-    publicRows=Array.isArray(data.banners)?data.banners.filter(x=>x&&(imgHash(x)||builtin(x.image))&&themes.some(([t])=>t===x.theme)&&types.some(([t])=>t===x.actionType)).slice(0,12):[];
+    const data=await r.json();if(!Array.isArray(data?.banners))throw Error('banners_unavailable');
+    publicRows=data.banners.filter(x=>x&&(imgHash(x)||builtin(x.image))&&themes.some(([t])=>t===x.theme)&&types.some(([t])=>t===x.actionType)).slice(0,12);
+    retryCount=0;setPublicState('ready');
     api.setPublicBanners(publicRows.map(x=>({...x,cta:x.actionType==='external'?x.cta+' ↗':x.cta})));
-   }catch{/* Keep the last confirmed published set on a transient connection error. */}
-   finally{publicBusy=false;schedulePublic();}
+   }catch{
+    // Do not hide sliders already loaded when a temporary network error occurs.
+    retryCount=Math.min(3,retryCount+1);
+    if(!publicRows.length&&retryCount>=3)setPublicState('error');
+   }finally{
+    clearTimeout(timeout);publicBusy=false;
+    if(retryCount===1||retryCount===2)schedulePublic(retryCount===1?1500:3500,true);else schedulePublic();
+   }
   }
+  document.addEventListener('click',e=>{
+   if(!e.target.closest('[data-act="pub-home-banner-retry"]')||state.page!=='home')return;
+   retryCount=0;setPublicState('loading');void loadPublic(true);
+  },true);
   async function admin(body){
    if(!isFounder()||busy)return;
    busy=true;const actor=state.localUserId,epoch=requestEpoch;
@@ -317,9 +332,9 @@
    else if(action==='pub-banner-delete'&&confirm('წავშალოთ ბანერი?'))void admin({action:'delete',id});
   },true);
   window.addEventListener('eshop-account-changed',()=>{++requestEpoch;records=null;owner=null;error='';editing=null;busy=false;});
-  window.addEventListener('hashchange',()=>{clearTimeout(publicTimer);if(state.page==='home')void loadPublic();else if(state.page==='admin-banners'&&isFounder()&&!busy&&!editing)void admin();});
+  window.addEventListener('hashchange',()=>{clearTimeout(publicTimer);publicTimer=null;if(state.page==='home')void loadPublic();else if(state.page==='admin-banners'&&isFounder()&&!busy&&!editing)void admin();});
   window.addEventListener('focus',()=>{if(state.page==='home')void loadPublic();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(publicTimer);else if(state.page==='home')void loadPublic();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(publicTimer);publicTimer=null;}else if(state.page==='home')void loadPublic();});
   void loadPublic();
  }
 })();

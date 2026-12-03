@@ -42,12 +42,13 @@
 
 /* Yellow and purple seller workspace, compact editor and a predictable photo grid. */
 .se-seller-dash{margin:0 auto 15px;max-width:760px;display:grid;gap:10px;color:#351850}
-.se-seller-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:110px;padding:13px;border:1px solid #dcbcf0;border-radius:20px;background:linear-gradient(125deg,#f5e7fd 30%,#fff0b5 97%);box-shadow:0 6px 16px #59239114}
+.se-seller-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:74px;padding:8px 13px;border:1px solid #dcbcf0;border-radius:20px;background:linear-gradient(125deg,#f5e7fd 30%,#fff0b5 97%);box-shadow:0 6px 16px #59239114}
 .se-seller-hero>div{min-width:0}
 .se-seller-hero p,.se-seller-kicker{margin:0 0 3px;color:#6b328e;font-size:.73rem;font-weight:800}
-.se-seller-hero h2,.se-seller-dash>h2{font-size:clamp(1rem,4.7vw,1.35rem);line-height:1.28;margin:0 0 6px;overflow-wrap:anywhere}
-.se-seller-hero img{flex:none;width:clamp(67px,23vw,118px);height:clamp(67px,23vw,118px);object-fit:contain!important}
-.se-seller-approval{display:inline-block;padding:4px 8px;border-radius:99px;background:#fff;color:#165739;font-size:.72rem;font-weight:800}
+.se-seller-dash>h2{font-size:clamp(1rem,4.7vw,1.35rem);line-height:1.28;margin:0 0 6px;overflow-wrap:anywhere}
+.se-seller-hero h1{font-size:clamp(1rem,4.7vw,1.35rem);line-height:1.16;margin:0 0 3px;color:inherit;letter-spacing:normal;text-shadow:none;overflow-wrap:anywhere}
+.se-seller-hero img{flex:none;width:50px;height:50px;object-fit:contain!important}
+.se-seller-approval{display:inline-block;padding:2px 7px;line-height:1.15;border-radius:99px;background:#fff;color:#165739;font-size:.72rem;font-weight:800}
 .se-seller-dash nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .se-seller-dash-tile{min-width:0;min-height:73px;display:grid;grid-template-columns:24px minmax(0,1fr) 8px;align-items:center;gap:4px;padding:7px;text-align:start;border:1px solid #e6d6ef;border-radius:12px;background:#fff;color:#351850;box-shadow:0 5px 13px #5020750a}
 .se-seller-dash-tile img{width:24px;height:24px;object-fit:contain!important}

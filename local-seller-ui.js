@@ -579,8 +579,8 @@
  }
  function sellerWorkspace(store){
   const tile=(title,desc,action,icon)=>'<button type="button" class="se-seller-dash-tile" data-act="'+s(action)+'"><img alt="" src="/assets/icons/'+icon+'-purple.png"><span><strong>'+s(title)+'</strong><small>'+s(desc)+'</small></span><i aria-hidden="true">›</i></button>';
-  return '<section class="se-seller-dash"><article class="se-seller-hero"><div><p>გამყიდველის სამუშაო სივრცე</p><h2>'+s(store.name)+'</h2>'+
-   '<span class="se-seller-approval">✓ დამტკიცებული მაღაზია</span></div><img alt="" src="/assets/img/brand-bags.png"></article>'+
+  return '<section class="se-seller-dash"><header class="se-seller-hero"><div><p>გამყიდველის სამუშაო სივრცე</p><h1>'+s(store.name)+'</h1>'+
+   '<span class="se-seller-approval">✓ დამტკიცებული მაღაზია</span></div><img alt="" src="/assets/img/brand-bags.png" width="50" height="50"></header>'+
    (api.sellerOfferBanner?.()||'')+
    '<h2>სწრაფი მოქმედებები</h2><nav aria-label="მაღაზიის მართვა">'+
    tile('პროდუქტების მართვა','მონახაზები, ფასები და მარაგი','route:seller-products','package')+
@@ -591,7 +591,7 @@
    '<aside class="se-seller-dash-tip"><strong>როგორ გამოვაქვეყნო პროდუქტი?</strong><p>შეავსე დეტალები, დაამატე ფოტოები, შეინახე მონახაზი და ბოლოს დააჭირე „გამოქვეყნება“.</p></aside></section>';
  }
  function liveSellerDesk(page){
-  const wrap=(h,body)=>'<main class="screen p4-screen se-account-page has-nav"><div class="se-account-toolbar">'+btn('პროფილი','route:profile')+'<span>ShopEasy</span></div><header class="se-account-intro"><div><p>გამყიდველის სივრცე</p><h1>'+s(h)+'</h1></div></header>'+body+'</main>';
+  const wrap=(h,body)=>'<main class="screen p4-screen se-account-page has-nav"><div class="se-account-toolbar">'+btn('პროფილი','route:profile')+'<span>ShopEasy</span></div>'+(h?'<header class="se-account-intro"><div><p>გამყიდველის სივრცე</p><h1>'+s(h)+'</h1></div></header>':'')+body+'</main>';
   if(window.ShopEasyAccountLoading)return wrap('ჩემი მაღაზია','<p role="status">ანგარიში მოწმდება…</p>');
   if(!api.state.localUserId)return wrap('ჩემი მაღაზია','<p>შედი შენს ანგარიშში.</p>'+btn('შესვლა','route:login'));
   if(!deskData||deskKey!==api.state.localUserId){queueMicrotask(()=>loadDesk());return wrap('ჩემი მაღაზია','<p role="status">მაღაზია იტვირთება…</p>');}
@@ -600,7 +600,7 @@
   if(page==='seller-messages')return wrap('ყიდვის ჩატები','<p>ნახე მიმოწერები, რომლებშიც მონაწილეობ.</p>'+btn('მიმოწერების გახსნა','route:purchase-chats'));
   if(store?.status!=='approved')return wrap('ჩემი მაღაზია','<p role="status">'+s(states[store?.status]||'ამ ანგარიშზე მაღაზიის განაცხადი ვერ მოიძებნა.')+'</p><div class="se-account-actions">'+btn('სტატუსის განახლება','local-seller-live-refresh')+btn('მაღაზიის განაცხადი','route:store-application')+'</div>');
   if(page==='seller-products')return wrap('პროდუქტების მართვა',sellerCatalogPanel());
-  return wrap('ჩემი მაღაზია',sellerWorkspace(store));
+  return wrap(null,sellerWorkspace(store));
  }
  for(const k of Object.keys(api.views).filter(k=>k.startsWith('seller-'))){const old=api.views[k];api.views[k]=()=>window.ShopEasyPublicStore&&liveDeskPages.has(k)?liveSellerDesk(k):window.ShopEasyLocalBackend?view(k):old();}
  api.views.marketplace=()=>publicView(false);api.views['marketplace-store']=()=>publicView(true);
