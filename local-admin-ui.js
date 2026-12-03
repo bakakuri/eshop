@@ -12,8 +12,8 @@
  const categoryPhotoSize=()=>window.ShopEasyCloudBackend?'2.9 მბ':'8 მბ';
  function categoryPhoto(record){
   const hasImage=/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/.test(record.image||'');
-  return '<label class="phase-label">ფოტოს ატვირთვა<input class="phase-input" name="categoryPhoto" type="file" accept=".png,image/png" '+(record.fromRequest&&!hasImage?'required':'')+'></label>'+
-   '<small>აირჩიე PNG ტელეფონიდან ან კომპიუტერიდან · მაქს. '+categoryPhotoSize()+' და 2048 × 2048.</small>'+
+  return '<label class="phase-label">ფოტოს ატვირთვა<input class="phase-input" name="categoryPhoto" type="file" accept=".png,image/png" '+((record.fromRequest||publicMode())&&!hasImage?'required':'')+'></label>'+
+   '<small>ატვირთე ამ კატეგორიის საკუთარი PNG ფოტო. პროდუქტის ფოტო ავტომატურად არ გამოიყენება. მაქს. '+categoryPhotoSize()+' და 2048 × 2048.</small>'+
    '<img data-category-photo-preview'+(hasImage?' src="/assets/img/'+s(record.image)+'"':'')+' alt="კატეგორიის ფოტოს გადახედვა" style="width:104px;height:76px;object-fit:contain;border-radius:12px'+(hasImage?'':';display:none!important')+'"'+(hasImage?'':' hidden')+'>'+
    '<small data-category-photo-status role="status">'+(hasImage?'არსებული ფოტო დარჩება, თუ ახალს არ ატვირთავ.':'')+'</small>';
  }

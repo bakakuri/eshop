@@ -253,29 +253,9 @@
  }
  function visible(p){return p&&p.status!=='draft'&&roots().some(c=>c[0]===p.category&&c[3]!==false);}
  function imageFor(n){
-   if(!n)return roots()[0]?.[2]||'shopping-bags.png';
-   if(n.id===n.rootId)return roots().find(c=>c[0]===n.id)?.[2]||n.image||'shopping-bags.png';
-   const custom=changes.updated[n.id]?.image||changes.added.find(x=>x.id===n.id)?.image;
-   if(custom)return custom;
-   const first=state.items.find(p=>visible(p)&&p.taxonomyNodeId===n.id&&p.image)||state.items.find(p=>visible(p)&&isIn(p.taxonomyNodeId,n.id)&&p.image);
-   if(first)return first.image;
-   if(n.image&&!roots().some(c=>c[2]===n.image))return n.image;
-   const title=n.title||'';
-   const patterns=[
-     [/ფეხსაცმელ|ბოტ|სანდლ|ჩუსტ/i,'catalog/purple-sneakers-1.png'],
-     [/ჩანთ|ზურგჩანთ/i,'catalog/golden-handbag-1.png'],
-     [/პარფიუმ|სუნამო/i,'catalog/perfume-violet-1.png'],
-     [/კაბ|ქალი/i,'catalog/sundress-1.png'],
-     [/კაცი|ჯინს|ქურთუკ/i,'catalog/denim-jacket-1.png'],
-     [/ყურსასმენ|აუდიო/i,'headphones-purple.png'],
-     [/საათ/i,'watch-yellow.png'],
-     [/მაკიაჟ|კოსმეტ/i,'cosmetics.png'],
-     [/ავეჯ|დივან/i,'sofa.png'],
-     [/სათამაშო|ბავშვ/i,'teddy.png'],
-     [/საკვებ|სურსათ/i,'catalog/family-grocery-basket-1.png'],
-     [/ინსტრუმენტ|იარაღ/i,'catalog/toolbox-kit-1.png']
-   ];
-   const parent=node(n.parentId);return patterns.find(([rex])=>rex.test(title))?.[1]||(parent?imageFor(parent):null)||roots().find(c=>c[0]===n.rootId)?.[2]||'shopping-bags.png';
+   if(!n)return '';
+   const own=n.id===n.rootId?(roots().find(c=>c[0]===n.id)?.[2]||n.image):n.image;
+   return typeof own==='string'&&/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/.test(own)?own:'';
  }
  function updateNode(id,attrs){
    if(!node(id))return false;

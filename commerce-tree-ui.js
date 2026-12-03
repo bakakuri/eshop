@@ -3,7 +3,7 @@
  'use strict';
  const tree=window.ShopEasyTree,api=window.ShopEasyStudio,media=window.ShopEasyMedia;
  if(!tree||!api)return;
- const {views,state,safe,render,referenceCompactHeading,photo,referenceProductCard}=api;
+ const {views,state,safe,render,referenceCompactHeading,photo,categoryArtwork,referenceProductCard}=api;
  const pound=api.pound;
  let adminRoot=tree.roots()[0]?.[0]||'electronics',adminFocus='',editor=null,adminSearch='';
  const option=(rows,selected)=>rows.map(([id,text])=>'<option value="'+safe(id)+'" '+(id===selected?'selected':'')+'>'+safe(text)+'</option>').join('');
@@ -201,12 +201,12 @@
    return '<div class="tree-empty-products">'+photo('shopping-bags.png')+'<b>პროდუქტები მალე დაემატება</b><small>მანამდე შეგიძლია სხვა კატეგორია დაათვალიერო.</small>'+action('route:categories','კატეგორიების ნახვა')+'</div>';
  }
  const count=n=>tree.productCount(n.id);
- const rootImage=id=>rootCat(id)?.[2]||'shopping-bags.png';
- function artFor(n){return tree.imageFor(n)||rootImage(n.rootId);}
+ const rootImage=id=>rootCat(id)?.[2]||'';
+ const artFor=n=>tree.imageFor(n);
  function cardFor(n){
    const amount=count(n),children=tree.children(n.id).length,art=artFor(n);
    return '<button type="button" class="tree-image-card" data-act="tree-open:'+safe(n.id)+'" aria-label="'+safe(n.title)+', '+amount+' პროდუქტი">'+
-     '<span class="tree-card-picture">'+photo(art,'tree-card-art','loading="lazy" decoding="async"')+'</span>'+
+     '<span class="tree-card-picture">'+categoryArtwork(art,'tree-card-art')+'</span>'+
      '<span class="tree-card-caption"><b>'+safe(n.title)+'</b><small>'+amount+' პროდუქტი'+(children?' · '+children+' ტიპი':'')+'</small></span>'+
      '<span class="tree-card-arrow" aria-hidden="true">→</span></button>';
  }
@@ -225,7 +225,7 @@
    const amount=brand?state.items.filter(p=>tree.visible(p)&&p.brandId===n.id).length:count(n);
    const img=brand?(state.items.find(p=>tree.visible(p)&&p.brandId===n.id)?.image||artFor(tree.node(getBrowse().id)||{rootId:getBrowse().cat,id:getBrowse().cat})):artFor(n);
    return '<button type="button" class="ref-bigcategory tree-all-card" style="--ref-delay:'+Math.min(index*35,280)+'ms" data-act="'+(brand?'tree-brand:':'tree-open:')+safe(n.id)+'" aria-label="'+safe(n.title)+', '+amount+' პროდუქტი">'+
-     '<span class="ref-category-visual" aria-hidden="true">'+photo(img,'ref-category-art','loading="lazy" decoding="async"')+'</span>'+
+     '<span class="ref-category-visual" aria-hidden="true">'+(brand?photo(img||'category-placeholder.png','ref-category-art','loading="lazy" decoding="async"'):categoryArtwork(img,'ref-category-art'))+'</span>'+
      '<b>'+safe(n.title)+'</b><i aria-hidden="true">→</i></button>';
  }
  function allView(){
@@ -264,7 +264,7 @@
      '<div class="tree-breadcrumb" aria-label="კატეგორიის დონეები">'+trail.map((v,i)=>
        '<button type="button" data-act="tree-crumb:'+(v.id||'root')+'" class="'+(i===trail.length-1?'active':'')+'">'+
        safe(v.title)+'</button>').join('<span aria-hidden="true">›</span>')+'</div>'+
-     '<div class="tree-current-hero">'+photo(categoryArt,'tree-current-art')+'<div>'+
+     '<div class="tree-current-hero">'+categoryArtwork(categoryArt,'tree-current-art')+'<div>'+
        '<small>'+(path.length?'დონე '+path.length:'კატეგორია')+'</small>'+
        '<h2>'+safe(current?.title||root?.[1]||'კატეგორია')+'</h2>'+
        '<p>'+safe(subtitle)+'</p></div></div>'+
@@ -353,7 +353,7 @@
        '<span><strong>'+state.items.length+'</strong> პროდუქტი</span></div>'+
      '<div class="tree-admin-search"><input type="search" id="treeAdminSearch" value="'+safe(adminSearch)+'" placeholder="მოძებნე მიმდინარე დონეზე..."></div>';
    const rows=matches.map(n=>'<article class="tree-admin-row">'+
-     '<button class="tree-admin-open" data-act="tree-admin-open:'+safe(n.id)+'">'+photo(tree.imageFor(n),'tree-admin-icon')+
+     '<button class="tree-admin-open" data-act="tree-admin-open:'+safe(n.id)+'">'+categoryArtwork(tree.imageFor(n),'tree-admin-icon')+
      '<span><b>'+safe(n.title)+'</b><small>'+tree.allChildren(n.id).length+' ქვეკატეგორია · '+tree.productCount(n.id)+' პროდუქტი'+
      (n.enabled===false?' · დამალულია':'')+'</small></span><i>›</i></button>'+
      '<div class="tree-admin-actions"><button data-act="tree-admin-add:'+safe(n.id)+'">＋ შიგნით</button>'+
