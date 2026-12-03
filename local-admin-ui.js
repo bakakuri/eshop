@@ -35,6 +35,52 @@
   preview.onerror=()=>{preview.onload=null;release();if(preview.getAttribute('src')===url){show(false);field.setCustomValidity(photoFeedback.invalid_png);status.textContent=photoFeedback.invalid_png;}};
   preview.src=url;show(true);
  }
+ const brandPhotoPath=value=>/^media\/[a-f0-9]{64}\.png$/i.test(value||'')?'/assets/img/'+value:'';
+ const brandThumb=value=>'<span class="se-brand-thumb">'+(brandPhotoPath(value)?'<img alt="" src="'+s(brandPhotoPath(value))+'" width="28" height="28">':'<span aria-hidden="true">◇</span>')+'</span>';
+ function brandPhotoField(record){
+  const photo=brandPhotoPath(record.image);
+  return '<fieldset class="se-brand-photo-field"><legend>ბრენდის ფოტო ან ლოგო</legend>'+
+   '<div class="se-brand-photo-preview"><img data-brand-photo-preview alt="ბრენდის ფოტოს გადახედვა" width="72" height="72" '+(photo?'src="'+s(photo)+'"':'hidden')+'><span data-brand-photo-placeholder '+(photo?'hidden':'')+' aria-hidden="true">◇</span></div>'+
+   '<label class="phase-label">ფოტოს ატვირთვა<input class="phase-input" type="file" name="brandPhoto" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"></label>'+
+   '<small>PNG, JPG ან WebP · მაქს. 20 მბ.</small>'+
+   (photo?'<label class="se-brand-photo-remove"><input type="checkbox" name="removePhoto"> არსებული ფოტოს მოცილება</label>':'')+
+   '<small data-brand-photo-status role="status">'+(photo?'ახალი ფაილის არჩევის გარეშე ფოტო შენარჩუნდება.':'')+'</small></fieldset>';
+ }
+ const preparedBrandPhotos=new WeakMap();
+ async function prepareBrandPhoto(field){
+  const form=field.form;if(form?.dataset.entity!=='brand')return;
+  const file=field.files?.[0],preview=form.querySelector('[data-brand-photo-preview]'),placeholder=form.querySelector('[data-brand-photo-placeholder]'),status=form.querySelector('[data-brand-photo-status]'),remove=form.elements.removePhoto;
+  const existing=brandPhotoPath(edit?.record?.image);
+  const old=preparedBrandPhotos.get(field);if(old?.url)URL.revokeObjectURL(old.url);
+  const state={file,blob:null,url:null};preparedBrandPhotos.set(field,state);
+  const setPreview=url=>{preview.hidden=!url;placeholder.hidden=!!url;if(url)preview.src=url;else preview.removeAttribute('src');};
+  if(!file){field.setCustomValidity('');setPreview(remove?.checked?'':existing);status.textContent=remove?.checked?'ფოტო შენახვისას მოიხსნება.':existing?'არსებული ფოტო შენარჩუნდება.':'';return;}
+  if(remove)remove.checked=false;
+  setPreview(existing);
+  const fail=msg=>{field.setCustomValidity(msg);status.textContent=msg;};
+  if(file.size>20_000_000||file.size<1){fail('ფოტოს მაქსიმალური ზომაა 20 მბ.');return;}
+  if(!(/\.(png|jpe?g|webp)$/i.test(file.name)||/^image\/(png|jpeg|webp)$/.test(file.type))){fail('აირჩიე PNG, JPG ან WebP ფოტო.');return;}
+  field.setCustomValidity('ფოტო ჯერ მუშავდება.');
+  status.textContent='ფოტო მუშავდება…';
+  let source;
+  try{
+   source=URL.createObjectURL(file);
+   const img=new Image();
+   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=source;});
+   const w=img.naturalWidth,h=img.naturalHeight;
+   if(!w||!h||w*h>80_000_000)throw Error('photo_dimensions');
+   const scale=Math.min(1,768/Math.max(w,h)),canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+   const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+   if(!png||png.size>uploadMax())throw Error('photo_encode');
+   if(preparedBrandPhotos.get(field)!==state||!field.isConnected)return;
+   state.blob=png;state.url=URL.createObjectURL(png);
+   preview.onload=()=>{if(state.url){URL.revokeObjectURL(state.url);state.url=null;}};
+   setPreview(state.url);field.setCustomValidity('');status.textContent='ფოტო აიტვირთება შენახვისას.';
+  }catch(e){if(preparedBrandPhotos.get(field)===state&&field.isConnected)fail(e?.message==='photo_dimensions'?'აირჩიე უფრო პატარა გარჩევადობის ფოტო.':'ფოტო ვერ გაიხსნა. აირჩიე სხვა ფაილი.');}
+  finally{if(source)URL.revokeObjectURL(source);}
+ }
  const statusNames={processing:'მიმდინარე',prepared:'გამზადებულია',shipped:'გაგზავნილია',delivered:'მიწოდებულია',cancelled:'გაუქმებული'};
  let data=null,owner=null,error='',busy=false,edit=null,search='';
  let openNewProduct=false,pendingTaxonomyPrefill='',taxTool=null;
@@ -188,13 +234,21 @@
   if(stored&&String(category)===String(record.categoryId)&&!items.some(([id])=>String(id)===String(stored.id)))items.push([stored.id,stored.name+' (არსებული მიბმა)']);
   return [['none','ბრენდის გარეშე'],...items];
  }
- function syncAdminProductBrands(form){
-  const picker=form?.elements.brandId;
-  if(!picker||form.dataset.entity!=='product'||!publicMode())return;
-  const previous=picker.value;
+ function adminBrandPicturePicker(options,value){
+  const pair=options.find(([id])=>String(id)===String(value))||options[0];
+  const art=id=>brandThumb(data.brands.find(b=>String(b.id)===String(id))?.image);
+  const title=(id,name)=>art(id)+'<span>'+s(name)+'</span>';
+  return '<label class="phase-label se-admin-brand-native" hidden>ბრენდი<select name="brandId">'+options.map(([id,n])=>'<option value="'+s(id)+'" '+(String(id)===String(pair[0])?'selected':'')+'>'+s(n)+'</option>').join('')+'</select></label>'+
+   '<details class="se-admin-brand-choice"><summary aria-label="ბრენდი: '+s(pair[1])+'">'+title(...pair)+'</summary>'+
+   '<div class="se-admin-brand-options" role="group" aria-label="აირჩიე ბრენდი">'+options.map(([id,n])=>'<button type="button" aria-pressed="'+(String(id)===String(pair[0]))+'" data-admin-brand-choice="'+s(id)+'">'+title(id,n)+'</button>').join('')+'</div></details>';
+ }
+ function syncAdminProductBrands(form,value,focus=false){
+  const picker=form?.elements.brandId,view=form?.querySelector('[data-admin-brand-picker]');
+  if(!picker||!view||form.dataset.entity!=='product'||!publicMode())return;
+  const previous=value??picker.value;
   const options=adminProductBrandOptions(form.elements.categoryId.value,edit?.record);
-  picker.replaceChildren(...options.map(([id,name])=>new Option(name,String(id),false,String(id)===previous)));
-  picker.value=options.some(([id])=>String(id)===previous)?previous:'none';
+  view.innerHTML=adminBrandPicturePicker(options,previous);
+  if(focus)view.querySelector('summary')?.focus({preventScroll:true});
  }
  function taxonomyLevels(selected,required){
   const valid=new Set(categoryParents(data?.categories).map(([id])=>id));
@@ -427,7 +481,7 @@
    const specs=Object.entries(record.specifications||{}).map(([key,value])=>key+': '+value).join('\n');
    const sellerField=api.state.publicFounder?select('sellerId','პასუხისმგებელი მაღაზია',[['','მაღაზიის გარეშე'],...sellers.map(shop=>[shop.id,shop.name+(shop.status==='approved'?'':' (არ არის აქტიური)')])],record.sellerId||'')+'<p>ყიდვის ჩატი ხელმისაწვდომია შესაბამისი დამტკიცებული მაღაზიის პროდუქტებისთვის.</p>':'';
 
-   fields='<h2 class="se-admin-form-title">'+(existing?'პროდუქტის რედაქტირება':'ახალი პროდუქტი')+'</h2>'+input('title','დასახელება',record.title||'','text','required')+input('sku','SKU',record.sku||'','text',publicMode()&&record.sellerId?'required readonly':'required')+input('price','ფასი GBP',record.price??0,'number','min="0" step="0.01" required')+input('stock','სრული მარაგი',record.stock??0,'number','min="0" step="1" required')+input('weightGrams','წონა (გრამი, სურვილისამებრ)',record.weightGrams??'','number','min="1" max="10000000" step="1"')+select('categoryId','კატეგორია',data.categories.filter(c=>c.enabled).map(c=>[c.id,c.title+' · '+c.id]),record.categoryId)+select('brandId','ბრენდი',publicMode()?adminProductBrandOptions(record.categoryId??data.categories.find(c=>c.enabled)?.id,record):data.brands.filter(b=>b.enabled).map(b=>[b.id,b.name]),record.brandId??(publicMode()?'none':undefined))+select('status','სტატუსი',[['draft','მონახაზი'],['active','აქტიური'],['archived','არქივი']],record.status||'draft')+sellerField+input('description','აღწერა',record.description||'')+'<details class="se-admin-form-details"><summary>ფოტოები და დამატებითი მონაცემები</summary><div>'+input('id','ID',record.id||'','text',existing?'readonly':'placeholder="ავტომატური ID"')+input('oldPrice','ძველი ფასი GBP',record.oldPrice??record.price??'','number','min="0" step="0.01"')+'<label class="phase-label">მახასიათებლები<textarea class="phase-input" rows="4" name="specText" maxlength="9500" placeholder="მასალა: ბამბა">'+s(specs)+'</textarea><small>თითო ხაზზე სახელი: მნიშვნელობა. მაქსიმუმ 30.</small></label>'+jsonField('images','ფოტოგალერეა — PNG მისამართები, რიგითობით',record.images?.length?record.images:[record.image||'brand-bags.png'])+'<label class="phase-label">მედიათეკიდან დამატება<select class="phase-input" name="galleryPick"><option value="">აირჩიე PNG</option>'+data.media.filter(m=>!m.archived&&(!m.sellerStoreId||m.sellerStoreId===record.sellerId)).map(m=>'<option value="'+s(m.path)+'">'+s(m.filename)+'</option>').join('')+'</select></label>'+btn('გალერეაში დამატება','local-admin-gallery-add')+'</div></details><details class="se-admin-form-details"><summary>ვარიანტები: ზომა, ფერი და სხვა</summary><div>'+jsonField('optionGroups','ვარიანტების ჯგუფები (ID, label, values)',record.optionGroups||[])+jsonField('variants','კომბინაციები (options, price, oldPrice, stock, images)',record.variants||[])+btn('კომბინაციების გენერირება','local-admin-generate')+'<div style="padding:8px;border:1px solid #c8b0de;border-radius:12px"><b>ჯგუფების სწრაფი რედაქტორი</b>'+input('groupKey','ID (color, size, memory)')+input('groupLabel','დასახელება')+input('groupValues','მნიშვნელობები — მძიმით გამოყოფილი')+btn('ჯგუფის დამატება / განახლება','local-admin-group-save')+btn('ჯგუფის წაშლა ID-ით','local-admin-group-remove')+'</div><div style="padding:8px;border:1px solid #c8b0de;border-radius:12px"><b>კომბინაციის რედაქტორი</b><label>კომბინაცია<select class="phase-input" name="variantPick"></select></label>'+input('variantPrice','ფასი GBP',0,'number','step="0.01" min="0"')+input('variantOld','ძველი ფასი GBP',0,'number','step="0.01" min="0"')+input('variantStock','მარაგი',0,'number','step="1" min="0"')+input('variantImages','PNG მისამართები — მძიმით გამოყოფილი')+btn('ჩატვირთვა','local-admin-variant-load')+btn('კომბინაციის შენახვა','local-admin-variant-save')+btn('კომბინაციის წაშლა','local-admin-variant-remove')+'</div>'+'<p>გენერირებული ვარიანტები მიიღებს 0 მარაგს; მიუთითე რეალური რაოდენობა. დაუკონფიგურირებელი კომბინაციები საერთო მარაგს იყენებს.</p>'+'</div></details>';
+   fields='<h2 class="se-admin-form-title">'+(existing?'პროდუქტის რედაქტირება':'ახალი პროდუქტი')+'</h2>'+input('title','დასახელება',record.title||'','text','required')+input('sku','SKU',record.sku||'','text',publicMode()&&record.sellerId?'required readonly':'required')+input('price','ფასი GBP',record.price??0,'number','min="0" step="0.01" required')+input('stock','სრული მარაგი',record.stock??0,'number','min="0" step="1" required')+input('weightGrams','წონა (გრამი, სურვილისამებრ)',record.weightGrams??'','number','min="1" max="10000000" step="1"')+select('categoryId','კატეგორია',data.categories.filter(c=>c.enabled).map(c=>[c.id,c.title+' · '+c.id]),record.categoryId)+(publicMode()?'<div data-admin-brand-picker><b>ბრენდი</b>'+adminBrandPicturePicker(adminProductBrandOptions(record.categoryId??data.categories.find(c=>c.enabled)?.id,record),record.brandId??'none')+'</div>':select('brandId','ბრენდი',data.brands.filter(b=>b.enabled).map(b=>[b.id,b.name]),record.brandId))+select('status','სტატუსი',[['draft','მონახაზი'],['active','აქტიური'],['archived','არქივი']],record.status||'draft')+sellerField+input('description','აღწერა',record.description||'')+'<details class="se-admin-form-details"><summary>ფოტოები და დამატებითი მონაცემები</summary><div>'+input('id','ID',record.id||'','text',existing?'readonly':'placeholder="ავტომატური ID"')+input('oldPrice','ძველი ფასი GBP',record.oldPrice??record.price??'','number','min="0" step="0.01"')+'<label class="phase-label">მახასიათებლები<textarea class="phase-input" rows="4" name="specText" maxlength="9500" placeholder="მასალა: ბამბა">'+s(specs)+'</textarea><small>თითო ხაზზე სახელი: მნიშვნელობა. მაქსიმუმ 30.</small></label>'+jsonField('images','ფოტოგალერეა — PNG მისამართები, რიგითობით',record.images?.length?record.images:[record.image||'brand-bags.png'])+'<label class="phase-label">მედიათეკიდან დამატება<select class="phase-input" name="galleryPick"><option value="">აირჩიე PNG</option>'+data.media.filter(m=>!m.archived&&(!m.sellerStoreId||m.sellerStoreId===record.sellerId)).map(m=>'<option value="'+s(m.path)+'">'+s(m.filename)+'</option>').join('')+'</select></label>'+btn('გალერეაში დამატება','local-admin-gallery-add')+'</div></details><details class="se-admin-form-details"><summary>ვარიანტები: ზომა, ფერი და სხვა</summary><div>'+jsonField('optionGroups','ვარიანტების ჯგუფები (ID, label, values)',record.optionGroups||[])+jsonField('variants','კომბინაციები (options, price, oldPrice, stock, images)',record.variants||[])+btn('კომბინაციების გენერირება','local-admin-generate')+'<div style="padding:8px;border:1px solid #c8b0de;border-radius:12px"><b>ჯგუფების სწრაფი რედაქტორი</b>'+input('groupKey','ID (color, size, memory)')+input('groupLabel','დასახელება')+input('groupValues','მნიშვნელობები — მძიმით გამოყოფილი')+btn('ჯგუფის დამატება / განახლება','local-admin-group-save')+btn('ჯგუფის წაშლა ID-ით','local-admin-group-remove')+'</div><div style="padding:8px;border:1px solid #c8b0de;border-radius:12px"><b>კომბინაციის რედაქტორი</b><label>კომბინაცია<select class="phase-input" name="variantPick"></select></label>'+input('variantPrice','ფასი GBP',0,'number','step="0.01" min="0"')+input('variantOld','ძველი ფასი GBP',0,'number','step="0.01" min="0"')+input('variantStock','მარაგი',0,'number','step="1" min="0"')+input('variantImages','PNG მისამართები — მძიმით გამოყოფილი')+btn('ჩატვირთვა','local-admin-variant-load')+btn('კომბინაციის შენახვა','local-admin-variant-save')+btn('კომბინაციის წაშლა','local-admin-variant-remove')+'</div>'+'<p>გენერირებული ვარიანტები მიიღებს 0 მარაგს; მიუთითე რეალური რაოდენობა. დაუკონფიგურირებელი კომბინაციები საერთო მარაგს იყენებს.</p>'+'</div></details>';
   }else if(entity==='category'){
    fields=(!existing?'<h2 class="se-admin-form-title">'+(record.childOnly?'ქვეკატეგორიის დამატება':'კატეგორიის დამატება')+'</h2>':'')+input('id','ID',record.id||'','text',existing?'readonly required':publicMode()?'placeholder="ავტომატური ID"':'required')+
     input('title','დასახელება',record.title||'','text','required')+
@@ -439,6 +493,7 @@
     (existing?'<p class="se-brand-id"><b>ბრენდის ID:</b> <span>'+s(record.id)+'</span></p>':'<p class="se-brand-id">ID ავტომატურად შეიქმნება შენახვისას.</p>')+
     (existing?'<input type="hidden" name="id" value="'+s(record.id)+'">':'')+
     input('name','ბრენდის სახელი',record.name||'','text','required maxlength="100" placeholder="მაგ. Versace"')+
+    brandPhotoField(record)+
     (publicMode()?brandCategoryPicker(record):'')+
     select('enabled','სტატუსი',[['true','აქტიური'],['false','გამორთული']],String(record.enabled??true));
   }
@@ -477,7 +532,11 @@
     const record=entity==='brand'?{name:title,...(leafOk?{categoryId:leaf}:{})}:{title,fromRequest:prefill.has('title')};
     edit={entity,record};
    }
-   return shell(entity==='brand'?'ბრენდები':'ძირითადი კატეგორიები',(entity==='category'?btn('ქვეკატეგორიების მართვა','route:'+subPage):'')+(permittedWrite?btn('დამატება','local-admin-edit:'+entity):'<p>ამ სიას მხოლოდ დამაარსებელი ცვლის.</p>')+searchBox()+(permittedWrite&&edit?.entity===entity?form(entity,edit.record):'')+section('ჩანაწერები · '+rows.length,rows.map(x=>row(x.name||x.title,String(x.id)+' · '+(x.enabled?'აქტიური':'გამორთული')+(entity==='brand'&&publicMode()?' · კატეგორიები: '+(x.categoryIds?.length||0):''),permittedWrite?btn('რედაქტირება','local-admin-edit:'+entity+':'+x.id)+btn(x.enabled?'გამორთვა':'გააქტიურება','local-admin-toggle:'+entity+':'+x.id):'')).join('')));
+   return shell(entity==='brand'?'ბრენდები':'ძირითადი კატეგორიები',(entity==='category'?btn('ქვეკატეგორიების მართვა','route:'+subPage):'')+(permittedWrite?btn('დამატება','local-admin-edit:'+entity):'<p>ამ სიას მხოლოდ დამაარსებელი ცვლის.</p>')+searchBox()+(permittedWrite&&edit?.entity===entity?form(entity,edit.record):'')+section('ჩანაწერები · '+rows.length,rows.map(x=>{
+    const actions=permittedWrite?btn('რედაქტირება','local-admin-edit:'+entity+':'+x.id)+btn(x.enabled?'გამორთვა':'გააქტიურება','local-admin-toggle:'+entity+':'+x.id):'';
+    const meta=String(x.id)+' · '+(x.enabled?'აქტიური':'გამორთული')+(entity==='brand'&&publicMode()?' · კატეგორიები: '+(x.categoryIds?.length||0):'');
+    return entity==='brand'?'<div class="se-admin-brand-list-row">'+brandThumb(x.image)+row(x.name,meta,actions)+'</div>':row(x.title,meta,actions);
+   }).join('')));
   }
   if(page==='admin-media')return shell('PNG მედიათეკა','<form id="localMediaForm" class="p4-white-list" style="padding:12px;display:grid;gap:8px"><label>PNG ფაილი ('+(window.ShopEasyCloudBackend?'2.9 მბ':'8 MiB')+' / 2048×2048)<input name="file" type="file" accept="image/png" required></label><button class="btn btn-purple btn-full" type="submit">ატვირთვა</button></form>'+section('ატვირთული ფოტოები',filter(data.media||[],m=>m.filename+' '+m.hash).map(m=>'<div class="p4-setting-row"><img src="'+s(adminMediaSrc(m))+'" alt="" style="width:56px;height:56px;object-fit:contain"><div style="min-width:0;overflow-wrap:anywhere"><b>'+s(m.filename)+'</b><small>'+m.width+' × '+m.height+' · '+Math.ceil(m.bytes/1024)+' KB</small><small>'+(m.sellerStoreId?'მაღაზიის ფოტო · ':'საერთო მედია · ')+s(m.path)+'</small></div>'+btn('კოპირება','local-admin-media-copy:'+m.hash)+btn(m.archived?'აღდგენა':'არქივი','local-admin-media-archive:'+m.hash+':'+(!m.archived))+'</div>').join('')));
   if(page==='admin-import-export')return shell('JSON იმპორტი / ექსპორტი','<p>მხოლოდ პროდუქტები: კატეგორიებისა და ბრენდების ID-ები და ფოტოები უნდა არსებობდეს. იმპორტი ერთ ტრანზაქციაში, მაქსიმუმ 100 პროდუქტი. ექსპორტი ყველა პროდუქტს მოიცავს.</p>'+btn('JSON ექსპორტი','local-admin-export')+'<form id="localImportForm" class="p4-white-list" style="padding:12px;display:grid;gap:8px"><label>JSON ფაილი<input name="file" type="file" accept=".json,application/json" required></label><button class="btn btn-purple btn-full" type="submit">იმპორტი</button></form>');
@@ -515,9 +574,12 @@
  }
  function syncVariants(f){if(!f?.elements.variantPick)return;try{const vs=JSON.parse(f.elements.variants.value);f.elements.variantPick.innerHTML=vs.map((v,i)=>'<option value="'+i+'">'+s(Object.values(v.options||{}).join(' / '))+'</option>').join('');}catch{f.elements.variantPick.innerHTML='';}}
  document.addEventListener('input',e=>{if(e.target.matches('[data-brand-category-search]'))syncBrandCategoryPicker(e.target.closest('.se-brand-assignments'));});
- document.addEventListener('change',e=>{if(e.target.name==='categoryIds')syncBrandCategoryPicker(e.target.closest('.se-brand-assignments'));if(e.target.name==='categoryId')syncAdminProductBrands(e.target.form);if(e.target.name==='variants')syncVariants(e.target.form);if(e.target.name==='categoryPhoto')prepareCategoryPhoto(e.target);if(e.target.matches('[data-taxonomy-level]'))updateTaxonomyLevel(e.target);});
+ document.addEventListener('change',e=>{if(e.target.name==='brandPhoto')void prepareBrandPhoto(e.target);if(e.target.name==='removePhoto'&&e.target.form?.elements.brandPhoto){if(e.target.checked)e.target.form.elements.brandPhoto.value='';void prepareBrandPhoto(e.target.form.elements.brandPhoto);}if(e.target.name==='categoryIds')syncBrandCategoryPicker(e.target.closest('.se-brand-assignments'));if(e.target.name==='categoryId')syncAdminProductBrands(e.target.form);if(e.target.name==='variants')syncVariants(e.target.form);if(e.target.name==='categoryPhoto')prepareCategoryPhoto(e.target);if(e.target.matches('[data-taxonomy-level]'))updateTaxonomyLevel(e.target);});
+ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const details=e.target.closest?.('.se-admin-brand-choice[open]');if(details){e.preventDefault();details.open=false;details.querySelector('summary')?.focus();}},true);
  document.addEventListener('click',e=>{
   if(!window.ShopEasyLocalBackend)return;
+  const choice=e.target.closest?.('[data-admin-brand-choice]');
+  if(choice){e.preventDefault();e.stopImmediatePropagation();syncAdminProductBrands(choice.closest('form'),choice.dataset.adminBrandChoice,true);return;}
   const act=e.target.closest('[data-act]')?.dataset.act||'';
   if(!act.startsWith('local-admin-'))return;
   e.preventDefault();e.stopImmediatePropagation();
@@ -645,7 +707,28 @@
    for(const k of ['price','stock'])d[k]=Number(d[k]);if(d.oldPrice==='')delete d.oldPrice;else d.oldPrice=Number(d.oldPrice);try{for(const k of ['images','optionGroups','variants'])d[k]=JSON.parse(d[k]);if(!Array.isArray(d.images))throw Error();d.image=d.images[0];const old=edit?.record;if(old&&JSON.stringify(d.optionGroups)===JSON.stringify(old.optionGroups||[])&&JSON.stringify(d.variants)===JSON.stringify(old.variants||[])){delete d.optionGroups;delete d.variants;}}catch{api.toast('შეამოწმე JSON ველები');return;}for(const k of ['galleryPick','groupKey','groupLabel','groupValues','variantPick','variantPrice','variantOld','variantStock','variantImages'])delete d[k];}
   else {
    if(!canEditTaxonomy())return;
-   if(entity==='brand'&&publicMode())d.categoryIds=new FormData(e.target).getAll('categoryIds');
+   if(entity==='brand'){
+    const f=e.target,field=f.elements.brandPhoto,status=f.querySelector('[data-brand-photo-status]');
+    if(publicMode())d.categoryIds=new FormData(f).getAll('categoryIds');
+    delete d.brandPhoto;
+    if(d.removePhoto==='on')d.removePhoto=true;else delete d.removePhoto;
+    d.enabled=d.enabled==='true';
+    const file=field?.files?.[0];
+    if(file){
+     const prepared=preparedBrandPhotos.get(field);
+     if(!prepared?.blob||prepared.file!==file){field.reportValidity();return;}
+     const submit=f.querySelector('button[type=submit]'),actor=api.state.localUserId,current=edit,route=location.hash;busy=true;submit.disabled=true;
+     try{d.photoUpload={filename:'brand-photo.png',base64:await pngBase64(prepared.blob)};}
+     catch{status.textContent='ფოტოს მომზადება ვერ მოხერხდა.';return;}
+     finally{busy=false;submit.disabled=false;}
+     if(actor!==api.state.localUserId||current!==edit||route!==location.hash||!f.isConnected)return;
+     status.textContent='ფოტო იტვირთება…';
+    }
+    const submit=f.querySelector('button[type=submit]');submit.disabled=true;
+    try{await change({entity,action:'save',data:d});}
+    finally{if(f.isConnected){submit.disabled=false;if(file)status.textContent='თუ შენახვა ვერ მოხერხდა, შეგიძლია ხელახლა სცადო.';}}
+    return;
+   }
    if(entity==='category'&&edit?.record?.childOnly&&!categoryParents(data?.categories).some(([id])=>id===d.parentId)){
     api.toast('ქვეკატეგორიის შესანახად აირჩიე აქტიური მშობელი კატეგორია.');return;
    }

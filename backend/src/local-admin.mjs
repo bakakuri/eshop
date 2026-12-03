@@ -1,3 +1,4 @@
+import {brandPhotoChange,setBrandPhoto} from '../cloud/brand-photos.mjs';
 import {activeCategoryParent,assertTaxonomyFounder,changeBrandAssignment,deleteEmptyCategory,moveCategory} from '../cloud/taxonomy-management.mjs';
 import {adminCategoryBrands,assertBrandCategory,assertProductBrandCategory,linkCategoryBrand,normalizeBrandName,setBrandCategories} from '../cloud/category-brands.mjs';
 import {assertSellerPhotoLimit,assertSellerListingMedia,checkSellerCatalogInput,scopedSellerImages,sellerCatalogRead,sellerMediaPreview} from '../cloud/seller-catalog.mjs';
@@ -206,8 +207,18 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
      const source=slug(d.categoryId),destination=action==='move'?slug(d.targetCategoryId):null;
      await changeBrandAssignment(c,id,source,destination);
      target=destination?id+':'+source+'→'+destination:id+':'+source;
+    }else if(b.entity==='brand'&&action==='photo'){
+     if(hostedSellerMedia)await assertTaxonomyFounder(c,actor);else if(role!=='admin')throw fail(403,'founder_required');
+     if(Object.keys(d).some(k=>!['id','photoUpload','removePhoto'].includes(k)))throw fail(400,'invalid_data');
+     const id=str(d.id,19);if(!/^[1-9]\d{0,18}$/.test(id)||BigInt(id)>9223372036854775807n)throw fail(400,'invalid_id');
+     await setBrandPhoto(c,actor,id,brandPhotoChange(d,true),mediaMaxBytes);
+     target=id;
     }else if(b.entity==='brand'){
      if(action!=='save')throw fail(400,'invalid_action');
+     const photo=brandPhotoChange(d);
+     if(photo){
+      if(hostedSellerMedia)await assertTaxonomyFounder(c,actor);else if(role!=='admin')throw fail(403,'founder_required');
+     }
      const name=str(d.name,100),enabled=boolean(d.enabled);
      const plural=Object.hasOwn(d,'categoryIds');
      if(plural&&(Object.hasOwn(d,'categoryId')||!Array.isArray(d.categoryIds)||d.categoryIds.length>256))throw fail(400,'invalid_data');
@@ -236,7 +247,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       const {rows}=await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY id');
       const matches=rows.filter(b=>normalizeBrandName(b.name)===normalizeBrandName(name));
       const existing=matches.find(b=>b.enabled&&b.name===name)||matches.find(b=>b.enabled);
-      if(existing)target=existing.id;
+      if(existing){if(photo)throw fail(409,'brand_name_exists');target=existing.id;}
       else if(matches.length)throw fail(409,'brand_must_be_enabled');
       else target=(await c.query('INSERT INTO shop.brands(name,enabled) VALUES($1,$2) RETURNING id::text',[name,enabled])).rows[0].id;
      }else{
@@ -246,6 +257,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
      }
      if(category)await linkCategoryBrand(c,category,target);
      if(plural)await setBrandCategories(c,target,categories);
+     if(photo)await setBrandPhoto(c,actor,target,photo,mediaMaxBytes);
     }else if(b.entity==='user'){
      target=uuid(d.id);if(action!=='block')throw fail(400,'invalid_action');
      const blocked=boolean(d.blocked);

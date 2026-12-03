@@ -89,3 +89,23 @@
 .se-seller-taxonomy-choice[aria-pressed=true]{border-color:#754398;background:#ead9fa;color:#321046}
 .se-seller-taxonomy-choice:focus-visible{outline:2px solid #633486;outline-offset:-2px}
 .se-seller-brand-field small{color:#594369;font-weight:650}
+
+/* Branded choices use plain disclosure and buttons; native option menus cannot show photos. */
+.se-seller-brand-field{display:grid;gap:6px;min-width:0}
+.se-seller-brand-field>b{color:#402452}
+.se-seller-brand-picker{min-width:0;border:1px solid #e6d9ee;border-radius:12px;background:#fff}
+.se-seller-brand-picker>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;padding:7px 10px;list-style:none;color:#402452}
+.se-seller-brand-picker>summary::-webkit-details-marker{display:none}
+.se-seller-brand-picker>summary::after{content:"⌄";font-size:1.15rem;font-weight:800;flex:none}
+.se-seller-brand-picker[open]>summary::after{transform:rotate(180deg)}
+.se-seller-brand-picker>summary:focus-visible,.se-seller-brand-option:focus-visible{outline:2px solid #733e96;outline-offset:-2px;border-radius:10px}
+.se-seller-brand-selection,.se-seller-brand-option{display:flex;align-items:center;gap:9px;min-width:0;min-height:44px;text-align:start;font-weight:750;overflow-wrap:anywhere}
+.se-seller-brand-disabled{padding:7px 10px;border:1px solid #eee6f4;border-radius:12px;background:#f9f6fc;color:#644f70}
+.se-seller-brand-options{display:grid;gap:4px;padding:5px;border-top:1px solid #eee4f4;max-height:230px;overflow:auto;overscroll-behavior:contain}
+.se-seller-brand-option{width:100%;padding:5px 8px;border:1px solid transparent;border-radius:9px;background:#fcf8ff;color:#402452}
+.se-seller-brand-option[aria-pressed=true]{border-color:#ad82c5;background:#f0e2fb}
+.se-seller-brand-thumb{display:grid;place-items:center;position:relative;flex:0 0 34px;width:34px;height:34px;overflow:hidden;border-radius:7px;background:#f7effc}
+.se-seller-brand-thumb img{grid-area:1/1;width:100%;height:100%;object-fit:contain}
+.se-seller-brand-thumb img:first-child{width:19px;height:19px}
+.se-seller-brand-thumb img[data-seller-brand-photo]{position:relative;background:#f7effc}
+.se-seller-brand-thumb img[hidden]{display:none}

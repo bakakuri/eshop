@@ -199,3 +199,24 @@
 .se-brand-category-option:has(input:checked){background:#f0e2fa;border-color:#985ec1}
 .se-brand-category-option input{width:18px;height:18px;margin:0;accent-color:#7633a5}
 .se-brand-category-option[hidden],.se-brand-category-list>[hidden]{display:none}
+
+.se-brand-photo-field{display:grid;min-width:0;gap:8px;margin:0;padding:12px;border:1px solid #e8d9f3;border-radius:14px;background:#fcf8ff}
+.se-brand-photo-field legend{padding-inline:6px;color:#42245b;font-weight:800}
+.se-brand-photo-preview{display:grid;place-items:center;width:76px;height:76px;background:#f3e7fb;border:1px solid #e6d6ef;border-radius:12px;color:#7334a0}
+.se-brand-photo-preview img,.se-brand-thumb img{width:100%;height:100%;object-fit:contain}
+.se-brand-photo-preview [hidden]{display:none}
+.se-brand-photo-remove{display:flex;align-items:center;gap:8px;min-height:44px}
+.se-brand-photo-remove input{accent-color:#7633a5}
+.se-brand-thumb{display:inline-grid;flex:none;place-items:center;width:28px;height:28px;border-radius:6px;background:#f3e7fb;color:#7334a0;overflow:hidden}
+[data-admin-brand-picker]{display:grid;min-width:0;gap:6px;color:#42245b}
+.se-admin-brand-native[hidden]{display:none}
+.se-admin-brand-choice{background:#fff;border:1px solid #e8d9f3;border-radius:12px}
+.se-admin-brand-choice summary,.se-admin-brand-options button{display:flex;align-items:center;text-align:start;gap:8px;min-height:44px;padding:7px 10px;color:#42245b;font:inherit;cursor:pointer}
+.se-admin-brand-choice summary{list-style:none}
+.se-admin-brand-choice summary::-webkit-details-marker{display:none}
+.se-admin-brand-choice summary::after{content:"▾";margin-inline-start:auto}
+.se-admin-brand-options{display:grid;gap:3px;max-height:250px;overflow:auto;padding:5px;border-top:1px solid #e8d9f3}
+.se-admin-brand-options button{width:100%;border:0;border-radius:8px;background:#fcf8ff}
+.se-admin-brand-options button[aria-pressed=true]{background:#eeddff}
+.se-admin-brand-list-row{display:flex;align-items:center;gap:8px;min-width:0}
+.se-admin-brand-list-row>div{min-width:0;flex:1}

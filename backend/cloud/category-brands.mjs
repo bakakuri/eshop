@@ -1,3 +1,4 @@
+import {brandPhotoProjection} from './brand-photos.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 export const normalizeBrandName=name=>name.normalize('NFC').trim().replace(/\s+/gu,' ').toLowerCase();
 export async function assertBrandCategory(db,id,{terminal=true}={}){
@@ -14,9 +15,10 @@ export async function linkCategoryBrand(db,category,brand){
 }
 const hasMapping=async db=>(await db.query("SELECT to_regclass('shop.category_brands') IS NOT NULL AS ready")).rows[0].ready;
 export async function adminCategoryBrands(db){
- if(!await hasMapping(db))return (await db.query("SELECT id::text,name,enabled,ARRAY[]::text[] AS \"categoryIds\" FROM shop.brands ORDER BY name,id")).rows;
- return (await db.query(`SELECT b.id::text,b.name,b.enabled,ARRAY(SELECT m.category_id FROM shop.category_brands m WHERE m.brand_id=b.id ORDER BY m.category_id) AS "categoryIds"
-  FROM shop.brands b ORDER BY b.name,b.id`)).rows;
+ const photo=await brandPhotoProjection(db);
+ const categories=await hasMapping(db)?'ARRAY(SELECT m.category_id FROM shop.category_brands m WHERE m.brand_id=b.id ORDER BY m.category_id)':'ARRAY[]::text[]';
+ return (await db.query(`SELECT b.id::text,b.name,b.enabled,${categories} AS "categoryIds",${photo.column}
+  FROM shop.brands b${photo.join} ORDER BY b.name,b.id`)).rows;
 }
 export async function setBrandCategories(db,brand,categories){
  if(categories.length){
@@ -41,14 +43,15 @@ export async function assertProductBrandCategory(db,brand,path){
 }
 export async function storefrontCategoryBrands(db){
  if(!await hasMapping(db))return [];
+ const photo=await brandPhotoProjection(db);
  const {rows}=await db.query(`WITH RECURSIVE visible AS (
   SELECT id,parent_id FROM shop.categories WHERE parent_id IS NULL AND enabled
   UNION SELECT c.id,c.parent_id FROM shop.categories c JOIN visible p ON c.parent_id=p.id WHERE c.enabled
  ), effective(category_id,brand_id) AS (
   SELECT m.category_id,m.brand_id FROM shop.category_brands m JOIN visible v ON v.id=m.category_id
   UNION SELECT v.id,e.brand_id FROM effective e JOIN visible v ON v.parent_id=e.category_id
- ) SELECT e.category_id AS "categoryId",b.id::text,b.name
- FROM effective e JOIN shop.brands b ON b.id=e.brand_id AND b.enabled
+ ) SELECT e.category_id AS "categoryId",b.id::text,b.name,${photo.column}
+ FROM effective e JOIN shop.brands b ON b.id=e.brand_id AND b.enabled${photo.join}
  WHERE NOT EXISTS(SELECT 1 FROM shop.categories child WHERE child.parent_id=e.category_id)
  ORDER BY e.category_id,b.name,b.id`);
  return rows;

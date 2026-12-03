@@ -183,13 +183,26 @@
   const original=x.original?.brandId;
   return !!x.id&&original!=null&&original!=='none'&&x.original?.categoryId===x.categoryId&&!sellerBrandsFor(x.categoryId).some(b=>String(b.id)===String(original))?String(original):'';
  }
+ function sellerBrandThumb(image){
+  const valid=typeof image==='string'&&/^media\/[a-f0-9]{64}\.png$/i.test(image);
+  return '<span class="se-seller-brand-thumb" aria-hidden="true"><img src="/assets/icons/package-purple.png" alt="" width="34" height="34">'+
+   (valid?'<img data-seller-brand-photo src="/assets/img/'+s(image)+'" alt="" width="34" height="34" decoding="async">':'')+'</span>';
+ }
  function sellerBrandField(x){
   const leaf=sellerLeaf(x.categoryId),assigned=sellerBrandsFor(x.categoryId),legacy=leaf?legacySellerBrand(x):'';
-  const keepLegacy=legacy&&String(x.brandId)===legacy;const value=assigned.some(b=>String(b.id)===String(x.brandId))?x.brandId:'none';
-  const legacyOption=keepLegacy?'<option value="'+s(legacy)+'" selected>არსებული ბრენდის შენარჩუნება</option>':'';
-  const options=assigned.map(b=>'<option value="'+s(b.id)+'"'+(String(b.id)===String(value)?' selected':'')+'>'+s(b.name||b.title)+'</option>').join('');
-  return '<label class="se-seller-brand-field"><span>ბრენდი (სურვილისამებრ)</span><select id="seSeller_brandId" name="brandId" aria-label="ბრენდი (სურვილისამებრ)" aria-describedby="seSellerBrandHelp"'+(!leaf?' disabled':'')+'><option value="none">ბრენდის გარეშე</option>'+legacyOption+options+'</select><small id="seSellerBrandHelp">'+
-   (!leaf?'ჯერ აირჩიე კატეგორიის ბოლო დონე.':assigned.length?'ნაჩვენებია მხოლოდ ამ ქვეკატეგორიაზე მიბმული ბრენდები.':'ამ კატეგორიას ბრენდი ჯერ არ აქვს მიბმული. შეგიძლია ახალი მოითხოვო.')+'</small></label>';
+  const keepLegacy=legacy&&String(x.brandId)===legacy;
+  const legacyMeta=keepLegacy?(catalog?.brands||[]).find(b=>String(b.id)===legacy):null;
+  const entries=[{id:'none',name:'ბრენდის გარეშე'},...(keepLegacy?[{id:legacy,name:legacyMeta?.name?'შენარჩუნება: '+legacyMeta.name:'არსებული ბრენდის შენარჩუნება',image:legacyMeta?.image}]:[]),...assigned];
+  const selected=entries.find(b=>String(b.id)===String(x.brandId))||entries[0];
+  const row=b=>sellerBrandThumb(b.image)+'<span>'+s(b.name||b.title)+'</span>';
+  const items=entries.map(b=>'<button type="button" class="se-seller-brand-option" data-seller-brand-choice="'+s(b.id)+'" aria-pressed="'+(String(b.id)===String(selected.id))+'">'+row(b)+'</button>').join('');
+  return '<div class="se-seller-brand-field"><b id="seSellerBrandLabel">ბრენდი (სურვილისამებრ)</b>'+
+   '<input type="hidden" id="seSeller_brandId" name="brandId" value="'+s(leaf?selected.id:'none')+'">'+
+   (leaf?'<details class="se-seller-brand-picker" aria-describedby="seSellerBrandHelp"><summary id="seSellerBrandSummary" aria-labelledby="seSellerBrandLabel seSellerBrandValue">'+
+     '<span class="se-seller-brand-selection" id="seSellerBrandValue">'+row(selected)+'</span></summary>'+
+     '<div class="se-seller-brand-options" role="group" aria-labelledby="seSellerBrandLabel">'+items+'</div></details>':
+     '<div class="se-seller-brand-selection se-seller-brand-disabled" aria-disabled="true">'+row(entries[0])+'</div>')+
+   '<small id="seSellerBrandHelp">'+(!leaf?'ჯერ აირჩიე კატეგორიის ბოლო დონე.':assigned.length?'ნაჩვენებია მხოლოდ ამ ქვეკატეგორიაზე მიბმული ბრენდები.':'ამ კატეგორიას ბრენდი ჯერ არ აქვს მიბმული. შეგიძლია ახალი მოითხოვო.')+'</small></div>';
  }
  function sellerCategories(x){
   const rows=catalog?.categories||[],trail=sellerPath(x.categoryId),levels=[],leaf=sellerLeaf(x.categoryId);
@@ -698,6 +711,31 @@
   const choice=e.target.closest?.('[data-seller-category-choice]');if(!choice||!choice.closest('#seSellerCatalogForm'))return;
   e.preventDefault();e.stopImmediatePropagation();
   if(!catalogRequest&&!catalogReading)selectSellerCategory(Number(choice.dataset.sellerChoiceLevel),choice.dataset.sellerCategoryChoice,true);
+ },true);
+ document.addEventListener('click',e=>{
+  const picker=document.querySelector('#seSellerCatalogForm .se-seller-brand-picker[open]');
+  const choice=e.target.closest?.('[data-seller-brand-choice]');
+  if(!choice||!picker?.contains(choice)){
+   if(picker&&!picker.contains(e.target))picker.open=false;
+   return;
+  }
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!catalogEdit||catalogRequest||catalogReading)return;
+  const value=choice.dataset.sellerBrandChoice;
+  if(value!=='none'&&value!==legacySellerBrand(catalogEdit)&&!sellerBrandsFor(catalogEdit.categoryId).some(b=>String(b.id)===value))return;
+  captureSellerEdit();
+  catalogEdit.brandId=value;
+  picker.open=false;
+  api.render();
+  document.getElementById('seSellerBrandSummary')?.focus({preventScroll:true});
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  const picker=e.target.closest?.('.se-seller-brand-picker[open]');
+  if(picker){e.preventDefault();e.stopImmediatePropagation();picker.open=false;picker.querySelector('summary')?.focus();}
+ },true);
+ document.addEventListener('error',e=>{
+  if(e.target.matches?.('[data-seller-brand-photo]'))e.target.hidden=true;
  },true);
  document.addEventListener('input',e=>liveSellerField(e.target));
  document.addEventListener('change',e=>{

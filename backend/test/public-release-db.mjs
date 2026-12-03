@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -342,7 +342,7 @@ try{
  assert.equal((await req(taxA,founder,{...taxReview,categoryId:leaf,brandId:linkedBrand})).pending,0);
  const fulfilled=(await req(taxS,buyer)).requests[0];
  assert.equal(fulfilled.status,'approved');assert.equal(fulfilled.categoryId,leaf);assert.equal(fulfilled.brandId,linkedBrand);
- assert.deepEqual((await req('/data.json')).categoryBrands,[{categoryId:leaf,id:linkedBrand,name:'QA New Taxonomy'}]);
+ assert.deepEqual((await req('/data.json')).categoryBrands,[{categoryId:leaf,id:linkedBrand,name:'QA New Taxonomy',image:null}]);
  const saveBrand=(who,data,status=200)=>req(adm,who,{userId:who.user.id,entity:'brand',action:'save',data},false,status);
  const scopedBrand={name:' QA   NEW TAXONOMY ',enabled:true,categoryId:photoCategory.id};
  await saveBrand(catalog,scopedBrand,403);
@@ -514,6 +514,42 @@ try{
  for(const who of [null,buyer,catalog]){
   await req(adm,who,{userId:who?.user.id,entity:'brand',action:'save',data:multiple},false,403);
  }
+
+ // Optional brand photo: create separately from taxonomy, replace/remove without altering links, and protect active asset references.
+ const makeBrandImage=(name,pixel)=>{
+  const photo=new PNG({width:2,height:2});
+  photo.data.set([pixel,111,214,170,199,61,83,0,9,38,77,255,31,77,61,20]);
+  return {filename:name,base64:PNG.sync.write(photo).toString('base64')};
+ };
+ const brandLogo=makeBrandImage('Brand logo fixture.png',44);
+ const brandWithPhoto={name:'QA Brand With Photo',enabled:true,categoryIds:[photoCategory.id],photoUpload:brandLogo};
+ const photoBrand=(await tb('save',brandWithPhoto)).brands.find(x=>x.name===brandWithPhoto.name);
+ const logoHash=photoBrand.image.match(/^media\/([a-f0-9]{64})\.png$/)?.[1];
+ assert.ok(logoHash);
+ const logoUrl='/assets/img/'+photoBrand.image;
+ const logoResponse=await imgGet(logoUrl);
+ assert.equal(logoResponse.status,200);assert.equal(logoResponse.headers.get('content-type'),'image/png');
+ assert.equal(PNG.sync.read(Buffer.from(await logoResponse.arrayBuffer())).data[0],44);
+ assert.equal((await req(sellerCatalog,buyer)).brands.find(x=>x.id===photoBrand.id).image,photoBrand.image);
+ assert.equal((await req('/data.json')).categoryBrands.find(x=>x.id===photoBrand.id).image,photoBrand.image);
+ const photoPayload={id:photoBrand.id,photoUpload:makeBrandImage('Replacement brand logo.png',93)};
+ await taxonomyChange(catalog,'brand','photo',photoPayload,403);
+ await taxonomyChange(founder,'brand','photo',photoPayload,403,true);
+ await tb('photo',{...photoPayload,removePhoto:true},400);
+ await tb('photo',{...photoPayload,photoUpload:{...photoPayload.photoUpload,base64:'eA=='}},400);
+ await taxonomyChange(founder,'media','archive',{hash:logoHash,archived:true},409);
+ const unchanged=(await req(adm+'?userId='+ownerId,founder)).brands.find(x=>x.id===photoBrand.id);
+ assert.equal(unchanged.image,photoBrand.image);
+ const replacedPhoto=(await tb('photo',photoPayload)).brands.find(x=>x.id===photoBrand.id);
+ assert.notEqual(replacedPhoto.image,photoBrand.image);
+ assert.equal(replacedPhoto.name,photoBrand.name);assert.deepEqual(replacedPhoto.categoryIds,photoBrand.categoryIds);
+ await taxonomyChange(founder,'media','archive',{hash:logoHash,archived:true});
+ assert.equal((await imgGet(logoUrl)).status,404);
+ const removedPhoto=(await tb('photo',{id:photoBrand.id,removePhoto:true})).brands.find(x=>x.id===photoBrand.id);
+ assert.equal(removedPhoto.image,null);
+ assert.equal((await req('/data.json')).categoryBrands.find(x=>x.id===photoBrand.id).image,null);
+ await taxonomyChange(founder,'media','archive',{hash:replacedPhoto.image.slice(6,-4),archived:true});
+ assert.equal((await imgGet('/assets/img/'+replacedPhoto.image)).status,404);
  await assertAdminCatalogActions(req,founder,catalog,other);
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
