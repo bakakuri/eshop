@@ -174,16 +174,18 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       if(r.rowCount)throw fail(409,'category_in_use');
      }
      if(action!=='save')throw fail(400,'invalid_action');
-     const img=old&&d.image===old.image?old.image:d.image?await validateImage(c,d.image):'';
+     if(Object.hasOwn(d,'photoUpload')&&(Object.hasOwn(d,'image')||!d.photoUpload||typeof d.photoUpload!=='object'||Array.isArray(d.photoUpload)))throw fail(400,'invalid_png');
+     const image=d.photoUpload?'media/'+await uploadMedia(c,actor,d.photoUpload,mediaMaxBytes)+'.png':
+      Object.hasOwn(d,'image')?(old&&d.image===old.image?old.image:d.image?await validateImage(c,d.image):''):old?.image||'';
      if(old){
-      await c.query('UPDATE shop.categories SET title=$2,image=$3,enabled=$4 WHERE id=$1',[id,title,img,enabled]);
+      await c.query('UPDATE shop.categories SET title=$2,image=$3,enabled=$4 WHERE id=$1',[id,title,image,enabled]);
       // Keep public payload path labels consistent for descendants.
       await c.query("UPDATE shop.catalog_products SET payload=jsonb_set(jsonb_set(payload,'{taxonomyPath}',(SELECT jsonb_agg(CASE WHEN x.value=$1 THEN to_jsonb($2::text) ELSE payload->'taxonomyPath'->(x.ordinality::int-1) END ORDER BY x.ordinality) FROM jsonb_array_elements_text(payload->'taxonomyPathIds') WITH ORDINALITY x(value,ordinality))),'{categoryLabel}',CASE WHEN category=$1 THEN to_jsonb($2::text) ELSE COALESCE(payload->'categoryLabel','\"\"'::jsonb) END) WHERE payload->'taxonomyPathIds' ? $1",[id,title]);
      }else{
       const parent=d.parentId?slug(d.parentId):null;
       const {rows:[p]}=parent?await c.query('SELECT * FROM shop.categories WHERE id=$1 AND enabled',[parent]):{rows:[]};
       if(parent&&!p)throw fail(400,'invalid_parent');
-      await c.query('INSERT INTO shop.categories(id,parent_id,root_id,title,image,position,enabled) VALUES($1,$2,$3,$4,$5,999999,$6)',[id,parent,p?.root_id||id,title,img,enabled]);
+      await c.query('INSERT INTO shop.categories(id,parent_id,root_id,title,image,position,enabled) VALUES($1,$2,$3,$4,$5,999999,$6)',[id,parent,p?.root_id||id,title,image,enabled]);
      }
     }else if(b.entity==='brand'){
      if(action!=='save')throw fail(400,'invalid_action');

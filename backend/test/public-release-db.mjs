@@ -299,6 +299,25 @@ try{
  await req(taxS,null,undefined,false,401);await req(taxA,catalog,undefined,false,403);
  await req(adm,catalog,{userId:catalogId,entity:'category',action:'save',data:{title:'No owner permission',enabled:true}},false,403);
  await req(adm,catalog,{userId:catalogId,entity:'brand',action:'save',data:{name:'No owner permission',enabled:true}},false,403);
+ // Save a device upload with its category in one founder-only transaction.
+ const directPhoto=new PNG({width:2,height:2});
+ directPhoto.data.set([17,55,26,255,41,20,71,0,85,49,237,255,70,25,61,0]);
+ const photoUpload={filename:'Direct category PNG.png',base64:PNG.sync.write(directPhoto).toString('base64')};
+ const photoCategory={id:'qa-upload-category',parentId:'qa-root',title:'Direct photo',enabled:true};
+ await req(adm,catalog,{userId:catalogId,entity:'category',action:'save',data:{...photoCategory,photoUpload}},false,403);
+ await req(adm,founder,{userId:ownerId,entity:'category',action:'save',data:{...photoCategory,parentId:'missing-parent',photoUpload}},false,400);
+ assert.equal((await root.query("SELECT 1 FROM shop.local_media WHERE filename='Direct category PNG.png'")).rowCount,0);
+ await req(adm,founder,{userId:ownerId,entity:'category',action:'save',data:{...photoCategory,photoUpload:{...photoUpload,base64:'eA=='}}},false,400);
+ const savedPhoto=await req(adm,founder,{userId:ownerId,entity:'category',action:'save',data:{...photoCategory,photoUpload}});
+ const categoryImage=savedPhoto.categories.find(c=>c.id===photoCategory.id).image;
+ assert.match(categoryImage,/^media\/[a-f0-9]{64}\.png$/);
+ assert.equal(savedPhoto.media.find(m=>m.filename===photoUpload.filename).path,categoryImage);
+ const imageRead=await fetch('http://'+allow[0]+'/assets/img/'+categoryImage);
+ assert.equal(imageRead.status,200);
+ assert.equal(imageRead.headers.get('content-type'),'image/png');
+ const renamedPhoto=await req(adm,founder,{userId:ownerId,entity:'category',action:'save',data:{...photoCategory,title:'Renamed direct photo'}});
+ assert.equal(renamedPhoto.categories.find(c=>c.id===photoCategory.id).image,categoryImage);
+
  const taxBody={action:'create',parentId:'qa-root',segments:['QA boys','QA shoes','QA sports shoes'],brand:'QA New Taxonomy'};
  await req(taxS,buyer,taxBody,true,403);
  const createdTax=await req(taxS,buyer,taxBody);
