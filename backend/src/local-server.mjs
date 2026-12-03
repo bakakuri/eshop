@@ -34,6 +34,7 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const allowed=new Set(['clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
+const privateResponse={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','Vary':'Cookie'};
 function json(res,status,body,headers={}){
  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});res.end(JSON.stringify(body));
 }
@@ -83,16 +84,16 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      return json(res,200,await ownerBanners.change(user.id,body));
     }
     if(path==='/api/v1/admin/store-applications'){
-     if(req.method==='GET')return json(res,200,await ownerStoreInbox.list(user.id,url.searchParams));
+     if(req.method==='GET')return json(res,200,await ownerStoreInbox.list(user.id,url.searchParams),privateResponse);
      if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST'});
      if(req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
      const body=await readJson(req,4096);
      if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
-     return json(res,200,await ownerStoreInbox.review(user.id,body));
+     return json(res,200,await ownerStoreInbox.review(user.id,body),privateResponse);
     }
     if(path==='/api/v1/admin/store-applications/count'){
      if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
-     return json(res,200,{pending:await ownerAdmin.pendingStoreCount(user.id)});
+     return json(res,200,{pending:await ownerAdmin.pendingStoreCount(user.id)},privateResponse);
     }
     // Normal authenticated founder session, checked server-side for every request.
     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});

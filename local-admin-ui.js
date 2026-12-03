@@ -47,7 +47,7 @@
   lastInboxPoll=Date.now();const epoch=inboxEpoch,actor=api.state.localUserId,controller=new AbortController();inboxFetch=controller;
   const deadline=setTimeout(()=>controller.abort(),10_000);
   try{
-   const response=await fetch('/api/v1/admin/store-applications/count',{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+   const response=await fetch(uncachedApplicationUrl('/api/v1/admin/store-applications/count'),{cache:'no-store',credentials:'same-origin',signal:controller.signal});
    if(!response.ok)throw Error('count_unavailable');
    const {pending}=await response.json();
    if(epoch!==inboxEpoch||actor!==api.state.localUserId||!founderInboxActive()||!Number.isSafeInteger(pending)||pending<0)return;
@@ -106,23 +106,56 @@
  const appPage=()=>api.state.page==='admin-sellers';
  function selectedAppStatus(){const key=new URLSearchParams(location.hash.split('?')[1]||'').get('filter');return key==='all'||Object.hasOwn(appStates,key)?key:'pending';}
  function resetApplications(){appRequest?.abort();appRequest=null;applications=null;appFilter='';appRequestedFilter='';appOffset=0;appError='';appReview=null;appNotice='';appChecked=null;}
+ const reviewHistory=new Map();
+ let reviewRequestSeq=0;
+ const uncachedApplicationUrl=path=>path+(path.includes('?')?'&':'?')+'fresh='+Date.now().toString(36)+'-'+(++reviewRequestSeq);
+ const tabsWithCounts=counts=>['all',...Object.keys(appStates)].every(k=>Number.isSafeInteger(counts?.[k])&&counts[k]>=0);
+ const reviewMessages={approved:'მაღაზია დამტკიცებულია.',rejected:'განაცხადი უარყოფილია.',suspended:'მაღაზია შეჩერებულია.'};
+ const freshReadError='სიის ბოლო მდგომარეობა ვერ გადამოწმდა. დააჭირე „განახლება“.';
+ function useApplicationCounts(counts){
+  inboxCount=counts.pending;inboxChecked=true;inboxFailed=false;paintOwnerInbox();
+ }
  async function fetchApplications(change=null){
   if(appRequest||!founderInboxActive())return;
   const filter=selectedAppStatus(),actor=api.state.localUserId,controller=new AbortController();appRequest=controller;appRequestedFilter=filter;appError='';
   const timeout=setTimeout(()=>controller.abort(),10000);
   const path='/api/v1/admin/store-applications',options={credentials:'same-origin',cache:'no-store',signal:controller.signal};
+  let saved=false;
+  const sameView=()=>appRequest===controller&&actor===api.state.localUserId&&filter===selectedAppStatus()&&appPage();
   try{
-   if(change){const res=await fetch(path,{...options,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:actor,...change})});const result=await res.json();if(!res.ok)throw Error(result.error||'request_failed');
-    if(appRequest!==controller||actor!==api.state.localUserId)return;
-    if(Number.isSafeInteger(result.counts?.pending)){inboxCount=result.counts.pending;inboxChecked=true;inboxFailed=false;paintOwnerInbox();}
-    appReview=null;appNotice='განაცხადის ცვლილება შენახულია.';
+   if(change){
+    const res=await fetch(path,{...options,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userId:actor,...change})});const result=await res.json();
+    if(!res.ok)throw Error(result.error||'request_failed');
+    if(!sameView())return;
+    const updated=result.application;
+    if(updated?.id!==change.id||updated.status!==change.status||!Number.isFinite(Date.parse(updated.updated_at))||!tabsWithCounts(result.counts)||(change.commissionBps!==undefined&&updated.commission_bps!==change.commissionBps))throw Error('review_not_confirmed');
+    // Render the saved record and counts returned by the write, never an old list first.
+    reviewHistory.set(updated.id,{...updated,status:updated.status});
+    ++inboxEpoch;inboxFetch?.abort();inboxFetch=null;scheduleInbox();
+    useApplicationCounts(result.counts);
+    const previous=appFilter===filter&&applications?applications.applications:[];
+    const records=previous.flatMap(item=>item.id!==updated.id?[item]:filter==='all'||filter===updated.status?[updated]:[]);
+    if(!records.some(x=>x.id===updated.id)&&(filter==='all'||filter===updated.status)&&appOffset===0)records.unshift(updated);
+    appFilter=filter;applications={applications:records,counts:result.counts,total:result.counts[filter],limit:50,offset:appOffset};
+    appChecked=new Date();appReview=null;appNotice=reviewMessages[updated.status];saved=true;api.render();
    }
-   const res=await fetch(path+'?status='+filter+'&limit=50&offset='+appOffset,options),result=await res.json();
-   if(!res.ok||!Array.isArray(result.applications))throw Error(result.error||'request_failed');
-   if(appRequest!==controller||actor!==api.state.localUserId||filter!==selectedAppStatus()||!appPage())return;
-   applications=result;appFilter=filter;appChecked=new Date();
-   if(Number.isSafeInteger(result.counts?.pending)){inboxCount=result.counts.pending;inboxChecked=true;inboxFailed=false;paintOwnerInbox();}
-  }catch(e){if(appRequest===controller&&actor===api.state.localUserId){appError=e.name==='AbortError'?'კავშირს პასუხი არ აქვს. სცადე ხელახლა.':friendly(e.message);if(['founder_required','unauthorized','account_changed','forbidden'].includes(e.message)){applications=null;appReview=null;}}}
+   const response=await fetch(uncachedApplicationUrl(path+'?status='+filter+'&limit=50&offset='+appOffset),options),result=await response.json();
+   if(!response.ok||!Array.isArray(result.applications)||!tabsWithCounts(result.counts))throw Error(result.error||'request_failed');
+   if(!sameView())return;
+   if(result.applications.some(item=>filter!=='all'&&item.status!==filter))throw Error('stale_applications');
+   if(result.applications.some(item=>{
+    const verified=reviewHistory.get(item.id);if(!verified)return false;
+    const returned=Date.parse(item.updated_at),known=Date.parse(verified.updated_at);
+    if(returned<known||(returned===known&&item.status!==verified.status))return true;
+    if(returned>known)reviewHistory.delete(item.id);
+    return false;
+   }))throw Error('stale_applications');
+   if(saved&&result.counts[filter]===0&&applications.total>0)throw Error('stale_applications');
+   applications=result;appFilter=filter;appChecked=new Date();useApplicationCounts(result.counts);
+  }catch(e){if(appRequest===controller&&actor===api.state.localUserId){
+   appError=['founder_required','unauthorized','account_changed','forbidden'].includes(e.message)?friendly(e.message):saved||e.message==='stale_applications'?freshReadError:e.message==='review_not_confirmed'?'სერვერმა ახალი სტატუსი არ დაადასტურა. ჯერ განაახლე სია, შემდეგ გადაწყვიტე, საჭიროა თუ არა თავიდან ცდა.':e.name==='AbortError'?'კავშირს პასუხი არ აქვს. ჯერ განაახლე სია.':friendly(e.message);
+   if(['founder_required','unauthorized','account_changed','forbidden'].includes(e.message)){applications=null;appReview=null;appNotice='';}
+  }}
   finally{clearTimeout(timeout);if(appRequest===controller){appRequest=null;if(appPage())api.render();}}
  }
  const appDate=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString('ka-GE'):'არ არის მითითებული';
@@ -361,6 +394,6 @@
   else d.enabled=d.enabled==='true';
   change({entity,action:'save',data:d});
  },true);
- window.addEventListener('eshop-account-changed',()=>{data=null;owner=null;error='';edit=null;search='';openNewProduct=false;resetApplications();resetInbox();});
+ window.addEventListener('eshop-account-changed',()=>{data=null;owner=null;error='';edit=null;search='';openNewProduct=false;resetApplications();reviewHistory.clear();resetInbox();});
  window.addEventListener('hashchange',()=>{const queueRoute=location.hash.replace(/^#\/?/,'').split('?')[0]==='admin-sellers';if(!queueRoute||((appRequestedFilter||appFilter)&&(appRequestedFilter||appFilter)!==selectedAppStatus()))resetApplications();if(queueRoute&&founderInboxActive()){if(!applications||appFilter!==selectedAppStatus())void fetchApplications();return;}edit=openNewProduct&&location.hash==='#/admin-products'?{entity:'product',record:{}}:null;openNewProduct=false;search='';if(location.hash.includes('admin-')&&!location.hash.includes('admin-analytics')&&allowed()){data=null;error='';if(!busy)refresh();}});
 })();
