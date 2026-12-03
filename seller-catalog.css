@@ -78,3 +78,14 @@
 .se-seller-photo-slots li img{width:100%;height:auto;max-height:70px;aspect-ratio:1;object-fit:contain!important}
 .se-seller-photo-slots .se-seller-button{min-width:0;min-height:44px;width:100%;padding:1px 2px;font-size:.6rem;overflow-wrap:anywhere}
 @media(min-width:650px){.se-seller-dash nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Each taxonomy level keeps its own selected value and visible sibling choices. */
+.se-seller-editor .se-seller-taxonomy{box-sizing:border-box;margin:0;padding:10px;border:1px solid #e6d9f3;border-radius:12px;background:#faf5ff;min-inline-size:0}
+.se-seller-taxonomy legend{padding-inline:6px;color:#42205b;font-weight:800}
+.se-seller-taxonomy-level{min-width:0;padding-block:5px;border-bottom:1px solid #eee2f7}
+.se-seller-taxonomy-level:last-of-type{border-bottom:0}
+.se-seller-taxonomy-choices{display:flex;gap:6px;max-width:100%;margin-top:5px;padding:2px 2px 5px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin}
+.se-seller-taxonomy-choice{flex:none;min-height:44px;padding:5px 9px;border:1px solid #e2cdef;border-radius:10px;background:#fff;color:#48245f;font-size:.81rem;font-weight:700}
+.se-seller-taxonomy-choice[aria-pressed=true]{border-color:#754398;background:#ead9fa;color:#321046}
+.se-seller-taxonomy-choice:focus-visible{outline:2px solid #633486;outline-offset:-2px}
+.se-seller-brand-field small{color:#594369;font-weight:650}

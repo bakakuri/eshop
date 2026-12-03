@@ -9,7 +9,7 @@ export async function assertAdminCatalogActions(req, founder, staff, customer) {
  const cat='audit-catalog-root', product='audit-catalog-item';
  let d=await change('category','save',{id:cat,title:'Audit collection',enabled:true});
  assert.equal(d.categories.find(x=>x.id===cat).title,'Audit collection');
- d=await change('brand','save',{name:'Audit label',enabled:true});
+ d=await change('brand','save',{name:'Audit label',enabled:true,categoryIds:[cat]});
  const brand=d.brands.find(x=>x.name==='Audit label').id;
  const png=new PNG({width:3,height:2});
  png.data.fill(185);png.data[3]=0;png.data[7]=255;

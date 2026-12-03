@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -85,7 +85,10 @@ try{
  await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position) VALUES('qa-root',NULL,'qa-root','QA root','brand-bags.png',0)");
  const brand=await root.query("INSERT INTO shop.brands(name) VALUES('QA fixture') RETURNING id");
  const id='qa-product',data={id,title:'QA product',sku:'qa-sku',price:12.50,stock:5,categoryId:'qa-root',brandId:String(brand.rows[0].id),image:'brand-bags.png'};
+ await req(adm,catalog,{userId:catalog.user.id,entity:'product',action:'save',data},false,409);
+ await root.query("INSERT INTO shop.category_brands(category_id,brand_id) VALUES('qa-root',$1)",[data.brandId]);
  await req(adm,catalog,{userId:catalog.user.id,entity:'product',action:'save',data});
+ await root.query("DELETE FROM shop.category_brands WHERE category_id='qa-root' AND brand_id=$1",[data.brandId]); // Legacy fixture stays editable.
  assert.equal((await root.query('SELECT is_demo FROM shop.product_details WHERE product_id=$1',[id])).rows[0].is_demo,false);
  assert.equal((await req('/data.json')).products[0].id,id);
  await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position) VALUES('qa-empty',NULL,'qa-empty','QA empty','brand-bags.png',1)");
@@ -481,6 +484,36 @@ try{
  const unlinked=await tb('unlink',{id:linkedBrand,categoryId:'qa-move-brand'});
  assert.ok(unlinked.brands.some(x=>x.id===linkedBrand));
  assert.equal(unlinked.products.find(x=>x.id===moveProduct).brandId,linkedBrand);
+
+ // One server-assigned brand ID can own multiple active memberships, including nonterminal branches.
+ const scopedName='QA Inherited Label';
+ const multiple={name:scopedName,enabled:true,categoryIds:['qa-move-top','qa-move-leaf',photoCategory.id]};
+ await tb('save',{...multiple,categoryIds:['nonexistent']},409);
+ await taxonomyChange(catalog,'brand','save',multiple,403);
+ const multiBrand=(await tb('save',multiple)).brands.find(x=>x.name===scopedName);
+ assert.match(multiBrand.id,/^[1-9]\d*$/);
+ assert.deepEqual(multiBrand.categoryIds,[photoCategory.id,'qa-move-leaf','qa-move-top'].sort());
+ await tb('save',{...multiple,name:' QA INHERITED LABEL '},409);
+ const effective=(await req('/data.json')).categoryBrands.filter(x=>x.id===multiBrand.id);
+ assert.deepEqual(effective.map(x=>x.categoryId),['qa-move-brand','qa-move-leaf',photoCategory.id].sort());
+ const sellerScoped=await req(sellerCatalog,buyer);
+ assert.deepEqual(sellerScoped.categoryBrands.filter(x=>x.id===multiBrand.id),effective);
+ assert.deepEqual(sellerScoped.brands.find(x=>x.id===multiBrand.id).categoryIds,multiBrand.categoryIds);
+ const oldProduct={...data,id:moveProduct,sku:moveProduct,title:'Legacy combo still editable',categoryId:'qa-move-leaf',brandId:linkedBrand};
+ await taxonomyChange(founder,'product','save',oldProduct); // Unlinked legacy attachment remains editable only when unchanged.
+ await taxonomyChange(founder,'product','save',{...oldProduct,id:'qa-outside-membership',sku:'qa-outside-membership',categoryId:'qa-history-only',brandId:multiBrand.id},409);
+ await taxonomyChange(founder,'product','save',{...oldProduct,brandId:multiBrand.id});
+ await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,title:'Wrong brand assignment',categoryId:'qa-history-only',brandId:multiBrand.id}},false,409);
+ await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,title:'Nonterminal rejected',categoryId:'qa-move-top',brandId:multiBrand.id}},false,409);
+ const matchingSeller=await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,title:'Inherited seller brand',categoryId:'qa-move-brand',brandId:multiBrand.id}});
+ assert.equal(matchingSeller.products.find(p=>p.id===matchingSeller.productId).brandId,multiBrand.id);
+ const replaced=(await tb('save',{id:multiBrand.id,name:scopedName,enabled:true,categoryIds:[photoCategory.id]})).brands.find(x=>x.id===multiBrand.id);
+ assert.deepEqual(replaced.categoryIds,[photoCategory.id]);
+ assert.deepEqual((await req('/data.json')).categoryBrands.filter(x=>x.id===multiBrand.id).map(x=>x.categoryId),[photoCategory.id]);
+ await taxonomyChange(founder,'product','save',{...oldProduct,brandId:multiBrand.id}); // An unchanged formerly inherited association also survives.
+ for(const who of [null,buyer,catalog]){
+  await req(adm,who,{userId:who?.user.id,entity:'brand',action:'save',data:multiple},false,403);
+ }
  await assertAdminCatalogActions(req,founder,catalog,other);
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);

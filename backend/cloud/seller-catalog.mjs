@@ -1,3 +1,4 @@
+import {adminCategoryBrands,storefrontCategoryBrands} from './category-brands.mjs';
 import {createHash} from 'node:crypto';
 import {mediaPattern,validateImage} from '../src/local-media.mjs';
 import {liveProducts} from '../src/product-options.mjs';
@@ -90,12 +91,14 @@ export async function sellerCatalogRead(c,sellerId){
   SELECT id,title,parent_id,position,ARRAY[id] AS visited FROM shop.categories WHERE parent_id IS NULL AND enabled
   UNION ALL SELECT c.id,c.title,c.parent_id,c.position,p.visited||c.id FROM shop.categories c JOIN visible p ON c.parent_id=p.id
   WHERE c.enabled AND NOT c.id=ANY(p.visited)
- ) SELECT id,title,parent_id FROM visible ORDER BY position,id`);
- const {rows:brands}=await c.query('SELECT id::text,name FROM shop.brands WHERE enabled ORDER BY name,id');
+ ) SELECT v.id,v.title,v.parent_id,NOT EXISTS(SELECT 1 FROM shop.categories child WHERE child.parent_id=v.id) AS terminal
+ FROM visible v ORDER BY v.position,v.id`);
+ const brands=(await adminCategoryBrands(c)).filter(b=>b.enabled).map(({enabled,...publicBrand})=>publicBrand);
+ const categoryBrands=await storefrontCategoryBrands(c);
  const {rows:assets}=await c.query(`SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at FROM shop.local_media
  WHERE seller_store_id=$1 ORDER BY created_at DESC,hash`,[sellerId]);
  const media=assets.map(m=>({...m,path:'media/'+m.hash+'.png',previewUrl:'/api/v1/seller/catalog/media?hash='+m.hash}));
- return {store,products:products.map(p=>sanitizeProductPhotos(p,canView)),categories,brands,media,hasMore};
+ return {store,products:products.map(p=>sanitizeProductPhotos(p,canView)),categories,brands,categoryBrands,media,hasMore};
 }
 export async function sellerMediaPreview(c,sellerId,hash){
  if(typeof hash!=='string'||!sha.test(hash))throw fail(404,'not_found');

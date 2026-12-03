@@ -1,5 +1,5 @@
 import {activeCategoryParent,assertTaxonomyFounder,changeBrandAssignment,deleteEmptyCategory,moveCategory} from '../cloud/taxonomy-management.mjs';
-import {adminCategoryBrands,assertBrandCategory,linkCategoryBrand,normalizeBrandName} from '../cloud/category-brands.mjs';
+import {adminCategoryBrands,assertBrandCategory,assertProductBrandCategory,linkCategoryBrand,normalizeBrandName,setBrandCategories} from '../cloud/category-brands.mjs';
 import {assertSellerPhotoLimit,assertSellerListingMedia,checkSellerCatalogInput,scopedSellerImages,sellerCatalogRead,sellerMediaPreview} from '../cloud/seller-catalog.mjs';
 import {bulkShipmentTransition} from './local-logistics.mjs';
 import {refundCancelledOrder} from './local-finance.mjs';
@@ -126,6 +126,8 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       if(!cat||(brandId!==null&&!brand))throw fail(400,'invalid_category_or_brand');
       const {rows:path}=await c.query("WITH RECURSIVE a AS (SELECT id,parent_id,title,enabled,0 AS depth FROM shop.categories WHERE id=$1 UNION ALL SELECT x.id,x.parent_id,x.title,x.enabled,a.depth+1 FROM shop.categories x JOIN a ON x.id=a.parent_id) SELECT * FROM a ORDER BY depth DESC",[category]);
       if(path.some(x=>!x.enabled))throw fail(400,'disabled_category');
+      if(scopedSeller&&oldRow?.category_id!==category&&(await c.query('SELECT 1 FROM shop.categories WHERE parent_id=$1 LIMIT 1',[category])).rowCount)throw fail(409,'seller_category_not_terminal');
+      if(hostedSellerMedia&&brandId!==null&&(!oldRow||oldRow.category_id!==category||oldRow.brand_id!==brandId))await assertProductBrandCategory(c,brandId,path.map(x=>x.id));
       const status=scopedSeller?(old?.status||'draft'):(d.status||'active');if(!['active','draft','archived'].includes(status))throw fail(400,'invalid_status');
       const {rows:[inv]}=await c.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
       if(inv&&stock<inv.reserved)throw fail(409,'stock_reserved');
@@ -207,7 +209,11 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
     }else if(b.entity==='brand'){
      if(action!=='save')throw fail(400,'invalid_action');
      const name=str(d.name,100),enabled=boolean(d.enabled);
+     const plural=Object.hasOwn(d,'categoryIds');
+     if(plural&&(Object.hasOwn(d,'categoryId')||!Array.isArray(d.categoryIds)||d.categoryIds.length>256))throw fail(400,'invalid_data');
+     const categories=plural?[...new Set(d.categoryIds.map(slug))]:null;
      const category=Object.hasOwn(d,'categoryId')?slug(d.categoryId):null;
+     if(plural)await assertTaxonomyFounder(c,actor);
      if(category){
       const {rows:[founder]}=await c.query("SELECT id FROM shop.local_users WHERE id=$1 AND role='admin' AND is_founder AND NOT blocked",[actor]);
       if(!founder)throw fail(403,'founder_required');
@@ -215,7 +221,13 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       await assertBrandCategory(c,category);
      }
      if(d.id){
-      target=str(d.id,30);if(!/^\d+$/.test(target))throw fail(400,'invalid_id');
+      target=str(d.id,19);if(!/^[1-9]\d{0,18}$/.test(target)||BigInt(target)>9223372036854775807n)throw fail(400,'invalid_id');
+      const {rows:[current]}=await c.query('SELECT name FROM shop.brands WHERE id=$1',[target]);
+      if(!current)throw fail(404,'not_found');
+      if(normalizeBrandName(current.name)!==normalizeBrandName(name)){
+       const {rows}=await c.query('SELECT name FROM shop.brands WHERE id<>$1',[target]);
+       if(rows.some(b=>normalizeBrandName(b.name)===normalizeBrandName(name)))throw fail(409,'brand_name_exists');
+      }else if(current.name!==name&&(await c.query('SELECT 1 FROM shop.brands WHERE name=$1 AND id<>$2',[name,target])).rowCount)throw fail(409,'brand_name_exists');
       if(!enabled&&(await c.query("SELECT 1 FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id WHERE d.brand_id=$1 AND p.status='active' LIMIT 1",[target])).rowCount)throw fail(409,'brand_in_use');
       if(!(await c.query('UPDATE shop.brands SET name=$2,enabled=$3 WHERE id=$1',[target,name,enabled])).rowCount)throw fail(404,'not_found');
       await c.query("UPDATE shop.catalog_products p SET payload=jsonb_set(p.payload,'{brand}',to_jsonb($2::text)) FROM shop.product_details d WHERE d.product_id=p.id AND d.brand_id=$1",[target,name]);
@@ -227,8 +239,13 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       if(existing)target=existing.id;
       else if(matches.length)throw fail(409,'brand_must_be_enabled');
       else target=(await c.query('INSERT INTO shop.brands(name,enabled) VALUES($1,$2) RETURNING id::text',[name,enabled])).rows[0].id;
-     }else target=(await c.query('INSERT INTO shop.brands(name,enabled) VALUES($1,$2) RETURNING id::text',[name,enabled])).rows[0].id;
+     }else{
+      const {rows}=await c.query('SELECT name FROM shop.brands');
+      if(rows.some(b=>normalizeBrandName(b.name)===normalizeBrandName(name)))throw fail(409,'brand_name_exists');
+      target=(await c.query('INSERT INTO shop.brands(name,enabled) VALUES($1,$2) RETURNING id::text',[name,enabled])).rows[0].id;
+     }
      if(category)await linkCategoryBrand(c,category,target);
+     if(plural)await setBrandCategories(c,target,categories);
     }else if(b.entity==='user'){
      target=uuid(d.id);if(action!=='block')throw fail(400,'invalid_action');
      const blocked=boolean(d.blocked);
