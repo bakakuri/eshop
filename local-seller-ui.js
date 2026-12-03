@@ -581,12 +581,13 @@
   const tile=(title,desc,action,icon)=>'<button type="button" class="se-seller-dash-tile" data-act="'+s(action)+'"><img alt="" src="/assets/icons/'+icon+'-purple.png"><span><strong>'+s(title)+'</strong><small>'+s(desc)+'</small></span><i aria-hidden="true">›</i></button>';
   return '<section class="se-seller-dash"><article class="se-seller-hero"><div><p>გამყიდველის სამუშაო სივრცე</p><h2>'+s(store.name)+'</h2>'+
    '<span class="se-seller-approval">✓ დამტკიცებული მაღაზია</span></div><img alt="" src="/assets/img/brand-bags.png"></article>'+
+   (api.sellerOfferBanner?.()||'')+
    '<h2>სწრაფი მოქმედებები</h2><nav aria-label="მაღაზიის მართვა">'+
    tile('პროდუქტების მართვა','მონახაზები, ფასები და მარაგი','route:seller-products','package')+
    tile('ყიდვის ჩატები','მყიდველებთან პირადი მიმოწერა','route:purchase-chats','mail')+
    tile('საჯარო მაღაზია','ნახე რასაც მყიდველები ხედავენ','local-seller-public:'+store.id,'grid')+
    tile('განახლება','შეამოწმე მაღაზიის ბოლო სტატუსი','local-seller-live-refresh','refresh')+'</nav>'+
-   (api.sellerOfferBanner?.()||'')+(api.sellerTaxonomyHistory?.()||'')+
+   (api.sellerTaxonomyHistory?.()||'')+
    '<aside class="se-seller-dash-tip"><strong>როგორ გამოვაქვეყნო პროდუქტი?</strong><p>შეავსე დეტალები, დაამატე ფოტოები, შეინახე მონახაზი და ბოლოს დააჭირე „გამოქვეყნება“.</p></aside></section>';
  }
  function liveSellerDesk(page){
