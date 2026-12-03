@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -438,6 +438,49 @@ try{
  assert.equal(edited.products[0].title,'Edited founder listing');
  await req(sellerCatalog,founder,{entity:'product',action:'archive',data:{id:ownedDraft.productId}});
  assert.equal((await req(market+'/'+mine.id)).products.length,0);
+
+ // Founder taxonomy management: move a real subtree across roots and keep its active product and brand coherent.
+ const taxonomyChange=(actor,entity,action,data,status=200,cross=false)=>req(adm,actor,{userId:actor.user.id,entity,action,data},cross,status);
+ const tc=(action,data,status)=>taxonomyChange(founder,'category',action,data,status);
+ const tb=(action,data,status)=>taxonomyChange(founder,'brand',action,data,status);
+ for(const [moveId,parentId,title] of [
+  ['qa-move-top',null,'Move Destination'],['qa-move-sub','qa-root','Moving Subtree'],
+  ['qa-move-leaf','qa-move-sub','Moving Leaf'],['qa-move-brand','qa-move-top','Other Leaf'],
+  ['qa-empty-delete','qa-move-top','Empty Leaf'],['qa-history-only',null,'Historic Root']
+ ])await tc('save',{id:moveId,parentId,title,enabled:true,image:'brand-bags.png'});
+ const moveData={id:'qa-move-sub',parentId:'qa-move-top'};
+ await taxonomyChange(catalog,'category','move',moveData,403);
+ await taxonomyChange(founder,'category','move',moveData,403,true);
+ await tc('move',{id:'qa-root',parentId:'qa-move-top'},409);
+ await tc('move',{id:'qa-move-sub',parentId:'qa-move-leaf'},409);
+ await tc('move',{id:'qa-move-sub',parentId:'nonexistent'},409);
+ await tc('save',{id:moveData.id,parentId:moveData.parentId,title:'Moving Subtree',enabled:true},409);
+ await tb('save',{name:'QA New Taxonomy',enabled:true,categoryId:'qa-move-leaf'});
+ const moveProduct='qa-move-product';
+ await taxonomyChange(founder,'product','save',{...data,id:moveProduct,sku:moveProduct,title:'Move test product',categoryId:'qa-move-leaf',brandId:linkedBrand});
+ const movedTaxonomy=await tc('move',moveData);
+ assert.equal(movedTaxonomy.categories.find(x=>x.id===moveData.id).parent_id,moveData.parentId);
+ const movedLeaf=movedTaxonomy.categories.find(x=>x.id==='qa-move-leaf');
+ assert.equal(movedLeaf.root_id,moveData.parentId);
+ assert.equal(movedLeaf.image,'brand-bags.png');
+ const movedProduct=(await req('/data.json')).products.find(p=>p.id===moveProduct);
+ assert.equal(movedProduct.category,moveData.parentId); assert.equal(movedProduct.categoryLabel,'Move Destination');
+ assert.deepEqual(movedProduct.taxonomyPathIds,['qa-move-top','qa-move-sub','qa-move-leaf']);
+ assert.deepEqual(movedProduct.taxonomyPath,['Move Destination','Moving Subtree','Moving Leaf']);
+ await tc('delete',{id:'qa-move-sub'},409);
+ await tc('delete',{id:'qa-move-leaf'},409);
+ await root.query("INSERT INTO shop.catalog_category_view_days VALUES(current_date,'qa-history-only',1)");
+ await tc('delete',{id:'qa-history-only'},409);
+ assert.ok(!(await tc('delete',{id:'qa-empty-delete'})).categories.some(x=>x.id==='qa-empty-delete'));
+ await tb('move',{id:linkedBrand,categoryId:'qa-move-leaf',targetCategoryId:'qa-move-top'},409);
+ await tb('move',{id:linkedBrand,categoryId:'qa-move-leaf',targetCategoryId:'qa-move-brand'});
+ const visibleAssignments=(await req('/data.json')).categoryBrands;
+ assert.ok(visibleAssignments.some(x=>x.id===linkedBrand&&x.categoryId==='qa-move-brand'));
+ assert.ok(!visibleAssignments.some(x=>x.id===linkedBrand&&x.categoryId==='qa-move-leaf'));
+ await assert.rejects(publicPool.query("DELETE FROM shop.category_brands WHERE category_id='qa-move-brand'"),{code:'42501'});
+ const unlinked=await tb('unlink',{id:linkedBrand,categoryId:'qa-move-brand'});
+ assert.ok(unlinked.brands.some(x=>x.id===linkedBrand));
+ assert.equal(unlinked.products.find(x=>x.id===moveProduct).brandId,linkedBrand);
  await assertAdminCatalogActions(req,founder,catalog,other);
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);

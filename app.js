@@ -2064,7 +2064,13 @@
   }
   document.addEventListener('visibilitychange',scheduleCategoryView);
   let renderedPage='', renderVersion=0, activeTransition=null;
-  function render(){const version=++renderVersion;const previousRendered=renderedPage;const currentEntry=navigationEntry();const routeChanged=renderedEntry?.key!==currentEntry.key;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const savedRails=routeChanged?[]:[...(currentScreen?.querySelectorAll(navigationRails)||[])].map(el=>el.scrollLeft);const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';const focusAction=focused?.dataset?.act;const focusArticle=focused?.closest('article[data-act]')?.dataset.act;let page=location.hash.replace(/^#\/?/,'').split('?')[0]||'home';if(page==='hom')page='home';if(!Object.hasOwn(views,page))page='home';const returning=routeChanged?navigationSnapshots.get(currentEntry.key):null;
+  function render(){const version=++renderVersion;const previousRendered=renderedPage;const currentEntry=navigationEntry();const routeChanged=renderedEntry?.key!==currentEntry.key;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const savedRails=routeChanged?[]:[...(currentScreen?.querySelectorAll(navigationRails)||[])].map(el=>el.scrollLeft);const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';const focusAction=focused?.dataset?.act;const focusArticle=focused?.closest('article[data-act]')?.dataset.act;const [routeSegment,routeQuery]=location.hash.replace(/^#\/?/,'').split('?',2);
+    let page=routeSegment||'home';if(page==='hom')page='home';
+    if(window.ShopEasyPublicStore&&Object.hasOwn(views,'admin-subcategories')){
+     const params=new URLSearchParams(routeQuery||'');
+     if(page==='admin-taxonomy'||(page==='admin-categories'&&(params.get('mode')==='subcategory'||params.has('parent'))))page='admin-subcategories';
+    }
+    if(!Object.hasOwn(views,page))page='home';const returning=routeChanged?navigationSnapshots.get(currentEntry.key):null;
     if(routeChanged)saveEntrySnapshot(renderedEntry,previousRendered,currentScreen);
     if(returning?.page===page&&returning.list)Object.assign(state,returning.list);
     if(routeChanged&&page==='home')state.homeVisibleCount=returning?.page==='home'?returning.homeVisibleCount:50;

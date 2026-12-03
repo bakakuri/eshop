@@ -4,7 +4,6 @@
  window.ShopEasyAccountLoading=true;
  const escape=api.safe;
  const publicMode=()=>window.ShopEasyPublicStore;
- if(publicMode()){try{for(const key of ['se_profileName','se_profileEmail','se_p3_phone','se_p3_birth'])localStorage.removeItem(key);}catch{}}
  const originalProfile=api.views.profile;
  api.views.profile=()=>{
   const html=originalProfile();if(!publicMode())return html;

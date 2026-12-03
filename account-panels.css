@@ -162,3 +162,28 @@
 .se-home-banner-admin-card [data-banner-status=active]{background:#e5f6ec;color:#115637}
 .se-home-banner-admin-card [data-banner-status=paused]{background:#fff1cd;color:#65430f}
 .se-home-banner-actions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+
+/* Founder taxonomy browser. Only the rails scroll horizontally. */
+.se-tax-admin-level,.se-tax-admin-tools{min-width:0;margin:10px 0;padding:10px;border:1px solid #e8dbf4;border-radius:14px;background:#fff}
+.se-tax-admin-levelbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;color:#42245b}
+.se-tax-admin-levelbar>div{display:flex;gap:4px;flex:none}
+.se-tax-arrow{display:grid;place-items:center;min-width:42px;min-height:42px;color:#562387;background:#f8efff;border:1px solid #e8d8f6;border-radius:10px;font-size:1.25rem}
+.se-tax-admin-rail{display:flex;overflow-x:auto;gap:6px;padding:2px 2px 6px;scrollbar-width:thin;scrollbar-color:#ad86cf transparent;scroll-snap-type:x proximity;overscroll-behavior-inline:contain}
+.se-tax-admin-tile{display:grid;flex:0 0 90px;scroll-snap-align:start;grid-template-rows:36px minmax(1.7em,auto);align-items:center;justify-items:center;gap:3px;box-sizing:border-box;min-height:69px;padding:4px;background:#fbf6ff;color:#38194e;border:1px solid #ede2f5;border-radius:11px;font-size:.73rem;font-weight:750;overflow-wrap:anywhere;line-height:1.12}
+.se-tax-admin-tile[aria-pressed=true]{background:#f0dcfb;border-color:#8051a8}
+.se-tax-admin-tile img{width:64px;height:36px;object-fit:contain}
+.se-tax-admin-tile small{font-size:.64rem;color:#65386a}
+.se-tax-admin-crumb,.se-tax-admin-actions,.se-tax-admin-brands{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.se-tax-admin-crumb{margin-top:8px;color:#573471}
+.se-tax-admin-crumb button,.se-tax-admin-actions button,.se-tax-admin-action button{min-height:44px;white-space:normal;text-align:start}
+.se-tax-admin-tools h2{margin:0 0 8px;font-size:1.05rem;color:#391953}
+.se-tax-admin-tools p{margin-block:4px 8px;color:#513860}
+.se-tax-admin-tools form{margin-top:8px}
+.se-tax-admin-brand-row{padding-block:8px;border-top:1px solid #efe3f6;overflow-wrap:anywhere}
+.se-tax-admin-brand-row>b{display:block;margin-bottom:6px}
+.se-tax-admin-brands{margin-block:8px}
+.se-tax-admin-brands>span{display:inline-flex;max-width:100%;padding:5px 8px;border-radius:20px;background:#f3e7fb;color:#48245f}
+.se-tax-admin-action{display:grid;gap:6px}
+.se-tax-admin-action label{display:grid;gap:4px;min-width:0}
+.se-tax-admin-action select{width:100%;min-width:0}
+.se-tax-admin-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

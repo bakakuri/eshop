@@ -1,3 +1,4 @@
+import {activeCategoryParent,assertTaxonomyFounder,changeBrandAssignment,deleteEmptyCategory,moveCategory} from '../cloud/taxonomy-management.mjs';
 import {adminCategoryBrands,assertBrandCategory,linkCategoryBrand,normalizeBrandName} from '../cloud/category-brands.mjs';
 import {assertSellerPhotoLimit,assertSellerListingMedia,checkSellerCatalogInput,scopedSellerImages,sellerCatalogRead,sellerMediaPreview} from '../cloud/seller-catalog.mjs';
 import {bulkShipmentTransition} from './local-logistics.mjs';
@@ -166,15 +167,23 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       if(changeSeller||(sellerMode&&!old))await c.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,finalStore]);
       if(normalized)await saveOptions(c,id,normalized);
      }else throw fail(400,'invalid_action');
+    }else if(b.entity==='category'&&['move','delete'].includes(action)){
+     await assertTaxonomyFounder(c,actor);
+     if(Object.keys(d).some(k=>!(action==='move'?['id','parentId']:['id']).includes(k)))throw fail(400,'invalid_data');
+     const id=slug(d.id);target=id;
+     if(action==='move')await moveCategory(c,id,slug(d.parentId));else await deleteEmptyCategory(c,id);
     }else if(b.entity==='category'){
+     if(action!=='save')throw fail(400,'invalid_action');
      const id=slug(d.id||(hostedSellerMedia?'category-'+randomUUID():'')),title=str(d.title,100);target=id;
      const {rows:[old]}=await c.query('SELECT * FROM shop.categories WHERE id=$1',[id]);
+     const suppliedParent=Object.hasOwn(d,'parentId');
+     const requestedParent=suppliedParent&&d.parentId!==null&&d.parentId!==''?slug(d.parentId):null;
+     if(old&&suppliedParent&&requestedParent!==old.parent_id)throw fail(409,'category_move_required');
      const enabled=boolean(d.enabled);
      if(!enabled){
       const r=await c.query("WITH RECURSIVE t AS (SELECT id FROM shop.categories WHERE id=$1 UNION ALL SELECT c.id FROM shop.categories c JOIN t ON c.parent_id=t.id) SELECT 1 FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id WHERE d.category_id IN (SELECT id FROM t) AND p.status='active' LIMIT 1",[id]);
       if(r.rowCount)throw fail(409,'category_in_use');
      }
-     if(action!=='save')throw fail(400,'invalid_action');
      if(Object.hasOwn(d,'photoUpload')&&(Object.hasOwn(d,'image')||!d.photoUpload||typeof d.photoUpload!=='object'||Array.isArray(d.photoUpload)))throw fail(400,'invalid_png');
      const image=d.photoUpload?'media/'+await uploadMedia(c,actor,d.photoUpload,mediaMaxBytes)+'.png':
       Object.hasOwn(d,'image')?(old&&d.image===old.image?old.image:d.image?await validateImage(c,d.image):''):old?.image||'';
@@ -183,11 +192,18 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       // Keep public payload path labels consistent for descendants.
       await c.query("UPDATE shop.catalog_products SET payload=jsonb_set(jsonb_set(payload,'{taxonomyPath}',(SELECT jsonb_agg(CASE WHEN x.value=$1 THEN to_jsonb($2::text) ELSE payload->'taxonomyPath'->(x.ordinality::int-1) END ORDER BY x.ordinality) FROM jsonb_array_elements_text(payload->'taxonomyPathIds') WITH ORDINALITY x(value,ordinality))),'{categoryLabel}',CASE WHEN category=$1 THEN to_jsonb($2::text) ELSE COALESCE(payload->'categoryLabel','\"\"'::jsonb) END) WHERE payload->'taxonomyPathIds' ? $1",[id,title]);
      }else{
-      const parent=d.parentId?slug(d.parentId):null;
-      const {rows:[p]}=parent?await c.query('SELECT * FROM shop.categories WHERE id=$1 AND enabled',[parent]):{rows:[]};
-      if(parent&&!p)throw fail(400,'invalid_parent');
-      await c.query('INSERT INTO shop.categories(id,parent_id,root_id,title,image,position,enabled) VALUES($1,$2,$3,$4,$5,999999,$6)',[id,parent,p?.root_id||id,title,image,enabled]);
+      const root=requestedParent?await activeCategoryParent(c,requestedParent):id;
+      if(!root)throw fail(400,'invalid_parent');
+      await c.query('INSERT INTO shop.categories(id,parent_id,root_id,title,image,position,enabled) VALUES($1,$2,$3,$4,$5,999999,$6)',[id,requestedParent,root,title,image,enabled]);
      }
+    }else if(b.entity==='brand'&&['move','unlink'].includes(action)){
+     await assertTaxonomyFounder(c,actor);
+     if(Object.keys(d).some(k=>!(action==='move'?['id','categoryId','targetCategoryId']:['id','categoryId']).includes(k)))throw fail(400,'invalid_data');
+     const id=str(d.id,19);
+     if(!/^[1-9]\d{0,18}$/.test(id)||BigInt(id)>9223372036854775807n)throw fail(400,'invalid_id');
+     const source=slug(d.categoryId),destination=action==='move'?slug(d.targetCategoryId):null;
+     await changeBrandAssignment(c,id,source,destination);
+     target=destination?id+':'+source+'→'+destination:id+':'+source;
     }else if(b.entity==='brand'){
      if(action!=='save')throw fail(400,'invalid_action');
      const name=str(d.name,100),enabled=boolean(d.enabled);

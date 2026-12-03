@@ -82,8 +82,9 @@ function reviewFields(item){
  const choices=(xs,value,fn)=>'<option value="">აირჩიე</option>'+xs.map(x=>'<option value="'+s(x.id)+'" '+(String(x.id)===String(value)?'selected':'')+'>'+s(fn(x))+'</option>').join('');
  const segments=item.segments||[];let parent=item.parentId,title='';
  for(const segment of segments){const child=categories.find(x=>String(x.parentId??x.parent_id)===String(parent)&&normalizeName(catName(x))===normalizeName(segment));if(!child){title=segment;break;}parent=child.id;}
- const categoryLink=title?'route:admin-categories?new=1&parent='+encodeURIComponent(parent||'')+'&title='+encodeURIComponent(title):'route:admin-categories';
- const brandLink=reqBrand(item)?'route:admin-brands?new=1&title='+encodeURIComponent(reqBrand(item)):'route:admin-brands';
+ const categoryLink=title?'route:admin-subcategories?new=1&mode=subcategory&parent='+encodeURIComponent(parent||'')+'&title='+encodeURIComponent(title):'route:admin-subcategories'+(parent?'?node='+encodeURIComponent(parent):'');
+ const terminal=parent&&!title&&!categories.some(x=>String(x.parentId??x.parent_id)===String(parent));
+ const brandLink=reqBrand(item)?'route:admin-brands?new=1&title='+encodeURIComponent(reqBrand(item))+(terminal?'&leaf='+encodeURIComponent(parent):''):'route:admin-brands';
  return '<form id="se-taxonomy-review"><p>თუ ჩანაწერი არ არსებობს, ჯერ შექმენი კატალოგში, შემდეგ დაბრუნდი და მიაბი მოთხოვნას.</p>'+
   '<div class="se-tax-controls">'+button(title?'ქვეკატეგორიის შექმნა':'კატეგორიების მართვა',categoryLink)+button(reqBrand(item)?'ბრენდის შექმნა':'ბრენდების მართვა',brandLink)+'</div>'+
   (item.segments?.length?'<label>არსებული კატეგორია<select class="phase-input" aria-label="არსებული კატეგორია" name="categoryId">'+choices(categories,review.categoryId,x=>catPath(categories,x.id)||catName(x))+'</select></label>':'')+
