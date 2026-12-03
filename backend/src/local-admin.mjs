@@ -1,3 +1,4 @@
+import {adminCategoryBrands,assertBrandCategory,linkCategoryBrand,normalizeBrandName} from '../cloud/category-brands.mjs';
 import {assertSellerPhotoLimit,assertSellerListingMedia,checkSellerCatalogInput,scopedSellerImages,sellerCatalogRead,sellerMediaPreview} from '../cloud/seller-catalog.mjs';
 import {bulkShipmentTransition} from './local-logistics.mjs';
 import {refundCancelledOrder} from './local-finance.mjs';
@@ -30,7 +31,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
  async function catalog(c,role){
   const products=(await c.query("SELECT p.payload,i.on_hand,i.reserved,i.verified,d.category_id,d.brand_id::text,d.seller_id::text FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id ORDER BY p.id")).rows.map(r=>({...r.payload,stock:r.on_hand,reserved:r.reserved,verified:r.verified,categoryId:r.category_id,brandId:r.brand_id,sellerId:r.seller_id}));
   const categories=(await c.query('SELECT * FROM shop.categories ORDER BY position,id')).rows;
-  const brands=(await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY name')).rows;
+  const brands=await adminCategoryBrands(c);
   return {products:await liveProducts(c,products,{available:false}),categories,brands,media:await mediaList(c,hostedSellerMedia?(role==='admin'?'founder':'staff'):null)};
  }
  async function orderList(c,role){const contact=role==='admin'?'u.email,u.display_name,':"''::text AS email,''::text AS display_name,";return (await c.query("SELECT o.id,o.status,o.created_at,o.total_pence::text,"+contact+"(SELECT count(*)::int FROM shop.local_order_lines l WHERE l.order_id=o.id) AS line_count FROM shop.local_orders o JOIN shop.local_users u ON u.id=o.user_id ORDER BY o.created_at DESC")).rows;}
@@ -190,12 +191,28 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
     }else if(b.entity==='brand'){
      if(action!=='save')throw fail(400,'invalid_action');
      const name=str(d.name,100),enabled=boolean(d.enabled);
+     const category=Object.hasOwn(d,'categoryId')?slug(d.categoryId):null;
+     if(category){
+      const {rows:[founder]}=await c.query("SELECT id FROM shop.local_users WHERE id=$1 AND role='admin' AND is_founder AND NOT blocked",[actor]);
+      if(!founder)throw fail(403,'founder_required');
+      if(!enabled)throw fail(409,'brand_must_be_enabled');
+      await assertBrandCategory(c,category);
+     }
      if(d.id){
       target=str(d.id,30);if(!/^\d+$/.test(target))throw fail(400,'invalid_id');
       if(!enabled&&(await c.query("SELECT 1 FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id WHERE d.brand_id=$1 AND p.status='active' LIMIT 1",[target])).rowCount)throw fail(409,'brand_in_use');
       if(!(await c.query('UPDATE shop.brands SET name=$2,enabled=$3 WHERE id=$1',[target,name,enabled])).rowCount)throw fail(404,'not_found');
       await c.query("UPDATE shop.catalog_products p SET payload=jsonb_set(p.payload,'{brand}',to_jsonb($2::text)) FROM shop.product_details d WHERE d.product_id=p.id AND d.brand_id=$1",[target,name]);
+     }else if(category){
+      // A scoped save may link the same enabled brand to multiple categories without duplicating it or renaming legacy products.
+      const {rows}=await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY id');
+      const matches=rows.filter(b=>normalizeBrandName(b.name)===normalizeBrandName(name));
+      const existing=matches.find(b=>b.enabled&&b.name===name)||matches.find(b=>b.enabled);
+      if(existing)target=existing.id;
+      else if(matches.length)throw fail(409,'brand_must_be_enabled');
+      else target=(await c.query('INSERT INTO shop.brands(name,enabled) VALUES($1,$2) RETURNING id::text',[name,enabled])).rows[0].id;
      }else target=(await c.query('INSERT INTO shop.brands(name,enabled) VALUES($1,$2) RETURNING id::text',[name,enabled])).rows[0].id;
+     if(category)await linkCategoryBrand(c,category,target);
     }else if(b.entity==='user'){
      target=uuid(d.id);if(action!=='block')throw fail(400,'invalid_action');
      const blocked=boolean(d.blocked);

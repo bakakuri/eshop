@@ -2930,3 +2930,25 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .shop-definition-row label:has(textarea),.shop-definition-row button{grid-column:1/-1}
 .shop-definition-editor button{min-height:40px;border:1px solid #dfc5ef;border-radius:8px;background:#fff2ce;color:#43225e;font-weight:800}
 .shop-definition-row [data-group-remove]{color:#a21c35;background:#fff}
+
+/* Browse rails: give portrait category artwork enough height without clipping the PNG. */
+.phone .tree-browse .tree-image-card {
+  --tree-card-media-height: clamp(124px, 35cqw, 158px);
+  height: calc(var(--tree-card-media-height) + 52px);
+}
+.phone .tree-browse .tree-card-picture {
+  flex: 0 0 var(--tree-card-media-height);
+  height: var(--tree-card-media-height);
+  padding: 3px;
+  overflow: hidden;
+}
+.phone .tree-browse .tree-card-picture > img {
+  object-fit: contain !important;
+  object-position: center center !important;
+  transform: none !important;
+}
+.phone .tree-browse .tree-card-caption {
+  flex: 1 1 auto;
+  min-height: 47px;
+  height: auto;
+}

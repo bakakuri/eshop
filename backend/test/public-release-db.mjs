@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -339,6 +339,25 @@ try{
  assert.equal((await req(taxA,founder,{...taxReview,categoryId:leaf,brandId:linkedBrand})).pending,0);
  const fulfilled=(await req(taxS,buyer)).requests[0];
  assert.equal(fulfilled.status,'approved');assert.equal(fulfilled.categoryId,leaf);assert.equal(fulfilled.brandId,linkedBrand);
+ assert.deepEqual((await req('/data.json')).categoryBrands,[{categoryId:leaf,id:linkedBrand,name:'QA New Taxonomy'}]);
+ const saveBrand=(who,data,status=200)=>req(adm,who,{userId:who.user.id,entity:'brand',action:'save',data},false,status);
+ const scopedBrand={name:' QA   NEW TAXONOMY ',enabled:true,categoryId:photoCategory.id};
+ await saveBrand(catalog,scopedBrand,403);
+ await saveBrand(founder,{...scopedBrand,categoryId:'missing-category'},409);
+ await saveBrand(founder,{...scopedBrand,categoryId:'qa-shoes'},409);
+ await saveBrand(founder,{...scopedBrand,enabled:false},409);
+ const brandSaved=await saveBrand(founder,scopedBrand);
+ assert.deepEqual(brandSaved.brands.find(b=>b.id===linkedBrand).categoryIds,[leaf,photoCategory.id].sort());
+ await saveBrand(founder,scopedBrand); // Retry is idempotent.
+ assert.equal((await root.query("SELECT count(*)::int AS n FROM shop.brands WHERE lower(name) LIKE '%new%taxonomy%'")).rows[0].n,1);
+ assert.ok((await req('/data.json')).categoryBrands.some(b=>b.categoryId===photoCategory.id&&b.id===linkedBrand));
+ await root.query('UPDATE shop.categories SET enabled=false WHERE id=$1',[photoCategory.id]);
+ await saveBrand(founder,scopedBrand,409);
+ assert.ok(!(await req('/data.json')).categoryBrands.some(b=>b.categoryId===photoCategory.id));
+ assert.equal((await publicPool.query('SELECT count(*)::int AS n FROM shop.category_brands WHERE category_id=$1',[photoCategory.id])).rows[0].n,0);
+ await root.query('UPDATE shop.categories SET enabled=true WHERE id=$1',[photoCategory.id]);
+ await assert.rejects(publicPool.query('INSERT INTO shop.category_brands(category_id,brand_id) VALUES($1,$2)',[leaf,linkedBrand]),{code:'42501'});
+
  await assert.rejects(publicPool.query('SELECT id FROM shop.taxonomy_requests'),{code:'42501'});
  const offersS='/api/v1/seller/offers',offersA=adm+'/seller-offers';
  await req(offersS,null,undefined,false,401);await req(offersS,founder,undefined,false,403);

@@ -1,3 +1,4 @@
+import {assertBrandCategory,linkCategoryBrand} from './category-brands.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {mediaPattern,validateImage} from '../src/local-media.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -108,6 +109,11 @@ export function taxonomyRequests(pool){
      if(brand){
       const {rows:[existing]}=await c.query('SELECT name FROM shop.brands WHERE id=$1 AND enabled',[brand]);
       if(!existing||normalized(existing.name)!==normalized(request.brand))throw fail(409,'taxonomy_brand_mismatch');
+      // When the founder approves a category plus its brand, fulfill both and link them atomically.
+      if(category){
+       await assertBrandCategory(c,category);
+       await linkCategoryBrand(c,category,brand);
+      }
      }
     }
     await c.query('UPDATE shop.taxonomy_requests SET status=$2,category_id=$3,brand_id=$4,review_note=$5,reviewed_by=$6,reviewed_at=now() WHERE id=$1',[body.id,body.status,category,brand,note,actor]);

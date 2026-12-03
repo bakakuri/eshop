@@ -1,3 +1,4 @@
+import {storefrontCategoryBrands} from '../cloud/category-brands.mjs';
 import {taxonomyRequests} from '../cloud/taxonomy-requests.mjs';
 import {sellerOffers,sellerOffersAdmin} from '../cloud/seller-offers.mjs';
 import {checkSellerCatalogInput,founderSellerMediaPreview,publicSellerMediaCondition,sellerCatalogRate} from '../cloud/seller-catalog.mjs';
@@ -352,7 +353,8 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const {rows}=await pool.query("SELECT (jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) || jsonb_build_object('createdAt',p.created_at)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+' ORDER BY p.id');
     let categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
     if(publicCloud)categories=await categoriesWithPopularity(pool,categories);
-    return json(res,200,{...original,localBackend:true,categories,productCount:rows.length,products:await liveProducts(pool,rows.map(r=>r.payload))});
+    const categoryBrands=await storefrontCategoryBrands(pool);
+    return json(res,200,{...original,localBackend:true,categories,categoryBrands,productCount:rows.length,products:await liveProducts(pool,rows.map(r=>r.payload))});
    }
    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
    if(!allowed.has(name)&&!/^assets\/(img|icons)\//.test(name))return json(res,404,{error:'not_found'});

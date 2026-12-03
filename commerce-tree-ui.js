@@ -158,6 +158,9 @@
    const trail=[{id:'',title:root?.[1]||cat},...path.map(n=>({id:n.id,title:n.title}))];
    const categoryArt=artFor(current||{rootId:cat,title:root?.[1],image:rootImage(cat),id:cat});
    const hasChildren=children.length>0;
+   const assigned=hasChildren?[]:(tree.assignedBrands?.(id||cat)||[]);
+   const assignedButtons=assigned.length?'<section aria-label="ამ კატეგორიის ბრენდები"><div class="tree-level-head"><h2>ბრენდები</h2></div><div class="tree-breadcrumb">'+assigned.map(b=>
+     '<button type="button" class="'+(f.brand===brandKey({brand:b.title})?'active':'')+'" aria-pressed="'+(f.brand===brandKey({brand:b.title}))+'" data-act="tree-linked-brand:'+safe(b.id)+'">'+safe(b.title)+'</button>').join('')+'</div></section>':'';
    const title=current?.title||root?.[1]||'კატეგორიები';
    const subtitle=hasChildren?'აირჩიე შემდეგი განყოფილება':base.length?'დაათვალიერე პროდუქცია':'კატალოგის განყოფილება';
    return '<main class="screen has-nav ref-screen commerce-browse tree-browse">'+
@@ -172,7 +175,7 @@
        '<p>'+safe(subtitle)+'</p></div></div>'+
      (hasChildren?'<div class="tree-level-head"><h2>'+(id?'აირჩიე ქვეკატეგორია':'განყოფილებები')+'</h2>'+
        seeAll('categories')+'</div>'+rail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
-     (base.length?filtersPanel(base,f,legacyBrand?.title):'')+
+     assignedButtons+(base.length?filtersPanel(base,f,legacyBrand?.title):'')+
      '<div class="tree-level-head tree-product-head"><h2>პროდუქტები</h2><span role="status">'+items.length+' პროდუქტი</span></div>'+
      filteredResults(items,base.length,hasFilters)+
      '</main>';
@@ -315,6 +318,11 @@
    }
    if(act==='tree-crumb'){
      const {cat}=getBrowse();setBrowse(cat,arg==='root'?'':arg);return;
+   }
+   if(act==='tree-linked-brand'){
+     const {cat,id}=getBrowse(),link=tree.assignedBrands?.(id||cat)?.find(b=>b.id===arg);
+     if(link){const value=brandKey({brand:link.title});updateFilters({filterBrand:currentFilters().brand===value?'':value});}
+     return;
    }
    if(act==='tree-brand'){
      const {cat,id}=getBrowse();setBrowse(cat,id,arg==='all'?'':arg);return;
