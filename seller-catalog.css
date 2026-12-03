@@ -33,3 +33,9 @@
 .se-seller-gallery li>span,.se-seller-media li>span{min-width:0;flex:1;overflow-wrap:anywhere;font-size:.79rem}
 .se-seller-upload,.se-seller-quick-stock form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:end}
 @media(min-width:650px){.se-seller-catalog{max-width:760px;margin-inline:auto}.se-seller-editor{padding:15px}.se-seller-products>li{padding:12px}}
+
+.se-seller-feedback{margin:.5rem 0;padding:.6rem .7rem;border-radius:.65rem;overflow-wrap:anywhere;font-weight:650;line-height:1.45}
+.se-seller-feedback:empty{display:none}
+.se-seller-feedback[data-state="error"]{background:#ffedef;border:1px solid #e8b3bd;color:#882338}
+.se-seller-feedback[data-state="working"]{background:#f3eafd;color:#523475}
+.se-seller-feedback[data-state="success"]{background:#e8f7ed;color:#174e2d}
