@@ -2,7 +2,7 @@ import {storefrontCategoryBrands} from '../cloud/category-brands.mjs';
 import {taxonomyRequests} from '../cloud/taxonomy-requests.mjs';
 import {sellerOffers,sellerOffersAdmin} from '../cloud/seller-offers.mjs';
 import {checkSellerCatalogInput,founderSellerMediaPreview,publicSellerMediaCondition,sellerCatalogRate} from '../cloud/seller-catalog.mjs';
-import {purchaseChats,purchaseChatMedia} from '../cloud/purchase-chats.mjs';
+import {purchaseChats,purchaseChatMedia,deliveredPurchaseChats} from '../cloud/purchase-chats.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -262,7 +262,8 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     if(req.method==='GET'&&path==='/api/v1/account/orders'){
      const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});
-     return json(res,200,{orders:await orders.list(user.id)});
+     const ordinaryOrders=await orders.list(user.id);
+     return json(res,200,{orders:ordinaryOrders,...(publicCloud?{chatOrders:await deliveredPurchaseChats(pool,user.id)}:{})});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});

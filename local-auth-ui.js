@@ -45,7 +45,42 @@
  const guest={cart:{...api.state.cart},wishes:[...api.state.wishes],orders:[...api.state.orders]};
  let account=null,pendingOrder=null;
  const orderCall=async(path='',body)=>{const r=await fetch('/api/v1/account/orders'+path+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify({userId:account.id,...body}),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
- const applyOrders=d=>{api.state.orders=d.orders.map(o=>({...o,date:new Date(o.date).toLocaleDateString('ka-GE')}));api.render();};
+ let receivedOrders=[],ordersRefresh=null;
+ const threadId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ const applyOrders=(d,redraw=true)=>{
+  if(Array.isArray(d.orders))api.state.orders=d.orders.map(o=>({...o,date:new Date(o.date).toLocaleDateString('ka-GE')}));
+  receivedOrders=Array.isArray(d.chatOrders)?d.chatOrders.filter(o=>o?.milestone==='delivered'&&threadId.test(o.threadId||'')):[];
+  if(redraw)api.render();
+ };
+ const originalOrders=api.views.orders;
+ if(originalOrders)api.views.orders=()=>{
+  const html=originalOrders();
+  if(!publicMode()||!account)return html;
+  const t=document.createElement('template');t.innerHTML=html;
+  const remark=t.content.querySelector('.phase-remark');
+  if(remark)remark.textContent='აქ ჩანს შეკვეთები და ჩატში დადასტურებული მიღებები.';
+  if(!receivedOrders.length||!['all','delivered'].includes(api.state.orderTab))return t.innerHTML;
+  const stack=t.content.querySelector('.orders-stack');if(!stack)return t.innerHTML;
+  const rows=receivedOrders.map(o=>{
+   const media=typeof o.image==='string'?/^media\/([a-f0-9]{64})\.png$/i.exec(o.image):null;
+   const source=media?'/api/v1/account/purchase-chats/media?id='+encodeURIComponent(o.threadId)+'&hash='+media[1]:
+    typeof o.image==='string'&&/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.png$/i.test(o.image)?'/assets/img/'+o.image:'/assets/img/shopping-bags.png';
+   const raw=o.deliveredAt||o.createdAt,when=raw&&Number.isFinite(Date.parse(raw))?new Date(raw).toLocaleDateString('ka-GE'):'';
+   return '<article><img alt="" loading="lazy" decoding="async" src="'+escape(source)+'"><div><h3>'+escape(o.title||'პროდუქტი')+'</h3>'+
+    '<p>მიღება დადასტურებულია'+(Number.isSafeInteger(o.quantity)&&o.quantity>0?' · რაოდენობა: '+o.quantity:'')+(when?' · '+escape(when):'')+'</p>'+
+    '<a href="#/purchase-chat?id='+encodeURIComponent(o.threadId)+'">შეძენის მიმოწერა</a></div></article>';
+  }).join('');
+  if(!api.state.orders.some(o=>api.state.orderTab==='all'||o.status===api.state.orderTab))stack.querySelector('.phase-empty')?.remove();
+  stack.insertAdjacentHTML('beforebegin','<section class="se-chat-order-records" aria-labelledby="se-chat-received"><h2 id="se-chat-received">ჩატში დადასტურებული შენაძენები</h2>'+rows+'</section>');
+  return t.innerHTML;
+ };
+ function refreshReceivedOrders(){
+  if(!publicMode()||!account||ordersRefresh)return;
+  const turn=revision,req=orderCall();ordersRefresh=req;
+  req.then(d=>{if(turn===revision)applyOrders(d,location.hash.split('?')[0]==='#/orders');}).catch(()=>{}).finally(()=>{if(ordersRefresh===req)ordersRefresh=null;});
+ }
+ window.addEventListener('hashchange',()=>{if(location.hash.split('?')[0]==='#/orders')refreshReceivedOrders();});
+ window.addEventListener('eshop-purchase-milestone-changed',refreshReceivedOrders);
  const commerce=async body=>{const r=await fetch('/api/v1/account/commerce'+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
  const apply=d=>{api.state.cart=d.cart;api.state.wishes=new Set(d.wishes);api.state.cartSelected={};api.render();};
  const call=async(path,body)=>{
@@ -56,7 +91,7 @@
  async function update(user){
   const turn=++revision;
   if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];guest.orders=[...api.state.orders];}
-  account=user;pendingOrder=null;
+  account=user;pendingOrder=null;receivedOrders=[];ordersRefresh=null;
   api.state.publicFounder=user?.founder===true;
   api.state.localRole=publicMode()?(user?.founder?'admin':user?.assignedRole||'customer'):(user?.role||'customer');
   api.state.localUserId=user?.id||null;

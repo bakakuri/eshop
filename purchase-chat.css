@@ -67,3 +67,23 @@
 
 .se-purchase-unread-count,.se-purchase-unread-label{display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:2px 6px;border-radius:20px;background:#ffdc63;color:#381956;font-size:.68rem;line-height:1.2;font-weight:850;margin-inline-start:4px;vertical-align:middle}
 .se-chat-thread-copy .se-purchase-unread-label{place-self:start;margin:1px 0}
+
+.se-chat-milestones{min-width:0;margin-block:10px;padding:12px;border:1px solid #e8dbf3;border-radius:14px;background:#fff;color:#402558}
+.se-chat-milestones header{display:flex;justify-content:space-between;align-items:start;gap:8px;flex-wrap:wrap}
+.se-chat-milestones h2{margin:0;font-size:1.04rem}
+.se-chat-milestones header strong{color:#5d2f85;font-size:.81rem}
+.se-chat-milestones ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:5px;margin:9px 0;padding:0;list-style:none}
+.se-chat-milestones li{display:flex;align-items:center;gap:6px;border:1px solid #eee6f5;border-radius:8px;padding:5px;color:#5e4d67;font-size:.76rem;overflow-wrap:anywhere}
+.se-chat-milestones li::before{content:"○";flex:none}
+.se-chat-milestones li[data-step=done]::before{content:"✓"}
+.se-chat-milestones li[aria-current=step]{background:#f1e5fb;color:#48206a;font-weight:800;border-color:#c5a5dd}
+.se-chat-milestones li[aria-current=step]::before{content:"●"}
+.se-chat-milestones p{font-size:.77rem;margin:6px 0}
+.se-chat-milestones .se-chat-button{min-height:44px}
+.se-chat-message.se-chat-system{align-self:center;max-width:95%;border:1px solid #e8dbf3;background:#f8f2fd;color:#482b5b}
+.se-chat-order-records{display:grid;gap:8px;margin-block:10px}
+.se-chat-order-records article{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:10px;border:1px solid #e8dbf3;border-radius:12px;background:#fff;padding:9px}
+.se-chat-order-records img{width:54px;height:60px;object-fit:contain}
+.se-chat-order-records p,.se-chat-order-records h2,.se-chat-order-records h3{margin:0 0 5px}
+.se-chat-order-records h3{overflow-wrap:anywhere}
+.se-chat-order-records a{display:inline-flex;align-items:center;min-height:44px;color:#582687;text-decoration:underline}

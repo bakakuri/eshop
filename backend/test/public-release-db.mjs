@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -290,6 +290,39 @@ try{
  assert.deepEqual(await summary(founder),{unread:0});
 
 
+
+ // Progress is persisted by the authorized actor and written atomically to the same chat.
+ const flow=(await req(chats,buyer,{...openChat,quantity:1})).thread;
+ const step=(who,status,http=200,id=flow.id)=>req(chats,who,{action:'milestone',id,status},false,http);
+ assert.equal(flow.milestone,'requested');assert.equal(flow.nextMilestone,null);
+ assert.equal((await req(chats+'?id='+flow.id,founder)).thread.nextMilestone,'awaiting_payment');
+ await step(other,'awaiting_payment',404);await step(buyer,'awaiting_payment',403);await step(founder,'paid',409);
+ await req(chats,founder,{action:'milestone',id:flow.id,status:'awaiting_payment',text:'Caller-provided body'},false,400);
+ await step(founder,'awaiting_payment',409,inquiry.id);
+ await Promise.all([step(founder,'awaiting_payment'),step(founder,'awaiting_payment')]);
+ await req(chats,founder,{action:'close',id:flow.id},false,409);
+ assert.deepEqual((await req(ship,buyer)).chatOrders,[]);
+ await step(buyer,'paid',403);await step(founder,'paid');await step(founder,'preparing');await step(founder,'shipped');
+ await step(founder,'delivered',403);
+ const complete=await step(buyer,'delivered');await step(buyer,'delivered');
+ assert.equal(complete.thread.milestone,'delivered');assert.equal(complete.thread.nextMilestone,null);
+ assert.deepEqual(complete.messages.map(m=>[m.role,m.mine,m.milestone]),['awaiting_payment','paid','preparing','shipped','delivered'].map(s=>['system',false,s]));
+ assert.match(complete.messages[1].text,/პლატფორმის გარეთ/);
+ const {orders:oldOrders,chatOrders}=await req(ship,buyer);
+ assert.equal(chatOrders.length,1);assert.equal(chatOrders[0].threadId,flow.id);assert.equal(chatOrders[0].items[0].quantity,1);
+ assert.ok(Array.isArray(oldOrders));assert.equal((await req(ship,other)).chatOrders.length,0);assert.equal((await req(ship,founder)).chatOrders.length,0);
+ assert.deepEqual(Object.keys(chatOrders[0]).sort(),['createdAt','deliveredAt','id','image','items','milestone','quantity','threadId','title']);
+ await req(chats,founder,{action:'close',id:flow.id});
+ assert.equal((await req(ship,buyer)).chatOrders.length,1);
+ const sellerFlow=(await req(chats,other,{...openChat,quantity:1})).thread;
+ assert.equal((await req(chats+'?id='+sellerFlow.id,buyer)).thread.nextMilestone,'awaiting_payment');
+ await step(buyer,'awaiting_payment',200,sellerFlow.id);
+ await step(other,'paid',403,sellerFlow.id);await step(buyer,'paid',200,sellerFlow.id);
+ assert.deepEqual((await req(ship,other)).chatOrders,[]);
+ assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.local_orders')).rows[0].n,1);
+ assert.equal((await root.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].on_hand,4);
+ await assert.rejects(publicPool.query("UPDATE shop.purchase_chat_threads SET milestone='delivered' WHERE id=$1",[flow.id]),{code:'42501'});
+ await assert.rejects(publicPool.query("INSERT INTO shop.purchase_chat_messages(thread_id,sender_id,body,milestone) VALUES($1,$2,'Invalid fake','delivered')",[flow.id,buyer.user.id]),{code:'42501'});
 
  // Hosted seller writes, media privacy in RLS, and founder moderation (before role cleanup).
  const sellerCatalog='/api/v1/seller/catalog',sellerBase64=PNG.sync.write(png).toString('base64');

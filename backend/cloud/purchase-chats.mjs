@@ -11,6 +11,9 @@ const imageList=x=>[...new Set((Array.isArray(x)?x:[]).filter(asset))].slice(0,2
 const asText=(v,max)=>typeof v==='string'?v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'').trim().slice(0,max):'';
 const iso=x=>new Date(x).toISOString();
 const roleColumns=[['buyer','buyer_id'],['seller','seller_id'],['founder','founder_id']];
+const milestones=['requested','awaiting_payment','paid','preparing','shipped','delivered'];
+const closedSql='EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thread_id=t.id)';
+const messageRole=(row,sender,milestone)=>milestone?'system':roleColumns.find(([,column])=>row[column]===sender)?.[0];
 const hasOnly=(body,keys)=>Object.keys(body).every(key=>keys.includes(key));
 const nMoney=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1000000;
 const readCursor=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
@@ -99,36 +102,43 @@ function threadObject(row,actor){
   if(!set.has(id))set.set(id,{roles:[],mine:id===actor});
   set.get(id).roles.push(role);
  }
- return {id:row.id,product:row.snapshot,participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
+ const milestone=row.milestone||'requested';
+ const next=milestones[milestones.indexOf(milestone)+1];
+ const authorized=next==='delivered'?actor===row.buyer_id:
+  actor!==row.buyer_id&&(actor===row.seller_id||actor===row.founder_id);
+ const nextMilestone=row.closed||!next||!authorized?null:next;
+ return {milestone,milestoneAt:iso(row.milestone_at||row.created_at),nextMilestone,
+  canClose:actor===row.founder_id&&!row.closed&&['requested','delivered'].includes(milestone),
+  id:row.id,product:row.snapshot,participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
   canReply:row.can_reply===true,unread:row.unread===true};
 }
 async function detail(c,actor,id,before=null){
- const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply FROM shop.purchase_chat_threads t WHERE t.id=$1',[id]);
+ const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed FROM shop.purchase_chat_threads t WHERE t.id=$1',[id]);
  if(!row)throw fail(404,'purchase_chat_not_found');
- const {rows}=await c.query(`SELECT id::text,sender_id,body,created_at FROM shop.purchase_chat_messages
+ const {rows}=await c.query(`SELECT id::text,sender_id,body,created_at,milestone FROM shop.purchase_chat_messages
  WHERE thread_id=$1 AND ($2::bigint IS NULL OR id<$2::bigint) ORDER BY purchase_chat_messages.id DESC LIMIT 101`,[id,before]);
  const visible=rows.slice(0,100),nextBefore=rows.length===101?visible[99].id:null;
- const messages=visible.reverse().map(m=>({id:m.id,role:roleColumns.find(([,column])=>row[column]===m.sender_id)?.[0],
-  text:m.body,createdAt:iso(m.created_at),mine:m.sender_id===actor}));
+ const messages=visible.reverse().map(m=>({id:m.id,role:messageRole(row,m.sender_id,m.milestone),milestone:m.milestone??null,
+  text:m.body,createdAt:iso(m.created_at),mine:!m.milestone&&m.sender_id===actor}));
  return {thread:threadObject(row,actor),messages,nextBefore};
 }
 async function list(c,actor){
  const {rows}=await c.query(`
  WITH recent AS MATERIALIZED (
-  SELECT id,buyer_id,seller_id,founder_id,store_id,created_at,updated_at,quantity,snapshot
+  SELECT id,buyer_id,seller_id,founder_id,store_id,created_at,updated_at,quantity,snapshot,milestone,milestone_at
   FROM shop.purchase_chat_threads WHERE buyer_id=$1 OR seller_id=$1 OR founder_id=$1
   ORDER BY updated_at DESC,id LIMIT 50
- ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,${replySql} AS can_reply,
+ ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,${replySql} AS can_reply,t.milestone,t.milestone_at,${closedSql} AS closed,
  jsonb_build_object('id',t.snapshot->'id','title',t.snapshot->'title','image',t.snapshot->'image','quantity',t.quantity,
  'price',t.snapshot->'price','currency',t.snapshot->'currency') AS snapshot,
- latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,
+ latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,latest.milestone AS latest_milestone,
  ${unreadSql} AS unread
  FROM recent t ${readJoin} LEFT JOIN LATERAL (
-   SELECT sender_id,left(body,120) AS body,created_at FROM shop.purchase_chat_messages m
+   SELECT sender_id,left(body,120) AS body,created_at,milestone FROM shop.purchase_chat_messages m
    WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1
  ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor]);
  return {threads:rows.map(row=>({...threadObject(row,actor),latestMessage:row.latest_sender?{
-   text:row.latest_text,createdAt:iso(row.latest_created_at),role:roleColumns.find(([,column])=>row[column]===row.latest_sender)?.[0]
+   text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone),milestone:row.latest_milestone??null
  }:null}))};
 }
 async function open(c,actor,body){
@@ -208,12 +218,24 @@ export async function purchaseChats(pool,actor,query,body=null){
    return unreadCount(c,actor);
   });
  }
+ if(body.action==='milestone'){
+  if(!hasOnly(body,['action','id','status'])||!uuid(body.id)||!milestones.slice(1).includes(body.status))throw fail(400,'purchase_chat_invalid_request');
+  await rate(pool,actor,'message');
+  return actorTxn(pool,actor,async c=>{
+   const {rows:[result]}=await c.query('SELECT shop.apply_purchase_chat_milestone($1,$2) AS outcome',[body.id,body.status]);
+   const errors={not_found:[404,'purchase_chat_not_found'],forbidden:[403,'purchase_chat_milestone_forbidden'],closed:[409,'purchase_chat_closed'],
+     invalid_step:[409,'purchase_chat_invalid_milestone'],invalid:[400,'purchase_chat_invalid_request']};
+   if(result?.outcome!=='ok')throw fail(...(errors[result?.outcome]||[503,'purchase_chat_milestones_unavailable']));
+   return detail(c,actor,body.id);
+  });
+ }
  if(body.action==='close'){
   if(!hasOnly(body,['action','id'])||!uuid(body.id))throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'message');
   return actorTxn(pool,actor,async c=>{
-   const {rows:[thread]}=await c.query('SELECT id FROM shop.purchase_chat_threads WHERE id=$1 AND founder_id=$2 AND shop.purchase_chat_founder_active($2) FOR UPDATE',[body.id,actor]);
+   const {rows:[thread]}=await c.query('SELECT id,milestone FROM shop.purchase_chat_threads WHERE id=$1 AND founder_id=$2 AND shop.purchase_chat_founder_active($2) FOR UPDATE',[body.id,actor]);
    if(!thread)throw fail(404,'purchase_chat_not_found');
+   if(!['requested','delivered'].includes(thread.milestone))throw fail(409,'purchase_chat_order_active');
    await c.query('INSERT INTO shop.purchase_chat_closures(thread_id,founder_id) VALUES($1,$2) ON CONFLICT(thread_id) DO NOTHING',[body.id,actor]);
    return detail(c,actor,body.id);
   });
@@ -237,4 +259,18 @@ export async function purchaseChats(pool,actor,query,body=null){
   });
  }
  throw fail(400,'purchase_chat_invalid_request');
+}
+
+export async function deliveredPurchaseChats(pool,actor){
+ if(!uuid(actor))throw fail(401,'unauthorized');
+ return actorTxn(pool,actor,async c=>{
+  const {rows}=await c.query(`SELECT id,quantity,created_at,milestone_at,snapshot->>'id' AS product_id,
+   snapshot->>'title' AS title,snapshot->>'image' AS image
+   FROM shop.purchase_chat_threads WHERE buyer_id=$1 AND milestone='delivered' ORDER BY milestone_at DESC,id LIMIT 100`,[actor]);
+  return rows.map(row=>{
+   const image=asset(row.image)?row.image:null,title=asText(row.title,160)||'პროდუქტი';
+   return {id:row.id,threadId:row.id,title,image,quantity:row.quantity,milestone:'delivered',
+    deliveredAt:iso(row.milestone_at),createdAt:iso(row.created_at),items:[{id:row.product_id,title,image,quantity:row.quantity}]};
+  });
+ });
 }

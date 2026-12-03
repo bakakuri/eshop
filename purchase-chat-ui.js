@@ -7,6 +7,7 @@
  const routeNames=new Set(['purchase-chat','purchase-chats']);
  const roles=Object.freeze({buyer:'მყიდველი',seller:'გამყიდველი',founder:'დამფუძნებელი'});
  const failures={
+  purchase_chat_order_active:'მიმოწერა შესყიდვის მიმდინარეობისას ვერ დაიხურება.',
   unauthorized:'გასაგრძელებლად ხელახლა შედი ანგარიშში.',
   purchase_chat_seller_unavailable:'ამ პროდუქტზე დადასტურებული გამყიდველი ჯერ არ არის.',
   purchase_chat_founder_unavailable:'საუბრის გახსნა ამჟამად ვერ მოხერხდა.',
@@ -72,7 +73,7 @@
    if(alive(c)){c.lastSeen=String(newest);updateBadge(data.unread);}
   }).catch(()=>{}).finally(()=>{clearTimeout(timeout);if(c.reading===control)c.reading=null;});
  }
- const founderCanClose=t=>t?.canReply===true&&t.participants?.some(x=>x.mine&&x.roles?.includes('founder'));
+ const founderCanClose=t=>t?.canReply===true&&t.canClose!==false&&t.participants?.some(x=>x.mine&&x.roles?.includes('founder'));
  function closeButton(c){return founderCanClose(c.data?.thread)?btn('მიმოწერის დახურვა','purchase-chat-close','soft'):'';}
  async function closeChat(c){
   if(!alive(c)||c.send||!founderCanClose(c.data?.thread)||!confirm('დაიხუროს ეს მიმოწერა? ისტორია შეინახება, პასუხების გაგზავნა ვეღარ მოხდება.'))return;
@@ -196,11 +197,48 @@
       return '<li>'+s([...labels,money(v.price,v.currency||p.currency)].filter(Boolean).join(' · ')||'ვარიანტი')+'</li>';
     }).join('')+'</ul></details>':'')+'</details>':'')+'</section>';
  }
+ const purchaseStages=[
+  ['requested','მოთხოვნა გაგზავნილია'],['awaiting_payment','გადახდის მოლოდინში'],['paid','გადახდა დადასტურებულია'],
+  ['preparing','მზადდება'],['shipped','გაგზავნილია'],['delivered','მიღება დადასტურებულია']
+ ];
+ const purchaseActions={awaiting_payment:'მოთხოვნის მიღება',paid:'გადახდის ხელით დადასტურება',preparing:'მომზადების დაწყება',shipped:'გაგზავნილად მონიშვნა',delivered:'მიღების დადასტურება'};
+ const purchaseConfirm={
+  awaiting_payment:'დაადასტურე, რომ შესყიდვის მოთხოვნას იღებ.',paid:'დაადასტურე მხოლოდ თუ თანხა უკვე მიიღე. ეს ღილაკი თანხას არ ჩამოჭრის და გადახდას არ ამუშავებს.',
+  preparing:'მონიშნე, რომ ნივთის მომზადება დაიწყე.',shipped:'დაადასტურე მხოლოდ თუ ნივთი უკვე გაგზავნე.',
+  delivered:'დაადასტურე მხოლოდ თუ ნივთი უკვე მიიღე. ჩანაწერი გამოჩნდება შენს შეკვეთებში.'
+ };
+ function milestonePanel(c){
+  const t=c.data?.thread||{},ix=purchaseStages.findIndex(([state])=>state===t.milestone);if(ix<0)return '';
+  const next=Object.hasOwn(purchaseActions,t.nextMilestone)?t.nextMilestone:'';
+  return '<section class="se-chat-milestones" aria-labelledby="se-chat-milestone-title"><header><h2 id="se-chat-milestone-title" tabindex="-1">შეძენის ეტაპები</h2><strong aria-live="polite">'+s(purchaseStages[ix][1])+'</strong></header>'+
+   '<ol>'+purchaseStages.map(([id,label],i)=>'<li'+(i===ix?' aria-current="step"':'')+' data-step="'+(i<ix?'done':i===ix?'active':'later')+'">'+s(label)+'</li>').join('')+'</ol>'+
+   '<p>ეტაპებს მონაწილეები ადასტურებენ. საიტი გადახდას არ ამუშავებს.</p>'+
+   (next?'<button type="button" class="se-chat-button main" data-act="purchase-chat-milestone" data-milestone="'+s(next)+'"'+(c.send?' disabled':'')+'>'+s(purchaseActions[next])+'</button>':'')+
+   (c.milestoneError?'<p role="alert">'+s(c.milestoneError)+'</p>':'')+'</section>';
+ }
+ async function advanceMilestone(c,button){
+  const next=c.data?.thread?.nextMilestone;
+  if(!alive(c)||c.send||!Object.hasOwn(purchaseActions,next)||button.dataset.milestone!==next||!confirm(purchaseConfirm[next]))return;
+  const previous=c.request;c.request=null;previous?.abort();
+  const control=new AbortController();c.send=control;c.milestoneError='';button.disabled=true;
+  const timeout=setTimeout(()=>control.abort(),10000);
+  try{
+   const data=await request({body:{action:'milestone',id:c.id,status:next},signal:control.signal});
+   if(!alive(c))return;
+   if(data.thread?.id!==c.id)throw Error('request_failed');
+   c.data=data;c.error='';
+   window.dispatchEvent(new Event('eshop-purchase-milestone-changed'));
+  }catch(e){if(alive(c)){c.milestoneError=e.name==='AbortError'?'დადასტურების პასუხი ვერ მივიღეთ. გადაამოწმე სტატუსი განახლების შემდეგ.':'ეტაპი ვერ განახლდა. გადაამოწმე სტატუსი და სცადე ხელახლა.';}}
+  finally{
+   clearTimeout(timeout);
+   if(alive(c)&&c.send===control){c.send=null;sync(c,{forceBottom:!c.milestoneError});later(c);if(c.milestoneError)void load(c);}
+  }
+ }
  function messageRows(messages){
   if(!Array.isArray(messages)||!messages.length)return '<p class="se-chat-quiet">დაიწყე საუბარი პროდუქტზე კითხვით.</p>';
   return messages.map(m=>{
-   const label=Object.hasOwn(roles,m.role)?roles[m.role]:'მონაწილე';
-   return '<article class="se-chat-message'+(m.mine?' mine':'')+'"><header><strong>'+s(label)+(m.mine?' (შენ)':'')+
+   const system=m.role==='system',label=system?'სტატუსის ცვლილება':Object.hasOwn(roles,m.role)?roles[m.role]:'მონაწილე';
+   return '<article class="se-chat-message'+(system?' se-chat-system':m.mine?' mine':'')+'"><header><strong>'+s(label)+(m.mine?' (შენ)':'')+
     '</strong><small>'+s(date(m.createdAt))+'</small></header><p>'+s(m.text)+'</p></article>';
   }).join('');
  }
@@ -225,7 +263,7 @@
    (c.error==='unauthorized'?btn('შესვლა','purchase-chat-login'):terminal.has(c.error)?btn('მიმოწერის სია','route:purchase-chats'):btn('ხელახლა ცდა','purchase-chat-retry')):status('მიმოწერა იტვირთება…')),room);
   if(!room)return shell(title,intro+'<div class="se-chat-inbox" data-chat-inbox>'+inboxRows(c.data.threads)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
   const thread=c.data.thread||{};
-  return shell(title,intro+participantList(thread.participants)+snapshot(thread.product,thread.id)+
+  return shell(title,intro+participantList(thread.participants)+snapshot(thread.product,thread.id)+'<div data-chat-milestone>'+milestonePanel(c)+'</div>'+
    '<section class="se-chat-conversation" aria-labelledby="se-chat-messages-heading"><h2 id="se-chat-messages-heading">საუბარი</h2>'+
    '<div class="se-chat-history-actions">'+olderAction(c)+closeButton(c)+'</div><div class="se-chat-messages" data-chat-id="'+s(ctx.id)+'" tabindex="0" aria-label="საუბრის შეტყობინებები">'+messageRows(allMessages(c))+'</div>'+
    '<p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>'+
@@ -263,6 +301,8 @@
    if(area)area.scrollTop=prepend?scroll+area.scrollHeight-height:forceBottom||bottom?area.scrollHeight:scroll;
    if(focused)[...inbox.querySelectorAll('a')].find(x=>x.getAttribute('href')===focused)?.focus({preventScroll:true});
   }
+  const progress=document.querySelector('[data-chat-milestone]');
+  if(progress){const html=milestonePanel(c);if(progress.innerHTML!==html){const focused=progress.contains(document.activeElement);progress.innerHTML=html;if(focused)(progress.querySelector('button:not(:disabled)')||progress.querySelector('h2'))?.focus({preventScroll:true});}}
   const history=document.querySelector('.se-chat-history-actions'),tail=olderAction(c)+closeButton(c);
   if(history&&history.innerHTML!==tail){const focused=history.contains(document.activeElement);history.innerHTML=tail;if(focused)(history.querySelector('button')||area)?.focus({preventScroll:true});}
   const host=document.querySelector('.se-chat-composer-host'),closed=c.data.thread?.canReply===false||c.error==='purchase_chat_closed';
@@ -356,6 +396,7 @@
    case 'purchase-chat-open':start(api.purchaseDetailSelection(),button);break;
    case 'purchase-chat-cart':start(api.purchaseCartSelection(button.dataset.purchaseKey),button);break;
    case 'purchase-chat-login':keepIntent({type:'inbox'});api.go('login');break;
+   case 'purchase-chat-milestone':if(active)void advanceMilestone(active,button);break;
    case 'purchase-chat-close':if(active)void closeChat(active);break;
    case 'purchase-chat-older':if(active)loadOlder(active,button);break;
    case 'purchase-chat-retry':if(active){active.error='';load(active);api.render();}break;
