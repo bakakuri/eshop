@@ -27,13 +27,62 @@
   if(price===null||price===''||!Number.isFinite(Number(price)))return '';
   try{return new Intl.NumberFormat('ka',{style:'currency',currency:/^[A-Z]{3}$/.test(currency)?currency:'GBP'}).format(Number(price));}catch{return '';}
  };
- function image(path,alt='',className=''){
+ function image(path,alt='',className='',chatId=''){
   if(typeof path!=='string')return '';
   const src=path.replace(/^\/?assets\/img\//,'');
   if(!/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.png$/i.test(src))return '';
-  return '<img class="'+className+'" src="/assets/img/'+s(src)+'" alt="'+s(alt)+'" loading="lazy" decoding="async">';
+  const hash=src.match(/^media\/([a-f0-9]{64})\.png$/)?.[1];
+  const imageUrl=hash&&uuid.test(chatId)?endpoint+'/media?id='+encodeURIComponent(chatId)+'&hash='+hash:'/assets/img/'+src;
+  return '<img class="'+className+'" src="'+s(imageUrl)+'" alt="'+s(alt)+'" loading="lazy" decoding="async">';
  }
  let active=null,opening=false,remembered=null,openingAbort=null;
+ let unread=0,badgeTimer=null,badgeReq=null,badgeFetched=-Infinity;
+ function paintBadges(){
+  const enabled=!!api.state.localUserId&&unread>0;
+  for(const entry of document.querySelectorAll('[data-act="route:purchase-chats"]')){
+   let badge=entry.querySelector('.se-purchase-unread-count');
+   if(!enabled){badge?.remove();continue;}
+   if(!badge){badge=document.createElement('span');badge.className='se-purchase-unread-count';entry.append(badge);}
+   badge.textContent=unread>99?'99+':String(unread);badge.setAttribute('aria-label',unread+' წაუკითხავი მიმოწერა');
+  }
+ }
+ function updateBadge(value){if(Number.isSafeInteger(value)&&value>=0){unread=value;paintBadges();}}
+ function queueBadge(){
+  clearTimeout(badgeTimer);
+  if(document.visibilityState==='visible'&&api.state.localUserId)badgeTimer=setTimeout(refreshBadge,45_000);
+ }
+ async function refreshBadge(){
+  const actor=api.state.localUserId;
+  if(!actor||document.visibilityState!=='visible'||badgeReq)return;
+  if(Date.now()-badgeFetched<4_000){queueBadge();return;}
+  badgeFetched=Date.now();const ctl=new AbortController();badgeReq=ctl;
+  const timeout=setTimeout(()=>ctl.abort(),10_000);
+  try{const data=await request({summary:true,signal:ctl.signal});if(badgeReq===ctl&&api.state.localUserId===actor)updateBadge(data.unread);}
+  catch{}finally{clearTimeout(timeout);if(badgeReq===ctl){badgeReq=null;queueBadge();}}
+ }
+ function chatRead(c){
+  if(!alive(c)||c.route!=='purchase-chat'||c.reading||document.visibilityState!=='visible'||!c.data)return;
+  const area=document.querySelector('[data-chat-id="'+s(c.id)+'"]');
+  if(!area||area.scrollHeight-area.scrollTop-area.clientHeight>82)return;
+  const newest=c.data.messages?.at(-1)?.id||'0';
+  if(!/^\d{1,20}$/.test(String(newest))||c.lastSeen===String(newest))return;
+  const control=new AbortController();c.reading=control;
+  const timeout=setTimeout(()=>control.abort(),8000);
+  request({body:{action:'read',id:c.id,through:String(newest)},signal:control.signal}).then(data=>{
+   if(alive(c)){c.lastSeen=String(newest);updateBadge(data.unread);}
+  }).catch(()=>{}).finally(()=>{clearTimeout(timeout);if(c.reading===control)c.reading=null;});
+ }
+ const founderCanClose=t=>t?.canReply===true&&t.participants?.some(x=>x.mine&&x.roles?.includes('founder'));
+ function closeButton(c){return founderCanClose(c.data?.thread)?btn('მიმოწერის დახურვა','purchase-chat-close','soft'):'';}
+ async function closeChat(c){
+  if(!alive(c)||c.send||!founderCanClose(c.data?.thread)||!confirm('დაიხუროს ეს მიმოწერა? ისტორია შეინახება, პასუხების გაგზავნა ვეღარ მოხდება.'))return;
+  const previous=c.request;c.request=null;previous?.abort();
+  const control=new AbortController();c.send=control;const timeout=setTimeout(()=>control.abort(),10000);
+  try{const data=await request({body:{action:'close',id:c.id},signal:control.signal});if(alive(c)&&data.thread?.id===c.id){c.data=data;c.error='';sync(c);void refreshBadge();}}
+  catch(e){if(alive(c))api.toast(explain(e.message));}
+  finally{clearTimeout(timeout);if(alive(c)&&c.send===control){c.send=null;later(c);}}
+ }
+
  const page=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
  const current=()=>{
   const [route,query]=location.hash.replace(/^#\/?/,'').split('?');
@@ -45,7 +94,7 @@
  const alive=c=>!!c&&c===active&&c.key===current()?.key;
  function stop(){
   if(!active)return;
-  clearTimeout(active.timer);active.request?.abort();active.send?.abort();active.olderAbort?.abort();
+  clearTimeout(active.timer);active.request?.abort();active.send?.abort();active.olderAbort?.abort();active.reading?.abort();
   active=null;
  }
  function keepIntent(intent){
@@ -68,8 +117,8 @@
   }
   api.go('profile');
  }
- async function request({id='',before='',body,signal}={}){
-  const params=new URLSearchParams();if(id)params.set('id',id);if(before)params.set('before',before);
+ async function request({id='',before='',body,signal,summary=false}={}){
+  const params=new URLSearchParams();if(id)params.set('id',id);if(before)params.set('before',before);if(summary)params.set('summary','1');
   const r=await fetch(endpoint+(params.size?'?'+params:''),{
    method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal,
    ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
@@ -97,8 +146,8 @@
   return '<ul class="se-chat-threads">'+list.filter(t=>uuid.test(t?.id||'')).map(t=>{
    const p=t.product||{},time=date(t.latestMessage?.createdAt||t.updatedAt||t.createdAt),price=money(p.price,p.currency);
    const last=t.latestMessage?.text||'ელოდება პირველ შეტყობინებას';
-   return '<li><a href="#/purchase-chat?id='+s(t.id)+'">'+(image(p.image,'','se-chat-thumbnail')||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
-    '<span class="se-chat-thread-copy"><strong>'+s(p.title||'პროდუქტი')+'</strong>'+
+   return '<li><a href="#/purchase-chat?id='+s(t.id)+'">'+(image(p.image,'','se-chat-thumbnail',t.id)||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
+    '<span class="se-chat-thread-copy"><strong>'+s(p.title||'პროდუქტი')+'</strong>'+(t.unread?'<b class="se-purchase-unread-label">წაუკითხავი</b>':'')+
     '<small>'+s([p.quantity?('რაოდენობა: '+p.quantity):'',price,time].filter(Boolean).join(' · '))+'</small><span class="se-chat-thread-preview">'+s(last)+'</span></span><span class="se-chat-thread-arrow" aria-hidden="true">›</span></a>'+
     participantList(t.participants)+'</li>';
   }).join('')+'</ul>';
@@ -122,9 +171,9 @@
  function keyValues(entries){
   return entries.length?'<dl>'+entries.map(([key,value])=>'<div><dt>'+s(key)+'</dt><dd>'+s(value)+'</dd></div>').join('')+'</dl>':'';
  }
- function snapshot(p={}){
+ function snapshot(p={},chatId){
   const photoPaths=[...new Set([p.image,...(Array.isArray(p.images)?p.images:[])])].slice(0,8);
-  const photos=photoPaths.map((x,i)=>image(x,(p.title||'პროდუქტი')+' — ფოტო '+(i+1),'se-chat-thumbnail')).join('');
+  const photos=photoPaths.map((x,i)=>image(x,(p.title||'პროდუქტი')+' — ფოტო '+(i+1),'se-chat-thumbnail',chatId)).join('');
   const chosen=selectionRows(p.selected),attrs=facts({...p.details,weightGrams:p.details?.weightGrams??p.weightGrams}),price=money(p.price,p.currency);
   const codes=[['ვარიანტის ID',p.variantId],['SKU',p.sku],['ბრენდი',p.brand],['კატეგორია',p.categoryLabel]].flatMap(([label,value])=>scalar(value)?[[label,scalar(value)]]:[]);
   const specs=Array.isArray(p.details?.specs)?p.details.specs.slice(0,20).flatMap(x=>{
@@ -134,7 +183,7 @@
   }):Object.entries(p.details?.specs||{}).slice(0,20).flatMap(([k,v])=>scalar(v)?[[k,scalar(v)]]:[]);
   const variants=Array.isArray(p.variants)?p.variants.slice(0,40):[];
   return '<section class="se-chat-product" aria-labelledby="se-chat-product-title"><div class="se-chat-product-main">'+
-   (image(p.image,'','se-chat-thumbnail')||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
+   (image(p.image,'','se-chat-thumbnail',chatId)||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
    '<div><h2 id="se-chat-product-title">'+s(p.title||'პროდუქტი')+'</h2><small>პროდუქტის ID: '+s(p.itemId||p.id||'—')+'</small>'+
    '<p><strong>'+s(price||'ფასი დასაზუსტებელია')+'</strong> · რაოდენობა: '+s(p.quantity||'—')+'</p></div></div>'+
    (chosen.length?'<h3>არჩეული ვარიანტი</h3>'+keyValues(chosen):'')+
@@ -176,9 +225,9 @@
    (c.error==='unauthorized'?btn('შესვლა','purchase-chat-login'):terminal.has(c.error)?btn('მიმოწერის სია','route:purchase-chats'):btn('ხელახლა ცდა','purchase-chat-retry')):status('მიმოწერა იტვირთება…')),room);
   if(!room)return shell(title,intro+'<div class="se-chat-inbox" data-chat-inbox>'+inboxRows(c.data.threads)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
   const thread=c.data.thread||{};
-  return shell(title,intro+participantList(thread.participants)+snapshot(thread.product)+
+  return shell(title,intro+participantList(thread.participants)+snapshot(thread.product,thread.id)+
    '<section class="se-chat-conversation" aria-labelledby="se-chat-messages-heading"><h2 id="se-chat-messages-heading">საუბარი</h2>'+
-   '<div class="se-chat-history-actions">'+olderAction(c)+'</div><div class="se-chat-messages" data-chat-id="'+s(ctx.id)+'" tabindex="0" aria-label="საუბრის შეტყობინებები">'+messageRows(allMessages(c))+'</div>'+
+   '<div class="se-chat-history-actions">'+olderAction(c)+closeButton(c)+'</div><div class="se-chat-messages" data-chat-id="'+s(ctx.id)+'" tabindex="0" aria-label="საუბრის შეტყობინებები">'+messageRows(allMessages(c))+'</div>'+
    '<p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>'+
    '<div class="se-chat-composer-host">'+composer(c,thread.canReply===false||thread.status==='closed'||c.error==='purchase_chat_closed')+'</div></section>',true);
  }
@@ -214,7 +263,7 @@
    if(area)area.scrollTop=prepend?scroll+area.scrollHeight-height:forceBottom||bottom?area.scrollHeight:scroll;
    if(focused)[...inbox.querySelectorAll('a')].find(x=>x.getAttribute('href')===focused)?.focus({preventScroll:true});
   }
-  const history=document.querySelector('.se-chat-history-actions'),tail=olderAction(c);
+  const history=document.querySelector('.se-chat-history-actions'),tail=olderAction(c)+closeButton(c);
   if(history&&history.innerHTML!==tail){const focused=history.contains(document.activeElement);history.innerHTML=tail;if(focused)(history.querySelector('button')||area)?.focus({preventScroll:true});}
   const host=document.querySelector('.se-chat-composer-host'),closed=c.data.thread?.canReply===false||c.error==='purchase_chat_closed';
   if(host&&closed===Boolean(host.querySelector('form')))host.innerHTML=composer(c,closed);
@@ -232,6 +281,7 @@
    if(c.route==='purchase-chat'&&(!data.thread||data.thread.id!==c.id||!Array.isArray(data.messages))||
       c.route==='purchase-chats'&&!Array.isArray(data.threads))throw Error('request_failed');
    c.data=data;c.error='';c.failures=0;sync(c);
+   if(c.route==='purchase-chat')requestAnimationFrame(()=>requestAnimationFrame(()=>chatRead(c)));
   }catch(e){
    if(!alive(c)||c.request!==control)return;
    c.error=e.name==='AbortError'?'request_failed':e.message;c.failures++;if(terminal.has(c.error))c.data=null;sync(c);
@@ -306,6 +356,7 @@
    case 'purchase-chat-open':start(api.purchaseDetailSelection(),button);break;
    case 'purchase-chat-cart':start(api.purchaseCartSelection(button.dataset.purchaseKey),button);break;
    case 'purchase-chat-login':keepIntent({type:'inbox'});api.go('login');break;
+   case 'purchase-chat-close':if(active)void closeChat(active);break;
    case 'purchase-chat-older':if(active)loadOlder(active,button);break;
    case 'purchase-chat-retry':if(active){active.error='';load(active);api.render();}break;
   }
@@ -316,10 +367,15 @@
   e.preventDefault();e.stopImmediatePropagation();if(active)send(active,e.target);
  },true);
  document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')void refreshBadge();else {clearTimeout(badgeTimer);badgeReq?.abort();}
   if(!alive(active))return;
   if(document.visibilityState==='visible'){if(!active.error||!terminal.has(active.error))load(active);}
   else clearTimeout(active.timer);
  });
  window.addEventListener('hashchange',()=>{if(!routeNames.has(page())||active?.key!==current()?.key)stop();});
- window.addEventListener('eshop-account-changed',()=>{stop();openingAbort?.abort();openingAbort=null;opening=false;});
+ document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('[data-chat-id]'))chatRead(active);},true);
+ window.addEventListener('focus',refreshBadge);
+ const host=document.getElementById('app');if(host)new MutationObserver(paintBadges).observe(host,{childList:true});
+ window.addEventListener('eshop-account-changed',()=>{stop();openingAbort?.abort();openingAbort=null;opening=false;clearTimeout(badgeTimer);badgeReq?.abort();badgeReq=null;badgeFetched=-Infinity;updateBadge(0);void refreshBadge();});
+ void refreshBadge();
 })();

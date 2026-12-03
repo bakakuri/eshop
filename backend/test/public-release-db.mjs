@@ -18,7 +18,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -50,6 +50,31 @@ try{
  }
  await req(profile,buyer,{userId:buyer.user.id,displayName:'changed',email:'other@example.invalid'},false,400);
  await req(profile+'?userId='+other.user.id,buyer,undefined,false,409);
+ // Account helpdesk is separate from buyer/seller purchase chats.
+ const support='/api/v1/account/support',desk='/api/v1/admin/support';
+ await req(support,null,undefined,false,401);
+ for(const who of [buyer,catalog,orders,other])await req(desk,who,undefined,false,403);
+ await req(support,buyer,{userId:buyer.user.id,action:'create',subject:'Fixture',message:'Question'},true,403);
+ const createdSupport=(await req(support,buyer,{userId:buyer.user.id,action:'create',subject:'Fixture support issue',message:'Isolated message'},false,201));
+ const supportId=createdSupport.ticket.id;
+ assert.equal(createdSupport.messages[0].author,'customer');
+ assert.equal((await req(support,other)).tickets.length,0);
+ await req(support+'?id='+supportId,other,undefined,false,404);
+ await req(support,other,{userId:other.user.id,action:'reply',id:supportId,message:'Other'},false,404);
+ assert.equal((await req(desk,founder)).unread,1);
+ const replySupport=await req(desk,founder,{userId:founder.user.id,action:'reply',id:supportId,message:'Fixture founder answer'});
+ assert.equal(replySupport.messages.at(-1).author,'founder');
+ assert.equal((await req(support,buyer)).unread,1);
+ await req(support,buyer,{userId:buyer.user.id,action:'read',id:supportId,through:replySupport.messages.at(-1).id});
+ assert.equal((await req(support,buyer)).unread,0);
+ await req(support,buyer,{userId:buyer.user.id,action:'archive',id:supportId,archived:true},false,409);
+ await req(desk,founder,{userId:founder.user.id,action:'close',id:supportId});
+ await req(support,buyer,{userId:buyer.user.id,action:'reply',id:supportId,message:'Already closed'},false,409);
+ await req(support,buyer,{userId:buyer.user.id,action:'archive',id:supportId,archived:true});
+ assert.equal((await req(support,buyer)).tickets.length,0);
+ assert.equal((await req(support+'?archive=1',buyer)).tickets[0].id,supportId);
+ assert.equal((await req(desk,founder)).tickets[0].id,supportId);
+
  await req(adm+'?userId='+founder.user.id,founder);
  await req(adm,founder,{userId:founder.user.id,entity:'user',action:'assign-role',data:{id:catalog.user.id,role:'customer'}},true,403);
  await req(adm+'?userId='+buyer.user.id,buyer,undefined,false,403);
@@ -174,6 +199,7 @@ try{
  await req(chats,buyer,openChat,true,403);
  await req(chats,buyer,openChat,false,409); // Shop-owned product has no seller participant.
  await root.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,fresh.id]);
+ await root.query("UPDATE shop.catalog_products SET payload=payload||jsonb_build_object('image',$2::text,'images',ARRAY[$2::text]) WHERE id=$1",[id,'media/'+imageHash+'.png']);
  // The store belonging to buyer is approved; this role overlap must yield two participants, not two copies of the actor.
  const inquiry=(await req(chats,buyer,openChat)).thread;
  assert.deepEqual(inquiry.participants.map(p=>p.roles),[['buyer','seller'],['founder']]);
@@ -187,6 +213,15 @@ try{
  await req(chats,other,{action:'message',id:inquiry.id,text:'Denied outsider'},false,404);
  assert.deepEqual((await req(chats,other)).threads,[]);
  assert.equal((await req(chats+'?id='+inquiry.id,founder)).thread.id,inquiry.id);
+ const chatPhoto=async(who,hash=imageHash)=>fetch('http://'+allow[0]+chats+'/media?id='+inquiry.id+'&hash='+hash,{headers:who?{cookie:'eshop_local_session='+who.token}:{}});
+ assert.equal((await chatPhoto(null)).status,401);
+ assert.equal((await chatPhoto(other)).status,404);
+ assert.equal((await chatPhoto(buyer,'f'.repeat(64))).status,404);
+ const authorizedPhoto=await chatPhoto(founder);assert.equal(authorizedPhoto.status,200);
+ assert.equal(authorizedPhoto.headers.get('content-type'),'image/png');
+ assert.equal(authorizedPhoto.headers.get('cache-control'),'private, no-store');
+ assert.ok((await authorizedPhoto.arrayBuffer()).byteLength>0);
+
  await req(chats,buyer,{action:'message',id:inquiry.id,text:'Fixture inquiry'});
  await req(chats,founder,{action:'message',id:inquiry.id,text:'Fixture reply'});
  assert.equal((await req(chats,buyer)).threads[0].latestMessage.text,'Fixture reply');
@@ -194,7 +229,61 @@ try{
  assert.equal((await root.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].on_hand,4);
  assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.local_orders')).rows[0].n,1);
  assert.equal((await publicPool.query('SELECT count(*)::int AS n FROM shop.purchase_chat_threads')).rows[0].n,0);
+ const buyerPurchaseRoom=await req(chats+'?id='+inquiry.id,buyer);
+ const summary=who=>req(chats+'?summary=1',who);
+ assert.deepEqual(await summary(other),{unread:0});
+ assert.deepEqual(await summary(buyer),{unread:1});
+ assert.deepEqual(await summary(founder),{unread:1});
+ await req(chats,other,{action:'read',id:inquiry.id,through:buyerPurchaseRoom.messages.at(-1).id},false,404);
+ await req(chats,buyer,{action:'read',id:inquiry.id,through:'999999999'},false,400);
+ await req(chats,buyer,{action:'read',id:inquiry.id,through:buyerPurchaseRoom.messages.at(-1).id},true,403);
+ assert.deepEqual(await req(chats,buyer,{action:'read',id:inquiry.id,through:buyerPurchaseRoom.messages.at(-1).id}),{unread:0});
+ assert.deepEqual(await summary(founder),{unread:1});
+ assert.equal((await req(chats,buyer)).threads[0].unread,false);
+ await req(chats,buyer,{action:'close',id:inquiry.id},false,404);
+ assert.equal((await req(chats,founder,{action:'close',id:inquiry.id})).thread.canReply,false);
+ await req(chats,buyer,{action:'message',id:inquiry.id,text:'Cannot reply after closure'},false,409);
+ assert.equal((await req(chats+'?id='+inquiry.id,buyer)).messages.length,2);
+ assert.deepEqual(await summary(founder),{unread:0});
 
+
+
+ // Hosted seller writes, media privacy in RLS, and founder moderation (before role cleanup).
+ const sellerCatalog='/api/v1/seller/catalog',sellerBase64=PNG.sync.write(png).toString('base64');
+ await req(sellerCatalog,null,undefined,false,401);
+ await req(sellerCatalog,founder,undefined,false,403); // Founder is not an approved seller.
+ await req('/api/v1/seller',buyer,undefined,false,403); // Legacy dashboard remains private.
+ const second=(await req(form,other,{userId:other.user.id,name:'Second fixture store',description:''},false,201)).store;
+ await req(adm,founder,{userId:ownerId,entity:'seller',action:'review',data:{id:second.id,status:'approved',commissionBps:1000}});
+ const picture={entity:'media',action:'upload',data:{filename:'Seller fixture alpha.png',base64:sellerBase64}};
+ const ownImage=(await req(sellerCatalog,buyer,picture)).uploadedMedia;
+ const otherImage=(await req(sellerCatalog,other,picture)).uploadedMedia;
+ assert.notEqual(ownImage.hash,otherImage.hash); // Identical PNGs, isolated namespaces.
+ assert.equal((await req(sellerCatalog,buyer,picture)).uploadedMedia.hash,ownImage.hash);
+ const imgGet=async (url,who)=>fetch('http://'+allow[0]+url,{headers:who?{cookie:'eshop_local_session='+who.token}:{}});
+ assert.equal((await imgGet('/assets/img/'+ownImage.path)).status,404);
+ assert.equal((await publicPool.query('SELECT content FROM shop.local_media WHERE hash=$1',[ownImage.hash])).rowCount,0);
+ assert.equal((await imgGet(ownImage.previewUrl,buyer)).status,200);
+ assert.equal((await imgGet(ownImage.previewUrl,other)).status,404);
+ assert.ok(!(await req(bannerRoute,founder)).media.some(m=>m.hash===ownImage.hash));
+ const listing={title:'Scoped seller fixture',sku:'qa-seller-owned',price:8,stock:5,categoryId:'qa-root',brandId:String(brand.rows[0].id),images:[ownImage.path]};
+ await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,images:[otherImage.path]}},false,400);
+ await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,status:'active'}},false,400);
+ const sellerDraft=await req(sellerCatalog,buyer,{entity:'product',action:'save',data:listing});
+ const sellerId=sellerDraft.productId;
+ assert.equal(sellerDraft.products.find(p=>p.id===sellerId).status,'draft');
+ await req(sellerCatalog,other,{entity:'product',action:'stock',data:{id:sellerId,stock:10}},false,404);
+ assert.ok(!(await req('/data.json')).products.some(p=>p.id===sellerId));
+ await req(sellerCatalog,buyer,{entity:'product',action:'publish',data:{id:sellerId}});
+ assert.equal((await imgGet('/assets/img/'+ownImage.path)).status,200);
+ assert.equal((await publicPool.query('SELECT content FROM shop.local_media WHERE hash=$1',[ownImage.hash])).rowCount,1);
+ await req(adm,founder,{userId:ownerId,entity:'product',action:'save',data:{...listing,id:sellerId,sellerId:second.id}},false,409);
+ await req(sellerCatalog,buyer,{entity:'product',action:'stock',data:{id:sellerId,stock:3}});
+ assert.equal((await req(sellerCatalog,buyer)).products.find(p=>p.id===sellerId).stock,3);
+ await req(sellerCatalog,buyer,{entity:'product',action:'archive',data:{id:sellerId}});
+ assert.equal((await imgGet('/assets/img/'+ownImage.path)).status,404);
+ await req(sellerCatalog,buyer,{entity:'product',action:'publish',data:{id:sellerId}},false,409);
+ assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.local_orders')).rows[0].n,1);
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
  await req(adm+'/unlock',founder,{},false,403);

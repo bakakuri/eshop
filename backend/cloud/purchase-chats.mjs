@@ -15,7 +15,15 @@ const hasOnly=(body,keys)=>Object.keys(body).every(key=>keys.includes(key));
 const nMoney=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1000000;
 const readCursor=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
 const scopeActor=`SELECT set_config('eshop.purchase_chat_actor',$1,true),set_config('eshop.profile_actor',$1,true),set_config('eshop.public_founder_v1','on',true)`;
-const replySql='shop.purchase_chat_can_reply(t.buyer_id,t.seller_id,t.founder_id,t.store_id)';
+const replySql='(shop.purchase_chat_can_reply(t.buyer_id,t.seller_id,t.founder_id,t.store_id) AND NOT EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thread_id=t.id))';
+const unreadSql=`(NOT EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thread_id=t.id) AND
+ ((t.buyer_id<>$1 AND r.account_id IS NULL) OR EXISTS
+ (SELECT 1 FROM shop.purchase_chat_messages m WHERE m.thread_id=t.id AND m.sender_id<>$1 AND m.id>coalesce(r.last_read_id,0))))`;
+const readJoin='LEFT JOIN shop.purchase_chat_reads r ON r.thread_id=t.id AND r.account_id=$1';
+async function unreadCount(c,actor){
+ const {rows:[row]}=await c.query('SELECT count(*)::int AS unread FROM shop.purchase_chat_threads t '+readJoin+' WHERE (t.buyer_id=$1 OR t.seller_id=$1 OR t.founder_id=$1) AND '+unreadSql,[actor]);
+ return {unread:row.unread};
+}
 
 export function normalizeInquiryOptions(selection){
  if(!Array.isArray(selection)||selection.length>20)throw fail(400,'purchase_chat_invalid_selection');
@@ -92,7 +100,7 @@ function threadObject(row,actor){
   set.get(id).roles.push(role);
  }
  return {id:row.id,product:row.snapshot,participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
-  canReply:row.can_reply===true};
+  canReply:row.can_reply===true,unread:row.unread===true};
 }
 async function detail(c,actor,id,before=null){
  const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply FROM shop.purchase_chat_threads t WHERE t.id=$1',[id]);
@@ -113,8 +121,9 @@ async function list(c,actor){
  ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,${replySql} AS can_reply,
  jsonb_build_object('id',t.snapshot->'id','title',t.snapshot->'title','image',t.snapshot->'image','quantity',t.quantity,
  'price',t.snapshot->'price','currency',t.snapshot->'currency') AS snapshot,
- latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at
- FROM recent t LEFT JOIN LATERAL (
+ latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,
+ ${unreadSql} AS unread
+ FROM recent t ${readJoin} LEFT JOIN LATERAL (
    SELECT sender_id,left(body,120) AS body,created_at FROM shop.purchase_chat_messages m
    WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1
  ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor]);
@@ -156,13 +165,30 @@ async function open(c,actor,body){
  return detail(c,actor,result.id);
 }
 
+export async function purchaseChatMedia(pool,ownerPool,actor,id,hash){
+ if(!uuid(actor)||!uuid(id)||typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash))throw fail(404,'purchase_chat_not_found');
+ await rate(pool,actor,'read');
+ const path='media/'+hash+'.png';
+ const allowed=await actorTxn(pool,actor,async c=>{
+  const {rows:[row]}=await c.query('SELECT snapshot FROM shop.purchase_chat_threads WHERE id=$1',[id]);
+  if(!row)return false;
+  const p=row.snapshot||{};
+  return [p.image,...(Array.isArray(p.images)?p.images:[]),...(Array.isArray(p.variants)?p.variants.map(v=>v.image):[])].includes(path);
+ });
+ if(!allowed)throw fail(404,'purchase_chat_not_found');
+ if(!ownerPool)throw fail(503,'purchase_chat_media_unavailable');
+ const {rows:[media]}=await ownerPool.query('SELECT content FROM shop.local_media WHERE hash=$1 AND NOT archived',[hash]);
+ if(!media)throw fail(404,'purchase_chat_not_found');
+ return media.content;
+}
+
 export async function purchaseChats(pool,actor,query,body=null){
  if(!uuid(actor))throw fail(401,'unauthorized');
  if(!body){
-  const {id,before}=query;
+  const {id,before,summary}=query;
   if((id!==null&&!uuid(id))||(before!==null&&(!id||!readCursor(before))))throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'read');
-  return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):list(c,actor));
+  return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor));
  }
  if(body.action==='open'){
   if(!hasOnly(body,['action','productId','options','quantity'])||!slug(body.productId)||
@@ -170,12 +196,36 @@ export async function purchaseChats(pool,actor,query,body=null){
   await rate(pool,actor,'open');
   return actorTxn(pool,actor,c=>open(c,actor,body));
  }
+ if(body.action==='read'){
+  if(!hasOnly(body,['action','id','through'])||!uuid(body.id)||(body.through!=='0'&&!readCursor(body.through)))throw fail(400,'purchase_chat_invalid_request');
+  await rate(pool,actor,'read');
+  return actorTxn(pool,actor,async c=>{
+   const {rows:[thread]}=await c.query('SELECT id FROM shop.purchase_chat_threads WHERE id=$1 FOR SHARE',[body.id]);
+   if(!thread)throw fail(404,'purchase_chat_not_found');
+   if(body.through!=='0'&&!(await c.query('SELECT 1 FROM shop.purchase_chat_messages WHERE thread_id=$1 AND id=$2::bigint',[body.id,body.through])).rowCount)throw fail(400,'purchase_chat_invalid_request');
+   await c.query(`INSERT INTO shop.purchase_chat_reads(thread_id,account_id,last_read_id) VALUES($1,$2,$3)
+    ON CONFLICT(thread_id,account_id) DO UPDATE SET last_read_id=GREATEST(shop.purchase_chat_reads.last_read_id,EXCLUDED.last_read_id)`,[body.id,actor,body.through]);
+   return unreadCount(c,actor);
+  });
+ }
+ if(body.action==='close'){
+  if(!hasOnly(body,['action','id'])||!uuid(body.id))throw fail(400,'purchase_chat_invalid_request');
+  await rate(pool,actor,'message');
+  return actorTxn(pool,actor,async c=>{
+   const {rows:[thread]}=await c.query('SELECT id FROM shop.purchase_chat_threads WHERE id=$1 AND founder_id=$2 AND shop.purchase_chat_founder_active($2) FOR UPDATE',[body.id,actor]);
+   if(!thread)throw fail(404,'purchase_chat_not_found');
+   await c.query('INSERT INTO shop.purchase_chat_closures(thread_id,founder_id) VALUES($1,$2) ON CONFLICT(thread_id) DO NOTHING',[body.id,actor]);
+   return detail(c,actor,body.id);
+  });
+ }
  if(body.action==='message'){
   if(!hasOnly(body,['action','id','text'])||!uuid(body.id))throw fail(400,'purchase_chat_invalid_request');
   const text=typeof body.text==='string'?body.text.replace(/\r\n?/g,'\n').trim():'';
   if(!text||text.length>1500||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text))throw fail(400,'purchase_chat_invalid_message');
   await rate(pool,actor,'message');
   return actorTxn(pool,actor,async c=>{
+   const lock=await c.query('SELECT id FROM shop.purchase_chat_threads WHERE id=$1 FOR UPDATE',[body.id]);
+   if(!lock.rowCount)throw fail(404,'purchase_chat_not_found');
    const {rows:[thread]}=await c.query('SELECT t.id,'+replySql+' AS can_reply FROM shop.purchase_chat_threads t WHERE id=$1',[body.id]);
    if(!thread)throw fail(404,'purchase_chat_not_found');
    if(!thread.can_reply)throw fail(409,'purchase_chat_closed');

@@ -93,7 +93,7 @@
   if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
   if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
   const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="status">'+s(failures[k])+'</p>':'';
-  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||'')+'<div class="se-account-actions">'+button('ყიდვის ჩატები','route:purchase-chats')+'</div>':'';
+  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||'')+'<div class="se-account-actions">'+button('ყიდვის ჩატები','route:purchase-chats')+button('მხარდაჭერა','route:support')+'</div>':'';
   if(!result)return shell(title[k],k,founderInbox+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>'));
   const controls='<div class="se-account-actions">'+(k==='addresses'?button('ახალი მისამართი','se-account-new',true):button(archive?'აქტიურები':'არქივი','se-account-toggle',true)+(!archive&&result.notices.some(n=>!n.archived_at&&!n.read_at)?button('ყველას წაკითხვა','se-account-notice:read-all'):''))+button('განახლება','se-account-refresh')+'</div>';
   if(k==='addresses'){
@@ -107,7 +107,7 @@
  for(const p of ['addresses','notifications','notification-settings'])api.views[p]=()=>render(p==='addresses'?'addresses':'notifications');
  for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>blocked(p,k,msg,label,act);
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('b2b-')))api.views[p]=()=>blocked(p,'b2b','კორპორაციული ანგარიშები ჯერ არ არის ჩართული.','პროფილი','route:profile');
- const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','helpdesk','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
+ const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
  for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&!['seller-dashboard','seller-store','seller-products','seller-messages'].includes(p)))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');
  window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;storeDraft={};lastStoreCheck=-Infinity;clearTimeout(storeTimer);});

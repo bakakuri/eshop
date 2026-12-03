@@ -64,3 +64,6 @@
 .se-purchase-chat :is(button,a,textarea,summary,[tabindex]):focus-visible,.se-purchase-bar button:focus-visible,
 .se-cart-purchase:focus-visible{outline:2px solid #6b2bb1;outline-offset:1px;}
 @media(min-width:650px){.se-chat-thumbnail{width:65px;height:65px}.se-chat-product dl{grid-template-columns:repeat(3,minmax(0,1fr));}.se-chat-message{max-width:78%;}}
+
+.se-purchase-unread-count,.se-purchase-unread-label{display:inline-flex;align-items:center;justify-content:center;min-width:20px;min-height:20px;padding:2px 6px;border-radius:20px;background:#ffdc63;color:#381956;font-size:.68rem;line-height:1.2;font-weight:850;margin-inline-start:4px;vertical-align:middle}
+.se-chat-thread-copy .se-purchase-unread-label{place-self:start;margin:1px 0}

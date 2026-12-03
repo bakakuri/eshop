@@ -5,11 +5,11 @@ const text=(x,max)=>typeof x==='string'&&x.trim()&&x.length<=max;
 const safeKey=x=>text(x,80)&&!['__proto__','constructor','prototype'].includes(x);
 const money=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x*100-Math.round(x*100))<0.00001&&Math.abs(x)<=1000000;
 const stock=x=>Number.isInteger(x)&&x>=0&&x<=1000000;
-export async function gallery(c,items){
+export async function gallery(c,items,validate=validateImage){
  if(!Array.isArray(items)||items.length<1||items.length>20||new Set(items).size!==items.length)throw fail(400,'invalid_gallery');
- return Promise.all(items.map(x=>validateImage(c,x)));
+ return Promise.all(items.map(x=>validate(c,x)));
 }
-export async function normalizeOptions(c,groups,variants){
+export async function normalizeOptions(c,groups,variants,validate=validateImage){
  if(!Array.isArray(groups)||groups.length>20||!Array.isArray(variants)||variants.length>500)throw fail(400,'invalid_options');
  const ids=new Set();
  const gs=[];
@@ -23,7 +23,7 @@ export async function normalizeOptions(c,groups,variants){
    const entries=[];
    for(const [k,v] of Object.entries(g[field])){
     if(!g.values.includes(k))throw fail(400,'invalid_option_value');
-    if(field==='imagesByValue')entries.push([k,await gallery(c,v)]);
+    if(field==='imagesByValue')entries.push([k,await gallery(c,v,validate)]);
     else {if(!(field==='stockByValue'?stock(v):money(v)))throw fail(400,'invalid_option_value');entries.push([k,v]);}
    }
    out[field]=Object.fromEntries(entries);
@@ -37,7 +37,7 @@ export async function normalizeOptions(c,groups,variants){
   const options=Object.fromEntries(gs.map(g=>[g.id,v.options[g.id]])),key=JSON.stringify(options);
   if(keys.has(key))throw fail(400,'duplicate_variant');keys.add(key);
   const oldPrice=v.oldPrice??v.price;if(!money(oldPrice)||oldPrice<v.price)throw fail(400,'invalid_price');
-  vs.push({options,price:v.price,oldPrice,stock:v.stock,...(v.images?.length?{images:await gallery(c,v.images)}:{})});
+  vs.push({options,price:v.price,oldPrice,stock:v.stock,...(v.images?.length?{images:await gallery(c,v.images,validate)}:{})});
  }
  return {optionGroups:gs,variants:vs};
 }

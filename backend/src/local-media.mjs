@@ -10,10 +10,15 @@ export async function validateImage(c,v){
  else try{await access(new URL('../../assets/img/'+v,import.meta.url));}catch{throw fail(400,'image_missing');}
  return v;
 }
-export async function mediaList(c){
- return (await c.query("SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at FROM shop.local_media ORDER BY created_at DESC")).rows.map(r=>({...r,path:'media/'+r.hash+'.png'}));
+export async function mediaList(c,scope=null){
+ const {rows}=await c.query('SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at'+
+  (scope?',seller_store_id':'')+' FROM shop.local_media'+(scope==='staff'?' WHERE seller_store_id IS NULL':'')+' ORDER BY created_at DESC');
+ return rows.map(({seller_store_id:store,...r})=>{
+  const path='media/'+r.hash+'.png';
+  return {...r,path,...(scope?{sellerStoreId:store,previewUrl:store?'/api/v1/admin/seller-media?hash='+r.hash:'/assets/img/'+path}:{})};
+ });
 }
-export async function uploadMedia(c,actor,d,maxBytes=8388608){
+export async function uploadMedia(c,actor,d,maxBytes=8388608,sellerStoreId=null){
  if(typeof d.filename!=='string'||!d.filename.trim()||d.filename.length>180||typeof d.base64!=='string'||d.base64.length>11184812||!/^[A-Za-z0-9+/]+={0,2}$/.test(d.base64)||d.base64.length%4!==0)throw fail(400,'invalid_png');
  const raw=Buffer.from(d.base64,'base64');
  if(raw.length>maxBytes)throw fail(413,'png_size');
@@ -22,19 +27,37 @@ export async function uploadMedia(c,actor,d,maxBytes=8388608){
  if(width<1||height<1||width>2048||height>2048)throw fail(400,'png_dimensions');
  // Reject interlaced PNGs for bounded local decode; preserve alpha in RGBA output.
  if(raw[28]!==0)throw fail(400,'png_interlace_unsupported');
- let content;try{const decoded=PNG.sync.read(raw,{checkCRC:true});content=PNG.sync.write(decoded,{colorType:6,inputColorType:6});}catch{throw fail(400,'invalid_png');}
+ let content,decoded;
+ try{decoded=PNG.sync.read(raw,{checkCRC:true});}catch{throw fail(400,'invalid_png');}
+ if(sellerStoreId){
+  let transparent=false;for(let i=3;i<decoded.data.length;i+=4)if(decoded.data[i]<255){transparent=true;break;}
+  if(!transparent)throw fail(400,'seller_png_transparency_required');
+ }
+ try{content=PNG.sync.write(decoded,{colorType:6,inputColorType:6});}catch{throw fail(400,'invalid_png');}
  if(content.length>maxBytes)throw fail(400,'png_size');
- const hash=createHash('sha256').update(content).digest('hex');
- const old=(await c.query('SELECT hash FROM shop.local_media WHERE hash=$1',[hash])).rowCount;
+ const digest=createHash('sha256');
+ if(sellerStoreId)digest.update('eshop:seller-media:v1:'+sellerStoreId+':');
+ const hash=digest.update(content).digest('hex');
+ const {rows:[asset]}=await c.query('SELECT hash'+(sellerStoreId?',seller_store_id':'')+' FROM shop.local_media WHERE hash=$1',[hash]);
+ if(sellerStoreId&&asset&&asset.seller_store_id!==sellerStoreId)throw fail(400,'seller_image_unavailable');
+ const old=!!asset;
  if(!old){
+  if(sellerStoreId){
+   const {rows:[usage]}=await c.query('SELECT count(*)::int AS files,coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media WHERE seller_store_id=$1',[sellerStoreId]);
+   if(usage.files>=120||Number(usage.bytes)+content.length>67108864)throw fail(409,'seller_media_quota');
+  }
   const used=Number((await c.query('SELECT coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media')).rows[0].bytes);
   if(used+content.length>536870912)throw fail(409,'media_quota');
  }
- await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(hash) DO UPDATE SET archived=false',[hash,d.filename.trim(),content,width,height,actor]);
+ if(sellerStoreId){
+  const stored=await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by,seller_store_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(hash) DO UPDATE SET archived=false WHERE shop.local_media.seller_store_id=EXCLUDED.seller_store_id',[hash,d.filename.trim(),content,width,height,actor,sellerStoreId]);
+  if(!stored.rowCount)throw fail(400,'seller_image_unavailable');
+ }else await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(hash) DO UPDATE SET archived=false',[hash,d.filename.trim(),content,width,height,actor]);
  return hash;
 }
-export async function archiveMedia(c,hash,archived){
+export async function archiveMedia(c,hash,archived,sellerStoreId=null){
  if(typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash)||typeof archived!=='boolean')throw fail(400,'invalid_media');
+ if(sellerStoreId&&!(await c.query('SELECT 1 FROM shop.local_media WHERE hash=$1 AND seller_store_id=$2',[hash,sellerStoreId])).rowCount)throw fail(404,'not_found');
  const path='media/'+hash+'.png';
  if(archived){
   const q=await c.query("SELECT 1 FROM shop.catalog_products WHERE position(to_jsonb($1::text)::text in payload::text)>0 UNION ALL SELECT 1 FROM shop.categories WHERE image=$1 LIMIT 1",[path]);

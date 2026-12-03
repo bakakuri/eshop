@@ -34,12 +34,12 @@ async function owner(c,id,lock=false){
 }
 async function adminList(c){
  const {rows:banners}=await c.query('SELECT '+adminFields+' FROM shop.home_banners b ORDER BY b.position,b.id LIMIT 30');
- const {rows:media}=await c.query('SELECT hash,filename,width,height FROM shop.local_media WHERE NOT archived AND octet_length(content)<=2900000 ORDER BY created_at DESC LIMIT 200');
+ const {rows:media}=await c.query('SELECT hash,filename,width,height FROM shop.local_media WHERE NOT archived AND seller_store_id IS NULL AND octet_length(content)<=2900000 ORDER BY created_at DESC LIMIT 200');
  return {banners,media};
 }
 export function storefrontBanners(pool){
  return async()=>{
-  const {rows:banners}=await pool.query("SELECT "+publicFields+" FROM shop.home_banners b JOIN shop.local_media m ON m.hash=b.image_hash AND NOT m.archived WHERE b.enabled AND (b.starts_at IS NULL OR b.starts_at<=statement_timestamp()) AND (b.ends_at IS NULL OR b.ends_at>statement_timestamp()) AND (b.action_type<>'category' OR EXISTS (SELECT 1 FROM shop.categories c WHERE c.id=b.action_target AND c.enabled AND c.parent_id IS NULL)) AND (b.action_type<>'product' OR EXISTS (SELECT 1 FROM "+productJoins+" WHERE p.id=b.action_target AND "+activeProduct+")) ORDER BY b.position,b.id LIMIT 12");
+  const {rows:banners}=await pool.query("SELECT "+publicFields+" FROM shop.home_banners b JOIN shop.local_media m ON m.hash=b.image_hash AND NOT m.archived AND m.seller_store_id IS NULL WHERE b.enabled AND (b.starts_at IS NULL OR b.starts_at<=statement_timestamp()) AND (b.ends_at IS NULL OR b.ends_at>statement_timestamp()) AND (b.action_type<>'category' OR EXISTS (SELECT 1 FROM shop.categories c WHERE c.id=b.action_target AND c.enabled AND c.parent_id IS NULL)) AND (b.action_type<>'product' OR EXISTS (SELECT 1 FROM "+productJoins+" WHERE p.id=b.action_target AND "+activeProduct+")) ORDER BY b.position,b.id LIMIT 12");
   return {banners};
  };
 }
@@ -58,7 +58,7 @@ export function bannerAdmin(pool){
     if(v.actionType==='external')target=secureLink(target);
     if(v.actionType==='category'&&!(await c.query('SELECT 1 FROM shop.categories WHERE id=$1 AND enabled AND parent_id IS NULL',[target])).rowCount)throw fail(400,'invalid_banner_destination');
     if(v.actionType==='product'&&!(await c.query('SELECT 1 FROM '+productJoins+' WHERE p.id=$1 AND '+activeProduct,[target])).rowCount)throw fail(400,'invalid_banner_destination');
-    const {rows:[img]}=await c.query('SELECT content FROM shop.local_media WHERE hash=$1 AND NOT archived AND octet_length(content)<=2900000',[v.imageHash]);
+    const {rows:[img]}=await c.query('SELECT content FROM shop.local_media WHERE hash=$1 AND NOT archived AND seller_store_id IS NULL AND octet_length(content)<=2900000',[v.imageHash]);
     if(!img)throw fail(400,'invalid_banner_image');
     let decoded;try{decoded=PNG.sync.read(Buffer.from(img.content),{checkCRC:true});}catch{throw fail(400,'invalid_banner_image');}
     let transparent=false;for(let i=3;i<decoded.data.length;i+=4)if(decoded.data[i]<255){transparent=true;break;}
