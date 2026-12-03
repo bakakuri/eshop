@@ -207,7 +207,7 @@
    busy=true;const actor=state.localUserId,epoch=requestEpoch;
    try{
     const r=await fetch('/api/v1/admin/banners',{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,userId:actor})}:{})});
-    const result=await r.json();if(!r.ok)throw Error(result.error||'banner_unavailable');
+    const result=await r.json();if(!r.ok||!Array.isArray(result?.banners)||!Array.isArray(result?.media))throw Error(result?.error||'banner_unavailable');
     if(epoch!==requestEpoch||state.localUserId!==actor||!isFounder())return;
     owner=actor;dirty=false;error='';records=result;
     if(body){editing=null;api.toast('ცვლილება შენახულია');void loadPublic(true);}
@@ -232,11 +232,28 @@
     '<p>დროები ნაჩვენებია ამ მოწყობილობის დროის სარტყელში. ცარიელი დრო შეზღუდვას არ ნიშნავს.</p>'+scheduleField('startsAt','დაწყების დრო')+scheduleField('endsAt','დასრულების დრო')+
     '<label><input type="checkbox" name="enabled"'+(b.enabled?' checked':'')+'> გამოქვეყნებული</label><button class="btn btn-purple" type="submit"'+(busy?' disabled':'')+'>შენახვა</button>'+btn('გაუქმება','pub-banner-close')+'</form>';
   }
+  const homeBannerState=(b,now=Date.now())=>b.endsAt&&Date.parse(b.endsAt)<=now?'ended':!b.enabled?'paused':b.startsAt&&Date.parse(b.startsAt)>now?'scheduled':'active';
+  const homeBannerStateLabel={active:'აქტიური',scheduled:'დაგეგმილი',paused:'შეჩერებული',ended:'დასრულებული'};
+  const homeBannerNav=()=>'<nav class="se-banner-targets" aria-label="ბანერის განთავსების ადგილი"><span aria-current="page">მთავარი გვერდი</span>'+btn('მაღაზიების ბანერები','route:admin-seller-offers')+'</nav>';
   views['admin-banners']=()=>{
-   if(!isFounder())return shell('ბანერები','<p role="status">ამ გვერდზე წვდომა მხოლოდ დამაარსებელს აქვს.</p>');
-   if(owner!==state.localUserId||!records){if(!busy&&!error)queueMicrotask(()=>admin());return shell('ბანერები',error?'<p role="alert">'+safe(error)+'</p>'+btn('ხელახლა ცდა','pub-banner-retry'):'<p role="status">იტვირთება…</p>');}
-   const list=records.banners.map((b,i)=>'<article class="p4-setting-row"><img src="/assets/img/'+attr(b.image)+'" alt="" width="58" height="58"><div><b>'+safe(b.discount)+'</b><p>'+safe((b.enabled?'გამოქვეყნებული':'დამალული')+(b.startsAt?' · '+date(b.startsAt):'')+(b.endsAt?' — '+date(b.endsAt):''))+'</p>'+btn('რედაქტირება','pub-banner-edit:'+b.id)+(i?btn('ზემოთ ↑','pub-banner-up:'+b.id):'')+(i<records.banners.length-1?btn('ქვემოთ ↓','pub-banner-down:'+b.id):'')+btn('წაშლა','pub-banner-delete:'+b.id)+'</div></article>').join('');
-   return shell('ბანერები','<p>მთავარ გვერდზე მაქსიმუმ 12 გამოქვეყნებული სლაიდი გამოჩნდება. ახალი ბანერი თავდაპირველად დამალულია.</p>'+btn('ახალი ბანერი','pub-banner-new',true)+btn('განახლება','pub-banner-retry')+(error?'<p class="se-panel-warning" role="alert">'+safe(error)+'</p>':'')+(editing?editor():'')+'<div class="p4-white-list">'+(list||'<p>ბანერი ჯერ არ არის.</p>')+'</div>');
+   if(!isFounder())return shell('მთავარი გვერდის ბანერები','<p role="status">ამ გვერდზე წვდომა მხოლოდ დამაარსებელს აქვს.</p>');
+   if(owner!==state.localUserId||!records){if(!busy&&!error)queueMicrotask(()=>admin());return shell('მთავარი გვერდის ბანერები',homeBannerNav()+(error?'<p role="alert">'+safe(error)+'</p>'+btn('ხელახლა ცდა','pub-banner-retry'):'<p role="status">იტვირთება…</p>'));}
+   const recordsByState={active:[],scheduled:[],paused:[],ended:[]};
+   const now=Date.now();
+   records.banners.forEach((b,i)=>recordsByState[homeBannerState(b,now)].push([b,i]));
+   const card=(b,i,state)=>{
+    const history=state==='ended';
+    const action=history?btn('ხელახლა გაშვება','pub-banner-restart:'+b.id,true):btn('რედაქტირება','pub-banner-edit:'+b.id)+(i?btn('ზემოთ ↑','pub-banner-up:'+b.id):'')+(i<records.banners.length-1?btn('ქვემოთ ↓','pub-banner-down:'+b.id):'');
+    const range=[b.startsAt?'დაწყება: '+date(b.startsAt):'',b.endsAt?'დასრულება: '+date(b.endsAt):''].filter(Boolean).join(' · ');
+    return '<article class="se-home-banner-admin-card"><header><img src="/assets/img/'+attr(b.image)+'" alt="" width="58" height="58"><div><h3>'+safe(b.discount)+'</h3><span data-banner-status="'+state+'">'+safe(homeBannerStateLabel[state])+'</span></div></header>'+(range?'<p>'+safe(range)+'</p>':'')+'<div class="se-home-banner-actions">'+action+btn('წაშლა','pub-banner-delete:'+b.id)+'</div></article>';
+   };
+   const section=(state,title,empty)=>'<section class="se-home-banner-group"><h2>'+safe(title)+' <b>'+recordsByState[state].length+'</b></h2>'+(recordsByState[state].length?recordsByState[state].map(([b,i])=>card(b,i,state)).join(''):'<p>'+safe(empty)+'</p>')+'</section>';
+   return shell('მთავარი გვერდის ბანერები',homeBannerNav()+
+    '<p>აქ მხოლოდ მყიდველების მთავარი გვერდის ბანერები იმართება. მაღაზიებისთვის გამოიყენე ცალკე განყოფილება.</p>'+
+    '<div class="se-home-banner-actions">'+btn('ახალი ბანერი','pub-banner-new',true)+btn('განახლება','pub-banner-retry')+'</div>'+
+    (error?'<p class="se-panel-warning" role="alert">'+safe(error)+'</p>':'')+(editing?editor():'')+
+    section('active','აქტიური','აქტიური ბანერი არ არის.')+section('scheduled','დაგეგმილი','დაგეგმილი ბანერი არ არის.')+
+    section('paused','შეჩერებული','შეჩერებული ბანერი არ არის.')+section('ended','ისტორია','დასრულებული ბანერი ჯერ არ არის.'));
   };
   views['banner-products']=()=>{
    const type=new URLSearchParams(location.hash.split('?')[1]||'').get('type');
@@ -287,7 +304,12 @@
    if(action==='pub-banner-new'){editing={actionType:'categories',theme:'hero-bags',enabled:false};error='';render();}
    else if(action==='pub-banner-close'){editing=null;error='';render();}
    else if(action==='pub-banner-retry'){error='';void admin();}
-   else if(action==='pub-banner-edit'){editing=records?.banners?.find(b=>b.id===id)||null;error='';render();}
+   else if(action==='pub-banner-edit'||action==='pub-banner-restart'){
+    const selected=records?.banners?.find(b=>b.id===id);
+    editing=selected?(action==='pub-banner-restart'?{...selected,id:null,startsAt:null,endsAt:null,enabled:false}:selected):null;
+    error='';render();
+    if(editing)requestAnimationFrame(()=>document.querySelector('#se-public-banner-form input[name="discount"]')?.focus());
+   }
    else if(action==='pub-banner-up'||action==='pub-banner-down')void admin({action:action==='pub-banner-up'?'move-up':'move-down',id});
    else if(action==='pub-banner-delete'&&confirm('წავშალოთ ბანერი?'))void admin({action:'delete',id});
   },true);

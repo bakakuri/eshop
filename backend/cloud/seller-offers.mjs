@@ -41,7 +41,7 @@ async function adminList(c){
  const {rows:offers}=await c.query(`SELECT ${adminFields} FROM shop.seller_offers b ${platformImage} ORDER BY b.position,b.id LIMIT 30`);
  const {rows:media}=await c.query(`SELECT hash,filename,width,height FROM shop.local_media
   WHERE seller_store_id IS NULL AND NOT archived AND octet_length(content)<=2900000 ORDER BY created_at DESC,hash LIMIT 150`);
- return {offers,media};
+ return {offers,media,serverNow:new Date().toISOString()};
 }
 
 export function sellerOffers(pool){
@@ -93,9 +93,11 @@ export function sellerOffersAdmin(pool){
     }else if(action==='delete'){
      if(!(await c.query('DELETE FROM shop.seller_offers WHERE id=$1',[id])).rowCount)throw fail(404,'seller_offer_not_found');
     }else{
-     const {rows}=await c.query('SELECT id FROM shop.seller_offers ORDER BY position,id');
+     const {rows}=await c.query('SELECT id,(ends_at IS NOT NULL AND ends_at<=statement_timestamp()) AS ended FROM shop.seller_offers ORDER BY position,id');
      const i=rows.findIndex(x=>x.id===id);if(i<0)throw fail(404,'seller_offer_not_found');
-     const j=i+(action==='move-up'?-1:1);
+     if(rows[i].ended)throw fail(400,'seller_offer_invalid');
+     const step=action==='move-up'?-1:1;
+     let j=i+step;while(j>=0&&j<rows.length&&rows[j].ended)j+=step;
      if(j>=0&&j<rows.length){
       [rows[i],rows[j]]=[rows[j],rows[i]];
       await c.query('UPDATE shop.seller_offers b SET position=(x.ord-1)::int FROM unnest($1::uuid[]) WITH ORDINALITY x(id,ord) WHERE b.id=x.id',[rows.map(x=>x.id)]);

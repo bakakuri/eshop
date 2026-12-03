@@ -10,9 +10,10 @@ const blank=()=>({parentId:'',segments:[''],brand:'',note:'',open:false});
 let draft=blank(),seller=null,founder=null,review=null,flash={seller:'',admin:''},errors={},activeReq={},filters='pending',countCheck=0,countTimer=null;
 const route=()=>state.page;
 const onFounderRoute=()=>route()==='admin-taxonomy-requests';
+const onFounderNotice=()=>['notifications','notification-settings'].includes(route())&&isFounder();
 const sellerPage=()=>['seller-products','seller-taxonomy-requests'].includes(route());
 const statusLabel=x=>states[x]||'უცნობი';
-function refreshUI(kind){if(kind==='admin'?onFounderRoute():sellerPage())render();}
+function refreshUI(kind){if(kind==='admin'?(onFounderRoute()||onFounderNotice()):sellerPage())render();}
 function status(name,role='status'){return '<p class="se-tax-status" role="'+role+'">'+s(name)+'</p>';}
 const msg=e=>({taxonomy_fulfillment_required:'დასამტკიცებლად აირჩიე მოთხოვნის შესაბამისი რეალური ჩანაწერები.',taxonomy_category_mismatch:'არჩეული კატეგორია არ ემთხვევა მოთხოვნილ ქვეკატეგორიების გზას.',taxonomy_category_png_required:'ქვეკატეგორიას მიამაგრე PNG ფოტო და ხელახლა სცადე.',taxonomy_brand_mismatch:'არჩეული ბრენდის სახელი არ ემთხვევა მოთხოვნას.',taxonomy_parent_unavailable:'არჩეული მშობელი კატეგორია აღარ არის აქტიური. სხვა კატეგორია აირჩიე.',taxonomy_request_already_reviewed:'მოთხოვნა უკვე განხილულია. განაახლე სია.',taxonomy_request_limit:'მოთხოვნების რაოდენობას ლიმიტი აქვს. სცადე მოგვიანებით.',forbidden:'მოქმედებაზე წვდომა არ გაქვს.',seller_not_approved:'მოთხოვნის გაგზავნა შეუძლია მხოლოდ დამტკიცებულ მაღაზიას.',taxonomy_request_pending:'ასეთი მოთხოვნა უკვე განიხილება.',taxonomy_request_exists:'ასეთი მოთხოვნა უკვე განიხილება.',invalid_request:'შეამოწმე ველები.',invalid_taxonomy_request:'შეამოწმე ველები და მიუთითე სწორი მშობელი კატეგორია.',taxonomy_request_not_pending:'მოთხოვნა უკვე განხილულია. განაახლე სია.',taxonomy_target_mismatch:'აირჩიე მოთხოვნის შესაბამისი რეალური კატეგორია და ბრენდი.',invalid_taxonomy_target:'აირჩიე მოთხოვნის შესაბამისი რეალური კატეგორია და ბრენდი.',request_timeout:'კავშირს პასუხი არ აქვს. სცადე ხელახლა.'})[e]||'მოთხოვნა ვერ შესრულდა. სცადე ხელახლა.';
 async function request(kind,body=null,{quiet=false}={}){
@@ -33,9 +34,9 @@ async function request(kind,body=null,{quiet=false}={}){
   if(!Array.isArray(data.requests)&&body)data=await fetchData(null);
   if(activeReq[kind]!==ctl||actor!==state.localUserId||!Array.isArray(data.requests))return false;
   if(kind==='seller')seller=data;else {founder=data;paintShortcut();}
-  if(!quiet)errors[kind]='';
+  errors[kind]='';
   return true;
- }catch(e){if((!quiet||onFounderRoute())&&activeReq[kind]===ctl&&actor===state.localUserId)errors[kind]=msg(e.name==='AbortError'?'request_timeout':e.message);return false;}
+ }catch(e){if(activeReq[kind]===ctl&&actor===state.localUserId)errors[kind]=msg(e.name==='AbortError'?'request_timeout':e.message);return false;}
  finally{clearTimeout(timer);if(activeReq[kind]===ctl){delete activeReq[kind];if(!quiet||!review)refreshUI(kind);if(kind==='admin')scheduleFounderPoll();}}
 }
 function catName(x){return x?.title||x?.name||'';}
@@ -54,7 +55,7 @@ function widget({categoryId,categories=[],brands=[]}={}){
   '<p class="se-tax-breadcrumb" data-tax-crumb data-root-path="'+s(path)+'">'+s([path||'კატეგორია',...(next.length?next:['ქვეკატეგორია'])].join(' → '))+'</p>'+
   '<div class="se-tax-entry-grid"><div>'+rows+(draft.segments.length<5?button('შემდეგი ქვეკატეგორიის დამატება','seller-tax-add'):'')+'</div><label>ბრენდი (არასავალდებულო)<input class="phase-input" type="text" data-tax-brand maxlength="100" value="'+s(draft.brand)+'"></label></div>'+
   '<label>კომენტარი (არასავალდებულო)<textarea class="phase-input" data-tax-note maxlength="500" rows="2">'+s(draft.note)+'</textarea></label>'+
-  (errors.seller?status(errors.seller,'alert'):'')+(flash.seller?status(flash.seller):'')+
+  (errors.seller?status(errors.seller,'alert'):'')+(flash.seller?'<p class="se-tax-sent" role="status"><b>მოთხოვნა გაგზავნილია</b><span>დამაარსებელი განიხილავს. პასუხი გამოჩნდება ისტორიაში.</span></p>':'')+
   '<button type="button" class="btn btn-purple btn-full" data-act="seller-tax-send"'+(activeReq.seller?' disabled':'')+'>'+(activeReq.seller?'იგზავნება…':'მოთხოვნის გაგზავნა')+'</button>'+button('ჩემი მოთხოვნების ისტორია','route:seller-taxonomy-requests')+'</details>';
 }
 api.sellerTaxonomyWidget=widget;
@@ -64,7 +65,7 @@ function reqPath(x,isAdmin){
 }
 function reqBrand(x){return x.brand??x.requested_brand??x.brand_name??'';}
 function cards(rows,isAdmin=false){
- return rows.map(x=>'<article class="se-tax-card"><h2>'+s(reqPath(x,isAdmin)||'კატალოგის მოთხოვნა')+'</h2>'+status(statusLabel(x.status))+
+ return rows.map(x=>'<article class="se-tax-card"><header><div><p class="se-tax-type">'+(reqBrand(x)?(x.segments?.length?'ქვეკატეგორია და ბრენდი':'ბრენდის მოთხოვნა'):'ქვეკატეგორიის მოთხოვნა')+'</p><h2>'+s(reqPath(x,isAdmin)||'კატალოგის მოთხოვნა')+'</h2></div><span class="se-tax-pill" data-status="'+s(x.status)+'">'+s(statusLabel(x.status))+'</span></header>'+
   (reqBrand(x)?'<p><b>მოთხოვნილი ბრენდი:</b> '+s(reqBrand(x))+'</p>':'')+
   (isAdmin&&(x.store_name||x.storeName)?'<p><b>მაღაზია:</b> '+s(x.store_name||x.storeName)+'</p>':'')+
   ((x.created_at||x.createdAt)&&Number.isFinite(Date.parse(x.created_at||x.createdAt))?'<p><b>მიღებულია:</b> '+s(new Date(x.created_at||x.createdAt).toLocaleString('ka-GE'))+'</p>':'')+
@@ -107,9 +108,9 @@ function adminView(){
  if(!founder&&!activeReq.admin&&!errors.admin)queueMicrotask(()=>void request('admin'));
  const tabs=[['pending','განსახილველი'],['all','ყველა'],['approved','დამტკიცებული'],['rejected','უარყოფილი']].map(([key,title])=>'<button type="button" class="btn '+(filters===key?'btn-purple':'btn-white')+'" aria-pressed="'+(filters===key)+'" data-act="seller-tax-filter:'+key+'">'+s(title+(key==='pending'&&founder?' · '+pendingCount():'') )+'</button>').join('');
  const records=founder?.requests?.filter(x=>filters==='all'||x.status===filters)||[];
- return shell('კატალოგის მოთხოვნები','<div class="se-tax-controls">'+tabs+button('განახლება','seller-tax-admin-refresh')+'</div>'+
+ return shell('კატალოგის მოთხოვნები','<section class="se-tax-inbox-hero"><div><p>მაღაზიებისგან მიღებული მოთხოვნები</p><h2>'+s(founder?pendingCount()+' განსახილველი მოთხოვნა':'განაცხადების რიგი')+'</h2></div>'+button('განახლება','seller-tax-admin-refresh')+'</section><div class="se-tax-controls" role="group" aria-label="მოთხოვნის სტატუსი">'+tabs+'</div>'+
   (errors.admin?status(errors.admin,'alert'):'')+(flash.admin?status(flash.admin):'')+
-  (founder?(records.length?cards(records,true):status('ამ სტატუსით მოთხოვნები არ არის.')):!errors.admin?status('მოთხოვნები იტვირთება…'):''),true);
+  (founder?(records.length?'<div class="se-tax-queue">'+cards(records,true)+'</div>':status('ამ სტატუსით მოთხოვნები არ არის.')):!errors.admin?status('მოთხოვნები იტვირთება…'):''),true);
 }
 views['admin-taxonomy-requests']=adminView;
 const pendingCount=()=>Number.isSafeInteger(founder?.pending)?founder.pending:founder?.requests?.filter(x=>x.status==='pending').length||0;
@@ -127,6 +128,16 @@ function founderPoll(){
  if(!review&&!activeReq.admin){countCheck=Date.now();void request('admin',null,{quiet:true});}
  scheduleFounderPoll();
 }
+api.founderTaxonomyNotice=()=>{
+ if(!isFounder())return '';
+ if(!activeReq.admin&&(!founder||Date.now()-countCheck>40000)&&Date.now()-countCheck>4000){countCheck=Date.now();queueMicrotask(()=>void request('admin',null,{quiet:true}));}
+ const records=founder?.requests?.filter(x=>x.status==='pending').slice(0,3)||[];
+ const details=records.length?'<ul class="se-tax-inbox-preview">'+records.map(x=>'<li><b>'+s(reqPath(x,true)||reqBrand(x)||'კატალოგის მოთხოვნა')+'</b>'+(x.storeName?'<span>მაღაზია: '+s(x.storeName)+'</span>':'')+'</li>').join('')+'</ul>':'';
+ const summary=founder?pendingCount()+' განსახილველი მოთხოვნა':errors.admin?'რაოდენობა ვერ შემოწმდა':'მოთხოვნები მოწმდება…';
+ return '<article class="se-tax-inbox-notice"><p>ახალი ქვეკატეგორიები და ბრენდები</p><h3>'+s(summary)+'</h3>'+details+
+ (errors.admin?status(founder?'ნაჩვენებია ბოლო ცნობილი შედეგი. განახლება ვერ მოხერხდა.':errors.admin,'alert'):'')+
+ '<div class="se-tax-controls">'+button('კატალოგის მოთხოვნების ნახვა','route:admin-taxonomy-requests',true)+(errors.admin?button('ხელახლა ცდა','seller-tax-admin-refresh'):'')+'</div></article>';
+};
 api.founderTaxonomyShortcut=()=>{
  if(!isFounder())return '';
  if(!founder&&!activeReq.admin&&Date.now()-countCheck>30000){countCheck=Date.now();queueMicrotask(()=>void request('admin',null,{quiet:true}));}
@@ -181,5 +192,5 @@ window.addEventListener('eshop-account-changed',()=>{for(const ctl of Object.val
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(countTimer);else scheduleFounderPoll(0);});
 window.addEventListener('focus',()=>{if(Date.now()-countCheck>10000)scheduleFounderPoll(0);});
 scheduleFounderPoll(0);
-window.addEventListener('hashchange',()=>{if(!onFounderRoute())review=null;if(onFounderRoute()&&isFounder())void request('admin');else if(route()==='seller-taxonomy-requests'&&active())void request('seller');});
+window.addEventListener('hashchange',()=>{if(!onFounderRoute())review=null;if(onFounderRoute()&&isFounder())void request('admin');else if(onFounderNotice()&&Date.now()-countCheck>4000){countCheck=Date.now();void request('admin',null,{quiet:true});}else if(route()==='seller-taxonomy-requests'&&active())void request('seller');});
 })();

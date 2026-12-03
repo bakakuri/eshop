@@ -16,3 +16,22 @@
 .se-tax-status[role=alert]{background:#fcebf0;color:#782641}
 .se-taxonomy-page{padding-inline:clamp(10px,4vw,20px)}
 @media(min-width:350px){.se-tax-entry-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+.se-founder-notices{margin-block:0 16px}.se-founder-notices h2,.se-personal-notices-heading{margin:0 0 10px;color:#351747;font-size:1.04rem}
+.se-tax-inbox-hero,.se-tax-inbox-notice{display:block;border:1px solid #e6d9f3;border-radius:17px;padding:13px;background:linear-gradient(135deg,#f3e8ff,#fff6ca);color:#321445;margin-block:0 12px}
+.se-tax-inbox-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.se-tax-inbox-hero h2,.se-tax-inbox-notice h3{margin:4px 0;font-size:1rem}
+.se-tax-inbox-hero p,.se-tax-inbox-notice p,.se-tax-type{margin:0;color:#56366b;font-size:.81rem}
+.se-tax-inbox-preview{margin:8px 0;padding:0;list-style:none;display:grid;gap:5px}
+.se-tax-inbox-preview li{display:grid;gap:2px;overflow-wrap:anywhere;border-radius:9px;padding:8px;background:#fff9}
+.se-tax-inbox-preview span{color:#523b60;font-size:.82rem}
+.se-tax-card>header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:7px}
+.se-tax-card>header>div{min-width:0}
+.se-tax-card>header h2{margin-top:5px}
+.se-tax-pill{display:inline-block;padding:4px 8px;border-radius:999px;background:#eee3fc;color:#4e236a;font-size:.75rem;font-weight:800}
+.se-tax-pill[data-status="pending"]{background:#ffed9f;color:#5c3600}
+.se-tax-pill[data-status="approved"],.se-tax-sent{background:#e8f7ed;color:#174e2d}
+.se-tax-pill[data-status="rejected"]{background:#fcebf0;color:#782641}
+.se-tax-sent{display:grid;gap:4px;border:1px solid #c9e6d1;border-radius:10px;padding:9px}
+.se-tax-box>[data-act="seller-tax-send"]{background:#5b237f;color:#fff;border:1px solid #5b237f;min-height:44px}
+.se-tax-box [data-tax-crumb]{line-height:1.55}
+@media(max-width:600px){.se-tax-entry-grid{grid-template-columns:1fr}}

@@ -59,3 +59,10 @@ p.se-seller-offer-body{font-size:.84rem;margin-top:8px;line-height:1.44;overflow
 .se-seller-offer-dots [aria-pressed=true][data-se-offer-dot] span{width:17px;background:#712bc1}
 .se-seller-offer-dots button:focus-visible,.se-seller-offer-arrow:focus-visible{outline:2px solid #b46cf0;outline-offset:1px}
 @media (prefers-reduced-motion:reduce){.se-seller-offer-dots .se-seller-offer-pause{display:none}}
+.se-offer-admin-list>h2{display:flex;align-items:center;gap:8px;color:#4b226c;font-size:1.04rem;margin:6px 0 0}
+.se-offer-admin-list>h2 span,.se-offer-status{display:inline-flex;border-radius:20px;padding:4px 8px;background:#eee3fa;font-size:.75rem;color:#502274}
+.se-offer-status.is-active{background:#e2f5e8;color:#255a39}
+.se-offer-status.is-scheduled{background:#fff1cf;color:#654500}
+.se-offer-status.is-paused,.se-offer-status.is-ended{background:#efebf3;color:#534364}
+.se-offer-schedule{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.se-offer-history{margin-top:22px}

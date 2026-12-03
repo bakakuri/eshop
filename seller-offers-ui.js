@@ -38,12 +38,18 @@
   if(!r.ok)throw new Error(data.error||'seller_offer_load');
   return data;
  }
- function status(offer){
-  if(!offer.enabled)return 'გამორთული';
-  const now=Date.now();
-  if(offer.startsAt&&new Date(offer.startsAt).getTime()>now)return 'დაგეგმილი';
-  if(offer.endsAt&&new Date(offer.endsAt).getTime()<=now)return 'დასრულებული';
-  return 'აქტიური';
+ function offerState(offer){
+  const now=Date.now()+(admin.clockOffset||0);
+  if(offer.endsAt&&new Date(offer.endsAt).getTime()<=now)return 'ended';
+  if(!offer.enabled)return 'paused';
+  if(offer.startsAt&&new Date(offer.startsAt).getTime()>now)return 'scheduled';
+  return 'active';
+ }
+ const labels={active:'აქტიური',scheduled:'დაგეგმილი',paused:'შეჩერებული',ended:'დასრულებული'};
+ function unpackAdmin(data){
+  if(!Array.isArray(data?.offers)||!Array.isArray(data?.media))throw new Error('seller_offer_load');
+  const at=new Date(data.serverNow).getTime();
+  return {data,clockOffset:Number.isFinite(at)?at-Date.now():0};
  }
  function card(offer,preview=false){
   const text=offer.cta||'პროდუქტების მართვა';
@@ -108,7 +114,7 @@
  function shell(body){
   return '<main class="screen p4-screen se-admin se-offer-admin has-nav"><div class="se-admin-bar">'+
    btn('პანელი','route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span><span></span></div>'+
-   '<header class="se-admin-intro"><div><p>გამყიდველის სივრცე</p><h1>შეთავაზებების მართვა</h1></div><img src="'+stockImage+'" alt=""></header>'+body+'</main>';
+   '<header class="se-admin-intro"><div><p>გამყიდველის სივრცე</p><h1>მაღაზიების ბანერები</h1></div><img src="'+stockImage+'" alt=""></header>'+body+'</main>';
  }
  const errorMarkup=()=>admin.error?'<p class="se-offer-error" role="alert">'+s(errors[admin.error]||'შეთავაზება ვერ ჩაიტვირთა. სცადე თავიდან.')+'</p>':'';
  function form(){
@@ -127,28 +133,35 @@
    '<label class="se-offer-check"><input name="enabled" type="checkbox"'+(n.enabled?' checked':'')+'> ჩართვა დაგეგმილი დროით</label>'+
    '<div class="se-offer-controls"><button type="submit" class="se-offer-button is-main"'+(admin.busy?' disabled':'')+'>შენახვა</button>'+btn('გაუქმება','se-seller-offer-cancel')+'</div></form>';
  }
+ function adminRow(offer,i,total,history=false){
+  const state=offerState(offer);
+  return '<div class="se-offer-admin-row">'+card(offer,true)+'<p class="se-offer-schedule"><strong class="se-offer-status is-'+state+'">'+s(labels[state])+'</strong>'+
+   (offer.startsAt||offer.endsAt?' <span>'+s(dateLabel(offer.startsAt)||'დაუყოვნებლივ')+' → '+s(dateLabel(offer.endsAt)||'ვადის გარეშე')+'</span>':'')+'</p>'+
+   '<div class="se-offer-controls">'+(history?btn('თავიდან გაშვება','se-seller-offer-restart:'+s(offer.id),' is-main'):
+    btn('რედაქტირება','se-seller-offer-edit:'+s(offer.id))+btn(offer.enabled?'შეჩერება':'ჩართვა','se-seller-offer-toggle:'+s(offer.id))+
+    (i?btn('↑ ზემოთ','se-seller-offer-up:'+s(offer.id)):'')+(i<total-1?btn('↓ ქვემოთ','se-seller-offer-down:'+s(offer.id)):''))+
+    btn('წაშლა','se-seller-offer-delete:'+s(offer.id),' danger')+'</div></div>';
+ }
  function adminView(){
   if(window.ShopEasyAccountLoading)return shell('<p role="status">ანგარიში მოწმდება…</p>');
   if(!founder())return shell('<p class="se-offer-error" role="status">ამ გვერდს მხოლოდ დამაარსებელი მართავს.</p>');
   if(!admin.data&&!admin.busy&&!admin.error)queueMicrotask(loadAdmin);
-  if(!admin.data)return shell(errorMarkup()+(admin.error?btn('ხელახლა ცდა','se-seller-offer-refresh'):'<p role="status">იტვირთება…</p>'));
-  const all=admin.data.offers||[];
-  return shell('<div class="se-offer-controls">'+btn('ახალი შეთავაზება','se-seller-offer-new',' is-main')+btn('PNG მედიათეკა','route:admin-media')+'</div>'+errorMarkup()+form()+
-   '<section class="se-offer-admin-list" aria-label="სარეკლამო ბანერები">'+(all.length?all.map((offer,i)=>
-   '<div class="se-offer-admin-row">'+card(offer,true)+'<p class="se-offer-schedule"><strong>'+s(status(offer))+'</strong>'+
-    (offer.startsAt||offer.endsAt?' · '+s(dateLabel(offer.startsAt)||'დაუყოვნებლივ')+' → '+s(dateLabel(offer.endsAt)||'ვადის გარეშე'):'')+'</p>'+
-    '<div class="se-offer-controls">'+btn('რედაქტირება','se-seller-offer-edit:'+s(offer.id))+
-    btn(offer.enabled?'გამორთვა':'ჩართვა','se-seller-offer-toggle:'+s(offer.id))+
-    (i?btn('↑ ზემოთ','se-seller-offer-up:'+s(offer.id)):'')+
-    (i<all.length-1?btn('↓ ქვემოთ','se-seller-offer-down:'+s(offer.id)):'')+
-    btn('წაშლა','se-seller-offer-delete:'+s(offer.id),' danger')+'</div></div>').join(''):
-    '<p class="se-offer-empty">გამყიდველებისთვის შეთავაზებები ჯერ არ არის.</p>')+'</section>');
+  const links='<nav class="se-offer-controls" aria-label="ბანერების განყოფილებები">'+
+    '<span class="se-offer-button is-main" aria-current="page">მაღაზიების ბანერები</span>'+btn('მთავარი გვერდის ბანერები','route:admin-banners')+'</nav>';
+  if(!admin.data)return shell(links+errorMarkup()+(admin.error?btn('ხელახლა ცდა','se-seller-offer-refresh'):'<p role="status">იტვირთება…</p>'));
+  const all=admin.data.offers, live=all.filter(x=>offerState(x)!=='ended');
+  const history=all.filter(x=>offerState(x)==='ended').sort((x,y)=>new Date(y.endsAt)-new Date(x.endsAt));
+  return shell(links+'<div class="se-offer-controls">'+btn('ახალი შეთავაზება','se-seller-offer-new',' is-main')+btn('PNG მედიათეკა','route:admin-media')+btn('განახლება','se-seller-offer-refresh')+'</div>'+errorMarkup()+form()+
+   '<section class="se-offer-admin-list" aria-labelledby="se-offer-current-head"><h2 id="se-offer-current-head">მიმდინარე და დაგეგმილი <span>'+live.length+'</span></h2>'+
+   (live.length?live.map((offer,i)=>adminRow(offer,i,live.length)).join(''):'<p class="se-offer-empty">მიმდინარე ბანერები არ არის.</p>')+'</section>'+
+   '<section class="se-offer-admin-list se-offer-history" aria-labelledby="se-offer-history-head"><h2 id="se-offer-history-head">ისტორია <span>'+history.length+'</span></h2>'+
+   (history.length?history.map(offer=>adminRow(offer,0,0,true)).join(''):'<p class="se-offer-empty">დასრულებული ბანერები აქ გამოჩნდება.</p>')+'</section>');
  }
  api.views[adminPage]=adminView;
  async function loadAdmin(){
   if(!founder()||page()!==adminPage||admin.busy)return;
   const current=admin;current.busy=true;current.error='';
-  try{current.data=await call(adminApi);}
+  try{Object.assign(current,unpackAdmin(await call(adminApi)));}
   catch(e){current.error=e.message;}
   finally{current.busy=false;if(current===admin&&founder()&&page()===adminPage)api.render();}
  }
@@ -156,7 +169,7 @@
   if(!founder()||admin.busy)return;
   const current=admin;current.busy=true;current.error='';
   try{
-   current.data=await call(adminApi,body);
+   Object.assign(current,unpackAdmin(await call(adminApi,body)));
    if(body.action==='save'){current.draft=null;current.editing=null;}
    if(body.action==='delete'&&current.editing===body.id){current.draft=null;current.editing=null;}
    if(current===admin)api.toast('ცვლილება შენახულია');
@@ -195,9 +208,15 @@
   }
   if(!founder()||admin.busy)return;
   if(action==='refresh'){loadAdmin();return;}
-  if(action==='new'||action==='edit'||action==='cancel'){
-   admin.error='';admin.editing=action==='edit'?id:null;
-   admin.draft=action==='cancel'?null:action==='edit'?{...admin.data.offers.find(row=>row.id===id)}:{...fresh};
+  if(['new','edit','cancel','restart'].includes(action)){
+   const chosen=admin.data?.offers.find(row=>row.id===id);
+   if(['edit','restart'].includes(action)&&!chosen)return;
+   admin.error='';admin.editing=chosen?.id||null;
+   admin.draft=action==='cancel'?null:chosen?{...chosen}: {...fresh};
+   if(action==='restart'){
+    admin.editing=null;admin.draft.id=null;admin.draft.enabled=true;admin.draft.startsAt=null;admin.draft.endsAt=null;
+    if(admin.draft.imageHash&&!admin.data.media.some(m=>m.hash===admin.draft.imageHash))admin.draft.imageHash=null;
+   }
    api.render();
    if(admin.draft)requestAnimationFrame(()=>document.querySelector('#seSellerOfferForm input[name="title"]')?.focus());
    return;
