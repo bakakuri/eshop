@@ -1,3 +1,5 @@
+import {taxonomyRequests} from '../cloud/taxonomy-requests.mjs';
+import {sellerOffers,sellerOffersAdmin} from '../cloud/seller-offers.mjs';
 import {checkSellerCatalogInput,founderSellerMediaPreview,publicSellerMediaCondition,sellerCatalogRate} from '../cloud/seller-catalog.mjs';
 import {purchaseChats,purchaseChatMedia} from '../cloud/purchase-chats.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
@@ -31,7 +33,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
+const allowed=new Set(['seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 const privateResponse={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','Vary':'Cookie'};
@@ -127,6 +129,24 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(!body||typeof body!=='object'||Array.isArray(body))return json(res,400,{error:'invalid_support_action'});
     if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,body.action==='create'?201:200,await service.change(user.id,body));
+   }
+   if(publicCloud&&['/api/v1/seller/taxonomy-requests','/api/v1/admin/taxonomy-requests','/api/v1/seller/offers','/api/v1/admin/seller-offers'].includes(path)){
+    const adminPath=path.startsWith('/api/v1/admin/'),offerPath=path.endsWith('/offers')||path.endsWith('/seller-offers');
+    const write=!(offerPath&&!adminPath);
+    if(req.method!=='GET'&&(req.method!=='POST'||!write))return json(res,405,{error:'method_not_allowed'},{Allow:write?'GET, POST':'GET',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);
+    if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    if(adminPath&&!user.founder)return json(res,403,{error:'founder_required'},privateResponse);
+    if(!ownerPool)return json(res,503,{error:'seller_catalog_unavailable'},privateResponse);
+    const scope=adminPath?'founder':'seller';
+    const body=req.method==='POST'?await readJson(req,8192):null;
+    const service=offerPath?(adminPath?sellerOffersAdmin(ownerPool):sellerOffers(ownerPool)):taxonomyRequests(ownerPool);
+    // Browser identity comes exclusively from the validated session, never from request data.
+    const result=offerPath?(body?await service.change(user.id,body):await service.get(user.id)):
+     (body?await service.change(user.id,scope,body):await service.get(user.id,scope));
+    return json(res,200,result,privateResponse);
    }
    if(publicCloud&&path==='/api/v1/seller/status'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET',...privateResponse});

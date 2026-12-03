@@ -95,7 +95,7 @@
   if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
   if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
   const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="status">'+s(failures[k])+'</p>':'';
-  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||'')+'<div class="se-account-actions">'+button('ყიდვის ჩატები','route:purchase-chats')+button('მხარდაჭერა','route:support')+'</div>':'';
+  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||'')+(api.founderTaxonomyShortcut?.()||'')+'<div class="se-account-actions">'+button('ყიდვის ჩატები','route:purchase-chats')+button('მხარდაჭერა','route:support')+'</div>':'';
   if(!result)return shell(title[k],k,founderInbox+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>'));
   const controls='<div class="se-account-actions">'+(k==='addresses'?button('ახალი მისამართი','se-account-new',true):button(archive?'აქტიურები':'არქივი','se-account-toggle',true)+(!archive&&result.notices.some(n=>!n.archived_at&&!n.read_at)?button('ყველას წაკითხვა','se-account-notice:read-all'):''))+button('განახლება','se-account-refresh')+'</div>';
   if(k==='addresses'){

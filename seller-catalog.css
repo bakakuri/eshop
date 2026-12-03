@@ -39,3 +39,41 @@
 .se-seller-feedback[data-state="error"]{background:#ffedef;border:1px solid #e8b3bd;color:#882338}
 .se-seller-feedback[data-state="working"]{background:#f3eafd;color:#523475}
 .se-seller-feedback[data-state="success"]{background:#e8f7ed;color:#174e2d}
+
+/* Yellow and purple seller workspace, compact editor and a predictable photo grid. */
+.se-seller-dash{margin:0 auto 15px;max-width:760px;display:grid;gap:10px;color:#351850}
+.se-seller-hero{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:110px;padding:13px;border:1px solid #dcbcf0;border-radius:20px;background:linear-gradient(125deg,#f5e7fd 30%,#fff0b5 97%);box-shadow:0 6px 16px #59239114}
+.se-seller-hero>div{min-width:0}
+.se-seller-hero p,.se-seller-kicker{margin:0 0 3px;color:#6b328e;font-size:.73rem;font-weight:800}
+.se-seller-hero h2,.se-seller-dash>h2{font-size:clamp(1rem,4.7vw,1.35rem);line-height:1.28;margin:0 0 6px;overflow-wrap:anywhere}
+.se-seller-hero img{flex:none;width:clamp(67px,23vw,118px);height:clamp(67px,23vw,118px);object-fit:contain!important}
+.se-seller-approval{display:inline-block;padding:4px 8px;border-radius:99px;background:#fff;color:#165739;font-size:.72rem;font-weight:800}
+.se-seller-dash nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.se-seller-dash-tile{min-width:0;min-height:73px;display:grid;grid-template-columns:24px minmax(0,1fr) 8px;align-items:center;gap:4px;padding:7px;text-align:start;border:1px solid #e6d6ef;border-radius:12px;background:#fff;color:#351850;box-shadow:0 5px 13px #5020750a}
+.se-seller-dash-tile img{width:24px;height:24px;object-fit:contain!important}
+.se-seller-dash-tile span{display:grid;gap:2px;line-height:1.23;overflow-wrap:anywhere}
+.se-seller-dash-tile strong{font-size:.77rem}
+.se-seller-dash-tile small{font-size:.68rem;color:#61506d}
+.se-seller-dash-tile i{color:#6b299f;font-size:1.14rem}
+.se-seller-dash-tip{padding:9px 11px;border:1px solid #f4da80;border-radius:11px;background:#fff8df;color:#573416;font-size:.8rem;line-height:1.42}
+.se-seller-dash-tip p{margin:4px 0 0}
+.se-seller-dash :is(a,button):focus-visible{outline:2px solid #6b29a8;outline-offset:2px}
+.se-seller-editor>header{padding:8px;border-radius:11px;background:linear-gradient(115deg,#f4e7fc,#fff5d5)}
+.se-seller-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0;padding:0;list-style:none}
+.se-seller-steps li{min-width:0;padding:5px 4px;border-radius:8px;background:#f6edfb;color:#592784;font-size:.68rem;font-weight:800;text-align:center;overflow-wrap:anywhere}
+.se-seller-steps li:last-child{background:#ffefbc;color:#654716}
+.se-seller-editor-block{display:grid;gap:6px;min-width:0;padding:7px;border:1px solid var(--se-seller-line);border-radius:11px}
+.se-seller-taxonomy{display:grid;gap:6px;min-width:0}
+.se-seller-taxonomy p.se-seller-taxonomy-path{padding:5px;border-radius:7px;background:#fcf4ff;color:#592784}
+.se-seller-spec-details{padding:0 5px;border-radius:9px;background:#fcf8ff}
+.se-seller-action-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.se-seller-action-heading span{padding:4px 7px;border-radius:999px;background:#ffedb5;color:#654515;font-size:.76rem;font-weight:850}
+.se-seller-gallery ul.se-seller-photo-slots{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:stretch}
+.se-seller-gallery .se-seller-photo-slots li{min-height:58px;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:2px;padding:2px;text-align:center;border:1px solid #eee1f6}
+.se-seller-photo-slots li.is-empty{min-height:68px;border:1px dashed #d1b3e4;background:#fcf8fe;color:#7a5294}
+.se-seller-photo-slots li.is-empty span{display:grid;place-items:center;min-height:28px;font-size:1.1rem}
+.se-seller-photo-slots li.is-empty small{font-size:.62rem}
+.se-seller-photo-slots li>span{display:block;flex:none;font-size:.64rem;line-height:1.2}
+.se-seller-photo-slots li img{width:100%;height:auto;max-height:70px;aspect-ratio:1;object-fit:contain!important}
+.se-seller-photo-slots .se-seller-button{min-width:0;min-height:44px;width:100%;padding:1px 2px;font-size:.6rem;overflow-wrap:anywhere}
+@media(min-width:650px){.se-seller-dash nav{grid-template-columns:repeat(4,minmax(0,1fr))}}

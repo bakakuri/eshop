@@ -58,6 +58,11 @@ export function scopedSellerImages(sellerId,oldProduct){
   return value;
  };
 }
+// Allow legacy galleries to retain/remove already-attached images, never grow past five.
+export function assertSellerPhotoLimit(candidate,previous){
+ const next=new Set(imageReferences(candidate)),old=new Set(imageReferences(previous));
+ if(next.size>5&&[...next].some(path=>!old.has(path)))throw fail(400,'seller_photo_limit');
+}
 export async function assertSellerListingMedia(c,product,productId,sellerStoreId,hasFreshOptions){
  const refs=imageReferences(product);
  if(!hasFreshOptions){

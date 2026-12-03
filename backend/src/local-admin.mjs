@@ -1,4 +1,4 @@
-import {assertSellerListingMedia,checkSellerCatalogInput,scopedSellerImages,sellerCatalogRead,sellerMediaPreview} from '../cloud/seller-catalog.mjs';
+import {assertSellerPhotoLimit,assertSellerListingMedia,checkSellerCatalogInput,scopedSellerImages,sellerCatalogRead,sellerMediaPreview} from '../cloud/seller-catalog.mjs';
 import {bulkShipmentTransition} from './local-logistics.mjs';
 import {refundCancelledOrder} from './local-finance.mjs';
 import {sellerDashboard,sellerApplications,reviewSeller} from './local-marketplace.mjs';
@@ -55,6 +55,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
   },
   // overview is available to any staff role; tx handles section check below.
   change:(actor,b,sellerMode=false,expectedRole=null,scopedSeller=false)=>{
+   if(hostedSellerMedia&&expectedRole!=='admin'&&['category','brand'].includes(b.entity))throw fail(403,'founder_required');
    if(expectedRole==='order_manager'&&(b.entity!=='order'||b.action!=='status'||!['prepared','shipped','delivered'].includes(b.data?.status)))throw fail(403,'forbidden');
    const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog',seller:'users'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
    if(!section)throw fail(400,'invalid_entity');
@@ -77,7 +78,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
     }else if(b.entity==='product'){
      const id=slug(d.id||'product-'+randomUUID());
      target=id;
-     const {rows:[oldRow]}=await c.query('SELECT p.payload,d.seller_id,d.category_id,d.brand_id::text,d.is_demo FROM shop.catalog_products p LEFT JOIN shop.product_details d ON d.product_id=p.id WHERE p.id=$1',[id]);const old=oldRow?.payload;
+     const {rows:[oldRow]}=await c.query('SELECT p.payload,d.seller_id,d.category_id,d.brand_id::text,d.sku,d.is_demo FROM shop.catalog_products p LEFT JOIN shop.product_details d ON d.product_id=p.id WHERE p.id=$1',[id]);const old=oldRow?.payload;
      if(sellerMode&&old&&oldRow.seller_id!==sellerId)throw fail(404,'not_found');
      if(scopedSeller&&!old&&d.id!==undefined)throw fail(404,'not_found');
      const imageValidator=scopedSeller?scopedSellerImages(sellerId,old):validateImage;
@@ -111,7 +112,9 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
        if(old&&!['active','draft'].includes(old.status))throw fail(409,'seller_listing_state');
        if(!old&&(await c.query('SELECT count(*)::int AS n FROM shop.product_details WHERE seller_id=$1',[sellerId])).rows[0].n>=250)throw fail(409,'seller_catalog_quota');
       }
-      const title=str(d.title,160),sku=str(d.sku,160),amount=price(d.price),stock=integer(d.stock);
+      const title=str(d.title,160),amount=price(d.price),stock=integer(d.stock);
+      // Product identity, and therefore the shopping-chat code, never changes for seller listings.
+      const sku=hostedSellerMedia&&oldRow?.seller_id?str(oldRow.sku,160):scopedSeller?'ES-'+id.slice('product-'.length).toUpperCase():str(d.sku,160);
       const oldPrice=d.oldPrice===undefined?amount:price(d.oldPrice);
       if(oldPrice<amount)throw fail(400,'invalid_price');
       const category=slug(d.categoryId),brandId=hostedSellerMedia&&d.brandId===null?null:str(d.brandId,30);
@@ -152,6 +155,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
         finalStore=approved.id;
        }else finalStore=null;
       }
+      if(scopedSeller)assertSellerPhotoLimit(p,old);
       if(hostedSellerMedia)await assertSellerListingMedia(c,p,id,finalStore,Boolean(normalized));
       await c.query('INSERT INTO shop.catalog_products(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload',[id,JSON.stringify(p)]);
       await c.query('INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(product_id) DO UPDATE SET root_id=EXCLUDED.root_id,category_id=EXCLUDED.category_id,brand_id=EXCLUDED.brand_id,sku=EXCLUDED.sku',[id,cat.root_id,category,brandId,sku,old?.demo===true]);
@@ -162,7 +166,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       if(normalized)await saveOptions(c,id,normalized);
      }else throw fail(400,'invalid_action');
     }else if(b.entity==='category'){
-     const id=slug(d.id),title=str(d.title,100);target=id;
+     const id=slug(d.id||(hostedSellerMedia?'category-'+randomUUID():'')),title=str(d.title,100);target=id;
      const {rows:[old]}=await c.query('SELECT * FROM shop.categories WHERE id=$1',[id]);
      const enabled=boolean(d.enabled);
      if(!enabled){

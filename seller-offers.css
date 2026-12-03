@@ -1,0 +1,38 @@
+.se-seller-offers{margin:0 0 16px;min-width:0}
+.se-seller-offer-title,.se-seller-offer-title div{display:flex;align-items:center;gap:6px}
+.se-seller-offer-title{justify-content:space-between;margin:0 0 8px}
+.se-seller-offer-title h2{color:#431277;font-size:1.04rem;margin:0}
+.se-offer-button,.se-seller-offer-cta{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:12px;min-height:44px;padding:8px 11px;font-weight:800;font-size:.81rem;cursor:pointer;line-height:1.3}
+.se-offer-button{color:#542184;background:#efe3fb}
+.se-offer-button.is-main{color:#fff;background:#61229a}
+.se-offer-button.danger{color:#891e3d;background:#fbe7ec}
+.se-offer-button:disabled{opacity:.55;cursor:default}
+.se-seller-offer-track{display:grid;grid-auto-flow:column;grid-auto-columns:min(88%,510px);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:0 0 6px}
+.se-seller-offer-track.one{display:block}
+.se-seller-offer-card{box-sizing:border-box;min-width:0;min-height:152px;position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(52px,1fr);align-items:center;gap:8px;border-radius:20px;scroll-snap-align:start;padding:13px 15px;border:1px solid #fff3;box-shadow:0 8px 19px #33125316}
+.se-seller-offer-violet{color:#fff;background:radial-gradient(ellipse at 93% 5%,#8d4ed5 0,#59269c 55%,#3b1665 100%)}
+.se-seller-offer-sunrise{color:#41165e;background:radial-gradient(ellipse at 91% 2%,#fff5b4 0,#ffe17b 48%,#ffd669 100%)}
+.se-seller-offer-linen{color:#431277;background:radial-gradient(ellipse at 93% 5%,#fff 0,#f6ebff 55%,#eee1ff 100%)}
+.se-seller-offer-copy{min-width:0}
+.se-seller-offer-copy h2,.se-seller-offer-copy p{margin:0}
+.se-seller-offer-copy h2{font-size:clamp(1rem,4.2vw,1.5rem);line-height:1.18;color:inherit;overflow-wrap:anywhere;white-space:pre-wrap}
+p.se-seller-offer-kicker{font-size:.7rem;line-height:1.25;margin-bottom:5px;font-weight:700;letter-spacing:.015em}
+p.se-seller-offer-body{font-size:.84rem;margin-top:8px;line-height:1.44;overflow-wrap:anywhere;white-space:pre-wrap}
+.se-seller-offer-cta{max-width:100%;margin-top:10px;color:#351253;background:#fff2a1;text-align:left;overflow-wrap:anywhere}
+.se-seller-offer-linen .se-seller-offer-cta,.se-seller-offer-sunrise .se-seller-offer-cta{background:#56238e;color:#fff}
+.se-seller-offer-img{display:block;width:100%;height:auto;max-height:133px;object-fit:contain;object-position:center;filter:drop-shadow(0 10px 12px #2c124c3a)}
+.se-offer-admin{padding-bottom:105px}
+.se-offer-admin-list,.se-offer-form{display:grid;gap:12px}
+.se-offer-admin-row,.se-offer-form,.se-offer-empty{min-width:0;border-radius:17px;border:1px solid #e8def2;background:#fff;padding:11px;box-shadow:0 2px 6px #42136a0b}
+.se-offer-form{margin:12px 0}
+.se-offer-form h2,.se-offer-form p{margin:0;color:#48206f}
+.se-offer-form label,.se-offer-fields{min-width:0;display:grid;gap:6px}
+.se-offer-form label{color:#4b265d;font-weight:700;font-size:.87rem}
+.se-offer-form :is(input:not([type=checkbox]),textarea,select){min-width:0;max-width:100%;width:100%;box-sizing:border-box;border:1px solid #d5c7e4;background:#faf6ff;color:#402355;padding:10px 8px;border-radius:10px;font:inherit;min-height:44px}
+.se-offer-form :is(input,textarea,select):focus-visible,.se-offer-button:focus-visible,.se-seller-offer-cta:focus-visible,.se-seller-offer-track:focus-visible{outline:2px solid #b46cf0;outline-offset:2px}
+.se-offer-form .se-offer-check{display:flex;align-items:center}
+.se-offer-check input{width:18px;height:18px;accent-color:#61229a}
+.se-offer-controls{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 9px}
+.se-offer-schedule{color:#612979;font-size:.84rem;margin:8px 0}
+.se-offer-error{color:#7d183d;background:#fff0f3;border-radius:10px;padding:9px 10px}
+@media(min-width:650px){.se-offer-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}

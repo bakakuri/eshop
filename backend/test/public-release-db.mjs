@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -287,6 +287,46 @@ try{
  await req('/api/v1/seller',buyer,undefined,false,403); // Legacy dashboard remains private.
  const second=(await req(form,other,{userId:other.user.id,name:'Second fixture store',description:''},false,201)).store;
  await req(adm,founder,{userId:ownerId,entity:'seller',action:'review',data:{id:second.id,status:'approved',commissionBps:1000}});
+ const taxS='/api/v1/seller/taxonomy-requests',taxA=adm+'/taxonomy-requests';
+ await req(taxS,null,undefined,false,401);await req(taxA,catalog,undefined,false,403);
+ await req(adm,catalog,{userId:catalogId,entity:'category',action:'save',data:{title:'No owner permission',enabled:true}},false,403);
+ await req(adm,catalog,{userId:catalogId,entity:'brand',action:'save',data:{name:'No owner permission',enabled:true}},false,403);
+ const taxBody={action:'create',parentId:'qa-root',segments:['QA boys','QA shoes','QA sports shoes'],brand:'QA New Taxonomy'};
+ await req(taxS,buyer,taxBody,true,403);
+ const createdTax=await req(taxS,buyer,taxBody);
+ assert.equal(createdTax.pending,1);const taxId=createdTax.requests[0].id;
+ assert.equal((await req(taxS,buyer,taxBody)).requests[0].id,taxId);
+ assert.equal((await req(taxS,other)).requests.length,0);
+ const taxReview={action:'review',id:taxId,status:'approved'};
+ await req(taxA,other,taxReview,false,403);
+ await req(taxS,buyer,taxReview,false,400);
+ assert.equal((await req(taxA,founder)).pending,1);
+ await req(taxA,founder,taxReview,false,409);
+ const linkedBrand=(await root.query("INSERT INTO shop.brands(name) VALUES('QA New Taxonomy') RETURNING id::text")).rows[0].id;
+ let leaf='qa-root';
+ for(const [id,title] of [['qa-boys','QA boys'],['qa-shoes','QA shoes'],['qa-sport-shoes','QA sports shoes']]){
+  await req(adm,founder,{userId:ownerId,entity:'category',action:'save',data:{id,parentId:leaf,title,enabled:true,image:'brand-bags.png'}});
+  leaf=id;
+ }
+ await req(taxA,founder,{...taxReview,categoryId:'qa-shoes',brandId:linkedBrand},false,409);
+ assert.equal((await req(taxA,founder,{...taxReview,categoryId:leaf,brandId:linkedBrand})).pending,0);
+ const fulfilled=(await req(taxS,buyer)).requests[0];
+ assert.equal(fulfilled.status,'approved');assert.equal(fulfilled.categoryId,leaf);assert.equal(fulfilled.brandId,linkedBrand);
+ await assert.rejects(publicPool.query('SELECT id FROM shop.taxonomy_requests'),{code:'42501'});
+ const offersS='/api/v1/seller/offers',offersA=adm+'/seller-offers';
+ await req(offersS,null,undefined,false,401);await req(offersS,founder,undefined,false,403);
+ await req(offersA,buyer,undefined,false,403);
+ const offerFixture={action:'save',offer:{title:'QA seller offer',body:'Internal demo only',cta:'Manage products',enabled:true,theme:'violet'}};
+ await req(offersA,founder,offerFixture,true,403);
+ const storedOffer=(await req(offersA,founder,offerFixture)).offers[0];
+ assert.match(storedOffer.title,/QA seller offer/);
+ assert.equal((await req(offersS,buyer)).offers[0].title,'QA seller offer');
+ await req(offersA,founder,{action:'save',offer:{...offerFixture.offer,title:'Scheduled QA',startsAt:'2099-01-01T00:00:00.000Z'}});
+ assert.deepEqual((await req(offersS,other)).offers.map(x=>x.title),['QA seller offer']);
+ await req(offersA,founder,{action:'toggle',id:storedOffer.id,enabled:false});
+ assert.deepEqual((await req(offersS,buyer)).offers,[]);
+ await req(offersA,founder,{action:'delete',id:storedOffer.id});
+ await assert.rejects(publicPool.query('SELECT id FROM shop.seller_offers'),{code:'42501'});
  const picture={entity:'media',action:'upload',data:{filename:'Seller fixture alpha.png',base64:sellerBase64}};
  const ownImage=(await req(sellerCatalog,buyer,picture)).uploadedMedia;
  const otherImage=(await req(sellerCatalog,other,picture)).uploadedMedia;
@@ -298,12 +338,24 @@ try{
  assert.equal((await imgGet(ownImage.previewUrl,buyer)).status,200);
  assert.equal((await imgGet(ownImage.previewUrl,other)).status,404);
  assert.ok(!(await req(bannerRoute,founder)).media.some(m=>m.hash===ownImage.hash));
- const listing={title:'Scoped seller fixture',sku:'qa-seller-owned',price:8,stock:5,categoryId:'qa-root',brandId:String(brand.rows[0].id),images:[ownImage.path]};
+ const listing={title:'Scoped seller fixture',price:8,stock:5,categoryId:leaf,brandId:linkedBrand,images:[ownImage.path]};
  await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,images:[otherImage.path]}},false,400);
  await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,status:'active'}},false,400);
  const sellerDraft=await req(sellerCatalog,buyer,{entity:'product',action:'save',data:listing});
  const sellerId=sellerDraft.productId;
- assert.equal(sellerDraft.products.find(p=>p.id===sellerId).status,'draft');
+ const testListing=sellerDraft.products.find(p=>p.id===sellerId);
+ assert.equal(testListing.status,'draft');assert.match(testListing.sku,/^ES-[0-9A-F-]{36}$/);
+ const moreImages=[ownImage.path];
+ // A real seller may upload JPEG/WebP via browser transcoding. The backend accepts its opaque canonical PNG.
+ for(let i=1;i<=5;i++){
+  const opaque=new PNG({width:2,height:2});opaque.data.fill(255);opaque.data[0]=i;
+  const extra=await req(sellerCatalog,buyer,{entity:'media',action:'upload',data:{filename:'Fixture '+i+'.png',base64:PNG.sync.write(opaque).toString('base64')}});
+  moreImages.push(extra.uploadedMedia.path);
+ }
+ await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,id:sellerId,images:moreImages}},false,400);
+ const savedFive=await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,id:sellerId,sku:'attempted-sku-change',images:moreImages.slice(0,5)}});
+ assert.equal(savedFive.products.find(p=>p.id===sellerId).images.length,5);
+ assert.equal(savedFive.products.find(p=>p.id===sellerId).sku,testListing.sku);
  await req(sellerCatalog,other,{entity:'product',action:'stock',data:{id:sellerId,stock:10}},false,404);
  assert.ok(!(await req('/data.json')).products.some(p=>p.id===sellerId));
  await req(sellerCatalog,buyer,{entity:'product',action:'publish',data:{id:sellerId}});

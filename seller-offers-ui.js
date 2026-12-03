@@ -1,0 +1,186 @@
+(() => {
+ 'use strict';
+ const api=window.ShopEasyStudio;
+ if(!api)return;
+ const s=api.safe,adminPage='admin-seller-offers',sellerPage='seller-dashboard';
+ const offersApi='/api/v1/seller/offers',adminApi='/api/v1/admin/seller-offers';
+ const themes={violet:'იასამნისფერი',sunrise:'ყვითელი',linen:'ღია'};
+ const errors={founder_required:'ამ გვერდს მხოლოდ დამაარსებელი მართავს',seller_offer_invalid:'გადაამოწმე მონაცემები',seller_offer_invalid_text:'გადაამოწმე ტექსტი და მისი სიგრძე',seller_offer_invalid_schedule:'დასრულება დაწყებაზე გვიან უნდა იყოს',seller_offer_invalid_image:'სურათი ვერ მოიძებნა ან უკვე დაარქივებულია',seller_offer_limit:'მაქსიმუმ 30 ბანერის შენახვა შეიძლება',seller_offer_not_found:'ბანერი აღარ არსებობს'};
+ const play=new Set(['violet','sunrise','linen']);
+ const stockImage='/assets/img/brand-bags.png';
+ const fresh={title:'',body:'',cta:'',theme:'violet',imageHash:null,enabled:false,startsAt:null,endsAt:null};
+ let seller={actor:null,busy:false,loaded:false,offers:[],scroll:0},admin={data:null,editing:null,draft:null,busy:false,error:''};
+ let generation=0,refreshAt=0,pollTimer;
+
+ const founder=()=>window.ShopEasyPublicStore&&api.state.publicFounder===true&&api.state.localRole==='admin'&&!!api.state.localUserId;
+ const page=()=>api.state.page;
+ const sellerEnabled=()=>window.ShopEasyPublicStore&&page()===sellerPage&&!!api.state.localUserId&&!window.ShopEasyAccountLoading;
+ const dateLabel=x=>x?new Date(x).toLocaleString('ka-GE'):'';
+ const image=x=>typeof x==='string'&&/^media\/[a-f0-9]{64}\.png$/.test(x)?'/assets/img/'+x:stockImage;
+ const btn=(title,act,more='')=>'<button type="button" class="se-offer-button'+more+'" data-act="'+act+'">'+s(title)+'</button>';
+ const localDate=x=>{
+  if(!x)return '';
+  const d=new Date(x);if(!Number.isFinite(d.getTime()))return '';
+  return new Date(d.getTime()-d.getTimezoneOffset()*60_000).toISOString().slice(0,16);
+ };
+ const utc=x=>{
+  if(!x)return null;
+  const d=new Date(x);
+  if(!Number.isFinite(d.getTime()))throw new Error('seller_offer_invalid_schedule');
+  return d.toISOString();
+ };
+ async function call(url,body){
+  const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error||'seller_offer_load');
+  return data;
+ }
+ function status(offer){
+  if(!offer.enabled)return 'გამორთული';
+  const now=Date.now();
+  if(offer.startsAt&&new Date(offer.startsAt).getTime()>now)return 'დაგეგმილი';
+  if(offer.endsAt&&new Date(offer.endsAt).getTime()<=now)return 'დასრულებული';
+  return 'აქტიური';
+ }
+ function card(offer,preview=false){
+  const text=offer.cta||'პროდუქტების მართვა';
+  return '<article class="se-seller-offer-card se-seller-offer-'+(play.has(offer.theme)?offer.theme:'violet')+'">'+
+   '<div class="se-seller-offer-copy"><p class="se-seller-offer-kicker">გამყიდველის შეთავაზება</p><h2>'+s(offer.title)+'</h2>'+
+   (offer.body?'<p class="se-seller-offer-body">'+s(offer.body)+'</p>':'')+
+   (preview?'<span class="se-seller-offer-cta">'+s(text)+'</span>':'<button class="se-seller-offer-cta" type="button" data-act="route:seller-products">'+s(text)+' <span aria-hidden="true">→</span></button>')+
+   '</div><img class="se-seller-offer-img" src="'+image(offer.image)+'" alt="" decoding="async"></article>';
+ }
+ function restoreScroll(){
+  requestAnimationFrame(()=>{const row=document.querySelector('[data-se-offer-track]');if(row&&seller.scroll)row.scrollLeft=seller.scroll;});
+ }
+ function renderSellerOffers(){
+  if(!sellerEnabled())return '';
+  const actor=api.state.localUserId;
+  if(seller.actor!==actor){seller={actor,busy:false,loaded:false,offers:[],scroll:0};refreshAt=0;}
+  if(!seller.busy&&(!seller.loaded||Date.now()-refreshAt>30_000))queueMicrotask(loadSeller);
+  if(!pollTimer)pollTimer=setInterval(()=>{
+   if(sellerEnabled()&&!document.hidden)loadSeller();else {clearInterval(pollTimer);pollTimer=null;}
+  },30_000);
+  if(!seller.offers.length)return '';
+  restoreScroll();
+  return '<section class="se-seller-offers" aria-label="გამყიდველის შეთავაზებები"><div class="se-seller-offer-title"><h2>შეთავაზებები</h2>'+
+   (seller.offers.length>1?'<div>'+btn('წინა','se-seller-offer-prev')+btn('შემდეგი','se-seller-offer-next')+'</div>':'')+
+   '</div><div class="se-seller-offer-track'+(seller.offers.length===1?' one':'')+'" data-se-offer-track tabindex="0" aria-label="შეთავაზებების სლაიდები">'+
+   seller.offers.map(offer=>card(offer)).join('')+'</div></section>';
+ }
+ api.sellerOfferBanner=renderSellerOffers;
+ async function loadSeller(){
+  if(!sellerEnabled()||seller.busy||seller.actor!==api.state.localUserId)return;
+  const tracked=seller,epoch=generation;
+  tracked.busy=true;tracked.loaded=true;refreshAt=Date.now();
+  try{
+   const data=await call(offersApi);
+   if(epoch!==generation||tracked!==seller)return;
+   const posted=Array.isArray(data.offers)?data.offers:[];
+   if(JSON.stringify(posted)!==JSON.stringify(tracked.offers)){
+    tracked.offers=posted;if(sellerEnabled())api.render();
+   }
+  }catch{if(epoch===generation&&tracked===seller&&tracked.offers.length){tracked.offers=[];if(sellerEnabled())api.render();}}
+  finally{tracked.busy=false;}
+ }
+ function shell(body){
+  return '<main class="screen p4-screen se-admin se-offer-admin has-nav"><div class="se-admin-bar">'+
+   btn('პანელი','route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span><span></span></div>'+
+   '<header class="se-admin-intro"><div><p>გამყიდველის სივრცე</p><h1>შეთავაზებების მართვა</h1></div><img src="'+stockImage+'" alt=""></header>'+body+'</main>';
+ }
+ const errorMarkup=()=>admin.error?'<p class="se-offer-error" role="alert">'+s(errors[admin.error]||'შეთავაზება ვერ ჩაიტვირთა. სცადე თავიდან.')+'</p>':'';
+ function form(){
+  if(!admin.draft)return '';
+  const n=admin.draft,media=admin.data.media||[];
+  const stored=n.imageHash&&!media.some(m=>m.hash===n.imageHash)?'<option value="'+s(n.imageHash)+'" selected>არსებული სურათი მიუწვდომელია</option>':'';
+  return '<form id="seSellerOfferForm" class="se-offer-form"><h2>'+(n.id?'ბანერის რედაქტირება':'ახალი შეთავაზება')+'</h2>'+
+   '<p>გამოჩნდება მხოლოდ დამტკიცებული გამყიდველის პანელში. არ ცვლის ფასებს, საკომისიოს ან შეკვეთებს.</p>'+
+   '<label>სათაური<input name="title" maxlength="110" value="'+s(n.title)+'" required></label>'+
+   '<label>აღწერა<textarea name="body" maxlength="280" rows="3">'+s(n.body)+'</textarea></label>'+
+   '<label>ღილაკის ტექსტი<input name="cta" maxlength="35" placeholder="პროდუქტების მართვა" value="'+s(n.cta)+'"></label>'+
+   '<div class="se-offer-fields"><label>ფერი<select name="theme">'+Object.entries(themes).map(([v,t])=>'<option value="'+v+'"'+(n.theme===v?' selected':'')+'>'+s(t)+'</option>').join('')+'</select></label>'+
+   '<label>PNG მედიათეკიდან<select name="imageHash"><option value="">სტანდარტული ილუსტრაცია</option>'+stored+media.map(m=>'<option value="'+s(m.hash)+'"'+(n.imageHash===m.hash?' selected':'')+'>'+s(m.filename)+'</option>').join('')+'</select></label></div>'+
+   '<div class="se-offer-fields"><label>დაწყება (ადგილობრივი დრო)<input name="startsAt" type="datetime-local" value="'+s(localDate(n.startsAt))+'"></label>'+
+   '<label>დასრულება (ადგილობრივი დრო)<input name="endsAt" type="datetime-local" value="'+s(localDate(n.endsAt))+'"></label></div>'+
+   '<label class="se-offer-check"><input name="enabled" type="checkbox"'+(n.enabled?' checked':'')+'> ჩართვა დაგეგმილი დროით</label>'+
+   '<div class="se-offer-controls"><button type="submit" class="se-offer-button is-main"'+(admin.busy?' disabled':'')+'>შენახვა</button>'+btn('გაუქმება','se-seller-offer-cancel')+'</div></form>';
+ }
+ function adminView(){
+  if(window.ShopEasyAccountLoading)return shell('<p role="status">ანგარიში მოწმდება…</p>');
+  if(!founder())return shell('<p class="se-offer-error" role="status">ამ გვერდს მხოლოდ დამაარსებელი მართავს.</p>');
+  if(!admin.data&&!admin.busy&&!admin.error)queueMicrotask(loadAdmin);
+  if(!admin.data)return shell(errorMarkup()+(admin.error?btn('ხელახლა ცდა','se-seller-offer-refresh'):'<p role="status">იტვირთება…</p>'));
+  const all=admin.data.offers||[];
+  return shell('<div class="se-offer-controls">'+btn('ახალი შეთავაზება','se-seller-offer-new',' is-main')+btn('PNG მედიათეკა','route:admin-media')+'</div>'+errorMarkup()+form()+
+   '<section class="se-offer-admin-list" aria-label="სარეკლამო ბანერები">'+(all.length?all.map((offer,i)=>
+   '<div class="se-offer-admin-row">'+card(offer,true)+'<p class="se-offer-schedule"><strong>'+s(status(offer))+'</strong>'+
+    (offer.startsAt||offer.endsAt?' · '+s(dateLabel(offer.startsAt)||'დაუყოვნებლივ')+' → '+s(dateLabel(offer.endsAt)||'ვადის გარეშე'):'')+'</p>'+
+    '<div class="se-offer-controls">'+btn('რედაქტირება','se-seller-offer-edit:'+s(offer.id))+
+    btn(offer.enabled?'გამორთვა':'ჩართვა','se-seller-offer-toggle:'+s(offer.id))+
+    (i?btn('↑ ზემოთ','se-seller-offer-up:'+s(offer.id)):'')+
+    (i<all.length-1?btn('↓ ქვემოთ','se-seller-offer-down:'+s(offer.id)):'')+
+    btn('წაშლა','se-seller-offer-delete:'+s(offer.id),' danger')+'</div></div>').join(''):
+    '<p class="se-offer-empty">გამყიდველებისთვის შეთავაზებები ჯერ არ არის.</p>')+'</section>');
+ }
+ api.views[adminPage]=adminView;
+ async function loadAdmin(){
+  if(!founder()||page()!==adminPage||admin.busy)return;
+  const current=admin;current.busy=true;current.error='';
+  try{current.data=await call(adminApi);}
+  catch(e){current.error=e.message;}
+  finally{current.busy=false;if(current===admin&&founder()&&page()===adminPage)api.render();}
+ }
+ async function mutate(body){
+  if(!founder()||admin.busy)return;
+  const current=admin;current.busy=true;current.error='';
+  try{
+   current.data=await call(adminApi,body);
+   if(body.action==='save'){current.draft=null;current.editing=null;}
+   if(body.action==='delete'&&current.editing===body.id){current.draft=null;current.editing=null;}
+   if(current===admin)api.toast('ცვლილება შენახულია');
+  }catch(e){current.error=e.message;}
+  finally{current.busy=false;if(current===admin&&founder()&&page()===adminPage)api.render();}
+ }
+ function readForm(f){
+  const v=Object.fromEntries(new FormData(f));
+  return {id:admin.editing||null,title:v.title,body:v.body,cta:v.cta,theme:v.theme,imageHash:v.imageHash||null,enabled:v.enabled==='on',
+   startsAt:utc(v.startsAt),endsAt:utc(v.endsAt)};
+ }
+ document.addEventListener('submit',e=>{
+  if(e.target.id!=='seSellerOfferForm')return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(admin.busy||!founder())return;
+  try{admin.draft=readForm(e.target);mutate({action:'save',offer:admin.draft});}
+  catch(error){admin.error=error.message;const status=e.target.querySelector('[role="alert"]');
+   if(status)status.textContent=errors[error.message];else e.target.insertAdjacentHTML('beforeend','<p role="alert" class="se-offer-error">'+s(errors[error.message]||'გადაამოწმე მონაცემები')+'</p>');}
+ },true);
+ document.addEventListener('click',e=>{
+  const cmd=e.target.closest('[data-act]')?.dataset.act||'';
+  if(!cmd.startsWith('se-seller-offer-'))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const [action,id]=cmd.slice('se-seller-offer-'.length).split(':');
+  if(['prev','next'].includes(action)){
+   const row=document.querySelector('[data-se-offer-track]');
+   if(row)row.scrollBy({left:(action==='next'?1:-1)*row.clientWidth*.88,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+   return;
+  }
+  if(!founder()||admin.busy)return;
+  if(action==='refresh'){loadAdmin();return;}
+  if(action==='new'||action==='edit'||action==='cancel'){
+   admin.error='';admin.editing=action==='edit'?id:null;
+   admin.draft=action==='cancel'?null:action==='edit'?{...admin.data.offers.find(row=>row.id===id)}:{...fresh};
+   api.render();
+   if(admin.draft)requestAnimationFrame(()=>document.querySelector('#seSellerOfferForm input[name="title"]')?.focus());
+   return;
+  }
+  if(action==='toggle'){
+   const offer=admin.data.offers.find(x=>x.id===id);if(offer)mutate({action:'toggle',id,enabled:!offer.enabled});return;
+  }
+  if(action==='delete'&&confirm('წაიშალოს ეს შეთავაზება?'))mutate({action:'delete',id});
+  if(action==='up'||action==='down')mutate({action:'move-'+action,id});
+ },true);
+ document.addEventListener('scroll',e=>{if(e.target.matches?.('[data-se-offer-track]'))seller.scroll=e.target.scrollLeft;},true);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sellerEnabled()&&Date.now()-refreshAt>10_000)loadSeller();});
+ window.addEventListener('eshop-account-changed',()=>{generation++;refreshAt=0;seller={actor:null,busy:false,loaded:false,offers:[],scroll:0};admin={data:null,editing:null,draft:null,busy:false,error:''};});
+ window.addEventListener('hashchange',()=>{if(location.hash.split('?')[0]==='#/'+adminPage&&founder()&&!admin.draft&&!admin.busy)loadAdmin();});
+})();

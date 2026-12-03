@@ -29,10 +29,6 @@ export async function uploadMedia(c,actor,d,maxBytes=8388608,sellerStoreId=null)
  if(raw[28]!==0)throw fail(400,'png_interlace_unsupported');
  let content,decoded;
  try{decoded=PNG.sync.read(raw,{checkCRC:true});}catch{throw fail(400,'invalid_png');}
- if(sellerStoreId){
-  let transparent=false;for(let i=3;i<decoded.data.length;i+=4)if(decoded.data[i]<255){transparent=true;break;}
-  if(!transparent)throw fail(400,'seller_png_transparency_required');
- }
  try{content=PNG.sync.write(decoded,{colorType:6,inputColorType:6});}catch{throw fail(400,'invalid_png');}
  if(content.length>maxBytes)throw fail(400,'png_size');
  const digest=createHash('sha256');

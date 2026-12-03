@@ -184,7 +184,7 @@
   const sale = () => subtotal()>=500?60:0;
   const shipping = () => state.shipping==='express'?10:0;
   const total = () => Math.max(0,subtotal()-sale()+shipping());
-  const publicSellerPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
+  const publicSellerPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages','seller-taxonomy-requests']);
   const shopperTabs = {
     home:['welcome','offers','popular','promotions','collections'],
     categories:['search','results','browse-category','tree-all','subcategories','brands','brand-store','detail'],

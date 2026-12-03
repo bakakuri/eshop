@@ -1,0 +1,18 @@
+.se-tax-box,.se-tax-card{display:block;border:1px solid #e6d9f3;background:#faf6ff;border-radius:16px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.se-tax-box summary{cursor:pointer;font-weight:750;color:#43215d}
+.se-tax-box label,.se-tax-card form label{display:grid;gap:4px;margin-block:8px;color:#422653;font-weight:700;min-width:0}
+.se-tax-box textarea,.se-tax-card textarea{min-height:4rem;padding:8px}
+.se-tax-box .phase-input,.se-tax-card .phase-input{width:100%;min-width:0}
+.se-tax-box .btn,.se-taxonomy-page .btn{min-height:44px;white-space:normal}
+.se-tax-box>.btn{margin-top:8px}
+.se-tax-breadcrumb{background:#eee3fc;color:#492864;border-radius:9px;padding:8px;font-weight:700;overflow-wrap:anywhere}
+.se-tax-controls,.se-tax-step{display:flex;flex-wrap:wrap;gap:6px;align-items:end}
+.se-tax-step>label{flex:1 1 11rem}
+.se-tax-entry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;align-items:start}
+.se-tax-card{margin-block:9px;background:#fff}
+.se-tax-card h2{color:#351747;margin:0 0 6px;font-size:1.04rem}
+.se-tax-card p{white-space:pre-wrap}
+.se-tax-status{padding:7px;background:#f3ebfa;color:#4b2858;border-radius:8px}
+.se-tax-status[role=alert]{background:#fcebf0;color:#782641}
+.se-taxonomy-page{padding-inline:clamp(10px,4vw,20px)}
+@media(min-width:350px){.se-tax-entry-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
