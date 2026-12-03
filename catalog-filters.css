@@ -47,3 +47,44 @@
 @media (prefers-reduced-motion:reduce){
   .phone .ref-product,.phone .shop-feed-batch .ref-product{animation:none}
 }
+
+/* Home cards: edge-to-edge photo area with controls outside the image. */
+.phone .ref-home .shop-feed-batch{align-content:start}
+.phone .ref-home .se-home-product:hover,.phone .ref-home .se-home-product:active{transform:none}
+.phone .ref-home .se-home-product>.ref-product-image{
+  display:block;position:relative;overflow:hidden;aspect-ratio:3/4;
+  background:radial-gradient(ellipse at center,#f3e8fa 0%,#fbf6fd 76%,#fcf9fe 100%);
+}
+.phone .ref-home .se-home-product-photo{
+  display:block;width:100%;height:100%;min-width:0;min-height:0;
+  color:inherit;touch-action:pan-y pinch-zoom;
+}
+.phone .ref-home .se-home-product-photo:focus-visible{outline:2px solid #61229a;outline-offset:-3px}
+.phone .ref-home .se-home-product-photo .ref-product-png{
+  display:block;box-sizing:border-box;width:100%;height:100%;min-width:0;min-height:0;
+  margin:0;padding:0;object-fit:contain!important;object-position:center!important;
+  transform:none!important;scale:1!important;filter:none;user-select:none;-webkit-user-drag:none;
+}
+.phone .ref-home .se-home-photo-controls{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  justify-items:center;align-items:center;position:relative;
+  border-bottom:1px solid #eee2f7;background:#fdfaff;color:#55237d;
+}
+.phone .ref-home .se-home-photo-controls button{
+  display:grid;place-items:center;min-height:44px;width:100%;min-width:0;padding:0;
+  border:0;background:transparent;color:inherit;font:inherit;font-size:1.15rem;font-weight:800;
+}
+.phone .ref-home .se-home-photo-controls button:focus-visible{outline:2px solid #61229a;outline-offset:-3px;border-radius:6px}
+.phone .ref-home .se-home-photo-controls button[aria-pressed=true]{color:#74449c;background:#f0e2f8}
+.phone .ref-home .se-home-photo-count{font-size:.68rem;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.se-home-photo-status{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.phone .ref-home .se-home-product-title{min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px}
+.phone .ref-home .se-home-product-title h3{line-height:1.15;min-height:0;padding:0;margin:0}
+.phone .ref-home .se-home-product-title .ref-heart{
+  position:static;inset:auto;min-width:36px;width:36px;height:36px;min-height:36px;
+  margin:0;background:#fff;
+}
+.phone .ref-home .se-home-product-title .ref-heart .icon{width:17px;height:17px}
+@media (prefers-reduced-motion:reduce){
+  .phone .ref-home .se-home-photo-controls [data-home-photo-action=pause]{visibility:hidden}
+}
