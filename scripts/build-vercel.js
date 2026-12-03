@@ -1,0 +1,11 @@
+'use strict';
+const {cpSync, mkdirSync, rmSync, copyFileSync}=require('node:fs');
+const {join}=require('node:path');
+const root=join(__dirname,'..'),dist=join(root,'dist');
+rmSync(dist,{recursive:true,force:true});
+for(const p of ['css','img','icons','catalog'])mkdirSync(join(dist,p),{recursive:true});
+for(const f of ['index.html','catalog.css','catalog.js'])copyFileSync(join(root,'release',f),join(dist,f));
+copyFileSync(join(root,'release/categories.json'),join(dist,'catalog/categories.json'));
+copyFileSync(join(root,'public/css/app.css'),join(dist,'css/app.css'));
+copyFileSync(join(root,'public/icons/icon-192.png'),join(dist,'icons/icon-192.png'));
+for(const f of ['shopping-bags','phone-purple','tshirt','sofa','cosmetics','teddy','dumbbell','groceries','tools','promo-gift','watch-yellow','headphones-purple'])cpSync(join(root,'public/img/se-'+f+'.webp'),join(dist,'img/se-'+f+'.webp'));

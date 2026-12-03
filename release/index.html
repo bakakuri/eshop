@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b2bb8">
+<meta name="description" content="E-Shop-ის ახალი საჯარო კატალოგი. დაათვალიერე და მოძებნე მაღაზიის კატეგორიები.">
+<title>E-Shop · კატალოგი</title>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/css/app.css">
+<link rel="stylesheet" href="/catalog.css">
+<script src="/catalog.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">გადასვლა შიგთავსზე</a>
+<div class="site">
+<header class="catalog-header">
+  <a class="wordmark" href="/" aria-label="E-Shop, მთავარი"><img src="/icons/icon-192.png" alt="" width="42" height="42"><span>E-Shop</span></a>
+  <nav aria-label="მთავარი მენიუ"><a href="/" data-page="home">მთავარი</a><a href="/categories" data-page="categories">კატეგორიები</a></nav>
+</header>
+<main id="content">
+  <section id="home-hero" class="catalog-hero" aria-labelledby="headline">
+    <div><p class="eyebrow">E-SHOP</p><h1 id="headline">ახალი კატალოგი</h1><p>აირჩიე კატეგორია და იპოვე შენთვის საინტერესო მიმართულება.</p><a class="browse" href="/categories">ყველა კატეგორია <span aria-hidden="true">→</span></a></div>
+    <img src="/img/se-shopping-bags.webp" width="420" height="420" alt="" fetchpriority="high">
+  </section>
+  <section class="catalog-section" aria-labelledby="category-title">
+    <div class="catalog-heading"><h2 id="category-title">კატეგორიები</h2><a id="all-link" href="/categories">ყველას ნახვა <span aria-hidden="true">→</span></a></div>
+    <label class="catalog-search">კატეგორიის ძიება<input type="search" id="category-query" autocomplete="off" placeholder="მაგალითად, ტანსაცმელი"></label>
+    <p id="catalog-status" class="catalog-status" role="status">კატეგორიები იტვირთება…</p>
+    <div id="catalog-grid" class="catalog-grid"></div>
+  </section>
+  <section id="category-detail" class="catalog-detail" hidden></section>
+  <noscript><p>კატეგორიების ძიებისთვის ჩართე JavaScript.</p></noscript>
+</main>
+<footer class="catalog-footer"><b>E-Shop</b><p>ამ ეტაპზე ხელმისაწვდომია კატალოგი. ანგარიშები, მაღაზიის მართვა და შეკვეთები ჯერ არ არის ჩართული.</p></footer>
+</div>
+</body></html>
