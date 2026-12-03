@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 const fail=(status,message)=>Object.assign(Error(message),{status});
-const fields='id,name,description,status,created_at AS "createdAt"';
+const fields='id,name,description,status,created_at AS "createdAt",updated_at AS "updatedAt"';
 const getSql='SELECT '+fields+' FROM shop.seller_stores WHERE owner_id=$1';
 function parse(body){
  if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['userId','name','description'].includes(k)))throw fail(400,'invalid_store_application');

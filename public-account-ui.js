@@ -55,8 +55,10 @@
   pending[k]=true;
   if(k==='store-application')lastStoreCheck=Date.now();
   try{
-   const r=await fetch('/api/v1/account/'+k+(body?'':'?userId='+encodeURIComponent(actor)),{cache:'no-store',credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify({...body,userId:actor}):undefined});
+   const url=k==='store-application'&&!body?'/api/v1/seller/status?userId='+encodeURIComponent(actor)+'&fresh='+Date.now().toString(36):'/api/v1/account/'+k+(body?'':'?userId='+encodeURIComponent(actor));
+   const r=await fetch(url,{cache:'no-store',credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify({...body,userId:actor}):undefined});
    const data=await r.json();if(!r.ok)throw Error(data.error);
+   if(k==='store-application'&&!Object.hasOwn(data,'store'))throw Error('store_status');
    if(version!==epoch)return;
    records[k]=data;delete failures[k];if(body&&k==='addresses')edit=null;if(body&&k==='store-application')storeDraft={};
    if(body)api.toast(k==='store-application'?'განაცხადი მიღებულია.':'ცვლილება შენახულია');

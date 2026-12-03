@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -137,6 +137,11 @@ try{
 
  const buyerId=buyer.user.id,catalogId=catalog.user.id,staffId=orders.user.id,ownerId=founder.user.id;
  const form='/api/v1/account/store-application',market='/api/v1/marketplace/stores';
+ const sellerStatus='/api/v1/seller/status';
+ await req(sellerStatus,null,undefined,false,401);
+ await req(sellerStatus,buyer,{},false,405);
+ assert.equal((await req(sellerStatus,buyer)).store,null);
+ await req(sellerStatus+'?userId='+ownerId,buyer,undefined,false,409);
  const storeCount=adm+'/store-applications/count';
  const storeInbox=adm+'/store-applications';
  for(const who of [null,buyer,catalog,orders])await req(storeInbox,who,undefined,false,403);
@@ -153,6 +158,7 @@ try{
  const details={userId:buyerId,name:'QA Store',description:'Isolated test application'};
  const fresh=(await req(form,buyer,details,false,201)).store;
  assert.equal(fresh.status,'pending');
+ assert.equal((await req(sellerStatus,buyer)).store.status,'pending');
  const pendingQueue=await req(storeInbox+'?status=pending&limit=1',founder);
  assert.equal(pendingQueue.total,1);
  assert.equal(pendingQueue.counts.pending,1);
@@ -180,6 +186,7 @@ try{
  assert.equal((await req(storeInbox+'?status=approved',founder)).applications[0].id,fresh.id);
  assert.equal((await req(market)).stores[0].id,fresh.id);
  assert.equal((await req(form+'?userId='+buyerId,buyer)).store.status,'approved');
+ assert.equal((await req(sellerStatus,buyer)).store.status,'approved');
  assert.deepEqual(await req(storeCount,founder),{pending:0});
  const mine=(await req(form,founder,{userId:ownerId,name:'Founder store',description:''},false,201)).store;
  assert.equal(mine.status,'pending');
@@ -309,6 +316,24 @@ try{
  assert.equal((await imgGet('/assets/img/'+ownImage.path)).status,404);
  await req(sellerCatalog,buyer,{entity:'product',action:'publish',data:{id:sellerId}},false,409);
  assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.local_orders')).rows[0].n,1);
+ // The founder may also own an approved shop, but still sees just its own seller products.
+ await req(storeInbox,founder,{userId:ownerId,id:mine.id,status:'approved'});
+ assert.equal((await req(sellerStatus,founder)).store.id,mine.id);
+ assert.equal((await req(sellerStatus,founder)).store.status,'approved');
+ assert.equal((await req(sellerCatalog,founder)).store.id,mine.id);
+ assert.equal((await req(sellerCatalog,founder)).products.length,0);
+ const founderImage=(await req(sellerCatalog,founder,picture)).uploadedMedia;
+ const unbranded={...listing,sku:'founder-unbranded-qa',brandId:null,images:[founderImage.path]};
+ const ownedDraft=await req(sellerCatalog,founder,{entity:'product',action:'save',data:unbranded});
+ assert.equal(ownedDraft.products[0].brandId,null);
+ assert.equal((await req(market+'/'+mine.id)).products.length,0);
+ await req(sellerCatalog,founder,{entity:'product',action:'publish',data:{id:ownedDraft.productId}});
+ assert.ok((await req(market+'/'+mine.id)).products.some(p=>p.id===ownedDraft.productId));
+ const edited=await req(sellerCatalog,founder,{entity:'product',action:'save',data:{...unbranded,id:ownedDraft.productId,title:'Edited founder listing',stock:9}});
+ assert.equal(edited.products[0].stock,9);
+ assert.equal(edited.products[0].title,'Edited founder listing');
+ await req(sellerCatalog,founder,{entity:'product',action:'archive',data:{id:ownedDraft.productId}});
+ assert.equal((await req(market+'/'+mine.id)).products.length,0);
  await assertAdminCatalogActions(req,founder,catalog,other);
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);

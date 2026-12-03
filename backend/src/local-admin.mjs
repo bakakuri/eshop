@@ -97,7 +97,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
        SELECT id,parent_id,enabled FROM shop.categories WHERE id=$1
        UNION SELECT c.id,c.parent_id,c.enabled FROM shop.categories c JOIN a ON c.id=a.parent_id
       ) SELECT (EXISTS (SELECT 1 FROM a WHERE parent_id IS NULL) AND NOT EXISTS (SELECT 1 FROM a WHERE NOT enabled)
-       AND EXISTS (SELECT 1 FROM shop.brands WHERE id=$2 AND enabled)) AS valid`,[oldRow.category_id,oldRow.brand_id]);
+       AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM shop.brands WHERE id=$2 AND enabled))) AS valid`,[oldRow.category_id,oldRow.brand_id]);
       if(!ready?.valid)throw fail(400,'invalid_category_or_brand');
       await gallery(c,Array.isArray(old.images)&&old.images.length?old.images:[old.image],imageValidator);
       await normalizeOptions(c,old.optionGroups??[],old.variants??[],imageValidator);
@@ -114,11 +114,11 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       const title=str(d.title,160),sku=str(d.sku,160),amount=price(d.price),stock=integer(d.stock);
       const oldPrice=d.oldPrice===undefined?amount:price(d.oldPrice);
       if(oldPrice<amount)throw fail(400,'invalid_price');
-      const category=slug(d.categoryId),brandId=str(d.brandId,30);
-      if(!/^\d+$/.test(brandId))throw fail(400,'invalid_brand');
+      const category=slug(d.categoryId),brandId=hostedSellerMedia&&d.brandId===null?null:str(d.brandId,30);
+      if(brandId!==null&&!/^\d+$/.test(brandId))throw fail(400,'invalid_brand');
       const {rows:[cat]}=await c.query('SELECT * FROM shop.categories WHERE id=$1 AND enabled',[category]);
-      const {rows:[brand]}=await c.query('SELECT * FROM shop.brands WHERE id=$1 AND enabled',[brandId]);
-      if(!cat||!brand)throw fail(400,'invalid_category_or_brand');
+      const {rows:[brand]}=brandId===null?{rows:[]}:await c.query('SELECT * FROM shop.brands WHERE id=$1 AND enabled',[brandId]);
+      if(!cat||(brandId!==null&&!brand))throw fail(400,'invalid_category_or_brand');
       const {rows:path}=await c.query("WITH RECURSIVE a AS (SELECT id,parent_id,title,enabled,0 AS depth FROM shop.categories WHERE id=$1 UNION ALL SELECT x.id,x.parent_id,x.title,x.enabled,a.depth+1 FROM shop.categories x JOIN a ON x.id=a.parent_id) SELECT * FROM a ORDER BY depth DESC",[category]);
       if(path.some(x=>!x.enabled))throw fail(400,'disabled_category');
       const status=scopedSeller?(old?.status||'draft'):(d.status||'active');if(!['active','draft','archived'].includes(status))throw fail(400,'invalid_status');
@@ -131,7 +131,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       const normalized=d.optionGroups!==undefined||d.variants!==undefined?await normalizeOptions(c,d.optionGroups??old?.optionGroups??[],d.variants??old?.variants??[],imageValidator):null;
       if(scopedSeller&&!normalized&&old)await normalizeOptions(c,old.optionGroups??[],old.variants??[],imageValidator);
       if(d.weightGrams!==undefined&&d.weightGrams!==null&&(!Number.isSafeInteger(d.weightGrams)||d.weightGrams<1||d.weightGrams>10000000))throw fail(400,'invalid_weight');
-      const p={...(old||{id,slug:id,currency:'GBP',demo:false,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
+      const p={...(old||{id,slug:id,currency:'GBP',demo:false,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand?.name||'',category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
       if(d.weightGrams===null)delete p.weightGrams;else if(d.weightGrams!==undefined)p.weightGrams=d.weightGrams;
       if(d.specifications!==undefined){
        const specs=d.specifications;

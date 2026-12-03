@@ -63,6 +63,8 @@
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
  const sellerCatalogEndpoint='/api/v1/seller/catalog', sellerPngLimit=2_900_000;
+ let sellerReadVersion=0;
+ const sellerFresh=()=>Date.now().toString(36)+'-'+(++sellerReadVersion);
  const sellerProductFields=['title','sku','price','oldPrice','stock','categoryId','brandId','weightGrams','description','specText'];
  const catalogStatus={draft:'მონახაზი',active:'გამოქვეყნებული',archived:'არქივში'};
  const catalogErrors={
@@ -78,7 +80,7 @@
   invalid_stock:'მარაგი უნდა იყოს მთელი, არაუარყოფითი რიცხვი.',
   stock_reserved:'მარაგი დაჯავშნილ რაოდენობაზე ნაკლები ვერ იქნება.',
   options_reserved:'ვარიანტები ახლა ვერ შეიცვლება, რადგან რაოდენობა დაჯავშნილია.',
-  invalid_category_or_brand:'აირჩიე აქტიური კატეგორია და ბრენდი.',
+  invalid_category_or_brand:'აირჩიე აქტიური კატეგორია და, თუ მიუთითე, არსებული ბრენდი.',
   invalid_weight:'მიუთითე წონა გრამებში, მთელი დადებითი რიცხვით.',
   invalid_specifications:'შეამოწმე მახასიათებლების ფორმატი.',
   invalid_option_group:'შეამოწმე ვარიანტების ჯგუფები და მნიშვნელობები.',
@@ -143,7 +145,7 @@
  function createCatalogEdit(product={}){
   const groups=(Array.isArray(product.optionGroups)?product.optionGroups:[]).map(g=>({...g,valuesText:(g.values||[]).join('\n')}));
   return {id:product.id||'',status:product.status||'draft',title:product.title||'',sku:product.sku||'',price:product.price??'',oldPrice:product.oldPrice??'',stock:product.stock??0,
-   weightGrams:product.weightGrams??'',categoryId:product.categoryId||'',brandId:product.brandId||'',description:product.description||'',
+   weightGrams:product.weightGrams??'',categoryId:product.categoryId||'',brandId:product.brandId||'none',description:product.description||'',
    specText:Object.entries(product.specifications||{}).map(([k,v])=>k+': '+String(v)).join('\n'),
    images:[...new Set((Array.isArray(product.images)&&product.images.length?product.images:[product.image]).filter(Boolean))],
    groups,variants:(Array.isArray(product.variants)?product.variants:[]).map(v=>({...v})),optionsOpen:groups.length>0,mediaOpen:!(product.images?.length||product.image),original:product};
@@ -216,7 +218,7 @@
    '<div class="se-seller-fieldpair">'+sellerInput('stock','სრული მარაგი (ცალი)',x.stock,sellerCount+' required')+
    sellerInput('weightGrams','წონა (გრამი), სურვილისამებრ',x.weightGrams,'type="number" inputmode="numeric" min="1" max="10000000" step="1"')+'</div>'+
    sellerSelect('categoryId','კატეგორია',sellerCategories(),x.categoryId)+
-   sellerSelect('brandId','ბრენდი',(catalog?.brands||[]).map(b=>[b.id,b.name||b.title]),x.brandId)+
+   sellerSelect('brandId','ბრენდი (სურვილისამებრ)',[['none','ბრენდის გარეშე'],...(catalog?.brands||[]).map(b=>[b.id,b.name||b.title])],x.brandId||'none')+
    '<label><span>აღწერა (სურვილისამებრ)</span><textarea name="description" rows="3" maxlength="2000">'+s(x.description)+'</textarea></label>'+
    '<label><span>მახასიათებლები (სურვილისამებრ)</span><textarea name="specText" rows="3" maxlength="9600" placeholder="მაგ. მასალა: ბამბა">'+s(x.specText)+'</textarea><small>თითო ხაზზე დაწერე ერთი მახასიათებელი: მნიშვნელობა.</small></label>'+
    sellerGallery(x)+sellerMedia(x)+
@@ -250,7 +252,7 @@
    (catalogNotice?'<p class="se-seller-success" role="status">'+s(catalogNotice)+'</p>':'')+
    (catalogEdit?sellerCatalogForm(catalogEdit):
     '<div class="se-seller-catalog-title"><h2>ჩემი პროდუქტები</h2>'+catalogButton('ახალი პროდუქტი','new','','primary')+'</div>'+
-    (!catalog.brands.length||!catalog.categories.length?'<p>ახალი პროდუქტის დასამატებლად დამაარსებელმა უნდა დაამატოს კატეგორია და ბრენდი.</p>':'')+
+    (!catalog.categories.length?'<p>პროდუქტის დამატებამდე დამაარსებელმა უნდა დაამატოს აქტიური კატეგორია.</p>':'')+
     (catalog.hasMore?'<p>ნაჩვენებია ბოლო 250 პროდუქტი.</p>':'')+sellerProductCards(catalog.products)+sellerMedia(null))+'</div>';
  }
  async function catalogCall(body){
@@ -259,7 +261,7 @@
   catalogRequest=control;
   const timeout=setTimeout(()=>control.abort(),15_000);
   try{
-   const r=await fetch(sellerCatalogEndpoint,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:control.signal,
+   const r=await fetch(sellerCatalogEndpoint+(body?'':'?fresh='+sellerFresh()),{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:control.signal,
     ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
    const result=await r.json().catch(()=>({}));
    if(catalogRequest!==control||api.state.localUserId!==actor)return null;
@@ -331,7 +333,7 @@
   const optionsChanged=!same(optionGroups,x.original.optionGroups||[])||!same(variants,cleanOriginal);
   if(optionsChanged&&optionGroups.length&&!variants.length)throw Error('invalid_variant');
   if(!x.title.trim()||!x.sku.trim())throw Error(!x.title.trim()?'invalid_title':'invalid_sku');
-  return {...(x.id?{id:x.id}:{}),title:x.title.trim(),sku:x.sku.trim(),price,oldPrice,stock,categoryId:x.categoryId,brandId:x.brandId,images:x.images,description:x.description,weightGrams,specifications,
+  return {...(x.id?{id:x.id}:{}),title:x.title.trim(),sku:x.sku.trim(),price,oldPrice,stock,categoryId:x.categoryId,brandId:x.brandId==='none'?null:x.brandId,images:x.images,description:x.description,weightGrams,specifications,
    ...(optionsChanged?{optionGroups,variants}:{})};
  }
  async function sellerMutation(entity,action,data,success){
@@ -362,7 +364,7 @@
   if(action==='new'){catalogFile=null;catalogEdit=createCatalogEdit();api.render();document.getElementById('seSeller_title')?.focus();return;}
   if(action==='edit'&&product&&product.status!=='archived'){catalogFile=null;catalogEdit=createCatalogEdit(product);api.render();document.getElementById('seSeller_title')?.focus();return;}
   if(action==='close'){catalogFile=null;catalogEdit=null;api.render();return;}
-  if(action==='view'&&product?.status==='active'){api.go('detail?id='+encodeURIComponent(product.id));return;}
+  if(action==='view'&&product?.status==='active'){try{await api.reloadLocalCatalog?.();api.go('detail?id='+encodeURIComponent(product.id));}catch{api.toast('პროდუქტის ჩატვირთვა ვერ მოხერხდა');}return;}
   if(action==='publish'&&product?.status==='draft'){
    if(!confirm('გამოვაქვეყნოთ ეს პროდუქტი? ის საჯარო მაღაზიაში გამოჩნდება.'))return;
    await sellerMutation('product','publish',{id:product.id},'პროდუქტი გამოქვეყნდა.');return;
@@ -419,20 +421,23 @@
  }
  function loadDesk(force=false){
   const key=api.state.localUserId;
-  if(!key||deskLoad||(!force&&deskKey===key&&Date.now()-deskAt<30_000))return;
+  if(!key||deskLoad||(!force&&deskKey===key&&Date.now()-deskAt<5_000))return;
   deskKey=key;deskAt=Date.now();
   const controller=new AbortController();deskLoad=controller;
+  const timeout=setTimeout(()=>controller.abort(),10000);
   (async()=>{
    try{
-    const code=(await fetch('/api/v1/account/store-application?userId='+encodeURIComponent(key),{cache:'no-store',credentials:'same-origin',signal:controller.signal}));
+    const code=(await fetch('/api/v1/seller/status?userId='+encodeURIComponent(key)+'&fresh='+sellerFresh(),{cache:'no-store',credentials:'same-origin',signal:controller.signal}));
     if(!code.ok)throw Error('store_status');
-    const {store}=await code.json();
+    const result=await code.json();
+    if(!Object.hasOwn(result,'store')||(result.store!==null&&!['pending','approved','rejected','suspended'].includes(result.store?.status)))throw Error('store_status');
+    const {store}=result;
     if(deskLoad===controller&&api.state.localUserId===key){
      if(store?.status!=='approved')resetCatalog();
      deskData={store};
     }
    }catch{if(deskLoad===controller&&api.state.localUserId===key)deskData={error:true};}
-   finally{if(deskLoad===controller){deskLoad=null;if(liveDeskPages.has(api.state.page))api.render();}}
+   finally{clearTimeout(timeout);if(deskLoad===controller){deskLoad=null;if(liveDeskPages.has(api.state.page))api.render();}}
   })();
  }
  function liveSellerDesk(page){
@@ -443,7 +448,7 @@
   if(deskData.error)return wrap('ჩემი მაღაზია','<p role="alert">მაღაზიის მონაცემები ვერ ჩაიტვირთა.</p>'+btn('ხელახლა ცდა','local-seller-live-refresh'));
   const {store}=deskData;
   if(page==='seller-messages')return wrap('ყიდვის ჩატები','<p>ნახე მიმოწერები, რომლებშიც მონაწილეობ.</p>'+btn('მიმოწერების გახსნა','route:purchase-chats'));
-  if(store?.status!=='approved')return wrap('ჩემი მაღაზია','<p>'+s(states[store?.status]||'მაღაზია ჯერ არ გაქვს.')+'</p>'+btn('მაღაზიის განაცხადი','route:store-application'));
+  if(store?.status!=='approved')return wrap('ჩემი მაღაზია','<p role="status">'+s(states[store?.status]||'ამ ანგარიშზე მაღაზიის განაცხადი ვერ მოიძებნა.')+'</p><div class="se-account-actions">'+btn('სტატუსის განახლება','local-seller-live-refresh')+btn('მაღაზიის განაცხადი','route:store-application')+'</div>');
   if(page==='seller-products')return wrap('პროდუქტების მართვა',sellerCatalogPanel());
   return wrap(store.name,'<div class="se-account-actions">'+btn('პროდუქტების მართვა','route:seller-products')+btn('ყიდვის ჩატები','route:purchase-chats')+btn('საჯარო მაღაზია','local-seller-public:'+store.id)+btn('განახლება','local-seller-live-refresh')+'</div>'+
    '<p>დაამატე და მართე შენი მაღაზიის პროდუქცია. ახალი ნივთი საჯარო გახდება მხოლოდ გამოქვეყნების შემდეგ.</p>');
@@ -522,5 +527,6 @@
   loadDesk();
   if(catalogPage()&&deskData?.store?.status==='approved'&&catalog&&!catalogEdit&&!catalogRequest)void readSellerCatalog();
  });
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&window.ShopEasyPublicStore&&liveDeskPages.has(api.state.page))loadDesk();});
  window.addEventListener('hashchange',()=>{edit=null;if(window.ShopEasyPublicStore&&liveDeskPages.has(location.hash.replace(/^#\/?/,'').split('?')[0]))loadDesk();if(!window.ShopEasyPublicStore&&location.hash.includes('seller-')&&api.state.localUserId&&!busy){data=null;error='';refresh();}if(location.hash==='#/marketplace'){publicKey='';publicData=null;api.render();}});
 })();

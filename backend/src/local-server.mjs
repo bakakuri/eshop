@@ -128,6 +128,15 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,body.action==='create'?201:200,await service.change(user.id,body));
    }
+   if(publicCloud&&path==='/api/v1/seller/status'){
+    if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET',...privateResponse});
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const expected=url.searchParams.get('userId');
+    if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    const {store}=await storeApplication(pool,user.id);
+    return json(res,200,{store},privateResponse);
+   }
    if(publicCloud&&path==='/api/v1/account/store-application'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST'});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
@@ -137,7 +146,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if((req.method==='POST'?body?.userId:url.searchParams.get('userId'))!==user.id)return json(res,409,{error:'account_changed'});
     if(req.method==='POST')await guard('store-apply',req.headers,user.id);
     const {store,created}=await storeApplication(pool,user.id,body);
-    return json(res,created?201:200,{store});
+    return json(res,created?201:200,{store},privateResponse);
    }
    if(path==='/api/v1/account/profile'){
     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
@@ -174,7 +183,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      res.writeHead(200,{'Content-Type':'image/png','Content-Length':data.length,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});
      return res.end(data);
     }
-    return json(res,200,body?await ownerAdmin.sellerCatalogChange(user.id,body):await ownerAdmin.sellerCatalog(user.id));
+    return json(res,200,body?await ownerAdmin.sellerCatalogChange(user.id,body):await ownerAdmin.sellerCatalog(user.id),privateResponse);
    }
    if(publicCloud&&path==='/api/v1/account/purchase-chats/media'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
