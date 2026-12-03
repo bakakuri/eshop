@@ -39,6 +39,8 @@ export async function archiveMedia(c,hash,archived){
  if(archived){
   const q=await c.query("SELECT 1 FROM shop.catalog_products WHERE position(to_jsonb($1::text)::text in payload::text)>0 UNION ALL SELECT 1 FROM shop.categories WHERE image=$1 LIMIT 1",[path]);
   if(q.rowCount)throw fail(409,'media_in_use');
+  const {rows:[schema]}=await c.query("SELECT to_regclass('shop.home_banners') IS NOT NULL AS installed");
+  if(schema.installed&&(await c.query('SELECT 1 FROM shop.home_banners WHERE image_hash=$1 LIMIT 1',[hash])).rowCount)throw fail(409,'media_in_use');
  }
  if(!(await c.query('UPDATE shop.local_media SET archived=$2 WHERE hash=$1',[hash,archived])).rowCount)throw fail(404,'media_missing');
  return hash;

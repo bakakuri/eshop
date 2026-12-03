@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
+import {PNG} from 'pngjs';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
@@ -17,7 +18,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -83,6 +84,31 @@ try{
  await root.query("UPDATE shop.categories SET enabled=false WHERE id='qa-root'");
  assert.equal((await req('/data.json')).products.length,0);
  await root.query("UPDATE shop.categories SET enabled=true WHERE id='qa-root'");
+ // Use an isolated transparent PNG through the real media route and exercise banner boundaries.
+ const bannerRoute=adm+'/banners',publicBannerRoute='/api/v1/banners';
+ for(const who of [null,buyer,catalog,orders])await req(bannerRoute,who,undefined,false,403);
+ assert.deepEqual(await req(publicBannerRoute),{banners:[]});
+ const png=new PNG({width:2,height:2});png.data.fill(255);png.data[3]=0;
+ const uploaded=await req(adm,founder,{userId:founder.user.id,entity:'media',action:'upload',data:{filename:'Fixture banner alpha.png',base64:PNG.sync.write(png).toString('base64')}});
+ const imageHash=uploaded.media.find(x=>x.filename==='Fixture banner alpha.png').hash;
+ const banner={imageHash,eyebrow:'Fixture',discount:'Fixture banner',subline:'',cta:'Open',badge:'',theme:'hero-bags',actionType:'product',actionTarget:id,enabled:true};
+ const saveBanner=async (b,isCross=false,status=200)=>await req(bannerRoute,founder,{userId:founder.user.id,action:'save',banner:b},isCross,status);
+ await saveBanner(banner,true,403);
+ await saveBanner({...banner,actionType:'external',actionTarget:'javascript:alert(1)'},false,400);
+ await saveBanner({...banner,actionTarget:'missing-product'},false,400);
+ await saveBanner({...banner,discount:'Hidden',enabled:false});
+ await saveBanner({...banner,discount:'Future',startsAt:'2099-01-01T00:00:00.000Z'});
+ await saveBanner({...banner,discount:'Expired',endsAt:'2000-01-01T00:00:00.000Z'});
+ await saveBanner(banner);
+ assert.deepEqual((await req(publicBannerRoute)).banners.map(b=>b.discount),['Fixture banner']);
+ await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"draft\"') WHERE id=$1",[id]);
+ assert.deepEqual(await req(publicBannerRoute),{banners:[]});
+ await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"active\"') WHERE id=$1",[id]);
+ await req(adm,founder,{userId:founder.user.id,entity:'media',action:'archive',data:{hash:imageHash,archived:true}},false,409);
+ const bannerId=(await req(publicBannerRoute)).banners[0].id;
+ await req(bannerRoute,founder,{userId:founder.user.id,action:'delete',id:bannerId});
+ assert.deepEqual(await req(publicBannerRoute),{banners:[]});
+
  const buyerId=buyer.user.id,catalogId=catalog.user.id,staffId=orders.user.id,ownerId=founder.user.id;
  const form='/api/v1/account/store-application',market='/api/v1/marketplace/stores';
  const storeCount=adm+'/store-applications/count';
@@ -142,6 +168,33 @@ try{
  await finance.review(ownerId,{action:'review',requestId:report.refunds[0].id,status:'approved'});
  assert.equal((await finance.account(buyerId)).orders[0].payment_status,'refunded');
  assert.equal((await root.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].on_hand,4);
+ // Hosted purchase inquiry has private participants, not an actual checkout.
+ const chats='/api/v1/account/purchase-chats', openChat={action:'open',productId:id,options:[],quantity:2};
+ await req(chats,null,undefined,false,401);
+ await req(chats,buyer,openChat,true,403);
+ await req(chats,buyer,openChat,false,409); // Shop-owned product has no seller participant.
+ await root.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,fresh.id]);
+ // The store belonging to buyer is approved; this role overlap must yield two participants, not two copies of the actor.
+ const inquiry=(await req(chats,buyer,openChat)).thread;
+ assert.deepEqual(inquiry.participants.map(p=>p.roles),[['buyer','seller'],['founder']]);
+ assert.equal(inquiry.product.price,12.5);
+ assert.equal(inquiry.product.quantity,2);
+ assert.equal(inquiry.product.sku,'qa-sku');
+ assert.equal(inquiry.canReply,true);
+ assert.equal((await req(chats,buyer,openChat)).thread.id,inquiry.id);
+ await req(chats,buyer,{...openChat,quantity:8},false,409);
+ await req(chats+'?id='+inquiry.id,other,undefined,false,404);
+ await req(chats,other,{action:'message',id:inquiry.id,text:'Denied outsider'},false,404);
+ assert.deepEqual((await req(chats,other)).threads,[]);
+ assert.equal((await req(chats+'?id='+inquiry.id,founder)).thread.id,inquiry.id);
+ await req(chats,buyer,{action:'message',id:inquiry.id,text:'Fixture inquiry'});
+ await req(chats,founder,{action:'message',id:inquiry.id,text:'Fixture reply'});
+ assert.equal((await req(chats,buyer)).threads[0].latestMessage.text,'Fixture reply');
+ assert.deepEqual((await req(chats+'?id='+inquiry.id,buyer)).messages.map(m=>[m.role,m.mine]),[['buyer',true],['founder',false]]);
+ assert.equal((await root.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].on_hand,4);
+ assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.local_orders')).rows[0].n,1);
+ assert.equal((await publicPool.query('SELECT count(*)::int AS n FROM shop.purchase_chat_threads')).rows[0].n,0);
+
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
  await req(adm+'/unlock',founder,{},false,403);

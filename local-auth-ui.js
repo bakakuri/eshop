@@ -18,8 +18,9 @@
    hero.insertAdjacentHTML('beforeend','<small class="se-founder-badge">დამაარსებელი</small>');
    hero.insertAdjacentHTML('afterend','<section class="se-owner-entry"><button class="se-owner-link" type="button" data-act="owner-admin"><span class="se-profile-tile-icon"><img alt="" src="/assets/icons/grid-purple.png"></span><span><b>ადმინისტრაციის პანელი</b><small>კატალოგი, მაღაზიები და მომხმარებლები</small></span><i aria-hidden="true">→</i></button></section>');
   }
+  if(account)links.insertAdjacentHTML('afterbegin','<button class="se-profile-tile" type="button" data-act="route:purchase-chats"><img alt="" src="/assets/icons/mail-purple.png"><b>ყიდვის ჩატები</b></button>');
   links.insertAdjacentHTML('beforebegin','<h2 class="se-profile-section">ჩემი ანგარიში</h2>');
-  links.insertAdjacentHTML('afterend','<section class="se-profile-market"><h2 class="se-profile-section">მაღაზიები</h2><nav aria-label="მაღაზიები"><button class="se-profile-tile" data-act="route:store-application" type="button"><img alt="" src="/assets/icons/plus-purple.png"><b>მაღაზიის რეგისტრაცია</b></button><button class="se-profile-tile" data-act="route:marketplace" type="button"><img alt="" src="/assets/icons/package-purple.png"><b>პარტნიორი მაღაზიები</b></button></nav></section>');
+  links.insertAdjacentHTML('afterend','<section class="se-profile-market"><h2 class="se-profile-section">მაღაზიები</h2><nav aria-label="მაღაზიები"><button class="se-profile-tile" data-act="route:store-application" type="button"><img alt="" src="/assets/icons/plus-purple.png"><b>მაღაზიის რეგისტრაცია</b></button><button class="se-profile-tile" data-act="route:marketplace" type="button"><img alt="" src="/assets/icons/package-purple.png"><b>პარტნიორი მაღაზიები</b></button><button class="se-profile-tile" data-act="route:seller-dashboard" type="button"><img alt="" src="/assets/icons/user-purple.png"><b>ჩემი მაღაზია</b></button></nav></section>');
   if(account){const signout=root.querySelector('[data-act="logout"]');if(signout){root.append(signout);signout.textContent='ანგარიშიდან გამოსვლა';}}
   return t.innerHTML;
  };
@@ -108,7 +109,7 @@
     if(password.length<12){api.toast('პაროლი მინიმუმ 12 სიმბოლო უნდა იყოს');return;}
     await call('register',{email,password,name:String(fd.get('fullname')||'')});
     api.go('login');api.toast('ანგარიში შეიქმნა');
-   }else{const {user}=await call('login',{email,password});await update(user);api.go('profile');api.toast('შესვლა წარმატებულია');}
+   }else{const {user}=await call('login',{email,password});await update(user);if(publicMode()&&window.ShopEasyPurchaseChat?.afterLogin)await window.ShopEasyPurchaseChat.afterLogin();else api.go('profile');api.toast('შესვლა წარმატებულია');}
   }catch(e){api.toast(e.message==='invalid_credentials'?'არასწორი ელფოსტა ან პაროლი':e.message==='registration_failed'?'რეგისტრაცია ვერ მოხერხდა — გადაამოწმე ელფოსტა':'მოთხოვნა ვერ შესრულდა');}
   finally{busy=false;if(button)button.disabled=false;}
  },true);

@@ -29,7 +29,7 @@
   support:['help','ონლაინ მხარდაჭერის ჩატი ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
   'help-center':['help','ონლაინ მხარდაჭერის ჩატი ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
   'communication-chat':['help','მიმოწერა ჯერ არ არის ჩართული.','შეტყობინებები','route:notifications'],
-  'seller-messages':['seller','გამყიდველებთან მიმოწერა ჯერ არ არის ჩართული.','მაღაზიები','route:marketplace']
+  'seller-finances':['seller','რეალური გადახდები და გასატანი ბალანსი არ არის ჩართული.','ჩემი მაღაზია','route:seller-dashboard']
  };
  let epoch=0,records={},pending={},failures={},edit=null,archive=false,storeDraft={};
  let storeTimer,lastStoreCheck=-Infinity;
@@ -72,8 +72,8 @@
   if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
   const store=result.store;
   const statusText={pending:'განაცხადი განხილვაშია',approved:'მაღაზია დამტკიცებულია',rejected:'განაცხადი არ დამტკიცდა',suspended:'მაღაზია შეჩერებულია'};
-  const notes={pending:'დამაარსებელი განიხილავს. გადაწყვეტილება აქვე განახლდება; მაღაზია მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ.',approved:'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სრულ მართვის პანელს ჯერ ვერ გამოიყენებ.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
-  const card=store?empty(k,statusText[store.status]||'განაცხადის სტატუსი',store.name+' · '+(notes[store.status]||'სტატუსის გადამოწმება შეგიძლია განახლების ღილაკით.'),store.status==='approved'?button('პარტნიორი მაღაზიები','route:marketplace',true):button('სტატუსის განახლება','se-account-refresh')):'';
+  const notes={pending:'დამაარსებელი განიხილავს. გადაწყვეტილება აქვე განახლდება; მაღაზია მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ.',approved:'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სივრცეში ნახავ პროდუქტებს და ყიდვის ჩატებს.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
+  const card=store?empty(k,statusText[store.status]||'განაცხადის სტატუსი',store.name+' · '+(notes[store.status]||'სტატუსის გადამოწმება შეგიძლია განახლების ღილაკით.'),store.status==='approved'?button('ჩემი მაღაზია','route:seller-dashboard',true):button('სტატუსის განახლება','se-account-refresh')):'';
   const form=!store?'<form id="se-store-form" class="se-address-form"><h2>განაცხადი</h2><p>სახელი და აღწერა მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ. აღწერაში პირადი მონაცემები არ მიუთითო.</p><label>მაღაზიის სახელი<input class="phase-input" name="name" required minlength="2" maxlength="100" value="'+s(storeDraft.name||'')+'"></label><label>მოკლე აღწერა<textarea class="phase-input" name="description" maxlength="500" rows="4">'+s(storeDraft.description||'')+'</textarea></label><button class="btn btn-purple" type="submit">განაცხადის გაგზავნა</button></form>':'';
   return shell(title[k],k,warning+card+form);
  }
@@ -93,7 +93,7 @@
   if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
   if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
   const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="status">'+s(failures[k])+'</p>':'';
-  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||''):'';
+  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||'')+'<div class="se-account-actions">'+button('ყიდვის ჩატები','route:purchase-chats')+'</div>':'';
   if(!result)return shell(title[k],k,founderInbox+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>'));
   const controls='<div class="se-account-actions">'+(k==='addresses'?button('ახალი მისამართი','se-account-new',true):button(archive?'აქტიურები':'არქივი','se-account-toggle',true)+(!archive&&result.notices.some(n=>!n.archived_at&&!n.read_at)?button('ყველას წაკითხვა','se-account-notice:read-all'):''))+button('განახლება','se-account-refresh')+'</div>';
   if(k==='addresses'){
@@ -109,7 +109,7 @@
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('b2b-')))api.views[p]=()=>blocked(p,'b2b','კორპორაციული ანგარიშები ჯერ არ არის ჩართული.','პროფილი','route:profile');
  const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','helpdesk','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
  for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}
- for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&p!=='seller-messages'))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');
+ for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&!['seller-dashboard','seller-store','seller-products','seller-messages'].includes(p)))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');
  window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;storeDraft={};lastStoreCheck=-Infinity;clearTimeout(storeTimer);});
  window.addEventListener('hashchange',()=>{edit=null;archive=false;refreshStoreStatus();scheduleStoreStatus();});
  window.addEventListener('focus',refreshStoreStatus);

@@ -2,7 +2,9 @@
 (() => {
  'use strict';
  const api=window.ShopEasyStudio, media=window.ShopEasyMedia, taxonomy=window.ShopEasyCatalog;
- if(!api||!media||!taxonomy)return;
+ if(!api)return;
+ if(window.ShopEasyPublicStore){startPublicBanners(api);return;}
+ if(!media||!taxonomy)return;
  const {views,state,safe,render}=api;
  let editing=null;
  const banners=()=>api.getBanners();
@@ -169,4 +171,130 @@
  views['admin-banners']=adminBanners;
  api.bannerModal=editor;
  window.ShopEasyBanners={adminBanners,modal:editor,parseAction,actionFrom};
+ function startPublicBanners(api){
+  const {views,state,safe,go,render}=api;
+  const types=[['categories','ყველა კატეგორია'],['category','კონკრეტული კატეგორია'],['product','კონკრეტული პროდუქტი'],['offers','ფასდაკლებები'],['new','ახალი პროდუქტები'],['low-stock','მცირე მარაგი'],['external','გარე HTTPS ბმული']];
+  const themes=[['hero-sale','იასამნისფერი აქცია'],['hero-tech','ტექნოლოგია'],['hero-sport','ყვითელი აქცენტები'],['hero-bags','ბრენდის ბანერი']];
+  const collectionTitles={offers:'ფასდაკლებები',new:'ახალი პროდუქტები','low-stock':'მცირე მარაგი'};
+  const errors={invalid_banner_image:'აირჩიე მედიათეკაში არსებული PNG.',banner_png_transparency_required:'ბანერის PNG ფონს გამჭვირვალობა უნდა ჰქონდეს.',invalid_banner_destination:'აირჩიე გამოქვეყნებული პროდუქტი ან კატეგორია.',invalid_banner_schedule:'დასრულების დრო დაწყების შემდეგ უნდა იყოს.',invalid_banner_link:'მიუთითე მოქმედი საჯარო HTTPS ბმული.',banner_limit:'შეგიძლია მაქსიმუმ 30 ბანერის შენახვა.',founder_required:'საჭიროა დამაარსებლის წვდომა.'};
+  const isFounder=()=>state.publicFounder===true&&state.localRole==='admin'&&!!state.localUserId;
+  const attr=safe, btn=(label,action,primary=false)=>'<button type="button" class="btn '+(primary?'btn-purple':'btn-white')+'" data-act="'+attr(action)+'">'+safe(label)+'</button>';
+  const shell=(title,body)=>'<main class="screen p4-screen p4-admin-screen has-nav se-admin"><div class="se-admin-bar">'+btn('პანელი','route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span></div><div class="se-admin-content"><h1>'+safe(title)+'</h1>'+body+'</div></main>';
+  const imgHash=b=>/^media\/([a-f0-9]{64})\.png$/.exec(b.image||'')?.[1]||'';
+  const date=v=>v?new Date(v).toLocaleString('ka-GE'):'';
+  const localDate=v=>{if(!v)return '';const d=new Date(v);return Number.isNaN(d.getTime())?'':new Date(d.getTime()-d.getTimezoneOffset()*60_000).toISOString().slice(0,16);};
+  const dateToISO=v=>v?new Date(v).toISOString():null;
+  const options=(pairs,v)=>pairs.map(([value,label])=>'<option value="'+attr(value)+'"'+(value===v?' selected':'')+'>'+safe(label)+'</option>').join('');
+  const input=(key,label,value,max,required=false)=>'<label>'+safe(label)+'<input class="phase-input" name="'+key+'" value="'+attr(value||'')+'" maxlength="'+max+'"'+(required?' required':'')+'></label>';
+  let records=null,owner=null,error='',editing=null,busy=false,dirty=false,requestEpoch=0;
+  let publicRows=[],publicBusy=false,publicTimer,lastPublicLoad=-Infinity;
+  function schedulePublic(){clearTimeout(publicTimer);if(!document.hidden&&state.page==='home')publicTimer=setTimeout(loadPublic,60_000);}
+  async function loadPublic(force=false){
+   if(document.hidden||publicBusy)return;
+   if(!force&&Date.now()-lastPublicLoad<8000){schedulePublic();return;}
+   publicBusy=true;lastPublicLoad=Date.now();
+   try{
+    const r=await fetch('/api/v1/banners',{cache:'no-store',credentials:'omit'});
+    if(!r.ok)throw Error('banners_unavailable');
+    const data=await r.json();
+    publicRows=Array.isArray(data.banners)?data.banners.filter(x=>x&&imgHash(x)&&themes.some(([t])=>t===x.theme)&&types.some(([t])=>t===x.actionType)).slice(0,12):[];
+    api.setPublicBanners(publicRows.map(x=>({...x,cta:x.actionType==='external'?x.cta+' ↗':x.cta})));
+   }catch{publicRows=[];api.setPublicBanners([]);}
+   finally{publicBusy=false;schedulePublic();}
+  }
+  async function admin(body){
+   if(!isFounder()||busy)return;
+   busy=true;const actor=state.localUserId,epoch=requestEpoch;
+   try{
+    const r=await fetch('/api/v1/admin/banners',{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,userId:actor})}:{})});
+    const result=await r.json();if(!r.ok)throw Error(result.error||'banner_unavailable');
+    if(epoch!==requestEpoch||state.localUserId!==actor||!isFounder())return;
+    owner=actor;dirty=false;error='';records=result;
+    if(body){editing=null;api.toast('ცვლილება შენახულია');void loadPublic(true);}
+   }catch(e){if(epoch===requestEpoch)error=errors[e.message]||'ბანერები ამჟამად ვერ ჩაიტვირთა. სცადე ხელახლა.';}
+   finally{if(epoch===requestEpoch){busy=false;if(state.page==='admin-banners')render();}}
+  }
+  function editor(){
+   const b=editing;
+   const targets=(name,label,content)=>'<label'+(b.actionType===name?'':' hidden')+' data-banner-target="'+name+'">'+safe(label)+content+'</label>';
+   const categories=api.getCategories().filter(c=>c[3]!==false).map(c=>[c[0],c[1]]);
+   const products=state.items.map(p=>[p.id,p.title]);
+   const scheduleField=(key,label)=>'<label>'+safe(label)+'<input class="phase-input" type="datetime-local" name="'+key+'" value="'+attr(localDate(b[key]))+'"></label>';
+   return '<form id="se-public-banner-form" class="se-address-form p4-white-list"><h2>'+(b.id?'ბანერის რედაქტირება':'ახალი ბანერი')+'</h2>'+
+    input('eyebrow','ზედა ტექსტი',b.eyebrow,45)+input('discount','სათაური',b.discount,110,true)+input('subline','აღწერა',b.subline,180)+input('cta','ღილაკის ტექსტი',b.cta,32,true)+input('badge','ნიშანი',b.badge,18)+
+    '<label>ფერი<select class="phase-input" name="theme">'+options(themes,b.theme||'hero-bags')+'</select></label>'+
+    '<label>გამჭვირვალე PNG<select class="phase-input" required name="imageHash"><option value="">აირჩიე მედიათეკიდან</option>'+options((records.media||[]).map(x=>[x.hash,x.filename+' · '+x.width+'×'+x.height]),b.imageHash||imgHash(b))+'</select></label>'+
+    '<p>გამოიყენე მედიათეკაში ატვირთული გამჭვირვალე PNG (2.9 მბ-მდე; 2048×2048-მდე).</p>'+btn('მედიათეკა','route:admin-media')+
+    '<label>დანიშნულება<select class="phase-input" name="actionType">'+options(types,b.actionType||'categories')+'</select></label>'+
+    targets('category','კატეგორია','<select class="phase-input" name="category"><option value="">აირჩიე კატეგორია</option>'+options(categories,b.category||b.actionTarget)+'</select>')+
+    targets('product','პროდუქტი','<select class="phase-input" name="product"><option value="">აირჩიე პროდუქტი</option>'+options(products,b.product||b.actionTarget)+'</select>')+
+    targets('external','გარე HTTPS ბმული','<input class="phase-input" type="text" inputmode="url" name="external" maxlength="600" value="'+attr(b.external||((b.actionType==='external'&&b.actionTarget)||''))+'" placeholder="https://example.com">')+
+    '<p>დროები ნაჩვენებია ამ მოწყობილობის დროის სარტყელში. ცარიელი დრო შეზღუდვას არ ნიშნავს.</p>'+scheduleField('startsAt','დაწყების დრო')+scheduleField('endsAt','დასრულების დრო')+
+    '<label><input type="checkbox" name="enabled"'+(b.enabled?' checked':'')+'> გამოქვეყნებული</label><button class="btn btn-purple" type="submit"'+(busy?' disabled':'')+'>შენახვა</button>'+btn('გაუქმება','pub-banner-close')+'</form>';
+  }
+  views['admin-banners']=()=>{
+   if(!isFounder())return shell('ბანერები','<p role="status">ამ გვერდზე წვდომა მხოლოდ დამაარსებელს აქვს.</p>');
+   if(owner!==state.localUserId||!records){if(!busy&&!error)queueMicrotask(()=>admin());return shell('ბანერები',error?'<p role="alert">'+safe(error)+'</p>'+btn('ხელახლა ცდა','pub-banner-retry'):'<p role="status">იტვირთება…</p>');}
+   const list=records.banners.map((b,i)=>'<article class="p4-setting-row"><img src="/assets/img/'+attr(b.image)+'" alt="" width="58" height="58"><div><b>'+safe(b.discount)+'</b><p>'+safe((b.enabled?'გამოქვეყნებული':'დამალული')+(b.startsAt?' · '+date(b.startsAt):'')+(b.endsAt?' — '+date(b.endsAt):''))+'</p>'+btn('რედაქტირება','pub-banner-edit:'+b.id)+(i?btn('ზემოთ ↑','pub-banner-up:'+b.id):'')+(i<records.banners.length-1?btn('ქვემოთ ↓','pub-banner-down:'+b.id):'')+btn('წაშლა','pub-banner-delete:'+b.id)+'</div></article>').join('');
+   return shell('ბანერები','<p>მთავარ გვერდზე მაქსიმუმ 12 გამოქვეყნებული სლაიდი გამოჩნდება. ახალი ბანერი თავდაპირველად დამალულია.</p>'+btn('ახალი ბანერი','pub-banner-new',true)+btn('განახლება','pub-banner-retry')+(error?'<p class="se-panel-warning" role="alert">'+safe(error)+'</p>':'')+(editing?editor():'')+'<div class="p4-white-list">'+(list||'<p>ბანერი ჯერ არ არის.</p>')+'</div>');
+  };
+  views['banner-products']=()=>{
+   const type=new URLSearchParams(location.hash.split('?')[1]||'').get('type');
+   const title=collectionTitles[type]||'პროდუქტები';
+   const now=Date.now(),month=30*24*60*60*1000;
+   let list=state.items.filter(p=>{
+    if(type==='offers')return Number.isFinite(p.price)&&Number.isFinite(p.oldPrice)&&p.oldPrice>p.price;
+    if(type==='low-stock')return Number.isFinite(p.stock)&&p.stock>0&&p.stock<10;
+    if(type==='new'){const created=typeof p.createdAt==='string'?Date.parse(p.createdAt):NaN;return created<=now&&created>=now-month;}
+    return false;
+   });
+   if(type==='new')list.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+   if(type==='low-stock')list.sort((a,b)=>a.stock-b.stock);
+   return '<main class="screen has-nav ref-screen ref-results">'+api.referenceCompactHeading(title,'home')+(list.length?'<div class="ref-product-grid">'+list.slice(0,60).map((p,i)=>api.referenceProductCard(p,i)).join('')+'</div>':'<section class="se-panel-empty"><p role="status">'+(state.catalogStatus==='loading'?'იტვირთება…':'ამ სექციაში პროდუქტი ჯერ არ არის.')+'</p>'+btn('კატეგორიები','route:categories')+'</section>')+'</main>';
+  };
+  document.addEventListener('change',e=>{
+   if(e.target.form?.id!=='se-public-banner-form'||e.target.name!=='actionType')return;
+   for(const node of e.target.form.querySelectorAll('[data-banner-target]'))node.hidden=node.dataset.bannerTarget!==e.target.value;
+  });
+  document.addEventListener('submit',e=>{
+   if(e.target.id!=='se-public-banner-form')return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!isFounder()||busy||!editing||!e.target.reportValidity())return;
+   const f=new FormData(e.target),v=Object.fromEntries(f);
+   const target=['category','product','external'].includes(v.actionType)?v[v.actionType]:'';
+   try{
+    const banner={id:editing.id,eyebrow:v.eyebrow,discount:v.discount,subline:v.subline,cta:v.cta,badge:v.badge,theme:v.theme,imageHash:v.imageHash,actionType:v.actionType,actionTarget:target,enabled:f.has('enabled'),startsAt:dateToISO(v.startsAt),endsAt:dateToISO(v.endsAt)};
+    editing={...editing,...banner,category:v.category,product:v.product,external:v.external};void admin({action:'save',banner});
+   }catch{api.toast('შეამოწმე დაწყებისა და დასრულების დრო.');}
+  },true);
+  document.addEventListener('click',e=>{
+   const [action,id]=String(e.target.closest('[data-act]')?.dataset.act||'').split(':');
+   if(action==='public-banner'){
+    e.preventDefault();e.stopImmediatePropagation();
+    const slide=publicRows.find(b=>b.id===id);if(!slide)return;
+    const type=slide.actionType,t=slide.actionTarget;
+    if(type==='category'){if(window.ShopEasyTree?.setBrowse)window.ShopEasyTree.setBrowse(t);else go('categories');}
+    else if(type==='product'){if(state.items.some(p=>p.id===t))go('detail?id='+encodeURIComponent(t));else api.toast('პროდუქტი აღარ არის ხელმისაწვდომი.');}
+    else if(type==='external'){
+     try{const u=new URL(t);if(u.protocol==='https:'&&!u.username&&!u.password&&window.confirm('გარე საიტზე გადასვლა?\n'+u.hostname))window.open(u.href,'_blank','noopener,noreferrer');}catch{}
+    }else if(Object.hasOwn(collectionTitles,type))go('banner-products?type='+type);
+    else go('categories');
+    return;
+   }
+   if(!action.startsWith('pub-banner-'))return;
+   e.preventDefault();e.stopImmediatePropagation();
+   if(!isFounder()||busy)return;
+   if(action==='pub-banner-new'){editing={actionType:'categories',theme:'hero-bags',enabled:false};error='';render();}
+   else if(action==='pub-banner-close'){editing=null;error='';render();}
+   else if(action==='pub-banner-retry'){error='';void admin();}
+   else if(action==='pub-banner-edit'){editing=records?.banners?.find(b=>b.id===id)||null;error='';render();}
+   else if(action==='pub-banner-up'||action==='pub-banner-down')void admin({action:action==='pub-banner-up'?'move-up':'move-down',id});
+   else if(action==='pub-banner-delete'&&confirm('წავშალოთ ბანერი?'))void admin({action:'delete',id});
+  },true);
+  window.addEventListener('eshop-account-changed',()=>{++requestEpoch;records=null;owner=null;error='';editing=null;busy=false;});
+  window.addEventListener('hashchange',()=>{clearTimeout(publicTimer);if(state.page==='home')void loadPublic();else if(state.page==='admin-banners'&&isFounder()&&!busy&&!editing)void admin();});
+  window.addEventListener('focus',()=>{if(state.page==='home')void loadPublic();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(publicTimer);else if(state.page==='home')void loadPublic();});
+  void loadPublic();
+ }
 })();

@@ -27,7 +27,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608}={}){
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async function catalog(c){
-  const products=(await c.query("SELECT p.payload,i.on_hand,i.reserved,i.verified,d.category_id,d.brand_id::text FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id ORDER BY p.id")).rows.map(r=>({...r.payload,stock:r.on_hand,reserved:r.reserved,verified:r.verified,categoryId:r.category_id,brandId:r.brand_id}));
+  const products=(await c.query("SELECT p.payload,i.on_hand,i.reserved,i.verified,d.category_id,d.brand_id::text,d.seller_id::text FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id ORDER BY p.id")).rows.map(r=>({...r.payload,stock:r.on_hand,reserved:r.reserved,verified:r.verified,categoryId:r.category_id,brandId:r.brand_id,sellerId:r.seller_id}));
   const categories=(await c.query('SELECT * FROM shop.categories ORDER BY position,id')).rows;
   const brands=(await c.query('SELECT id::text,name,enabled FROM shop.brands ORDER BY name')).rows;
   return {products:await liveProducts(c,products,{available:false}),categories,brands,media:await mediaList(c)};
@@ -92,12 +92,31 @@ export function localAdmin(pool,{mediaMaxBytes=8388608}={}){
       const images=d.images!==undefined?await gallery(c,d.images):[old&&d.image===old.image?old.image:await validateImage(c,d.image),...(old?.images||[]).filter(x=>x!==d.image)];
       const img=images[0];
       const normalized=d.optionGroups!==undefined||d.variants!==undefined?await normalizeOptions(c,d.optionGroups??old?.optionGroups??[],d.variants??old?.variants??[]):null;
+      if(d.weightGrams!==undefined&&d.weightGrams!==null&&(!Number.isSafeInteger(d.weightGrams)||d.weightGrams<1||d.weightGrams>10000000))throw fail(400,'invalid_weight');
       const p={...(old||{id,slug:id,currency:'GBP',demo:false,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand.name,category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
+      if(d.weightGrams===null)delete p.weightGrams;else if(d.weightGrams!==undefined)p.weightGrams=d.weightGrams;
+      if(d.specifications!==undefined){
+       const specs=d.specifications;
+       if(!specs||typeof specs!=='object'||Array.isArray(specs)||Object.keys(specs).length>30)throw fail(400,'invalid_specifications');
+       const keyed=Object.entries(specs).map(([k,v])=>[str(k,60),str(v,250)]);
+       if(keyed.some(([k,v])=>['__proto__','prototype','constructor'].includes(k.toLowerCase())||/[\u0000-\u001f\u007f]/.test(k+v))||new Set(keyed.map(([k])=>k.toLocaleLowerCase())).size!==keyed.length)throw fail(400,'invalid_specifications');
+       p.specifications=Object.fromEntries(keyed);
+      }
       await c.query('INSERT INTO shop.catalog_products(id,payload) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload',[id,JSON.stringify(p)]);
       await c.query('INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(product_id) DO UPDATE SET root_id=EXCLUDED.root_id,category_id=EXCLUDED.category_id,brand_id=EXCLUDED.brand_id,sku=EXCLUDED.sku',[id,cat.root_id,category,brandId,sku,old?.demo===true]);
       await c.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,$2) ON CONFLICT(product_id) DO UPDATE SET on_hand=EXCLUDED.on_hand,updated_at=now()',[id,stock]);
       await c.query('DELETE FROM shop.product_images WHERE product_id=$1',[id]);
       for(const [i,path] of images.entries())await c.query('INSERT INTO shop.product_images VALUES($1,$2,$3)',[id,i,path]);
+      if(!sellerMode&&d.sellerId!==undefined){
+       const {rows:[founder]}=await c.query("SELECT id FROM shop.local_users WHERE id=$1 AND role='admin' AND is_founder AND NOT blocked",[actor]);
+       if(!founder)throw fail(403,'founder_required');
+       const selected=d.sellerId===null?null:uuid(d.sellerId);
+       if(selected){
+        const {rows:[approved]}=await c.query("SELECT id FROM shop.seller_stores WHERE id=$1 AND status='approved' FOR SHARE",[selected]);
+        if(!approved)throw fail(400,'approved_store_required');
+       }
+       await c.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,selected]);
+      }
       if(sellerMode&&!old)await c.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,sellerId]);
       if(normalized)await saveOptions(c,id,normalized);
      }else throw fail(400,'invalid_action');
