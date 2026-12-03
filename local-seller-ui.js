@@ -269,7 +269,7 @@
    weightGrams:product.weightGrams??'',categoryId:product.categoryId||'',brandId:product.brandId||'none',description:product.description||'',
    specText:Object.entries(product.specifications||{}).map(([k,v])=>k+': '+String(v)).join('\n'),
    images:[...new Set((Array.isArray(product.images)&&product.images.length?product.images:[product.image]).filter(Boolean))],
-   groups,variants:(Array.isArray(product.variants)?product.variants:[]).map(v=>({...v})),optionsOpen:groups.length>0,specOpen:false,mediaOpen:!(product.images?.length||product.image),original:product};
+   groups,variants:(Array.isArray(product.variants)?product.variants:[]).map(v=>({...v})),optionsOpen:groups.length>0,specOpen:false,mediaOpen:false,original:product};
  }
  function captureSellerEdit(){
   const form=document.getElementById('seSellerCatalogForm');
@@ -278,6 +278,7 @@
   for(const key of sellerProductFields){const value=fd.get(key);if(value!==null)catalogEdit[key]=String(value);}
   catalogEdit.optionsOpen=form.querySelector('details.se-seller-variants')?.open===true;
   catalogEdit.mediaOpen=form.querySelector('details.se-seller-media')?.open===true;
+  if(form.querySelector('.se-seller-gallery-photo'))catalogEdit.galleryOpen=form.querySelector('.se-seller-gallery-photo[open]')?.dataset.galleryPhoto??null;
   catalogEdit.specOpen=form.querySelector('details.se-seller-spec-details')?.open===true;
   for(const [i,g] of catalogEdit.groups.entries()){
    g.label=String(fd.get('groupLabel'+i)??g.label??'');
@@ -311,26 +312,36 @@
    (available.length?'<label><span>ვარიანტის მთავარი ფოტო (სურვილისამებრ)</span><select name="variantImage'+i+'"><option value="">პროდუქტის ფოტო</option>'+
     available.map((url,n)=>'<option value="'+s(url)+'"'+(url===path?' selected':'')+'>ფოტო '+(n+1)+'</option>').join('')+'</select></label>':'')+'</div>';
  }
+ const sellerOpenPhoto=(x,i,path)=>x.galleryOpen===undefined?i===0:x.galleryOpen===path;
  function sellerGallery(x){
   const main=x.images.slice(0,sellerGalleryLimit);
-  const items=Array.from({length:sellerGalleryLimit},(_,i)=>{
-   const path=main[i];
-   if(!path)return '<li class="is-empty"><span aria-hidden="true">＋</span><small>ფოტო '+(i+1)+'</small></li>';
-   return '<li>'+sellerPhoto(path)+'<span>'+(i?'ფოტო '+(i+1):'მთავარი')+'</span>'+
-    (i?catalogButton('მთავრად','primary-photo',i,'soft'):'')+catalogButton('მოხსნა','remove-photo',i,'soft')+'</li>';
+  const items=main.map((path,i)=>{
+   const label='ფოტო '+(i+1)+(i?'':' · მთავარი');
+   return '<li><details class="se-seller-gallery-photo" name="se-seller-photo-accordion" data-gallery-photo="'+s(path)+'"'+(sellerOpenPhoto(x,i,path)?' open':'')+'>'+
+    '<summary>'+sellerPhoto(path)+'<span>'+label+'</span></summary>'+
+    '<div class="se-seller-gallery-panel">'+sellerPhoto(path)+'<div class="se-seller-actions">'+
+    (i?catalogButton('მთავარ ფოტოდ დაყენება','primary-photo',i,'soft'):'')+catalogButton('ფოტოს მოხსნა','remove-photo',i,'soft')+'</div></div></details></li>';
   }).join('');
   const extras=x.images.slice(sellerGalleryLimit);
-  return '<section class="se-seller-gallery"><div class="se-seller-action-heading"><h3>ფოტოები</h3><span>'+Math.min(x.images.length,sellerGalleryLimit)+' / '+sellerGalleryLimit+'</span></div>'+
-   '<p>პირველი ფოტო საჯარო ბარათზე გამოჩნდება. ერთ ნივთზე შეგიძლია დაამატო მაქსიმუმ ხუთი ფოტო.</p>'+
-   '<ul class="se-seller-photo-slots" aria-label="პროდუქტის ფოტოები">'+items+'</ul>'+
+  return '<section class="se-seller-gallery"><div class="se-seller-action-heading"><h3>პროდუქტის ფოტოები</h3><span>'+Math.min(x.images.length,sellerGalleryLimit)+' / '+sellerGalleryLimit+'</span></div>'+
+   '<p>ატვირთე მაქსიმუმ ხუთი ფოტო. პირველი ფოტო პროდუქტის ბარათზე გამოჩნდება.</p>'+
+   sellerUpload(x)+
+   (items?'<ul class="se-seller-photo-accordion" aria-label="ატვირთული ფოტოები">'+items+'</ul>':'<p class="se-seller-gallery-empty">ატვირთული ფოტოები აქ გამოჩნდება.</p>')+
    (extras.length?'<details><summary>ადრე დამატებული ფოტოები ('+extras.length+')</summary><p>უცვლელად შენახვისას ძველი ფოტოები დარჩება. თუ გალერეას ცვლი, დატოვე მაქსიმუმ ხუთი.</p><ul>'+
     extras.map((path,i)=>'<li>'+sellerPhoto(path)+'<span>დამატებითი ფოტო '+(i+1)+'</span>'+catalogButton('მოხსნა','remove-photo',i+sellerGalleryLimit,'soft')+'</li>').join('')+'</ul></details>':'')+'</section>';
  }
+ function sellerUpload(x){
+  const queued=(catalogFile||[]).length,free=Math.max(0,sellerGalleryLimit-(x?.images.length||0));
+  const pending=(catalogFile||[]).map(file=>'<li>'+s(file.name)+'</li>').join('');
+  return '<div class="se-seller-upload se-seller-batch"><label class="se-seller-batch-picker"><span>ფოტოების არჩევა</span><input id="seSellerUploadFile" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/heif" aria-describedby="seSellerUploadHelp seSellerFeedback_upload"'+(catalogRequest||!free?' disabled':'')+'></label>'+
+   '<button type="button" class="se-seller-button primary" data-act="local-seller-catalog-upload"'+(!queued||catalogRequest?' disabled':'')+'>ატვირთვა'+(queued?' ('+queued+')':'')+'</button></div>'+
+   '<p id="seSellerUploadHelp">'+(free?'შეგიძლია აირჩიო '+free+' ფოტო ერთდროულად ან დაამატო სათითაოდ და ერთად ატვირთო. თითო ფაილი მაქსიმუმ 25 მბ.':'ხუთივე ადგილი შევსებულია. ახალი ფოტოსთვის ჯერ ერთი მოხსენი.')+'</p>'+
+   (queued?'<div class="se-seller-pending"><ul aria-label="ასატვირთი ფოტოები">'+pending+'</ul>'+catalogButton('არჩევანის გასუფთავება','clear-upload','','soft')+'</div>':'')+feedbackMarkup('upload');
+ }
  function sellerMedia(x){
   const files=(catalog?.media||[]).filter(f=>!f.archived&&typeof f.path==='string');
-  return '<details class="se-seller-media"'+(x?.mediaOpen||catalogFile?.length?' open':'')+'><summary>ჩემი ფოტოები</summary>'+
-   '<div class="se-seller-upload"><label><span>დაამატე ფოტოები</span><input id="seSellerUploadFile" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.heic,.heif,image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/heic,image/heif" aria-describedby="seSellerFeedback_upload"'+(catalogRequest?' disabled':'')+'></label>'+
-   catalogButton('ატვირთვა','upload')+'</div><p>JPG, PNG, WebP, GIF, BMP ან AVIF; HEIC მხოლოდ მხარდაჭერილ ბრაუზერში. ფაილები 25 მბ-მდე ავტომატურად მცირდება და PNG-დ ინახება.</p>'+feedbackMarkup('upload')+
+  return '<details class="se-seller-media"'+(x?.mediaOpen||!x?' open':'')+'><summary>ჩემი ფოტოები</summary>'+
+   (!x?sellerUpload(null):'')+
    (files.length?'<ul>'+files.map((f,i)=>'<li>'+sellerPhoto(f.path)+'<span>'+s(f.filename||'PNG ფოტო')+'</span>'+
     (x&&x.images.length<sellerGalleryLimit&&!x.images.includes(f.path)?catalogButton('ფოტოს დამატება','choose-photo',i,'soft'):'')+
     (!x&&/^[a-f0-9]{64}$/.test(f.hash||'')?catalogButton('არქივში გადატანა','archive-photo',i,'soft'):'')+'</li>').join('')+'</ul>':
@@ -558,15 +569,17 @@
    if(!confirm('გადავიტანოთ პროდუქტი არქივში? საიტიდან მოიხსნება და მხოლოდ დამაარსებელი შეძლებს აღდგენას.'))return;
    await sellerMutation('product','archive',{id:product.id},'პროდუქტი არქივში გადავიდა.');return;
   }
+  if(action==='clear-upload'){catalogFile=null;setSellerFeedback('upload');api.render();document.getElementById('seSellerUploadFile')?.focus();return;}
   if(action==='upload'){
-   const field=document.getElementById('seSellerUploadFile'),selected=Array.from(field?.files||[]),pending=selected.length?selected:(catalogFile||[]);
+   const field=document.getElementById('seSellerUploadFile'),pending=catalogFile||[];
    const actor=api.state.localUserId,available=x?sellerGalleryLimit-x.images.length:sellerGalleryLimit;
    if(!pending.length){setSellerFeedback('upload','ფოტო არ აგირჩევია.','error');return;}
    if(pending.length>available){setSellerFeedback('upload',catalogMessage('gallery_full'),'error');return;}
    const issues=pending.map(fileProblem).filter(Boolean);
    if(issues.length){catalogFile=null;if(field)field.value='';setSellerFeedback('upload',issues[0],'error');return;}
    const rejected=[],work=Symbol();let sent=0,attached=0;
-   catalogReading=work;catalogFile=null;if(field)field.value='';
+   catalogReading=work;catalogFile=null;if(field){field.value='';field.disabled=true;}
+   document.querySelectorAll('[data-act="local-seller-catalog-upload"],[data-act="local-seller-catalog-clear-upload"]').forEach(button=>button.disabled=true);
    try{
     for(const [index,file] of pending.entries()){
      if(actor!==api.state.localUserId||!catalogPage()||x!==catalogEdit)return;
@@ -580,7 +593,7 @@
       if(!result)throw Error(catalogError||'request_failed');
       sent++;
       const fresh=result.uploadedMedia?.path||result.media.find(f=>f.hash===result.uploadedHash)?.path;
-      if(x&&fresh&&result.media.some(f=>!f.archived&&f.path===fresh)&&!x.images.includes(fresh)&&x.images.length<sellerGalleryLimit){x.images.push(fresh);attached++;x.mediaOpen=true;}
+      if(x&&fresh&&result.media.some(f=>!f.archived&&f.path===fresh)&&!x.images.includes(fresh)&&x.images.length<sellerGalleryLimit){x.images.push(fresh);if(attached===0)x.galleryOpen=fresh;attached++;}
      }catch(e){rejected.push({file,error:catalogMessage(e.message)});}
     }
     catalogFile=rejected.length?rejected.map(i=>i.file):null;
@@ -588,7 +601,10 @@
     setSellerFeedback('upload',[message,rejected.length?rejected[0].error:''].filter(Boolean).join(' '),rejected.length?'error':'success');
     if(x?.images.length)setSellerFeedback('save');
     if(rejected.length>0&&sent>0)catalogError='';
-   }finally{if(catalogReading===work){catalogReading=false;if(actor===api.state.localUserId&&catalogPage())api.render();}}
+   }finally{if(catalogReading===work){catalogReading=false;if(actor===api.state.localUserId&&catalogPage()){
+    api.render();
+    (catalogFile?.length?document.querySelector('[data-act="local-seller-catalog-upload"]'):document.querySelector('.se-seller-gallery-photo[open] summary')||document.getElementById('seSellerUploadFile'))?.focus({preventScroll:true});
+   }}}
    return;
   }
   if(action==='restore-photo'&&!x&&catalog.media.some(f=>f.archived&&f.hash===arg)){
@@ -603,9 +619,9 @@
   if(action==='choose-photo'&&validIndex&&files[i]&&!x.images.includes(files[i].path)){
    if(x.images.length>=sellerGalleryLimit)catalogError='gallery_full';else x.images.push(files[i].path);
   }else if(action==='remove-photo'&&validIndex&&x.images[i]){
-   const [removed]=x.images.splice(i,1);
+   const [removed]=x.images.splice(i,1);if(x.galleryOpen===removed)x.galleryOpen=x.images[Math.min(i,x.images.length-1)];
    for(const v of x.variants)if(v.images?.includes(removed)){v.images=v.images.filter(p=>p!==removed);if(!v.images.length)delete v.images;}
-  }else if(action==='primary-photo'&&validIndex&&x.images[i])x.images.unshift(...x.images.splice(i,1));
+  }else if(action==='primary-photo'&&validIndex&&x.images[i]){x.galleryOpen=x.images[i];x.images.unshift(...x.images.splice(i,1));}
   else if(action==='add-group'&&x.groups.length<20){
    x.groups.push({id:'group-'+(crypto.randomUUID?.()||Date.now().toString(36)),label:'',valuesText:''});x.optionsOpen=true;
   }else if(action==='remove-group'&&validIndex&&x.groups[i]){
@@ -621,6 +637,7 @@
  function loadDesk(force=false){
   const key=api.state.localUserId;
   if(!key||deskLoad||(!force&&deskKey===key&&Date.now()-deskAt<5_000))return;
+  const previousStore=deskKey===key?deskData?.store:null;
   deskKey=key;deskAt=Date.now();
   const controller=new AbortController();deskLoad=controller;
   const timeout=setTimeout(()=>controller.abort(),10000);
@@ -636,7 +653,11 @@
      deskData={store};
     }
    }catch{if(deskLoad===controller&&api.state.localUserId===key)deskData={error:true};}
-   finally{clearTimeout(timeout);if(deskLoad===controller){deskLoad=null;if(liveDeskPages.has(api.state.page))api.render();}}
+   finally{clearTimeout(timeout);if(deskLoad===controller){deskLoad=null;
+    // Returning from the OS file chooser can refresh store status without changing it.
+    const sameApproved=previousStore?.status==='approved'&&deskData?.store?.status==='approved'&&previousStore.id===deskData.store.id;
+    if(liveDeskPages.has(api.state.page)&&!(catalogPage()&&sameApproved&&(catalogEdit||catalogFile?.length||catalogReading)))api.render();
+   }}
   })();
  }
  function sellerWorkspace(store){
@@ -741,10 +762,18 @@
  document.addEventListener('change',e=>{
   if(e.target.id==='seSellerUploadFile'){
    const files=Array.from(e.target.files||[]),free=catalogEdit?sellerGalleryLimit-catalogEdit.images.length:sellerGalleryLimit;
-   if(!files.length){catalogFile=null;setSellerFeedback('upload');return;}
-   const problem=files.length>free?catalogMessage('gallery_full'):files.map(fileProblem).find(Boolean);
-   if(problem){catalogFile=null;e.target.value='';setSellerFeedback('upload',problem,'error');return;}
-   catalogFile=files;setSellerFeedback('upload','არჩეულია '+files.length+' ფოტო · დააჭირე „ატვირთვა“.','working');
+   e.target.value='';
+   if(!files.length||catalogRequest||catalogReading)return;
+   const fileKey=f=>JSON.stringify([f.name,f.size,f.lastModified]);
+   const queue=new Map((catalogFile||[]).map(f=>[fileKey(f),f]));
+   for(const file of files)queue.set(fileKey(file),file);
+   const problem=queue.size>free?catalogMessage('gallery_full'):files.map(fileProblem).find(Boolean);
+   if(problem){setSellerFeedback('upload',problem,'error');return;}
+   captureSellerEdit();
+   catalogFile=[...queue.values()];
+   setSellerFeedback('upload','არჩეულია '+catalogFile.length+' / '+free+' ფოტო.','working');
+   api.render();
+   (catalogFile.length===free?document.querySelector('[data-act="local-seller-catalog-upload"]'):document.getElementById('seSellerUploadFile'))?.focus({preventScroll:true});
   }else if(catalogEdit&&e.target.dataset.sellerCategoryLevel!==undefined){
    selectSellerCategory(Number(e.target.dataset.sellerCategoryLevel),e.target.value);
   }else liveSellerField(e.target);
@@ -773,6 +802,7 @@
   if(e.target.id==='seSellerCatalogForm'){
    e.preventDefault();e.stopImmediatePropagation();if(catalogRequest||catalogReading||!catalogEdit||!catalogPage())return;
    captureSellerEdit();
+   if(catalogFile?.length){setSellerFeedback('save','ჯერ ატვირთე არჩეული ფოტოები ან გაასუფთავე არჩევანი.','error');return;}
    try{
     const existing=Boolean(catalogEdit.id),payload=sellerPayload(catalogEdit);
     setSellerFeedback('save','მონაცემები ინახება…','working');
