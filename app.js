@@ -201,7 +201,20 @@
       ['home','მთავარი','home'],['categories','კატეგორიები','grid'],['favorites','რჩეულები','heart'],['cart','კალათა','cart'],['profile','პროფილი','user']
     ].map(([page,label,ic])=>`<button class="navitem ${activeTab()===page?'active':''}" data-act="route:${page}" aria-label="${label}" ${activeTab()===page?'aria-current="page"':''}>${icon(ic,activeTab()===page?'purple':'dark')}${page==='cart'&&cartNavCount()?`<span class="count">${cartNavCount()}</span>`:''}<span>${label}</span></button>`).join('')}</nav>`;
   const searchbox = (action='search',text='') => `<div class="searchbox">${icon('search')}<input id="searchInput" name="q" type="search" value="${safe(text)}" placeholder="რას ეძებთ?" autocomplete="off" aria-label="პროდუქტის ძებნა" data-search="${action}">${action==='search'?`<button type="button" data-act="scan" aria-label="ხმოვანი ძებნა">${icon('mic')}</button>`:''}</div>`;
-  const footer = (page) => window.ShopEasyPublicStore&&publicSellerPages.has(page)?nav():p10IsPage(page) ? p10Nav() : (p8IsPage(page)||p9IsPage(page)) ? p8Nav() : p7IsPage(page) ? p7Nav() : p6IsPage(page) ? p6Nav() : p5IsPage(page) ? p5Nav() : p4Admin(page) ? p4Nav() : nav();
+  const publicAdminNav=page=>{
+    const founder=state.publicFounder===true&&state.localRole==='admin';
+    const catalog=state.localRole==='catalog_manager',orders=state.localRole==='order_manager';
+    const links=[['admin-dashboard','home','პანელი']];
+    if(founder)links.push(['admin-sellers?filter=pending','package','განაცხადები'],['admin-helpdesk','mail','მხარდაჭერა']);
+    if(catalog)links.push(['admin-products','package','პროდუქტები'],['admin-inventory','grid','მარაგი']);
+    if(orders)links.push(['admin-orders','truck','შეკვეთები']);
+    links.push(['admin-menu','grid','მენიუ']);
+    if(!founder&&!catalog&&!orders)return nav();
+    return `<nav class="p4-admin-nav se-public-admin-nav" aria-label="მართვის ნავიგაცია">${links.map(([route,glyph,label])=>{
+      const active=page===route.split('?')[0];return `<button type="button" class="${active?'on':''}" ${active?'aria-current="page"':''} data-act="route:${route}">${icon(glyph,active?'purple':'muted')}<small>${label}</small></button>`;
+    }).join('')}</nav>`;
+  };
+  const footer = (page) => window.ShopEasyPublicStore&&page.startsWith('admin-')?publicAdminNav(page):window.ShopEasyPublicStore&&publicSellerPages.has(page)?nav():p10IsPage(page) ? p10Nav() : (p8IsPage(page)||p9IsPage(page)) ? p8Nav() : p7IsPage(page) ? p7Nav() : p6IsPage(page) ? p6Nav() : p5IsPage(page) ? p5Nav() : p4Admin(page) ? p4Nav() : nav();
   // One snapshot per browser history entry, not per route name or URL. Thus a
   // new visit to the same category starts fresh, while back/forward restores it.
   const navigationSession=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);

@@ -5,6 +5,7 @@ import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
 import {profilePage} from '../cloud/profile-page.mjs';
 import {storeApplication} from '../cloud/store-application.mjs';
+import {founderStoreInbox} from '../cloud/founder-store-inbox.mjs';
 import {helpdesk} from '../cloud/helpdesk.mjs';
 import {bannerAdmin,storefrontBanners} from '../cloud/banners.mjs';
 import {createServer} from 'node:http';
@@ -45,6 +46,7 @@ async function readJson(req,limit=8192){
 export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null}={}){
  const guard=publicCloud?publicAuthGuard(pool,process.env):null;
  const ownerAdmin=publicCloud&&ownerPool?localAdmin(ownerPool,{mediaMaxBytes:2900000,hostedSellerMedia:true}):null;
+ const ownerStoreInbox=publicCloud&&ownerPool?founderStoreInbox(ownerPool):null;
  const ownerBanners=publicCloud&&ownerPool?bannerAdmin(ownerPool):null,publicBanners=publicCloud?storefrontBanners(pool):null;
  const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool,{publicCloud}),orders=localOrders(pool,{publicCloud}),admin=localAdmin(pool,{mediaMaxBytes:cloud?2900000:8388608}),marketplace=localMarketplace(pool,{publicCloud}),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true,publicCloud}).listeners('request')[0];
  const server=createServer(async(req,res)=>{
@@ -54,7 +56,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
    if(publicBanners&&path==='/api/v1/banners')return req.method==='GET'?json(res,200,await publicBanners()):json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
-   if(publicCloud&&['/api/v1/admin','/api/v1/admin/status','/api/v1/admin/banners','/api/v1/admin/store-applications/count'].includes(path)){
+   if(publicCloud&&['/api/v1/admin','/api/v1/admin/status','/api/v1/admin/banners','/api/v1/admin/store-applications','/api/v1/admin/store-applications/count'].includes(path)){
     const findCookie=(key)=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1);
     const token=findCookie(cookie), user=await auth.me(token);
     if(path==='/api/v1/admin'&&['catalog_manager','order_manager'].includes(user?.assignedRole)){
@@ -79,6 +81,14 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      const body=await readJson(req,8192);
      if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
      return json(res,200,await ownerBanners.change(user.id,body));
+    }
+    if(path==='/api/v1/admin/store-applications'){
+     if(req.method==='GET')return json(res,200,await ownerStoreInbox.list(user.id,url.searchParams));
+     if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST'});
+     if(req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
+     const body=await readJson(req,4096);
+     if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+     return json(res,200,await ownerStoreInbox.review(user.id,body));
     }
     if(path==='/api/v1/admin/store-applications/count'){
      if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});

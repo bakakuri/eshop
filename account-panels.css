@@ -55,7 +55,7 @@
 .ref-profile.se-profile-compact{--profile-ink:#321842;--profile-line:#eaddf4;--profile-muted:#6d577b;padding-inline:clamp(12px,4vw,25px)}
 .se-profile-compact .ref-profile-hero{position:relative;min-height:78px;margin:0 0 11px;padding:13px;border:1px solid var(--profile-line);border-radius:20px;background:linear-gradient(115deg,#fff,#fbf2ff 72%,#fff5d5);box-shadow:0 5px 16px #5631750d}
 .se-profile-compact .ref-profile-hero h2,.se-profile-compact .ref-profile-hero p{overflow-wrap:anywhere;line-height:1.35}
-.se-profile-compact .ref-profile-hero h2{font-size:clamp(.95rem,4vw,1.35rem)}
+.se-profile-compact .ref-profile-hero h2{font-size:clamp(.95rem,4vw,1.35rem);color:var(--profile-ink);text-shadow:none}
 .se-profile-compact .ref-profile-hero p{color:var(--profile-muted);font-size:.77rem}
 .se-profile-compact .ref-profile-hero:has(.se-founder-badge){padding-bottom:30px}
 .se-founder-badge{position:absolute;bottom:7px;right:9px;padding:3px 8px;border-radius:20px;background:#ffe8a0;color:#603b06;font-size:.67rem;font-weight:850}
@@ -73,7 +73,7 @@
 .se-profile-compact .ref-profile-links>button b,.se-profile-market button b{min-width:0;overflow-wrap:anywhere;font-size:.77rem;line-height:1.35}
 .se-profile-compact .ref-profile-links .ref-link-arrow{display:none}
 .se-profile-compact .ref-profile-links .ref-link-icon{width:30px;height:30px;flex:0 0 30px}
-.se-profile-market button img{width:23px;height:23px;flex:none;padding:2px;object-fit:contain}
+.se-profile-compact .ref-profile-links>button.se-profile-tile>img,.se-profile-market button img{display:block;width:23px;height:23px;max-width:23px;flex:0 0 23px;padding:2px;object-fit:contain}
 .se-profile-compact .ref-profile-login[data-act="logout"]{display:inline-flex;width:auto;min-height:44px;margin:0 0 10px;padding:7px 12px;border:1px solid var(--profile-line);border-radius:12px;background:#fff;color:#5a2877;box-shadow:none;font-size:.8rem}
 .se-address-form textarea{width:100%;min-width:0;font:inherit;font-size:16px;padding:10px 12px;resize:vertical}
 @media(max-width:325px){.se-profile-compact .ref-profile-links,.se-profile-market nav{grid-template-columns:1fr}}

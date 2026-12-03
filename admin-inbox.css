@@ -6,3 +6,33 @@
 .se-owner-link.se-owner-inbox small{color:#69527f}
 .se-admin-inbox-link{white-space:nowrap}
 .se-admin-inbox-link [data-owner-store-chip]:not([hidden]){display:inline-grid;place-items:center;min-inline-size:1.2em;margin-inline-start:2px;padding:2px;background:#a42339;color:#fff;border-radius:20px;line-height:1;font-size:.7rem;font-weight:850}
+.se-founder-inbox{background:#f8f2fe;border:1px solid #e8dbf4;border-radius:20px;padding:clamp(12px,4vw,20px)}
+.se-founder-inbox-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.se-founder-inbox-head p,.se-founder-inbox>p{margin:0 0 8px;color:#594468;font-size:.86rem}
+.se-founder-inbox-head h2{margin:0 0 8px;color:#321440;font-size:1.15rem}
+.se-founder-inbox-head button{flex:none}
+.se-founder-inbox-links,.se-store-queue{display:grid;gap:10px}
+.se-founder-inbox-links{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.se-founder-inbox-links .se-admin-shortcut{min-width:0}
+.se-store-tabs,.se-store-actions{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.se-store-tabs .btn,.se-store-actions .btn{min-height:44px}
+.se-store-card,.se-store-empty{border:1px solid #e6dbef;border-radius:16px;background:#fff;padding:14px;min-width:0;overflow-wrap:anywhere}
+.se-store-card header{display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.se-store-card h2,.se-store-card h3{margin:0;color:#36174c;font-size:1.05rem}
+.se-store-card p{color:#594468}
+.se-store-card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:7px;margin:12px 0}
+.se-store-card dl div{background:#f9f5fc;border-radius:9px;padding:7px}
+.se-store-card dt{font-size:.77rem;color:#594468}
+.se-store-card dd{margin:3px 0 0;color:#321440;font-weight:650}
+.se-store-pill{flex:none;background:#f2eaf8;color:#4b265a;border-radius:20px;padding:5px 8px;font-size:.78rem;font-weight:750}
+.se-store-pill[data-status="pending"]{background:#fff1b7;color:#583900}
+.se-store-pill[data-status="approved"],.se-store-success{background:#e8f7ed;color:#174e2d}
+.se-store-success{padding:10px;border-radius:8px}
+.se-store-pill[data-status="rejected"],.se-store-pill[data-status="suspended"]{background:#fcebf0;color:#792843}
+.se-store-review{border-top:1px solid #e6dbef;padding-top:12px;margin-top:12px}
+.se-admin .se-admin-group .se-admin-link{white-space:normal;overflow:visible;text-overflow:clip;min-height:44px;text-align:start;overflow-wrap:anywhere;line-height:1.28}
+.se-admin .se-admin-group .se-admin-link span{flex:none}
+.phone>.se-public-admin-nav{gap:4px;padding-inline:5px}
+.phone>.se-public-admin-nav button{min-width:0;padding:4px 2px}
+.phone>.se-public-admin-nav small{display:block;width:100%;font-size:clamp(.65rem,2.9cqw,.83rem);line-height:1.13;text-align:center;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
+.phone>.se-public-admin-nav button.on small{color:#611ba1}
