@@ -4,7 +4,7 @@ import {sellerOffers,sellerOffersAdmin} from '../cloud/seller-offers.mjs';
 import {checkSellerCatalogInput,founderSellerMediaPreview,publicSellerMediaCondition,sellerCatalogRate} from '../cloud/seller-catalog.mjs';
 import {purchaseChats,purchaseChatMedia,deliveredPurchaseChats} from '../cloud/purchase-chats.mjs';
 import {purchaseWorklists} from '../cloud/purchase-worklists.mjs';
-import {storefrontEngagement} from '../cloud/storefront-engagement.mjs';
+import {engagementQuery,storefrontEngagement} from '../cloud/storefront-engagement.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -216,7 +216,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(req.method==='POST'&&!user)return json(res,401,{error:'unauthorized'},privateResponse);
     const body=req.method==='POST'?await readJson(req,384*1024):null;
     if(req.method==='POST'&&(!body||typeof body!=='object'||Array.isArray(body)))return json(res,400,{error:'invalid_action'},privateResponse);
-    const result=await storefrontEngagement(pool,user,url.searchParams,body);
+    const result=await storefrontEngagement(pool,user,engagementQuery(url.searchParams,req.query),body);
     if(req.method==='GET'&&Buffer.isBuffer(result)){
      res.writeHead(200,{'Content-Type':'image/png','Content-Length':result.length,
       'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin',...privateResponse});

@@ -42,6 +42,25 @@ const status=v=>{if(v!=='ok')throw fail(statusMap[v]??503,v?('engagement_'+v):'e
 const isBody=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const keys=(obj,allowed)=>Object.keys(obj).every(k=>allowed.includes(k));
 const querySet=(query,names)=>[...query.keys()].every(k=>names.includes(k))&&names.every(k=>query.getAll(k).length<=1);
+// Vercel catch-all rewrites may forward path captures or put the original
+// query in req.query. Keep only the three fields this endpoint understands,
+// while rejecting conflicting representations of a real input.
+export function engagementQuery(search,transport){
+ const out=new URLSearchParams();
+ for(const key of ['view','id','productId']){
+  const values=search.getAll(key);
+  if(transport&&typeof transport==='object'&&Object.hasOwn(transport,key)){
+   const raw=transport[key];
+   if(typeof raw==='string')values.push(raw);
+   else if(Array.isArray(raw)&&raw.every(v=>typeof v==='string'))values.push(...raw);
+   else if(raw!==undefined)throw fail(400,'engagement_invalid');
+  }
+  const unique=[...new Set(values)];
+  if(unique.length>1)throw fail(400,'engagement_invalid');
+  if(unique.length)out.set(key,unique[0]);
+ }
+ return out;
+}
 
 async function rate(pool,actor,action){
  const bucket=createHash('sha256').update('eshop-engagement-rate:v1:'+action+':'+actor).digest('hex');

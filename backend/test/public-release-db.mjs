@@ -357,6 +357,9 @@ try{
  const engagement='/api/v1/storefront/engagement';
  const statusUrl=engagement+'?productId='+encodeURIComponent(id);
  assert.equal((await req(statusUrl)).total,0);
+ assert.equal((await req(statusUrl+'&path=v1%2Fstorefront%2Fengagement&productId='+encodeURIComponent(id))).total,0);
+ await req(statusUrl+'&productId=another-product',null,undefined,false,400);
+
  assert.equal((await req(statusUrl,buyer)).canReview,true);
  assert.equal((await req(statusUrl,other)).canReview,false);
  const review={action:'review',productId:id,rating:5,text:'Checked example'};
