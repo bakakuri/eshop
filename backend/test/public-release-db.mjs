@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -113,6 +113,14 @@ try{
  // Use an isolated transparent PNG through the real media route and exercise banner boundaries.
  const bannerRoute=adm+'/banners',publicBannerRoute='/api/v1/banners';
  for(const who of [null,buyer,catalog,orders])await req(bannerRoute,who,undefined,false,403);
+ const homeGuides=(await req(bannerRoute,founder)).banners;
+ assert.equal(homeGuides.length,2);
+ assert.deepEqual((await req(publicBannerRoute)).banners.map(b=>b.id),homeGuides.map(b=>b.id));
+ assert.equal(homeGuides[1].actionType,'store-application');
+ for(const b of homeGuides){
+  await req(bannerRoute,founder,{userId:founder.user.id,action:'save',banner:{...b,enabled:false}});
+ }
+
  assert.deepEqual(await req(publicBannerRoute),{banners:[]});
  const png=new PNG({width:2,height:2});png.data.fill(255);png.data[3]=0;
  const uploaded=await req(adm,founder,{userId:founder.user.id,entity:'media',action:'upload',data:{filename:'Fixture banner alpha.png',base64:PNG.sync.write(png).toString('base64')}});

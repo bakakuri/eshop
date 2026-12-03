@@ -2,20 +2,23 @@
  'use strict';
  const api=window.ShopEasyStudio;
  if(!api)return;
- const s=api.safe,adminPage='admin-seller-offers',sellerPage='seller-dashboard';
+ const s=api.safe,adminPage='admin-seller-offers';
+ // Both routes render the same approved workspace in local-seller-ui.js.
+ const sellerPages=new Set(['seller-dashboard','seller-store']);
  const offersApi='/api/v1/seller/offers',adminApi='/api/v1/admin/seller-offers';
  const themes={violet:'იასამნისფერი',sunrise:'ყვითელი',linen:'ღია'};
  const errors={founder_required:'ამ გვერდს მხოლოდ დამაარსებელი მართავს',seller_offer_invalid:'გადაამოწმე მონაცემები',seller_offer_invalid_text:'გადაამოწმე ტექსტი და მისი სიგრძე',seller_offer_invalid_schedule:'დასრულება დაწყებაზე გვიან უნდა იყოს',seller_offer_invalid_image:'სურათი ვერ მოიძებნა ან უკვე დაარქივებულია',seller_offer_limit:'მაქსიმუმ 30 ბანერის შენახვა შეიძლება',seller_offer_not_found:'ბანერი აღარ არსებობს'};
  const play=new Set(['violet','sunrise','linen']);
  const stockImage='/assets/img/brand-bags.png';
  const fresh={title:'',body:'',cta:'',theme:'violet',imageHash:null,enabled:true,startsAt:null,endsAt:null};
- let seller={actor:null,busy:false,loaded:false,offers:[],scroll:0,index:0,paused:false},admin={data:null,editing:null,draft:null,busy:false,error:''};
+ const blankSeller=(actor=null)=>({actor,route:null,busy:false,loaded:false,error:false,offers:[],index:0,paused:false});
+ let seller=blankSeller(),admin={data:null,editing:null,draft:null,busy:false,error:''};
  let generation=0,refreshAt=0,pollTimer,slideTimer,holdUntil=0;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
 
  const founder=()=>window.ShopEasyPublicStore&&api.state.publicFounder===true&&api.state.localRole==='admin'&&!!api.state.localUserId;
  const page=()=>api.state.page;
- const sellerEnabled=()=>window.ShopEasyPublicStore&&page()===sellerPage&&!!api.state.localUserId&&!window.ShopEasyAccountLoading;
+ const sellerEnabled=()=>window.ShopEasyPublicStore&&sellerPages.has(page())&&!!api.state.localUserId&&!window.ShopEasyAccountLoading;
  const rail=()=>document.querySelector('[data-se-offer-track]');
  const arrow=(direction,label,symbol)=>'<button type="button" class="se-seller-offer-arrow is-'+direction+'" data-act="se-seller-offer-'+direction+'" aria-label="'+label+'">'+symbol+'</button>';
  const dateLabel=x=>x?new Date(x).toLocaleString('ka-GE'):'';
@@ -32,8 +35,8 @@
   if(!Number.isFinite(d.getTime()))throw new Error('seller_offer_invalid_schedule');
   return d.toISOString();
  };
- async function call(url,body){
-  const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ async function call(url,body,signal){
+  const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...(signal?{signal}:{}),...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const data=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(data.error||'seller_offer_load');
   return data;
@@ -80,11 +83,14 @@
  function renderSellerOffers(){
   if(!sellerEnabled())return '';
   const actor=api.state.localUserId;
-  if(seller.actor!==actor){seller={actor,busy:false,loaded:false,offers:[],scroll:0,index:0,paused:false};refreshAt=0;holdUntil=0;}
+  if(seller.actor!==actor){seller=blankSeller(actor);refreshAt=0;holdUntil=0;}
+  if(seller.route!==page()){seller.route=page();refreshAt=0;}
   if(!seller.busy&&(!seller.loaded||Date.now()-refreshAt>30_000))queueMicrotask(loadSeller);
   if(!pollTimer)pollTimer=setInterval(()=>{
    if(sellerEnabled()&&!document.hidden)loadSeller();else {clearInterval(pollTimer);pollTimer=null;}
   },30_000);
+  if(seller.error)return '<section class="se-seller-offer-notice" aria-label="შეთავაზებები მაღაზიებისთვის"><p role="status">შეთავაზებები ვერ ჩაიტვირთა.</p>'+btn('შეთავაზებების ხელახლა ცდა','se-seller-offer-retry')+'</section>';
+  if(!seller.loaded)return '<p class="se-seller-offer-notice" role="status">შეთავაზებები იტვირთება…</p>';
   if(!seller.offers.length)return '';
   const multiple=seller.offers.length>1;
   if(multiple){scheduleSlides();requestAnimationFrame(()=>selectSlide(seller.index,'instant'));}
@@ -99,18 +105,29 @@
  api.sellerOfferBanner=renderSellerOffers;
  async function loadSeller(){
   if(!sellerEnabled()||seller.busy||seller.actor!==api.state.localUserId)return;
-  const tracked=seller,epoch=generation;
-  tracked.busy=true;tracked.loaded=true;refreshAt=Date.now();
+  const tracked=seller,epoch=generation,controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),10_000);
+  let rerender=false;
+  tracked.busy=true;refreshAt=Date.now();
   try{
-   const data=await call(offersApi);
+   const data=await call(offersApi,null,controller.signal);
    if(epoch!==generation||tracked!==seller)return;
-   const posted=Array.isArray(data.offers)?data.offers:[];
-   if(JSON.stringify(posted)!==JSON.stringify(tracked.offers)){
-    tracked.offers=posted;tracked.index=Math.min(tracked.index,Math.max(0,posted.length-1));if(sellerEnabled())api.render();
+   if(!Array.isArray(data?.offers))throw new Error('seller_offer_load');
+   const posted=data.offers;
+   rerender=!tracked.loaded||tracked.error||JSON.stringify(posted)!==JSON.stringify(tracked.offers);
+   tracked.loaded=true;tracked.error=false;
+   tracked.offers=posted;tracked.index=Math.min(tracked.index,Math.max(0,posted.length-1));
+  }catch{
+   if(epoch===generation&&tracked===seller){
+    rerender=!tracked.loaded||!tracked.error||tracked.offers.length>0;
+    tracked.loaded=true;tracked.error=true;tracked.offers=[];tracked.index=0;
    }
-  }catch{if(epoch===generation&&tracked===seller&&tracked.offers.length){tracked.offers=[];if(sellerEnabled())api.render();}}
-  finally{tracked.busy=false;}
+  }finally{
+   clearTimeout(timeout);tracked.busy=false;
+   if(rerender&&epoch===generation&&tracked===seller&&sellerEnabled())api.render();
+  }
  }
+ api.refreshSellerOffers=()=>{refreshAt=0;return loadSeller();};
  function shell(body){
   return '<main class="screen p4-screen se-admin se-offer-admin has-nav"><div class="se-admin-bar">'+
    btn('პანელი','route:admin-dashboard')+'<span>ShopEasy <b>მართვა</b></span><span></span></div>'+
@@ -194,6 +211,7 @@
   if(!cmd.startsWith('se-seller-offer-'))return;
   e.preventDefault();e.stopImmediatePropagation();
   const [action,id]=cmd.slice('se-seller-offer-'.length).split(':');
+  if(action==='retry'){void api.refreshSellerOffers();return;}
   if(['prev','next','slide','pause'].includes(action)){
    if(!sellerEnabled())return;
    holdUntil=Date.now()+9500;
@@ -230,6 +248,11 @@
  document.addEventListener('scroll',e=>{if(e.target.matches?.('[data-se-offer-track]'))syncDots(e.target);},true);
  document.addEventListener('pointerdown',e=>{if(e.target.closest?.('[data-se-offer-track]'))holdUntil=Date.now()+9500;},true);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sellerEnabled()&&Date.now()-refreshAt>10_000)loadSeller();});
- window.addEventListener('eshop-account-changed',()=>{generation++;refreshAt=0;seller={actor:null,busy:false,loaded:false,offers:[],scroll:0,index:0,paused:false};admin={data:null,editing:null,draft:null,busy:false,error:''};});
- window.addEventListener('hashchange',()=>{if(location.hash.split('?')[0]==='#/'+adminPage&&founder()&&!admin.draft&&!admin.busy)loadAdmin();});
+ window.addEventListener('eshop-account-changed',()=>{generation++;refreshAt=0;seller=blankSeller();admin={data:null,editing:null,draft:null,busy:false,error:''};});
+ window.addEventListener('hashchange',()=>{
+  const next=location.hash.replace(/^#\/?/,'').split('?')[0];
+  if(next===adminPage&&founder()&&!admin.draft&&!admin.busy)loadAdmin();
+  if(!sellerPages.has(next)){seller.route=null;return;}
+  if(sellerEnabled()&&Date.now()-refreshAt>1000)void api.refreshSellerOffers();
+ });
 })();

@@ -611,7 +611,7 @@
   if(a==='local-seller-product'){api.reloadLocalCatalog().then(()=>{api.go('detail?id='+encodeURIComponent(id));}).catch(()=>api.toast('პროდუქტის ჩატვირთვა ვერ მოხერხდა'));return;}
   if(a==='local-seller-public'){publicData=null;location.hash='/marketplace-store?id='+encodeURIComponent(id);return;}
   if(busy)return;
-  if(a==='local-seller-live-refresh'){loadDesk(true);return;}
+  if(a==='local-seller-live-refresh'){loadDesk(true);api.refreshSellerOffers?.();return;}
   if(a==='local-seller-refresh'){error='';refresh();}
   if(a==='local-seller-close'){edit=null;api.render();}
   if(a==='local-seller-edit'){edit=(data?.products||[]).find(p=>p.id===id)||{};api.render();}

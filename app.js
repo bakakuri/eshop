@@ -97,18 +97,14 @@
     {eyebrow:'შენი სტილის დრო',discount:'შენი დრო.\nშენი რიტმი.',subline:'გამორჩეული ჭკვიანი აქსესუარები',cta:'აღმოაჩინე →',image:'watch-yellow.png',badge:'★',theme:'hero-sport',action:'product:watch'},
     {eyebrow:'ყველაფერი ერთ სივრცეში',discount:'შეარჩიე.\nისიამოვნე.',subline:'აღმოაჩინე შენი ახალი ფავორიტი',cta:'კატეგორიები →',image:'shopping-bags.png',badge:'NEW',theme:'hero-bags',action:'route:categories'}
   ];
-  const publicGuideSlides=[
-    {id:'public-guide-categories',eyebrow:'ShopEasy',discount:'იპოვე შენი კატეგორია',subline:'მოდიდან ტექნიკამდე',cta:'დაათვალიერე კატეგორიები →',image:'shopping-bags.png',badge:'',theme:'hero-bags',action:'route:categories',enabled:true},
-    {id:'public-guide-shop',eyebrow:'პარტნიორი მაღაზიები',discount:'გააცანი შენი მაღაზია',subline:'გამოგზავნე მაღაზიის განაცხადი',cta:'მაღაზიის რეგისტრაცია →',image:'brand-bags.png',badge:'',theme:'hero-tech',action:'route:store-application',enabled:true}
-  ];
   const initialBanners=read('hero_banners_v2',null);
   const normalizeBanners=list=>list.map((b,i)=>({...b,id:b.id||'banner-default-'+i,enabled:b.enabled!==false}));
-  let bannerRecords=normalizeBanners(window.ShopEasyPublicStore?publicGuideSlides:cloud?[]:Array.isArray(initialBanners)&&initialBanners.length?initialBanners:defaultPromoSlides);
+  let bannerRecords=normalizeBanners(cloud?[]:Array.isArray(initialBanners)&&initialBanners.length?initialBanners:defaultPromoSlides);
   let promoSlides=bannerRecords.filter(b=>b.enabled!==false);
   function setPublicBanners(rows){
     if(!window.ShopEasyPublicStore)return;
     const active=promoSlides[state.promoIndex]?.id;
-    const next=Array.isArray(rows)&&rows.length?normalizeBanners(rows).slice(0,12).map(row=>({...row,action:'public-banner:'+row.id})):publicGuideSlides;
+    const next=Array.isArray(rows)?normalizeBanners(rows).slice(0,12).map(row=>({...row,action:'public-banner:'+row.id})):[];
     if(JSON.stringify(next)===JSON.stringify(promoSlides))return;
     promoSlides=next;bannerRecords=next;
     state.promoIndex=Math.max(0,next.findIndex(row=>row.id===active));
@@ -1590,14 +1586,6 @@
       '<button type="button" class="ref-cart-add" data-act="add:'+safe(p.id)+'" aria-label="კალათაში დამატება">'+icon('cart','white')+'</button>'+
       '</div></div></article>';
   }
-  // A non-promotional category entry point for the public storefront.
-  function referenceCatalogBanner(){
-    return '<section class="se-home-catalog-banner" aria-labelledby="se-home-catalog-title">'+
-      '<div class="se-home-catalog-copy"><h2 id="se-home-catalog-title">იპოვე შენი კატეგორია</h2>'+
-      '<p>მოდიდან ტექნიკამდე</p>'+
-      '<button class="se-home-catalog-button" type="button" data-act="route:categories">დაათვალიერე კატეგორიები <span aria-hidden="true">→</span></button></div>'+
-      photo('shopping-bags.png','se-home-catalog-art','width="356" height="344" decoding="async"')+'</section>';
-  }
   let categoryPopularity=new Map();
   function loadCategoryPopularity(rows){
     categoryPopularity=new Map();
@@ -1634,7 +1622,7 @@
       '<button class="ref-arrow ref-arrow-right" data-act="ref-next" type="button" aria-label="შემდეგი შეთავაზება">›</button>'+
       '<span class="ref-hero-progress" aria-hidden="true"><span></span></span><button type="button" class="shop-promo-toggle" data-act="promo-pause" aria-label="სლაიდშოუს გაჩერება" aria-pressed="'+!!state.promoPaused+'">'+(state.promoPaused?'▶':'Ⅱ')+'</button>':'')+'</section>'+
       (promoSlides.length>1?'<div class="dots home-promo-dots ref-slide-dots" role="group" aria-label="სლაიდების არჩევა">'+
-      promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>':''):cloud?referenceCatalogBanner():'')+
+      promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>':''):'')+
       '<div class="ref-caption-row"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
       '<button type="button" data-act="route:categories">ყველა <b>→</b></button></div>'+
       (homeCategories.length?'<div class="ref-category-tiles ref-home-category-rail se-home-category-swipe" role="region" aria-label="მთავარი კატეგორიები — გვერდით გადასაფურცლი სია" tabindex="0">'+

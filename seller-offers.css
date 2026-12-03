@@ -66,3 +66,5 @@ p.se-seller-offer-body{font-size:.84rem;margin-top:8px;line-height:1.44;overflow
 .se-offer-status.is-paused,.se-offer-status.is-ended{background:#efebf3;color:#534364}
 .se-offer-schedule{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .se-offer-history{margin-top:22px}
+.se-seller-offer-notice{margin:0 0 12px;padding:11px 12px;background:#faf3ff;border:1px solid #e8def3;border-radius:12px;color:#4b226c}
+.se-seller-offer-notice p{margin:0 0 6px}
