@@ -198,17 +198,13 @@
   });
  }
  function brandCategoryPicker(record){
-  const paths=categoryParents(data.categories).sort((a,b)=>a[1].localeCompare(b[1],'ka'));
   const selected=new Set(record.categoryIds??(record.categoryId?[record.categoryId]:[]));
-  const active=new Set(paths.map(([id])=>id));
-  for(const id of selected)if(!active.has(id)){
-   const category=data.categories.find(c=>c.id===id);
-   if(category)paths.push([id,category.title+' (გამორთული)']);
-  }
+  const paths=(data.categories||[]).filter(c=>!parentOf(c)&&(c.enabled||selected.has(c.id)))
+   .map(c=>[c.id,c.title+(c.enabled?'':' (გამორთული)')]).sort((a,b)=>a[1].localeCompare(b[1],'ka'));
   const options=paths.map(([id,path])=>'<label class="se-brand-category-option" data-brand-category-option><input type="checkbox" name="categoryIds" value="'+s(id)+'" '+(selected.has(id)?'checked':'')+'><span>'+s(path)+'</span></label>').join('');
   return '<fieldset class="se-brand-assignments"><legend>ბრენდის კატეგორიები</legend>'+
-   '<p>მონიშნე ერთი ან რამდენიმე მიმართულება. ზედა კატეგორიის მონიშვნა ბრენდს მის ყველა ქვედა კატეგორიაშიც გამოაჩენს.</p>'+
-   '<label class="phase-label">კატეგორიის ძიება<input type="search" class="phase-input" data-brand-category-search placeholder="მაგ. კაბები ან სამკაულები" autocomplete="off"></label>'+
+   '<p>მონიშნე ერთი ან რამდენიმე ძირითადი კატეგორია.</p>'+
+   '<label class="phase-label">კატეგორიის ძიება<input type="search" class="phase-input" data-brand-category-search placeholder="მაგ. ტანსაცმელი ან სამკაულები" autocomplete="off"></label>'+
    '<p class="se-brand-category-count" role="status" data-brand-category-count>მონიშნულია: '+paths.filter(([id])=>selected.has(id)).length+'</p>'+
    '<div class="se-brand-category-list">'+options+'<p data-brand-category-empty '+(options?'hidden':'')+'>კატეგორია ვერ მოიძებნა.</p></div></fieldset>';
  }
@@ -529,7 +525,8 @@
     const leaf=prefill.get('leaf'),leafOk=leaf&&categoryParents(data.categories).some(([id])=>id===leaf)&&!data.categories.some(row=>(row.parent_id??row.parentId)===leaf);
     if(entity==='brand'&&leaf&&!leafOk)return shell('ბრენდები','<p role="alert">არჩეული კატეგორია აღარ არის აქტიური.</p>'+btn('კატეგორიებში დაბრუნება','route:admin-categories?new=1&mode=subcategory'));
     if(entity==='category'&&childOnly){queueMicrotask(()=>api.go(subPage+'?'+prefill));return shell('ქვეკატეგორიები','<p role="status">იხსნება ქვეკატეგორიების მართვა…</p>');}
-    const record=entity==='brand'?{name:title,...(leafOk?{categoryId:leaf}:{})}:{title,fromRequest:prefill.has('title')};
+    const root=leafOk?subTrail(data.categories,leaf)[0]?.id:null;
+    const record=entity==='brand'?{name:title,...(root?{categoryId:root}:{})}:{title,fromRequest:prefill.has('title')};
     edit={entity,record};
    }
    return shell(entity==='brand'?'ბრენდები':'ძირითადი კატეგორიები',(entity==='category'?btn('ქვეკატეგორიების მართვა','route:'+subPage):'')+(permittedWrite?btn('დამატება','local-admin-edit:'+entity):'<p>ამ სიას მხოლოდ დამაარსებელი ცვლის.</p>')+searchBox()+(permittedWrite&&edit?.entity===entity?form(entity,edit.record):'')+section('ჩანაწერები · '+rows.length,rows.map(x=>{
@@ -709,7 +706,13 @@
    if(!canEditTaxonomy())return;
    if(entity==='brand'){
     const f=e.target,field=f.elements.brandPhoto,status=f.querySelector('[data-brand-photo-status]');
-    if(publicMode())d.categoryIds=new FormData(f).getAll('categoryIds');
+    if(publicMode()){
+     const roots=new Set(data.categories.filter(c=>!parentOf(c)).map(c=>c.id));
+     // This form edits root selections only; don't rewrite pre-existing child links.
+     const previous=edit?.record?.categoryIds??[];
+     const checked=new FormData(f).getAll('categoryIds').filter(id=>roots.has(id));
+     d.categoryIds=[...new Set([...checked,...previous.filter(id=>!roots.has(id))])];
+    }
     delete d.brandPhoto;
     if(d.removePhoto==='on')d.removePhoto=true;else delete d.removePhoto;
     d.enabled=d.enabled==='true';
