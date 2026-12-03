@@ -190,11 +190,12 @@
   const input=(key,label,value,max,required=false)=>'<label>'+safe(label)+'<input class="phase-input" name="'+key+'" value="'+attr(value||'')+'" maxlength="'+max+'"'+(required?' required':'')+'></label>';
   let records=null,owner=null,error='',editing=null,busy=false,dirty=false,requestEpoch=0;
   let publicRows=[],publicBusy=false,publicTimer,lastPublicLoad=-Infinity,publicState='loading',retryCount=0;
+  const publicBannerPage=()=>state.page==='home'||state.page==='categories';
   const setPublicState=next=>{
-   if(next===publicState)return;publicState=next;if(state.page==='home'&&!publicRows.length)render();
+   if(next===publicState)return;publicState=next;if(publicBannerPage()&&!publicRows.length)render();
   };
-  api.homeBannerNotice=()=>publicState==='loading'?'<p class="se-seller-offer-notice" role="status">შეთავაზებები იტვირთება…</p>':publicState==='error'?'<section class="se-seller-offer-notice" aria-label="მთავარი გვერდის შეთავაზებები"><p role="status">შეთავაზებები ვერ ჩაიტვირთა.</p>'+btn('ხელახლა ცდა','pub-home-banner-retry')+'</section>':'';
-  function schedulePublic(delay=60_000,force=false){clearTimeout(publicTimer);if(!document.hidden&&(force||state.page==='home'))publicTimer=setTimeout(()=>{publicTimer=null;void loadPublic(force);},delay);}
+  api.homeBannerNotice=()=>publicState==='loading'?'<p class="se-seller-offer-notice" role="status">შეთავაზებები იტვირთება…</p>':publicState==='error'?'<section class="se-seller-offer-notice" aria-label="მყიდველების შეთავაზებები"><p role="status">შეთავაზებები ვერ ჩაიტვირთა.</p>'+btn('ხელახლა ცდა','pub-home-banner-retry')+'</section>':'';
+  function schedulePublic(delay=60_000,force=false){clearTimeout(publicTimer);if(!document.hidden&&(force||publicBannerPage()))publicTimer=setTimeout(()=>{publicTimer=null;void loadPublic(force);},delay);}
   async function loadPublic(force=false){
    if(document.hidden||publicBusy)return;
    if(!force&&Date.now()-lastPublicLoad<8000){if(!publicTimer)schedulePublic();return;}
@@ -216,7 +217,7 @@
    }
   }
   document.addEventListener('click',e=>{
-   if(!e.target.closest('[data-act="pub-home-banner-retry"]')||state.page!=='home')return;
+   if(!e.target.closest('[data-act="pub-home-banner-retry"]')||!publicBannerPage())return;
    retryCount=0;setPublicState('loading');void loadPublic(true);
   },true);
   async function admin(body){
@@ -266,7 +267,7 @@
    };
    const section=(state,title,empty)=>'<section class="se-home-banner-group"><h2>'+safe(title)+' <b>'+recordsByState[state].length+'</b></h2>'+(recordsByState[state].length?recordsByState[state].map(([b,i])=>card(b,i,state)).join(''):'<p>'+safe(empty)+'</p>')+'</section>';
    return shell('მთავარი გვერდის ბანერები',homeBannerNav()+
-    '<p>აქ მხოლოდ მყიდველების მთავარი გვერდის ბანერები იმართება. მაღაზიებისთვის გამოიყენე ცალკე განყოფილება.</p>'+
+    '<p>ეს ბანერები მთავარ და კატეგორიების გვერდებზე ერთნაირად გამოჩნდება. მაღაზიებისთვის გამოიყენე ცალკე განყოფილება.</p>'+
     '<div class="se-home-banner-actions">'+btn('ახალი ბანერი','pub-banner-new',true)+btn('განახლება','pub-banner-retry')+'</div>'+
     (error?'<p class="se-panel-warning" role="alert">'+safe(error)+'</p>':'')+(editing?editor():'')+
     section('active','აქტიური','აქტიური ბანერი არ არის.')+section('scheduled','დაგეგმილი','დაგეგმილი ბანერი არ არის.')+
@@ -332,9 +333,9 @@
    else if(action==='pub-banner-delete'&&confirm('წავშალოთ ბანერი?'))void admin({action:'delete',id});
   },true);
   window.addEventListener('eshop-account-changed',()=>{++requestEpoch;records=null;owner=null;error='';editing=null;busy=false;});
-  window.addEventListener('hashchange',()=>{clearTimeout(publicTimer);publicTimer=null;if(state.page==='home')void loadPublic();else if(state.page==='admin-banners'&&isFounder()&&!busy&&!editing)void admin();});
-  window.addEventListener('focus',()=>{if(state.page==='home')void loadPublic();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(publicTimer);publicTimer=null;}else if(state.page==='home')void loadPublic();});
+  window.addEventListener('hashchange',()=>{clearTimeout(publicTimer);publicTimer=null;if(publicBannerPage())void loadPublic();else if(state.page==='admin-banners'&&isFounder()&&!busy&&!editing)void admin();});
+  window.addEventListener('focus',()=>{if(publicBannerPage())void loadPublic();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(publicTimer);publicTimer=null;}else if(publicBannerPage())void loadPublic();});
   void loadPublic();
  }
 })();

@@ -22,6 +22,7 @@ const act=(id,label,primary=false)=>'<button type="button" class="se-signal-butt
 const link=(pid,title,active=true)=>active&&idOk(pid)?'<a href="#/detail?id='+encodeURIComponent(pid)+'">'+esc(title)+'</a>':esc(title);
 const label=x=>x?.title||'მიუწვდომელი პროდუქტი';
 
+let reportFocusStamp='';
 let session='', mode='', revision=0, product=null, prices=null, reports=null, watches=new Set(), unread=0, panel=null, panelHTML='';
 let pending=null, actionSlot=null, warning='', liveTimer=0, summaryReq=null, summaryAt=0, wishState=null, draft={open:false,reason:'',details:''}, noteDraft=new Map();
 
@@ -101,7 +102,7 @@ function inboxContent(){
  return '<h2>ფასის შეტყობინებები</h2>'+
  (prices?noticeItems()||'<p>ფასის კლების შეტყობინება ჯერ არ არის.</p>':'<p role="status">იტვირთება…</p>')+
  (watching?'<details class="se-signal-watches"><summary>ჩართული შეტყობინებების მართვა</summary>'+watching+'</details>':'')+
- (founder()?'<div class="se-signal-group"><h2>განცხადებებზე შეტყობინებები</h2><p>სტატუსის შეცვლა პროდუქტს ავტომატურად არ მალავს.</p>'+
+ (founder()?'<div class="se-signal-group" id="se-listing-reports" tabindex="-1"><h2>განცხადებებზე შეტყობინებები</h2><p>სტატუსის შეცვლა პროდუქტს ავტომატურად არ მალავს.</p>'+
   (reports?pendingList||'<p>განსახილველი შეტყობინება არ არის.</p>':'<p role="status">იტვირთება…</p>')+
   (closed?'<details class="se-signal-watches"><summary>ბოლო განხილული შეტყობინებები</summary>'+closed+'</details>':'')+'</div>':'');
 }
@@ -140,6 +141,10 @@ function draw(){
   const openIds=[...area.querySelectorAll('details[open][data-signal-report]')].map(e=>e.dataset.signalReport);
   const openGroups=[...area.querySelectorAll('details.se-signal-watches')].map(e=>e.open);
   panel=area;panelHTML=html;area.innerHTML=html;
+  if(mode==='inbox'&&reports&&new URLSearchParams(location.hash.split('?')[1]||'').get('panel')==='listing-reports'&&reportFocusStamp!==location.hash){
+   reportFocusStamp=location.hash;const spot=area.querySelector('#se-listing-reports');
+   requestAnimationFrame(()=>{if(spot?.isConnected){spot.focus({preventScroll:true});spot.scrollIntoView({block:'start'});}});
+  }
   [...area.querySelectorAll('details.se-signal-watches')].forEach((e,i)=>{if(openGroups[i])e.open=true;});
   for(const d of area.querySelectorAll('details[data-signal-report]'))if(openIds.includes(d.dataset.signalReport))d.open=true;
   if(focusId){const next=document.getElementById(focusId);if(next&&area.contains(next)&&next!==wasFocused)next.focus({preventScroll:true});}
@@ -246,6 +251,7 @@ document.addEventListener('submit',e=>{
  void mutate({action:'report',productId:mode.slice(7),reason:f.get('reason'),details:f.get('details')},e.target.querySelector('button[type="submit"]'));
 },true);
 window.addEventListener('eshop-account-changed',route);
+window.addEventListener('hashchange',()=>{reportFocusStamp='';});
 window.addEventListener('hashchange',()=>queueMicrotask(route));
 window.addEventListener('focus',schedule);
 document.addEventListener('visibilitychange',schedule);

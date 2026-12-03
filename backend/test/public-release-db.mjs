@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust','037_founder_operations','038_search_insights']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -143,6 +143,16 @@ try{
  await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"active\"') WHERE id=$1",[id]);
  await req(adm,founder,{userId:founder.user.id,entity:'media',action:'archive',data:{hash:imageHash,archived:true}},false,409);
  const bannerId=(await req(publicBannerRoute)).banners[0].id;
+ const hist=adm+'/change-history',today=adm+'/today';
+ for(const who of [null,buyer,catalog,orders]){await req(hist,who,undefined,false,403);await req(today,who,undefined,false,403);}
+ await saveBanner({...banner,id:bannerId,discount:'Changed safe text',enabled:false});
+ const h=(await req(hist,founder)).entries.find(e=>e.target===bannerId&&e.operation==='update');
+ assert.equal(h.actorId,founder.user.id);assert.equal(h.before.title,'Fixture banner');assert.equal(h.after.title,'Changed safe text');assert.equal(h.canRollback,true);
+ const restore={action:'rollback_banner_text',historyId:h.id,bannerVersion:h.bannerVersion};await req(hist,founder,restore,true,403);
+ await req(hist,founder,restore);const restored=(await req(bannerRoute,founder)).banners.find(b=>b.id===bannerId);
+ assert.equal(restored.discount,'Fixture banner');assert.equal(restored.enabled,false);assert.equal(restored.actionTarget,id);
+ await req(hist,founder,restore,false,409);assert.ok((await req(hist,founder)).entries.some(e=>e.operation==='rollback'&&e.target===bannerId));
+
  await req(bannerRoute,founder,{userId:founder.user.id,action:'delete',id:bannerId});
  assert.deepEqual(await req(publicBannerRoute),{banners:[]});
 
@@ -340,6 +350,11 @@ try{
  await req(chats,founder,{action:'close',id:flow.id},false,409);
  assert.deepEqual((await req(ship,buyer)).chatOrders,[]);
  await step(buyer,'paid',403);await step(founder,'paid');
+ await root.query("UPDATE shop.purchase_chat_threads SET milestone_at=now()-interval '73 hours' WHERE id=$1",[flow.id]);
+ const stalled=(await req(today,founder)).stalled.find(r=>r.id===flow.id);
+ assert.equal(stalled.kind,'chat');assert.equal(stalled.stage,'paid');assert.deepEqual(Object.keys(stalled).sort(),['id','kind','lastProgressAt','stage']);
+ await root.query("UPDATE shop.purchase_chat_threads SET milestone_at=now() WHERE id=$1",[flow.id]);
+
  assert.deepEqual(await inv(),{on_hand:3,reserved:0});
  await req(chats,buyer,{action:'cancel',id:flow.id,reason:'Disposable change of mind'});
  await step(founder,'preparing',409);
@@ -513,10 +528,10 @@ try{
  assert.equal((await imgGet(ownImage.previewUrl,buyer)).status,200);
  assert.equal((await imgGet(ownImage.previewUrl,other)).status,404);
  assert.ok(!(await req(bannerRoute,founder)).media.some(m=>m.hash===ownImage.hash));
- const listing={title:'Scoped seller fixture',price:8,stock:5,categoryId:leaf,brandId:linkedBrand,images:[ownImage.path]};
+ const listing={title:'Scoped seller fixture',sellerReturnsPolicy:"Returns by arrangement",sellerWarrantyPolicy:"Seller fixture warranty",price:8,stock:5,categoryId:leaf,brandId:linkedBrand,images:[ownImage.path]};
  await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,images:[otherImage.path]}},false,400);
  await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,status:'active'}},false,400);
- const draftForm={title:'Unfinished',description:'description',price:'12.',oldPrice:'',stock:'0',weightGrams:'',brandId:'none',categoryId:'',specText:'',images:[ownImage.path],groups:[],variants:[]};
+ const draftForm={title:'Unfinished',description:'description',price:'12.',oldPrice:'',stock:'0',weightGrams:'',brandId:'none',categoryId:'',specText:'',sellerReturnsPolicy:'',sellerWarrantyPolicy:'',images:[ownImage.path],groups:[],variants:[]};
  const editDraft=(form,revision=null)=>({entity:'draft',action:'save',data:{form,revision}});
  const {editorDraft}=await req(sellerCatalog+'?userId='+buyer.user.id,buyer,editDraft(draftForm));
  assert.ok(editorDraft.revision);
@@ -532,6 +547,21 @@ try{
  const sellerId=sellerDraft.productId;
  const testListing=sellerDraft.products.find(p=>p.id===sellerId);
  assert.equal(testListing.status,'draft');assert.match(testListing.sku,/^ES-[0-9A-F-]{36}$/);
+ assert.equal(testListing.sellerReturnsPolicy,listing.sellerReturnsPolicy);
+ assert.equal(testListing.sellerWarrantyPolicy,listing.sellerWarrantyPolicy);
+ const bulkPeer=(await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,title:'Second fixture'}})).productId;
+ const bulk=(rows)=>({entity:'bulk',action:'update',data:{rows}});
+ const [bulkFirst,bulkSecond]=[sellerId,bulkPeer].sort();
+ const bulkRow=(id,change)=>({id,expectedPrice:8,expectedOldPrice:8,expectedStock:5,...change});
+ await root.query('UPDATE shop.product_inventory SET reserved=2 WHERE product_id=$1',[bulkSecond]);
+ await req(sellerCatalog,buyer,bulk([bulkRow(bulkFirst,{price:7}),bulkRow(bulkSecond,{stock:0})]),false,409);
+ assert.equal((await req(sellerCatalog,buyer)).products.find(x=>x.id===bulkFirst).price,8);
+ await root.query('UPDATE shop.product_inventory SET reserved=0 WHERE product_id=$1',[bulkSecond]);
+ const outcome=await req(sellerCatalog,buyer,bulk([bulkRow(sellerId,{stock:6}),bulkRow(bulkPeer,{price:7})]));
+ assert.deepEqual(outcome.bulkUpdated,[bulkFirst,bulkSecond]);
+ await req(sellerCatalog,other,bulk([bulkRow(sellerId,{price:4})]),false,404);
+ await req(sellerCatalog,buyer,bulk([bulkRow(bulkPeer,{price:6}),bulkRow(sellerId,{stock:8})]),false,409);
+
  const moreImages=[ownImage.path];
  // A real seller may upload JPEG/WebP via browser transcoding. The backend accepts its opaque canonical PNG.
  for(let i=1;i<=5;i++){
@@ -545,7 +575,22 @@ try{
  assert.equal(savedFive.products.find(p=>p.id===sellerId).sku,testListing.sku);
  await req(sellerCatalog,other,{entity:'product',action:'stock',data:{id:sellerId,stock:10}},false,404);
  assert.ok(!(await req('/data.json')).products.some(p=>p.id===sellerId));
+ const searchTools='/api/v1/storefront/search-tools';
+ const saveSearch={action:'save',query:'Scoped seller fixture',category:'all',discounted:false,alerts:true};
+ await req(searchTools+'?view=saved',null,undefined,false,401);
+ await req(searchTools+'?view=analytics',other,undefined,false,403);
+ await req(searchTools+'?view=analytics',founder);
+ await req(searchTools,other,saveSearch,true,403);
+ await req(searchTools,other,saveSearch);
+ assert.equal((await req(searchTools+'?view=saved',other)).saved.length,1);
+ assert.equal((await req(searchTools+'?view=saved',buyer)).saved.length,0);
  await req(sellerCatalog,buyer,{entity:'product',action:'publish',data:{id:sellerId}});
+ const searchAfter=(await req(searchTools+'?view=saved',other));
+ assert.ok(searchAfter.notices.some(n=>n.productId===sellerId));
+ assert.equal((await req(searchTools+'?view=saved',buyer)).notices.length,0);
+
+ assert.equal((await req('/data.json')).products.find(p=>p.id===sellerId).sellerWarrantyPolicy,listing.sellerWarrantyPolicy);
+
  const signals='/api/v1/storefront/signals',favor='/api/v1/account/commerce';
  await req(signals+'?view=favorites',null,undefined,false,401);
  await req(signals+'?view=moderation',other,undefined,false,403);
@@ -559,8 +604,10 @@ try{
  await req(signals,other,{action:'report',productId:sellerId,reason:'misleading',details:'Fixture report'},false,409);
  const pending=(await req(signals+'?view=moderation',founder)).pending;
  assert.equal(pending.length,1);assert.equal(pending[0].productId,sellerId);
+ assert.equal((await req(today,founder)).pendingReports,1);
  await req(signals,founder,{action:'resolve',reportId:pending[0].id,outcome:'dismissed',note:'Isolated QA'});
  assert.equal((await req(signals+'?view=moderation',founder)).pending.length,0);
+ assert.equal((await req(today,founder)).pendingReports,0);
  assert.ok((await req('/data.json')).products.some(p=>p.id===sellerId));
  assert.equal((await imgGet('/assets/img/'+ownImage.path)).status,200);
  assert.equal((await publicPool.query('SELECT content FROM shop.local_media WHERE hash=$1',[ownImage.hash])).rowCount,1);

@@ -118,3 +118,15 @@
 .se-seller-brand-thumb img:first-child{width:19px;height:19px}
 .se-seller-brand-thumb img[data-seller-brand-photo]{position:relative;background:#f7effc}
 .se-seller-brand-thumb img[hidden]{display:none}
+.se-seller-review{width:min(100% - 24px,580px);max-height:88dvh;padding:14px;border:1px solid #e6d6ef;border-radius:20px;box-shadow:0 12px 40px #2c075440;background:#fff;color:#351850;overflow:auto;overscroll-behavior:contain}.se-seller-review::backdrop{background:#2807428c}.se-seller-review>header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.se-seller-review>header h2{margin:0;font-size:1.04rem}.se-seller-review>header p,.se-seller-review>p{font-size:.82rem;color:#61506d}.se-seller-review [data-review-preview] .screen{padding:0;min-height:0;max-width:100%}.se-seller-review footer{position:sticky;bottom:0;padding:8px;background:#fff}.se-seller-public-policy p{white-space:pre-wrap;overflow-wrap:anywhere}.se-seller-public-policy h3{margin:.75rem 0 .25rem;font-size:.95rem}
+.se-seller-bulk ul{margin:.65rem 0;padding:0 2px;list-style:none;overflow:auto;max-height:52dvh;overscroll-behavior:contain}.se-seller-bulk li{padding:.75rem .4rem;border-bottom:1px solid #eadcf6;overflow-wrap:anywhere}.se-seller-bulk li strong,.se-seller-bulk li small{display:block}.se-seller-bulk li small{margin:.25rem 0;color:#58376c}.se-seller-bulk input{min-width:0;width:100%;padding:.55rem;border:1px solid #e6d6ef;border-radius:8px}.se-seller-bulk label{display:grid;gap:4px;min-width:0;font-size:.82rem}
+
+.se-seller-variant-photos{display:grid;min-width:0;margin:6px 0;padding:8px;gap:7px;border:1px solid #e8dbf3;border-radius:10px;background:#fcf8ff}
+.se-seller-variant-photos legend{padding-inline:4px;color:#422058;font-weight:800}
+.se-seller-variant-photo-options,.se-seller-variant-preview-images{display:flex;flex-wrap:wrap;gap:5px}
+.se-seller-variant-photo-options label{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:4px;box-sizing:border-box;min-height:44px;padding:4px;border:1px solid #e8dbf3;border-radius:8px;background:#fff}
+.se-seller-variant-photo-options label:has(input:checked){background:#f0e2fa;border-color:#9468ac}
+.se-seller-variant-photo-options img,.se-seller-variant-preview-images img{width:24px;height:29px;object-fit:contain}
+.se-seller-variant-preview-images img{width:42px;height:42px}
+.se-seller-variant-photos button[hidden]{display:none}
+.se-seller-variant-photo-options input[type=checkbox]{width:17px;height:17px;min-height:0;margin:0;accent-color:#763aa1}

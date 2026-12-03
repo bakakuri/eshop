@@ -1,3 +1,4 @@
+import {checkSellerBulk} from './seller-bulk.mjs';
 import {checkSellerEditorRevision} from './seller-editor-drafts.mjs';
 import {adminCategoryBrands,storefrontCategoryBrands} from './category-brands.mjs';
 import {createHash} from 'node:crypto';
@@ -10,7 +11,8 @@ const skuKey=/^[a-z0-9][a-z0-9_-]{0,159}$/;
 const sha=/^[a-f0-9]{64}$/;
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
 const fields={
- 'product:save':['id','title','sku','price','oldPrice','stock','categoryId','brandId','image','images','description','optionGroups','variants','weightGrams','specifications','editorDraftRevision'],
+ 'product:save':['id','title','sku','price','oldPrice','stock','categoryId','brandId','image','images','description','optionGroups','variants','weightGrams','specifications','editorDraftRevision','sellerReturnsPolicy','sellerWarrantyPolicy'],
+ 'bulk:update':['rows'],
  'draft:save':['revision','form'],'draft:discard':['revision'],
  'product:stock':['id','stock'],'product:archive':['id'],'product:publish':['id'],
  'media:upload':['filename','base64'],'media:archive':['hash','archived']
@@ -19,6 +21,7 @@ export function checkSellerCatalogInput(body){
  if(!object(body)||Object.keys(body).some(k=>!['entity','action','data'].includes(k))||!object(body.data))throw fail(400,'seller_invalid_catalog_request');
  const key=body.entity+':'+body.action, allowed=Object.hasOwn(fields,key)?fields[key]:null;
  if(!allowed||Object.keys(body.data).some(k=>!allowed.includes(k)))throw fail(400,'seller_invalid_catalog_request');
+ if(body.entity==='bulk')checkSellerBulk(body.data);
  if(body.entity==='draft')checkSellerEditorRevision(body.data.revision,body.action==='save');
  if(body.entity==='product'){
   if(Object.hasOwn(body.data,'editorDraftRevision')){if(body.action!=='save'||Object.hasOwn(body.data,'id'))throw fail(400,'seller_invalid_catalog_request');checkSellerEditorRevision(body.data.editorDraftRevision);}

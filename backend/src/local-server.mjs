@@ -1,3 +1,5 @@
+import {searchToolsQuery,storefrontSearchTools} from '../cloud/storefront-search.mjs';
+import {founderToday,founderChangeHistory,founderRollbackBanner} from '../cloud/admin-today-history.mjs';
 import {signalsQuery,storefrontSignals} from '../cloud/storefront-signals.mjs';
 import {storefrontSellerTrust} from '../cloud/public-seller-trust.mjs';
 import {cityDeliveryQuote,storeDeliveryRates} from '../cloud/city-delivery.mjs';
@@ -39,7 +41,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['catalog-upgrades.css', 'seller-trust.css', 'storefront-signals.css', 'catalog-upgrades.js', 'city-delivery-ui.js', 'seller-trust-ui.js', 'storefront-signals.js', 'purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
+const allowed=new Set(['admin-today-history.js', 'storefront-search.css', 'storefront-search.js', 'catalog-upgrades.css', 'seller-trust.css', 'storefront-signals.css', 'catalog-upgrades.js', 'city-delivery-ui.js', 'seller-trust-ui.js', 'storefront-signals.js', 'purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 const privateResponse={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','Vary':'Cookie'};
@@ -248,6 +250,30 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(q.has('userId')&&q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
     const body=req.method==='POST'?await readJson(req,4096):null;
     return json(res,200,await storeDeliveryRates(ownerPool,user.id,q.get('storeId'),body),privateResponse);
+   }
+   if(publicCloud&&['/api/v1/admin/today','/api/v1/admin/change-history'].includes(path)){
+    const history=path.endsWith('/change-history');
+    if(req.method!=='GET'&&(!history||req.method!=='POST'))return json(res,405,{error:'method_not_allowed'},{Allow:history?'GET, POST':'GET',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1),user=raw?await auth.me(raw):null;
+    if(!user?.founder)return json(res,403,{error:'founder_required'},privateResponse);
+    if(!ownerPool)return json(res,503,{error:'owner_admin_not_configured'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['before','userId']);
+    if(q.has('userId')&&q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    const result=history?(req.method==='POST'?await founderRollbackBanner(ownerPool,user.id,await readJson(req,1024)):
+     await founderChangeHistory(ownerPool,user.id,q)):await founderToday(ownerPool,user.id);
+    return json(res,200,result,privateResponse);
+   }
+   if(publicCloud&&path==='/api/v1/storefront/search-tools'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1),user=raw?await auth.me(raw):null;
+    if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['view','userId']);
+    if(q.has('userId')&&q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    q.delete('userId');
+    const body=req.method==='POST'?await readJson(req,8192):null;
+    return json(res,200,await storefrontSearchTools(pool,user,searchToolsQuery(q),body),privateResponse);
    }
    if(publicCloud&&path==='/api/v1/storefront/signals'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});

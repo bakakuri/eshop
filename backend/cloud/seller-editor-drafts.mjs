@@ -4,7 +4,7 @@ const bad=()=>{throw fail(400,'seller_editor_draft_invalid');};
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const path=/^media\/([a-f0-9]{64})\.png$/;
-const plainFields={title:160,description:2000,price:64,oldPrice:64,stock:64,weightGrams:64,categoryId:160,brandId:160,specText:9600};
+const plainFields={title:160,description:2000,price:64,oldPrice:64,stock:64,weightGrams:64,categoryId:160,brandId:160,specText:9600,sellerReturnsPolicy:1000,sellerWarrantyPolicy:1000};
 const clean=(value,n)=>{if(typeof value!=='string'||value.length>n||value.includes('\0'))bad();return value;};
 function photos(values,max=5){
  if(!Array.isArray(values)||values.length>max||values.some(v=>typeof v!=='string'||!path.test(v))||new Set(values).size!==values.length)bad();
@@ -16,7 +16,7 @@ export function checkSellerEditorRevision(data,nullable=false){
 }
 export function checkSellerEditorForm(data){
  if(!record(data)||Object.keys(data).some(k=>!Object.hasOwn(plainFields,k)&&!['images','groups','variants'].includes(k)))bad();
- const form=Object.fromEntries(Object.entries(plainFields).map(([k,n])=>[k,clean(data[k],n)]));
+ const form=Object.fromEntries(Object.entries(plainFields).map(([k,n])=>[k,clean(k.startsWith('seller')?(data[k]??''):data[k],n)]));
  form.images=photos(data.images);
  if(!Array.isArray(data.groups)||data.groups.length>20||!Array.isArray(data.variants)||data.variants.length>150)bad();
  form.groups=data.groups.map(x=>{

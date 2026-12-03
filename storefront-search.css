@@ -1,0 +1,15 @@
+.se-search-tools{margin:14px 0;padding:14px;border:1px solid #e8def5;border-radius:20px;background:#fff;color:#2e1d49;font-size:14px;min-width:0;box-shadow:0 6px 21px #3f207d0e}
+.se-search-tools h2,.se-search-tools h3{margin:0 0 .45rem;line-height:1.35;color:#3d2565;overflow-wrap:anywhere}
+.se-search-tools h2{font-size:1.07rem}.se-search-tools h3{font-size:.94rem}
+.se-search-tools p{margin:.35rem 0;line-height:1.5;overflow-wrap:anywhere}.se-search-tools a{color:#563188;text-decoration:underline;text-underline-offset:.14em}
+.se-search-tools-item,.se-search-tools-save{border:1px solid #e8def5;border-radius:12px;padding:11px;margin:8px 0;min-width:0}
+.se-search-tools-save label{display:flex;align-items:center;gap:8px;cursor:pointer;margin:.35rem 0;min-height:44px}
+.se-search-tools-save input{width:20px;height:20px;flex:none;accent-color:#6036a6}
+.se-search-tools-btn{font:inherit;font-weight:650;min-height:44px;background:white;color:#522e84;border:1px solid #d5c5ec;padding:.45rem .67rem;border-radius:10px;overflow-wrap:anywhere;cursor:pointer}
+.se-search-tools-btn.is-primary{background:#6036a6;color:#fff;border-color:#6036a6}.se-search-tools-btn:disabled{opacity:.55}
+.se-search-tools :focus-visible{outline:2px solid #621f9e;outline-offset:3px}
+.se-search-tools-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.se-search-tools-new{padding:2px 6px;border-radius:12px;font-size:10px;background:#ffe68b;color:#443019}
+.se-search-tools-insights{margin-top:14px;padding-top:14px;border-top:1px solid #e8def5}.se-search-tools-insights ul{list-style:none;padding:0;margin:0}
+.se-search-tools-insights li{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:7px 0;border-bottom:1px solid #eee6f6}.se-search-tools-insights li b{font-variant-numeric:tabular-nums}
+.se-search-tools-badge{position:absolute;inset:auto auto 0 0;background:#285e55;color:white;font-size:10px;line-height:14px;font-weight:700;min-width:15px;padding:1px 5px;border-radius:12px;z-index:1}
+button:has(>.se-search-tools-badge){position:relative}

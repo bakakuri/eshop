@@ -6,9 +6,37 @@
     "api/handler.mjs": {
       "includeFiles": "{data.json,assets/img/**,backend/cloud/supabase-root-2021.crt}",
       "maxDuration": 30
+    },
+    "api/seo-pages.mjs": {
+      "includeFiles": "backend/cloud/supabase-root-2021.crt",
+      "maxDuration": 15
     }
   },
   "rewrites": [
+    {
+      "source": "/robots.txt",
+      "destination": "/api/seo-pages?__seo=robots"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/seo-pages?__seo=sitemap"
+    },
+    {
+      "source": "/sitemaps/:page([1-9][0-9]*).xml",
+      "destination": "/api/seo-pages?__seo=sitemap-child&__page=:page"
+    },
+    {
+      "source": "/categories",
+      "destination": "/api/seo-pages?__seo=directory"
+    },
+    {
+      "source": "/categories/:key",
+      "destination": "/api/seo-pages?__seo=category&__key=:key"
+    },
+    {
+      "source": "/products/:key",
+      "destination": "/api/seo-pages?__seo=product&__key=:key"
+    },
     {
       "source": "/data.json",
       "destination": "/api/handler?__route=__catalog"
@@ -44,7 +72,12 @@
         {
           "key": "X-Frame-Options",
           "value": "DENY"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/((?!(?:products/[a-z0-9][a-z0-9_-]*|categories(?:/[a-z0-9][a-z0-9_-]*)?|robots\\.txt|sitemap\\.xml|sitemaps/[1-9][0-9]*\\.xml)/?$).*)",
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
@@ -53,4 +86,3 @@
     }
   ]
 }
-

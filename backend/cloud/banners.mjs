@@ -50,6 +50,7 @@ export function bannerAdmin(pool){
    await c.query('BEGIN');
    await c.query('SELECT pg_advisory_xact_lock(406000)');
    await owner(c,id,true);
+   await c.query("SELECT set_config('eshop.admin_history_actor',$1,true)",[id]);
    const v=body.banner,action=body.action;
    if(action==='save'){
     if(!v||typeof v!=='object'||Array.isArray(v)||v.id&&!uuid.test(v.id)||!themes.includes(v.theme)||!types.includes(v.actionType)||typeof v.enabled!=='boolean')throw fail(400,'invalid_banner');
