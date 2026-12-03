@@ -127,3 +127,22 @@
 .ref-detail-upgraded .ref-product-figure{display:block;overflow:hidden}
 .ref-detail-upgraded .ref-detail-visual .ref-product-figure>.ref-detail-main{position:absolute;inset:0;min-width:0;min-height:0;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain!important;object-position:center!important;transform:none!important;padding:5px}
 @media(prefers-reduced-motion:reduce){.ref-detail-upgraded .ref-product-figure{animation:none!important;transition:none!important}}
+
+/* Public home catalog banner; existing transparent 3D brand illustration. */
+.se-home-catalog-banner{
+ display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:center;
+ gap:3px;margin:12px 0 17px;padding:14px 12px 14px 15px;min-height:144px;
+ background:radial-gradient(ellipse at 86% 37%,#a15be3 0%,transparent 55%),linear-gradient(112deg,#411474,#6423a0);
+ color:#fff;border:1px solid #7140a6;border-radius:20px;box-shadow:0 8px 18px #52227727;
+}
+.se-home-catalog-copy{min-width:0;position:relative;z-index:1}
+.se-home-catalog-copy h2{color:#fff;font-size:clamp(1.02rem,5cqw,1.34rem);font-weight:850;line-height:1.26;letter-spacing:normal;text-shadow:none;margin:0 0 6px}
+.se-home-catalog-copy p{color:#f9edff;font-size:.81rem;line-height:1.4;margin:0 0 10px}
+.se-home-catalog-button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;
+ padding:6px 9px;min-height:44px;background:#ffdc63;color:#281237;border:1px solid #ffde79;border-radius:11px;
+ font-size:clamp(.65rem,3cqw,.79rem);font-weight:850;text-align:center;line-height:1.25;overflow-wrap:anywhere;box-shadow:0 4px 11px #1e0e423d
+}
+.se-home-catalog-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.se-home-catalog-button span{font-size:1.1em;flex:none}
+.phone .se-home-catalog-art{display:block;width:100%;height:auto;max-height:138px;min-width:0;aspect-ratio:356 / 344;object-fit:contain;filter:drop-shadow(0 6px 8px #2b094a63)}

@@ -1563,6 +1563,14 @@
       '<button type="button" class="ref-cart-add" data-act="add:'+safe(p.id)+'" aria-label="კალათაში დამატება">'+icon('cart','white')+'</button>'+
       '</div></div></article>';
   }
+  // A non-promotional category entry point for the public storefront.
+  function referenceCatalogBanner(){
+    return '<section class="se-home-catalog-banner" aria-labelledby="se-home-catalog-title">'+
+      '<div class="se-home-catalog-copy"><h2 id="se-home-catalog-title">იპოვე შენი კატეგორია</h2>'+
+      '<p>მოდიდან ტექნიკამდე</p>'+
+      '<button class="se-home-catalog-button" type="button" data-act="route:categories">დაათვალიერე კატეგორიები <span aria-hidden="true">→</span></button></div>'+
+      photo('shopping-bags.png','se-home-catalog-art','width="356" height="344" decoding="async"')+'</section>';
+  }
   function referenceHome(){
     homeFeedOrder=personalizedFeed();
     const slide=promoSlides[state.promoIndex%promoSlides.length];
@@ -1583,7 +1591,7 @@
       '<button class="ref-arrow ref-arrow-right" data-act="ref-next" type="button" aria-label="შემდეგი შეთავაზება">›</button>'+
       '<span class="ref-hero-progress" aria-hidden="true"><span></span></span><button type="button" class="shop-promo-toggle" data-act="promo-pause" aria-label="სლაიდშოუს გაჩერება" aria-pressed="'+!!state.promoPaused+'">'+(state.promoPaused?'▶':'Ⅱ')+'</button></section>'+
       '<div class="dots home-promo-dots ref-slide-dots" role="group" aria-label="სლაიდების არჩევა">'+
-      promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>':'')+
+      promoSlides.map((s,i)=>'<button type="button" class="'+(i===state.promoIndex?'on':'')+'" data-act="promo:'+i+'" aria-pressed="'+(i===state.promoIndex)+'" aria-label="სლაიდი '+(i+1)+'"></button>').join('')+'</div>':cloud?referenceCatalogBanner():'')+
       '<div class="ref-caption-row"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
       '<button type="button" data-act="route:categories">ყველა <b>→</b></button></div>'+
       '<div class="ref-category-tiles ref-home-category-rail se-category-grid" role="group" aria-label="მთავარი კატეგორიები">'+
