@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -374,6 +374,12 @@ try{
  assert.equal((await req(sellerStatus,founder)).store.status,'approved');
  assert.equal((await req(sellerCatalog,founder)).store.id,mine.id);
  assert.equal((await req(sellerCatalog,founder)).products.length,0);
+ const selfTax=(await req(taxS,founder,{action:'create',parentId:'qa-root',segments:['Founder own shop request'],brand:''})).requests[0];
+ const founderQueue=await req(taxA,founder);
+ assert.equal(founderQueue.pending,1);
+ assert.ok(founderQueue.requests.some(x=>x.id===selfTax.id));
+ await req(taxA,founder,{action:'review',id:selfTax.id,status:'rejected'});
+ await assert.rejects(publicPool.query('SELECT shop.founder_taxonomy_inbox($1)',[ownerId]),{code:'42501'});
  const founderImage=(await req(sellerCatalog,founder,picture)).uploadedMedia;
  const unbranded={...listing,sku:'founder-unbranded-qa',brandId:null,images:[founderImage.path]};
  const ownedDraft=await req(sellerCatalog,founder,{entity:'product',action:'save',data:unbranded});

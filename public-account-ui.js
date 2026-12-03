@@ -123,7 +123,7 @@
   e.preventDefault();e.stopImmediatePropagation();
   const k=derived(),[a,b,c]=act.split(':');
   if(!api.state.localUserId||pending[k])return;
-  if(a==='se-account-refresh'){load(k);return;}
+  if(a==='se-account-refresh'){if(k==='notifications')api.refreshFounderTaxonomy?.();load(k);return;}
   if(a==='se-account-new')edit={};
   if(a==='se-account-edit')edit=records.addresses?.addresses.find(x=>x.id===b)||null;
   if(a==='se-account-cancel')edit=null;

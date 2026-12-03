@@ -41,22 +41,29 @@ export function taxonomyRequests(pool){
     seller=result.rows[0]?.id;
     if(!seller)throw fail(403,'seller_not_approved');
    }
-   const result=await operation(c,seller);await c.query('COMMIT');return result;
+   const result=await operation(c,seller,scope==='founder'?actor:null);await c.query('COMMIT');return result;
   }catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}
  }
- async function snapshot(c,seller){
-  const {rows:[result]}=await c.query(`WITH selected AS (
+ async function snapshot(c,seller,founderActor){
+  let result;
+  if(founderActor){
+   const {rows}=await c.query('SELECT shop.founder_taxonomy_inbox($1) AS inbox',[founderActor]);
+   result=rows[0].inbox;
+  }else{
+   const {rows}=await c.query(`WITH selected AS (
    SELECT ${projection} FROM shop.taxonomy_requests r JOIN shop.seller_stores s ON s.id=r.seller_id
    WHERE ($1::uuid IS NULL OR r.seller_id=$1) ORDER BY (r.status='pending') DESC,r.created_at DESC,r.id LIMIT 100
   ) SELECT (SELECT count(*)::int FROM shop.taxonomy_requests WHERE status='pending' AND ($1::uuid IS NULL OR seller_id=$1)) AS pending,
    coalesce((SELECT jsonb_agg(to_jsonb(a) ORDER BY (a.status='pending') DESC,a."createdAt" DESC,a.id) FROM selected a),'[]'::jsonb) AS requests`,[seller]);
+   result=rows[0];
+  }
   const {rows:categories}=await c.query(categoriesSql);
   const {rows:brands}=await c.query('SELECT id::text,name FROM shop.brands WHERE enabled ORDER BY name,id');
   return {...result,categories:categories.map(({image,...publicCategory})=>publicCategory),brands};
  }
  return {
   get(actor,scope){return run(actor,scope,false,snapshot);},
-  change(actor,scope,body){return run(actor,scope,true,async(c,seller)=>{
+  change(actor,scope,body){return run(actor,scope,true,async(c,seller,founderActor)=>{
    if(scope==='seller'){
     ensureKeys(body,['action','parentId','segments','brand','note']);
     if(body.action!=='create'||!Array.isArray(body.segments)||body.segments.length>5)throw fail(400,'invalid_taxonomy_request');
@@ -65,7 +72,7 @@ export function taxonomyRequests(pool){
     if(segments.some(v=>!v)||(!segments.length&&!brand))throw fail(400,'invalid_taxonomy_request');
     if(parent&&!(await c.query(`SELECT 1 FROM (${categoriesSql}) visible WHERE id=$1`,[parent])).rowCount)throw fail(409,'taxonomy_parent_unavailable');
     const fingerprint=createHash('sha256').update(JSON.stringify([parent,segments.map(normalized),normalized(brand)])).digest('hex');
-    if((await c.query("SELECT 1 FROM shop.taxonomy_requests WHERE seller_id=$1 AND fingerprint=$2 AND status='pending'",[seller,fingerprint])).rowCount)return snapshot(c,seller);
+    if((await c.query("SELECT 1 FROM shop.taxonomy_requests WHERE seller_id=$1 AND fingerprint=$2 AND status='pending'",[seller,fingerprint])).rowCount)return snapshot(c,seller,founderActor);
     const {rows:[{count}]}=await c.query("SELECT count(*)::int AS count FROM shop.taxonomy_requests WHERE seller_id=$1 AND (status='pending' OR created_at>now()-interval '24 hours')",[seller]);
     if(count>=15)throw fail(429,'taxonomy_request_limit');
     await c.query('INSERT INTO shop.taxonomy_requests(id,requester_id,seller_id,parent_id,segments,brand,note,fingerprint) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[randomUUID(),actor,seller,parent,segments,brand,note,fingerprint]);
@@ -78,7 +85,7 @@ export function taxonomyRequests(pool){
     const {rows:[request]}=await c.query('SELECT id,status,parent_id,segments,brand,category_id,brand_id::text,review_note FROM shop.taxonomy_requests WHERE id=$1',[body.id]);
     if(!request)throw fail(404,'taxonomy_request_not_found');
     if(request.status!=='pending'){
-     if(request.status===body.status&&request.category_id===category&&request.brand_id===brand&&request.review_note===note)return snapshot(c,seller);
+     if(request.status===body.status&&request.category_id===category&&request.brand_id===brand&&request.review_note===note)return snapshot(c,seller,founderActor);
      throw fail(409,'taxonomy_request_already_reviewed');
     }
     if(body.status==='approved'){
@@ -106,7 +113,7 @@ export function taxonomyRequests(pool){
     await c.query('UPDATE shop.taxonomy_requests SET status=$2,category_id=$3,brand_id=$4,review_note=$5,reviewed_by=$6,reviewed_at=now() WHERE id=$1',[body.id,body.status,category,brand,note,actor]);
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,'taxonomy.'+body.status,body.id]);
    }
-   return snapshot(c,seller);
+   return snapshot(c,seller,founderActor);
   });}
  };
 }

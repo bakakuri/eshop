@@ -24,7 +24,8 @@ async function request(kind,body=null,{quiet=false}={}){
  try{
   const path='/api/v1/'+kind+'/taxonomy-requests';
   const fetchData=async payload=>{
-   const res=await fetch(path,{credentials:'same-origin',cache:'no-store',signal:ctl.signal,...(payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})});
+   const uri=payload?path:path+'?fresh='+Date.now();
+   const res=await fetch(uri,{credentials:'same-origin',cache:'no-store',signal:ctl.signal,...(payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{})});
    const data=await res.json();if(!res.ok)throw Error(data.error||'request_failed');return data;
   };
   let data=await fetchData(body);
@@ -32,8 +33,9 @@ async function request(kind,body=null,{quiet=false}={}){
   if(body){if(kind==='seller'){draft=blank();draft.open=true;flash.seller='მოთხოვნა გაგზავნილია. სტატუსი ისტორიაში გამოჩნდება.';}
    else{review=null;flash.admin='გადაწყვეტილება შენახულია.';}}
   if(!Array.isArray(data.requests)&&body)data=await fetchData(null);
-  if(activeReq[kind]!==ctl||actor!==state.localUserId||!Array.isArray(data.requests))return false;
-  if(kind==='seller')seller=data;else {founder=data;paintShortcut();}
+  if(activeReq[kind]!==ctl||actor!==state.localUserId)return false;
+  if(!Array.isArray(data.requests)||!Number.isSafeInteger(data.pending)||data.pending<0||data.requests.some(x=>x?.status==='pending')&&data.pending===0)throw Error('request_failed');
+  if(kind==='seller'){seller=data;if(body&&isFounder())queueMicrotask(()=>void request('admin'));}else {founder=data;paintShortcut();}
   errors[kind]='';
   return true;
  }catch(e){if(activeReq[kind]===ctl&&actor===state.localUserId)errors[kind]=msg(e.name==='AbortError'?'request_timeout':e.message);return false;}
@@ -128,6 +130,7 @@ function founderPoll(){
  if(!review&&!activeReq.admin){countCheck=Date.now();void request('admin',null,{quiet:true});}
  scheduleFounderPoll();
 }
+api.refreshFounderTaxonomy=()=>{if(isFounder()&&!review){countCheck=Date.now();void request('admin');}};
 api.founderTaxonomyNotice=()=>{
  if(!isFounder())return '';
  if(!activeReq.admin&&(!founder||Date.now()-countCheck>40000)&&Date.now()-countCheck>4000){countCheck=Date.now();queueMicrotask(()=>void request('admin',null,{quiet:true}));}
@@ -192,5 +195,5 @@ window.addEventListener('eshop-account-changed',()=>{for(const ctl of Object.val
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(countTimer);else scheduleFounderPoll(0);});
 window.addEventListener('focus',()=>{if(Date.now()-countCheck>10000)scheduleFounderPoll(0);});
 scheduleFounderPoll(0);
-window.addEventListener('hashchange',()=>{if(!onFounderRoute())review=null;if(onFounderRoute()&&isFounder())void request('admin');else if(onFounderNotice()&&Date.now()-countCheck>4000){countCheck=Date.now();void request('admin',null,{quiet:true});}else if(route()==='seller-taxonomy-requests'&&active())void request('seller');});
+window.addEventListener('hashchange',()=>{if(!onFounderRoute())review=null;if(onFounderRoute()&&isFounder())void request('admin');else if(onFounderNotice()){countCheck=Date.now();void request('admin',null,{quiet:true});}else if(route()==='seller-taxonomy-requests'&&active())void request('seller');});
 })();
