@@ -43,6 +43,12 @@ export function localAdmin(pool,{mediaMaxBytes=8388608}={}){
  }
  return {
   get:(actor,expectedRole=null)=>tx(actor,'overview',async(c,role)=>dashboard(c,role),false,expectedRole),
+  async pendingStoreCount(actor){
+   // Use one query, not the dashboard's write lock; confirm the founder again on the restricted owner connection.
+   const {rows:[result]}=await pool.query("SELECT (SELECT count(*)::int FROM shop.seller_stores WHERE status='pending') AS pending FROM shop.local_users WHERE id=$1 AND role='admin' AND is_founder AND NOT blocked",[actor]);
+   if(!result)throw fail(403,'founder_required');
+   return result.pending;
+  },
   // overview is available to any staff role; tx handles section check below.
   change:(actor,b,sellerMode=false,expectedRole=null)=>{
    if(expectedRole==='order_manager'&&(b.entity!=='order'||b.action!=='status'||!['prepared','shipped','delivered'].includes(b.data?.status)))throw fail(403,'forbidden');

@@ -32,6 +32,16 @@
   'seller-messages':['seller','გამყიდველებთან მიმოწერა ჯერ არ არის ჩართული.','მაღაზიები','route:marketplace']
  };
  let epoch=0,records={},pending={},failures={},edit=null,archive=false,storeDraft={};
+ let storeTimer,lastStoreCheck=-Infinity;
+ function scheduleStoreStatus(){
+  clearTimeout(storeTimer);
+  if(!document.hidden&&derived()==='store-application'&&records['store-application']?.store?.status==='pending')storeTimer=setTimeout(refreshStoreStatus,45_000);
+ }
+ function refreshStoreStatus(){
+  if(document.hidden||derived()!=='store-application'||records['store-application']?.store?.status!=='pending')return;
+  if(Date.now()-lastStoreCheck<10_000){scheduleStoreStatus();return;}
+  void load('store-application');
+ }
  const art=g=>'<img alt="" src="/assets/icons/'+(icons[g]||'shield')+'-purple.png">';
  const empty=(k,heading,detail,action='')=>'<section class="se-panel-empty">'+art(k)+'<h2>'+s(heading)+'</h2><p>'+s(detail)+'</p>'+action+'</section>';
  function shell(label,k,body,admin=false){
@@ -43,6 +53,7 @@
   const actor=api.state.localUserId,version=epoch;
   if(!actor||pending[k])return;
   pending[k]=true;
+  if(k==='store-application')lastStoreCheck=Date.now();
   try{
    const r=await fetch('/api/v1/account/'+k+(body?'':'?userId='+encodeURIComponent(actor)),{cache:'no-store',credentials:'same-origin',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify({...body,userId:actor}):undefined});
    const data=await r.json();if(!r.ok)throw Error(data.error);
@@ -50,7 +61,7 @@
    records[k]=data;delete failures[k];if(body&&k==='addresses')edit=null;if(body&&k==='store-application')storeDraft={};
    if(body)api.toast(k==='store-application'?'განაცხადი მიღებულია.':'ცვლილება შენახულია');
   }catch(e){if(version===epoch)failures[k]=errors[e.message]||'მონაცემების ჩატვირთვა ვერ მოხერხდა. სცადე ხელახლა.';}
-  finally{if(version===epoch){delete pending[k];if(derived()===k)api.render();}}
+  finally{if(version===epoch){delete pending[k];if(derived()===k)api.render();if(k==='store-application')scheduleStoreStatus();}}
  }
  function storeApplication(){
   const k='store-application';
@@ -61,7 +72,7 @@
   if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
   const store=result.store;
   const statusText={pending:'განაცხადი განხილვაშია',approved:'მაღაზია დამტკიცებულია',rejected:'განაცხადი არ დამტკიცდა',suspended:'მაღაზია შეჩერებულია'};
-  const notes={pending:'მაღაზია სიაში მხოლოდ დამტკიცების შემდეგ გამოჩნდება.',approved:'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სრულ მართვის პანელს ჯერ ვერ გამოიყენებ.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
+  const notes={pending:'დამაარსებელი განიხილავს. გადაწყვეტილება აქვე განახლდება; მაღაზია მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ.',approved:'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სრულ მართვის პანელს ჯერ ვერ გამოიყენებ.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
   const card=store?empty(k,statusText[store.status]||'განაცხადის სტატუსი',store.name+' · '+(notes[store.status]||'სტატუსის გადამოწმება შეგიძლია განახლების ღილაკით.'),store.status==='approved'?button('პარტნიორი მაღაზიები','route:marketplace',true):button('სტატუსის განახლება','se-account-refresh')):'';
   const form=!store?'<form id="se-store-form" class="se-address-form"><h2>განაცხადი</h2><p>სახელი და აღწერა მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ. აღწერაში პირადი მონაცემები არ მიუთითო.</p><label>მაღაზიის სახელი<input class="phase-input" name="name" required minlength="2" maxlength="100" value="'+s(storeDraft.name||'')+'"></label><label>მოკლე აღწერა<textarea class="phase-input" name="description" maxlength="500" rows="4">'+s(storeDraft.description||'')+'</textarea></label><button class="btn btn-purple" type="submit">განაცხადის გაგზავნა</button></form>':'';
   return shell(title[k],k,warning+card+form);
@@ -82,7 +93,8 @@
   if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
   if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
   const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="status">'+s(failures[k])+'</p>':'';
-  if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
+  const founderInbox=k==='notifications'?(api.founderStoreInbox?.()||''):'';
+  if(!result)return shell(title[k],k,founderInbox+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>'));
   const controls='<div class="se-account-actions">'+(k==='addresses'?button('ახალი მისამართი','se-account-new',true):button(archive?'აქტიურები':'არქივი','se-account-toggle',true)+(!archive&&result.notices.some(n=>!n.archived_at&&!n.read_at)?button('ყველას წაკითხვა','se-account-notice:read-all'):''))+button('განახლება','se-account-refresh')+'</div>';
   if(k==='addresses'){
    const form=edit?'<form id="se-address-form" class="se-address-form"><h2>'+(edit.id?'მისამართის რედაქტირება':'ახალი მისამართი')+'</h2>'+Object.entries(name).map(([field,label],i)=>'<label>'+s(label)+'<input class="phase-input" name="'+field+'" required maxlength="'+[100,200,100,20,2][i]+'" value="'+s(edit[field]||'')+'"></label>').join('')+'<button type="submit" class="btn btn-purple">შენახვა</button>'+button('გაუქმება','se-account-cancel')+'</form>':'';
@@ -90,7 +102,7 @@
    return shell(title[k],k,controls+warning+form+(list||(!edit?empty(k,'მისამართი ჯერ არ გაქვს','დაამატე მისამართი და შემდეგ აქედანვე შეძლებ მის რედაქტირებას.'):'')));
   }
   const notices=result.notices.filter(n=>!!n.archived_at===archive);
-  return shell(title[k],k,controls+warning+(notices.map(n=>'<article class="se-account-row">'+art(k)+'<div><h2>'+s(kind[n.kind]||'განახლება')+'</h2><p>'+s(new Date(n.created_at).toLocaleString('ka-GE'))+(!n.read_at?' · წაუკითხავი':'')+'</p><div>'+(!archive&&!n.read_at?button('წაკითხულად მონიშვნა','se-account-notice:read:'+n.id):'')+button(archive?'აღდგენა':'არქივში გადატანა','se-account-notice:'+(archive?'restore':'archive')+':'+n.id)+'</div></div></article>').join('')||empty(k,archive?'არქივი ცარიელია':'შეტყობინებები ჯერ არ არის',archive?'დაარქივებული შეტყობინებები აქ გამოჩნდება.':'ანგარიშის ახალი განახლებები აქ გამოჩნდება.')));
+  return shell(title[k],k,founderInbox+controls+warning+(notices.map(n=>'<article class="se-account-row">'+art(k)+'<div><h2>'+s(kind[n.kind]||'განახლება')+'</h2><p>'+s(new Date(n.created_at).toLocaleString('ka-GE'))+(!n.read_at?' · წაუკითხავი':'')+'</p><div>'+(!archive&&!n.read_at?button('წაკითხულად მონიშვნა','se-account-notice:read:'+n.id):'')+button(archive?'აღდგენა':'არქივში გადატანა','se-account-notice:'+(archive?'restore':'archive')+':'+n.id)+'</div></div></article>').join('')||empty(k,archive?'არქივი ცარიელია':'შეტყობინებები ჯერ არ არის',archive?'დაარქივებული შეტყობინებები აქ გამოჩნდება.':'ანგარიშის ახალი განახლებები აქ გამოჩნდება.')));
  }
  for(const p of ['addresses','notifications','notification-settings'])api.views[p]=()=>render(p==='addresses'?'addresses':'notifications');
  for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>blocked(p,k,msg,label,act);
@@ -98,8 +110,10 @@
  const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','helpdesk','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
  for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('seller-')&&p!=='seller-messages'))api.views[p]=()=>blocked(p,'seller','გამყიდველის მართვის სივრცე ჯერ არ არის ჩართული.','მაღაზიების ნახვა','route:marketplace');
- window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;storeDraft={};});
- window.addEventListener('hashchange',()=>{edit=null;archive=false;});
+ window.addEventListener('eshop-account-changed',()=>{epoch++;records={};pending={};failures={};edit=null;archive=false;storeDraft={};lastStoreCheck=-Infinity;clearTimeout(storeTimer);});
+ window.addEventListener('hashchange',()=>{edit=null;archive=false;refreshStoreStatus();scheduleStoreStatus();});
+ window.addEventListener('focus',refreshStoreStatus);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(storeTimer);else refreshStoreStatus();});
  document.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]')?.dataset.act||'';
   if(!act.startsWith('se-account-'))return;

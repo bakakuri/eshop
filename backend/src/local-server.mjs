@@ -1,3 +1,4 @@
+import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
 import {profilePage} from '../cloud/profile-page.mjs';
@@ -25,7 +26,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
+const allowed=new Set(['clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 function json(res,status,body,headers={}){
@@ -47,7 +48,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
   const origin=(cloud?'https://':'http://')+host;
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
-   if(publicCloud&&['/api/v1/admin','/api/v1/admin/status'].includes(path)){
+   if(publicCloud&&['/api/v1/admin','/api/v1/admin/status','/api/v1/admin/store-applications/count'].includes(path)){
     const findCookie=(key)=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1);
     const token=findCookie(cookie), user=await auth.me(token);
     if(path==='/api/v1/admin'&&['catalog_manager','order_manager'].includes(user?.assignedRole)){
@@ -65,6 +66,10 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const enabled=!!ownerAdmin;
     if(path.endsWith('/status'))return req.method==='GET'?json(res,200,{enabled}):json(res,405,{error:'method_not_allowed'});
     if(!enabled)return json(res,503,{error:'owner_admin_not_configured'});
+    if(path==='/api/v1/admin/store-applications/count'){
+     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
+     return json(res,200,{pending:await ownerAdmin.pendingStoreCount(user.id)});
+    }
     // Normal authenticated founder session, checked server-side for every request.
     if(req.method!=='GET'&&(req.method!=='POST'||req.headers.origin!==origin))return json(res,403,{error:'same_origin_required'});
     if(req.method==='GET'){
@@ -108,6 +113,13 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const expected=body?.userId??url.searchParams.get('userId');
     if(expected!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await accountPage(pool,user.id,accountPageName,body));
+   }
+   if(publicCloud&&path==='/api/v1/catalog/view'){
+    if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'POST'});
+    if(req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
+    await recordCatalogView(pool,req.headers,await readJson(req,512));
+    res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+    return res.end();
    }
    if(publicCloud&&!publicRouteAllowed(path,req.method))return json(res,403,{error:'not_open_during_public_testing'});
    if(path.startsWith('/api/v1/auth/')){
@@ -230,7 +242,8 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    if(path==='/data.json'){
     const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
     const {rows}=await pool.query("SELECT jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+' ORDER BY p.id');
-    const categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
+    let categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
+    if(publicCloud)categories=await categoriesWithPopularity(pool,categories);
     return json(res,200,{...original,localBackend:true,categories,productCount:rows.length,products:await liveProducts(pool,rows.map(r=>r.payload))});
    }
    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));

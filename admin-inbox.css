@@ -1,0 +1,8 @@
+.ref-header-icon.has-owner-inbox{position:relative}
+.ref-header-icon .se-owner-inbox-badge{position:absolute;inset-block-start:-4px;inset-inline-end:-4px;display:grid;place-items:center;min-inline-size:19px;min-block-size:19px;padding:0 3px;border:2px solid #fff;border-radius:20px;background:#a42339;color:#fff;font-size:.62rem;font-weight:850;font-variant-numeric:tabular-nums;line-height:1;pointer-events:none}
+.se-owner-store-inbox{margin-block:0 12px}
+.se-owner-link.se-owner-inbox{background:#f8f0fc;color:#381956;border:1px solid #e6d9f3;box-shadow:none}
+.se-owner-link.se-owner-inbox b,.se-owner-link.se-owner-inbox i{color:#381956}
+.se-owner-link.se-owner-inbox small{color:#69527f}
+.se-admin-inbox-link{white-space:nowrap}
+.se-admin-inbox-link [data-owner-store-chip]:not([hidden]){display:inline-grid;place-items:center;min-inline-size:1.2em;margin-inline-start:2px;padding:2px;background:#a42339;color:#fff;border-radius:20px;line-height:1;font-size:.7rem;font-weight:850}
