@@ -107,3 +107,11 @@
 .se-chat-record select,.se-chat-order-form select{min-width:0;max-width:100%;width:100%;min-height:44px;padding:6px;border:1px solid #cbb4db;border-radius:8px;background:#fff;color:#391b54;font:inherit}
 .se-chat-order-form input[type=checkbox]{width:22px;min-height:22px;accent-color:#6522a5}
 .se-chat-agreement-pinned{border-color:#b990d5;background:#f8edff}
+
+.se-chat-inbox-search{display:grid;gap:6px;margin:0 0 12px;padding:10px;border:1px solid var(--se-chat-border);border-radius:14px;background:var(--se-chat-paper)}
+.se-chat-inbox-search label{font-size:.84rem;font-weight:800}
+.se-chat-inbox-search>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.se-chat-inbox-search input{min-width:0;width:100%;min-height:44px;padding:6px 9px;border:1px solid #dcbfea;border-radius:10px;background:#fff;color:inherit;font:inherit;font-size:16px}
+.se-chat-inbox-search>button{justify-self:start}
+.se-chat-inbox-search input:focus-visible{outline:2px solid #6b2bb1;outline-offset:1px}
+.se-chat-inbox-more{display:flex;justify-content:center;margin-top:10px}

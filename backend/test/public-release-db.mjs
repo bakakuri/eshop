@@ -4,6 +4,7 @@ import {PNG} from 'pngjs';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
+import {assertChatRetention} from './chat-retention-regression.mjs';
 import {assertAdminCatalogActions} from './admin-catalog-regression.mjs';
 import {localAuth} from '../src/local-auth.mjs';
 import {localOrders} from '../src/local-orders.mjs';
@@ -19,10 +20,11 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust','037_founder_operations','038_search_insights']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust','037_founder_operations','038_search_insights','039_purchase_chat_reorders']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
+ await root.query(await readFile(new URL('../cloud/041_catalog_read_indexes.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -755,6 +757,71 @@ try{
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
  await req(adm+'/unlock',founder,{},false,403);
+ await assertChatRetention({req,root,buyer,founder,orders,chats,id,flow,inquiry,openChat});
+ // A real catalog larger than one page must retain exact membership, visibility and order.
+ await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position) VALUES('qa-page-root',NULL,'qa-page-root','Cursor test','brand-bags.png',0)");
+ await root.query(`WITH ids AS (SELECT 'qa-page-'||lpad(n::text,3,'0') AS id FROM generate_series(1,105) n),
+  items AS (INSERT INTO shop.catalog_products(id,payload) SELECT id,jsonb_build_object('id',id,'title',id,'brand','Fixture',
+   'category','qa-page-root','status','active','currency','GBP','price',12.25,'stock',5) FROM ids RETURNING id),
+  details AS (INSERT INTO shop.product_details(product_id,root_id,category_id,brand_id,sku,is_demo)
+   SELECT id,'qa-page-root','qa-page-root',$1,id,id='qa-page-099' FROM items)
+  INSERT INTO shop.product_inventory(product_id,on_hand) SELECT id,5 FROM items`,[data.brandId]);
+ const fullCatalog=await req('/data.json'),firstPart=await req('/data.json?catalogPage=1');
+ assert.equal(firstPart.products.length,50);assert.ok(firstPart.nextCatalogAfter);
+ assert.deepEqual(firstPart.categories,fullCatalog.categories);assert.deepEqual(firstPart.categoryBrands,fullCatalog.categoryBrands);
+ let pagedIds=firstPart.products.map(p=>p.id),pageCursor=firstPart.nextCatalogAfter;
+ while(pageCursor){
+  const next=await req('/data.json?catalogPage=1&catalogAfter='+encodeURIComponent(pageCursor));
+  assert.equal(Object.hasOwn(next,'categories'),false);
+  assert.ok(next.products.length<=50);
+  pagedIds.push(...next.products.map(p=>p.id));pageCursor=next.nextCatalogAfter;
+ }
+ assert.deepEqual(pagedIds,fullCatalog.products.map(p=>p.id));
+ assert.ok(!pagedIds.includes('qa-page-099'));
+ await req('/data.json?catalogPage=2',null,undefined,false,400);
+ await req('/data.json?catalogAfter=qa-page-010',null,undefined,false,400);
+ await req('/data.json?catalogPage=1&catalogAfter=%00',null,undefined,false,400);
+ {
+ const gelFixture='qa-gel-listing';
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const eurFixture='qa-eur-listing';
+ const insertListing=async(product,title)=>{
+  await taxonomyChange(founder,'product','save',{...data,id:product,title,sku:product,status:'active',brandId:null,sellerId:fresh.id});
+ };
+ await insertListing(gelFixture,'Price currency fixture');
+ await insertListing(eurFixture,'Untouched EUR fixture');
+ await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{currency}','\"EUR\"') WHERE id=$1",[eurFixture]);
+ const preOpen=(await req(chats,other,{action:'open',productId:gelFixture,quantity:1})).thread;
+ assert.equal(preOpen.product.currency,'GBP');
+ const preAgreement=await step(founder,'awaiting_payment',200,preOpen.id,{quote:{shippingFee:3.25},agreement});
+ assert.equal(preAgreement.thread.quote.currency,'GBP');
+ const preSqlOrders=(await root.query("SELECT id,currency,total_pence FROM shop.local_orders ORDER BY id")).rows;
+ const preOtherQuotes=(await root.query("SELECT thread_id,quote FROM shop.purchase_chat_commerce ORDER BY thread_id")).rows;
+ const ratesPath='/api/v1/seller/delivery-rates?userId='+buyer.user.id;
+ const baseRate={country:'GE',city:'თბილისი',method:'post',currency:'GBP',feeMinor:427,minDays:2,maxDays:4,enabled:true};
+ await req(ratesPath,buyer,baseRate);
+ await req(ratesPath,buyer,{...baseRate,method:'courier',currency:'GBP'});
+ await req(ratesPath,buyer,{...baseRate,method:'courier',currency:'GEL',feeMinor:825});
+ const applyCurrency=async()=>await root.query(await readFile(new URL('../cloud/040_storefront_gel_currency.sql',import.meta.url),'utf8'));
+ await applyCurrency();await applyCurrency();
+ const gelCatalog=await req('/data.json?catalogPage=1');assert.equal(gelCatalog.currency,'GEL');
+ const left=(await req('/data.json')).products;
+ assert.deepEqual(left.filter(x=>[gelFixture,eurFixture].includes(x.id)).map(x=>[x.id,x.currency,x.price]),[[eurFixture,'EUR',12.5],[gelFixture,'GEL',12.5]]);
+ assert.deepEqual((await root.query("SELECT id,currency,total_pence FROM shop.local_orders ORDER BY id")).rows,preSqlOrders);
+ assert.deepEqual((await root.query("SELECT thread_id,quote FROM shop.purchase_chat_commerce ORDER BY thread_id")).rows,preOtherQuotes);
+ const historic=(await req(chats+'?id='+preOpen.id,other)).thread;
+ assert.equal(historic.quote.currency,'GBP');
+ assert.equal(historic.product.currency,'GBP');
+ assert.deepEqual((await req(ratesPath,buyer)).rates.filter(x=>x.currency==='GEL').map(x=>[x.method,x.feeMinor]),[['courier',825],['post',427]]);
+ await insertListing('qa-gel-new-listing','Founder creates GEL listing');
+ const freshSeller=await req(sellerCatalog,buyer,{entity:'product',action:'save',data:{...listing,title:'Fresh seller listing in GEL',categoryId:'qa-move-brand',brandId:null}});
+ assert.equal(freshSeller.products.find(x=>x.id===freshSeller.productId).currency,'GEL');
+ const postOpen=(await req(chats,other,{action:'open',productId:'qa-gel-new-listing',quantity:1})).thread;
+ assert.equal(postOpen.product.currency,'GEL');
+ const freshAgreement=(await step(founder,'awaiting_payment',200,postOpen.id,{quote:{shippingFee:4.27},agreement})).thread;
+ assert.deepEqual(freshAgreement.quote,{currency:'GEL',subtotal:12.5,shippingFee:4.27,total:16.77});
+ console.log('PASS GEL cutover: unchanged amounts, untouched EUR, existing GBP snapshots & quotes, true GEL deliveries, new founder and seller listings/quotes');
+ }
  console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));

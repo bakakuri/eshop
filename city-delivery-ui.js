@@ -13,7 +13,7 @@
  const href=(id,actor)=>url+'?'+new URLSearchParams({...id&&{storeId:id},userId:actor});
  const managerForm=()=>'<form class="se-chat-order-form" data-city-manage-form>'+fields+
   '<label>მეთოდი<select name="method">'+options(methods)+'</select></label>'+
-  '<label>ვალუტა<select name="currency">'+options({GBP:'GBP',EUR:'EUR',GEL:'GEL',USD:'USD'})+'</select></label>'+
+  '<label>ვალუტა<select name="currency">'+options(api.state.catalogCurrency==='GEL'?{GEL:'GEL',EUR:'EUR',USD:'USD',GBP:'GBP'}:{GBP:'GBP',EUR:'EUR',GEL:'GEL',USD:'USD'})+'</select></label>'+
   '<label>თანხა<input name="fee" type="number" min="0" max="1000000" step="0.01" required></label>'+
   '<label>მინ. დღე<input name="minDays" type="number" min="0" max="365" step="1" required></label>'+
   '<label>მაქს. დღე<input name="maxDays" type="number" min="0" max="365" step="1" required></label>'+

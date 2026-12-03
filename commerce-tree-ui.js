@@ -182,7 +182,7 @@
    const open=prior?.dataset.scope===scope?prior.open:total>0||f.sort!=='default';
    return '<details id="seCatalogFilters" class="se-catalog-filters" data-scope="'+safe(scope)+'"'+(open?' open':'')+'><summary>ფილტრები'+(total?' <span>'+total+'</span>':'')+'</summary>'+
      '<form id="seCatalogFilterForm"><label for="seCatalogBrand">ბრენდი</label><select name="brand" id="seCatalogBrand">'+option([['','ყველა ბრენდი'],...brands],f.brand)+'</select>'+
-     '<fieldset><legend>ფასი (£)</legend><div class="se-catalog-price">'+
+     '<fieldset><legend>ფასი ('+(api.state.catalogCurrency==='GEL'?'₾':'£')+')</legend><div class="se-catalog-price">'+
      '<label>მინიმუმი<input id="seCatalogMin" name="min" type="number" inputmode="decimal" min="0" max="99999999" step="0.01" value="'+safe(f.min??'')+'"></label>'+
      '<label>მაქსიმუმი<input id="seCatalogMax" name="max" type="number" inputmode="decimal" min="0" max="99999999" step="0.01" value="'+safe(f.max??'')+'"></label></div></fieldset>'+
      '<p class="se-catalog-filter-hint">ფასი შეიძლება პროდუქტის ვარიანტის მიხედვით იცვლებოდეს.</p>'+

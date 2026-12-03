@@ -2,6 +2,8 @@ import {PNG} from 'pngjs';
 import {createHash} from 'node:crypto';
 import {access} from 'node:fs/promises';
 const fail=(status,message)=>Object.assign(Error(message),{status});
+export const sellerMediaLibraryLimit=Object.freeze({files:600,bytes:320*1024*1024});
+const platformMediaMaxBytes=512*1024*1024;
 export const mediaPattern=/^media\/([a-f0-9]{64})\.png$/;
 export async function validateImage(c,v){
  if(typeof v!=='string'||!(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/).test(v)||v.length>300)throw fail(400,'invalid_image');
@@ -40,10 +42,10 @@ export async function uploadMedia(c,actor,d,maxBytes=8388608,sellerStoreId=null)
  if(!old){
   if(sellerStoreId){
    const {rows:[usage]}=await c.query('SELECT count(*)::int AS files,coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media WHERE seller_store_id=$1',[sellerStoreId]);
-   if(usage.files>=120||Number(usage.bytes)+content.length>67108864)throw fail(409,'seller_media_quota');
+   if(usage.files>=sellerMediaLibraryLimit.files||Number(usage.bytes)+content.length>sellerMediaLibraryLimit.bytes)throw fail(409,'seller_media_quota');
   }
   const used=Number((await c.query('SELECT coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media')).rows[0].bytes);
-  if(used+content.length>536870912)throw fail(409,'media_quota');
+  if(used+content.length>platformMediaMaxBytes)throw fail(409,'media_quota');
  }
  if(sellerStoreId){
   const stored=await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by,seller_store_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(hash) DO UPDATE SET archived=false WHERE shop.local_media.seller_store_id=EXCLUDED.seller_store_id',[hash,d.filename.trim(),content,width,height,actor,sellerStoreId]);

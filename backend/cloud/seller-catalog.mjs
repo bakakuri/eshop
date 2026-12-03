@@ -2,7 +2,7 @@ import {checkSellerBulk} from './seller-bulk.mjs';
 import {checkSellerEditorRevision} from './seller-editor-drafts.mjs';
 import {adminCategoryBrands,storefrontCategoryBrands} from './category-brands.mjs';
 import {createHash} from 'node:crypto';
-import {mediaPattern,validateImage} from '../src/local-media.mjs';
+import {mediaPattern,sellerMediaLibraryLimit,validateImage} from '../src/local-media.mjs';
 import {liveProducts} from '../src/product-options.mjs';
 
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -104,8 +104,10 @@ export async function sellerCatalogRead(c,sellerId){
  const categoryBrands=await storefrontCategoryBrands(c);
  const {rows:assets}=await c.query(`SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at FROM shop.local_media
  WHERE seller_store_id=$1 ORDER BY created_at DESC,hash`,[sellerId]);
+ const mediaQuota={fileLimit:sellerMediaLibraryLimit.files,byteLimit:sellerMediaLibraryLimit.bytes,filesUsed:assets.length,
+  bytesUsed:assets.reduce((sum,m)=>sum+m.bytes,0)};
  const media=assets.map(m=>({...m,path:'media/'+m.hash+'.png',previewUrl:'/api/v1/seller/catalog/media?hash='+m.hash}));
- return {store,products:products.map(p=>sanitizeProductPhotos(p,canView)),categories,brands,categoryBrands,media,hasMore};
+ return {store,products:products.map(p=>sanitizeProductPhotos(p,canView)),categories,brands,categoryBrands,media,mediaQuota,hasMore};
 }
 export async function sellerMediaPreview(c,sellerId,hash){
  if(typeof hash!=='string'||!sha.test(hash))throw fail(404,'not_found');

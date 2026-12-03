@@ -19,6 +19,19 @@ const messageRole=(row,sender,milestone)=>milestone?'system':roleColumns.find(([
 const hasOnly=(body,keys)=>Object.keys(body).every(key=>keys.includes(key));
 const nMoney=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1000000;
 const readCursor=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
+const threadPageSize=50;
+export function parsePurchaseChatCursor(value){
+ if(typeof value!=='string'||!/^[A-Za-z0-9_-]{1,180}$/.test(value))throw fail(400,'purchase_chat_invalid_request');
+ try{
+  const parts=JSON.parse(Buffer.from(value,'base64url').toString('utf8'));
+  if(!Array.isArray(parts)||parts.length!==2)throw Error();
+  const [stamp,id]=parts;
+  if(typeof stamp!=='string'||!/^([1-9]\d{3})-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(stamp)||
+    !Number.isFinite(Date.parse(stamp))||new Date(stamp).toISOString()!==stamp.slice(0,23)+'Z'||!uuid(id))throw Error();
+  return {stamp,id};
+ }catch{throw fail(400,'purchase_chat_invalid_request');}
+}
+const threadCursor=(stamp,id)=>Buffer.from(JSON.stringify([stamp,id])).toString('base64url');
 const scopeActor=`SELECT set_config('eshop.purchase_chat_actor',$1,true),set_config('eshop.profile_actor',$1,true),set_config('eshop.public_founder_v1','on',true)`;
 const replySql='(shop.purchase_chat_can_reply(t.buyer_id,t.seller_id,t.founder_id,t.store_id) AND NOT EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thread_id=t.id))';
 const unreadSql=`(NOT EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thread_id=t.id) AND
@@ -132,13 +145,19 @@ async function detail(c,actor,id,before=null){
   text:m.body,createdAt:iso(m.created_at),mine:!m.milestone&&!m.commerce_event&&m.sender_id===actor}));
  return {thread:threadObject(row,actor),messages,nextBefore};
 }
-async function list(c,actor){
+async function list(c,actor,cursor,search){
  const {rows}=await c.query(`
  WITH recent AS MATERIALIZED (
   SELECT id,buyer_id,seller_id,founder_id,store_id,created_at,updated_at,quantity,snapshot,milestone,milestone_at
-  FROM shop.purchase_chat_threads WHERE buyer_id=$1 OR seller_id=$1 OR founder_id=$1
-  ORDER BY updated_at DESC,id LIMIT 50
- ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,${replySql} AS can_reply,t.milestone,t.milestone_at,${closedSql} AS closed,${commerceCols},
+  FROM shop.purchase_chat_threads
+  WHERE (buyer_id=$1 OR seller_id=$1 OR founder_id=$1)
+    AND ($2::timestamptz IS NULL OR (updated_at<=$2 AND (updated_at<$2 OR id>$3::uuid)))
+    AND ($4::text='' OR strpos(lower(coalesce(snapshot->>'title','')),lower($4))>0
+     OR strpos(lower(coalesce(snapshot->>'sku','')),lower($4))>0
+     OR strpos(product_id,lower($4))>0 OR strpos(id::text,lower($4))>0)
+  ORDER BY updated_at DESC,id LIMIT $5
+ ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,
+ to_char(t.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_stamp,${replySql} AS can_reply,t.milestone,t.milestone_at,${closedSql} AS closed,${commerceCols},
  jsonb_build_object('id',t.snapshot->'id','title',t.snapshot->'title','image',t.snapshot->'image','quantity',t.quantity,
  'price',t.snapshot->'price','currency',t.snapshot->'currency') AS snapshot,
  latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,latest.milestone AS latest_milestone,latest.commerce_event AS latest_event,
@@ -146,8 +165,9 @@ async function list(c,actor){
  FROM recent t ${readJoin} ${commerceJoin} LEFT JOIN LATERAL (
    SELECT sender_id,left(body,120) AS body,created_at,milestone,commerce_event FROM shop.purchase_chat_messages m
    WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1
- ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor]);
- return {threads:rows.map(row=>({...threadObject(row,actor),latestMessage:row.latest_sender?{
+ ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor,cursor?.stamp??null,cursor?.id??null,search,threadPageSize+1]);
+ const page=rows.slice(0,threadPageSize),tail=page.at(-1);
+ return {nextCursor:rows.length>threadPageSize?threadCursor(tail.cursor_stamp,tail.id):null,threads:page.map(row=>({...threadObject(row,actor),latestMessage:row.latest_sender?{
    text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone||row.latest_event),milestone:row.latest_milestone??null,event:row.latest_event??null
  }:null}))};
 }
@@ -171,17 +191,31 @@ async function open(c,actor,body){
  LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 ORDER BY v.id`,[productId]);
  const snapshot=buildInquirySnapshot(productId,row,variants,selection,quantity);
  const identity=createHash('sha256').update(snapshot.itemId).digest('hex');
- const members=[actor,row.seller_id,founder.id,row.store_id,identity,quantity];
- const seen='SELECT id FROM shop.purchase_chat_threads WHERE buyer_id=$1 AND seller_id=$2 AND founder_id=$3 AND store_id=$4 AND item_key=$5 AND quantity=$6';
- const {rows:[same]}=await c.query(seen,members);
- if(same)return detail(c,actor,same.id);
+ const members=[actor,row.seller_id,founder.id,row.store_id];
+ // Serialize matching opens across Vercel instances without changing any historic row.
+ const lock=createHash('sha256').update(JSON.stringify(['purchase-chat-open-v2',...members,identity,quantity])).digest().readBigInt64BE();
+ await c.query('SELECT pg_advisory_xact_lock($1::bigint)',[String(lock)]);
+ const family=async()=>{
+  const {rows:[match]}=await c.query(`
+   SELECT t.id,(t.milestone='delivered' OR coalesce(c.cancellation->>'status'='approved',false) OR ${closedSql}) AS terminal
+   FROM shop.purchase_chat_threads t${commerceJoin}
+   WHERE t.buyer_id=$1 AND t.seller_id=$2 AND t.founder_id=$3 AND t.store_id=$4 AND t.product_id=$5 AND t.quantity=$6
+     AND (t.item_key=$7 OR t.snapshot->>'itemId'=$8)
+   ORDER BY terminal ASC,t.created_at DESC,t.id LIMIT 1`,[...members,productId,quantity,identity,snapshot.itemId]);
+  return match;
+ };
+ const same=await family();
+ if(same&&!same.terminal)return detail(c,actor,same.id);
  if(quantity>snapshot.availableStock)throw fail(409,'purchase_chat_stock_limit');
+ const id=randomUUID();
+ // The first conversation also dedupes against an older deployment during rollout.
+ const nextKey=same?createHash('sha256').update(identity+'|'+id).digest('hex'):identity;
  const {rows:[created]}=await c.query(`
  INSERT INTO shop.purchase_chat_threads(buyer_id,seller_id,founder_id,store_id,item_key,quantity,id,product_id,snapshot)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(buyer_id,seller_id,founder_id,store_id,item_key,quantity) DO NOTHING RETURNING id`,
- [...members,randomUUID(),productId,JSON.stringify(snapshot)]);
- const result=created??(await c.query(seen,members)).rows[0];
- if(!result)throw fail(409,'purchase_chat_seller_unavailable');
+ [...members,nextKey,quantity,id,productId,JSON.stringify(snapshot)]);
+ const result=created??await family();
+ if(!result||result.terminal)throw fail(409,'purchase_chat_seller_unavailable');
  return detail(c,actor,result.id);
 }
 
@@ -205,10 +239,12 @@ export async function purchaseChatMedia(pool,ownerPool,actor,id,hash){
 export async function purchaseChats(pool,actor,query,body=null){
  if(!uuid(actor))throw fail(401,'unauthorized');
  if(!body){
-  const {id,before,summary}=query;
-  if((id!==null&&!uuid(id))||(before!==null&&(!id||!readCursor(before))))throw fail(400,'purchase_chat_invalid_request');
+  const {id=null,before=null,summary,cursor=null,q=null}=query;
+  if((id!==null&&!uuid(id))||(before!==null&&(!id||!readCursor(before)))||(id||summary)&&(cursor!==null||q!==null)||
+    q!==null&&(typeof q!=='string'||q.length>120||/[\u0000-\u001f\u007f]/.test(q)))throw fail(400,'purchase_chat_invalid_request');
+  const marker=cursor===null?null:parsePurchaseChatCursor(cursor);
   await rate(pool,actor,'read');
-  return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor));
+  return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor,marker,q?.trim()||''));
  }
  if(body.action==='open'){
   if(!hasOnly(body,['action','productId','options','quantity'])||!slug(body.productId)||

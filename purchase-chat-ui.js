@@ -4,6 +4,7 @@
  if(!api||!window.ShopEasyPublicStore)return;
  const s=api.safe,endpoint='/api/v1/account/purchase-chats',intentKey='se_purchase_intent_v1';
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ const listCursor=/^[A-Za-z0-9_-]{1,180}$/;
  const routeNames=new Set(['purchase-chat','purchase-chats']);
  const roles=Object.freeze({buyer:'მყიდველი',seller:'გამყიდველი',founder:'დამფუძნებელი'});
  const failures={
@@ -95,7 +96,7 @@
  const alive=c=>!!c&&c===active&&c.key===current()?.key;
  function stop(){
   if(!active)return;
-  clearTimeout(active.timer);active.request?.abort();active.send?.abort();active.olderAbort?.abort();active.reading?.abort();
+  clearTimeout(active.timer);active.request?.abort();active.send?.abort();active.olderAbort?.abort();active.inboxAbort?.abort();active.reading?.abort();
   active=null;
  }
  function keepIntent(intent){
@@ -118,8 +119,8 @@
   }
   api.go('profile');
  }
- async function request({id='',before='',body,signal,summary=false}={}){
-  const params=new URLSearchParams();if(id)params.set('id',id);if(before)params.set('before',before);if(summary)params.set('summary','1');
+ async function request({id='',before='',cursor='',q='',body,signal,summary=false}={}){
+  const params=new URLSearchParams();if(id)params.set('id',id);if(before)params.set('before',before);if(summary)params.set('summary','1');if(cursor)params.set('cursor',cursor);if(q)params.set('q',q);
   const r=await fetch(endpoint+(params.size?'?'+params:''),{
    method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal,
    ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
@@ -142,8 +143,20 @@
   const items=Object.entries(roles).filter(([r])=>joined.has(r)).map(([r,label])=>'<li>'+s(label)+(joined.get(r)?' (შენ)':'')+'</li>').join('');
   return items?'<ul class="se-chat-roles" aria-label="საუბრის მონაწილეები">'+items+'</ul>':'';
  }
- function inboxRows(list){
-  if(!Array.isArray(list)||!list.length)return '<section class="se-chat-empty"><h2>მიმოწერა ჯერ არ გაქვს</h2><p>შესაფერისი ნივთის გვერდზე აირჩიე „შეძენის განხილვა“.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</section>';
+ function inboxSearch(c){
+  return '<form id="sePurchaseChatSearch" class="se-chat-inbox-search" role="search" aria-label="შეძენის მიმოწერების ძებნა">'+
+   '<label for="sePurchaseChatQuery">მიმოწერის მოძებნა</label><div><input id="sePurchaseChatQuery" name="q" type="search" maxlength="120" autocomplete="off" '+
+   'placeholder="პროდუქტის სახელი, კოდი ან საუბრის ID" value="'+s(c.searchDraft)+'"><button class="se-chat-button soft" type="submit">ძებნა</button></div>'+
+   (c.search?btn('ძებნის გასუფთავება','purchase-chat-search-clear','soft'):'')+'</form>';
+ }
+ function inboxMarkup(c){
+  const seen=new Set(),list=[...(c.data.threads||[]),...c.inboxOlder].filter(row=>row?.id&&!seen.has(row.id)&&seen.add(row.id));
+  const next=c.inboxPaged?c.inboxCursor:c.data.nextCursor;
+  return inboxRows(list,c.search)+(listCursor.test(next||'')?'<div class="se-chat-inbox-more">'+btn('ძველი მიმოწერების ნახვა','purchase-chat-inbox-more','soft')+'</div>':'');
+ }
+ function inboxRows(list,search){
+  if(!list.length&&search)return '<section class="se-chat-empty"><h2>მსგავსი მიმოწერა არ მოიძებნა</h2><p>სცადე სხვა სახელი ან კოდი.</p></section>';
+  if(!list.length)return '<section class="se-chat-empty"><h2>მიმოწერა ჯერ არ გაქვს</h2><p>შესაფერისი ნივთის გვერდზე აირჩიე „შეძენის განხილვა“.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</section>';
   return '<ul class="se-chat-threads">'+list.filter(t=>uuid.test(t?.id||'')).map(t=>{
    const p=t.product||{},time=date(t.latestMessage?.createdAt||t.updatedAt||t.createdAt),price=money(p.price,p.currency);
    const last=t.latestMessage?.text||'ელოდება პირველ შეტყობინებას';
@@ -328,13 +341,13 @@
   if(!ctx)return shell(title,'<section class="se-chat-empty"><h2>შედი ანგარიშში</h2><p>საუბრები მხოლოდ მონაწილეებისთვის ჩანს.</p>'+btn('შესვლა','purchase-chat-login')+'</section>',room);
   if(room&&!uuid.test(ctx.id||''))return shell(title,status(explain('purchase_chat_not_found'))+btn('მიმოწერის სია','route:purchase-chats'),true);
   if(active?.key!==ctx.key){
-   stop();active={...ctx,failures:0,timer:null,request:null,send:null,data:null,error:'',draft:'',stamp:'',older:[],before:null,olderBusy:false,olderPaged:false};
+   stop();active={...ctx,failures:0,timer:null,request:null,send:null,data:null,error:'',draft:'',stamp:'',older:[],before:null,olderBusy:false,olderPaged:false,inboxOlder:[],inboxCursor:null,inboxPaged:false,inboxAbort:null,search:'',searchDraft:''};
    const c=active;queueMicrotask(()=>{if(alive(c))load(c);});
   }
   const c=active;
-  if(!c.data)return shell(title,intro+(c.error?status(explain(c.error))+
+  if(!c.data)return shell(title,intro+(room?'':inboxSearch(c))+(c.error?status(explain(c.error))+
    (c.error==='unauthorized'?btn('შესვლა','purchase-chat-login'):terminal.has(c.error)?btn('მიმოწერის სია','route:purchase-chats'):btn('ხელახლა ცდა','purchase-chat-retry')):status('მიმოწერა იტვირთება…')),room);
-  if(!room)return shell(title,intro+'<div class="se-chat-inbox" data-chat-inbox>'+inboxRows(c.data.threads)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
+  if(!room)return shell(title,intro+inboxSearch(c)+'<div class="se-chat-inbox" data-chat-inbox>'+inboxMarkup(c)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
   const thread=c.data.thread||{};
   return shell(title,intro+participantList(thread.participants)+snapshot(thread.product,thread.id)+'<div data-chat-milestone>'+milestonePanel(c)+'</div>'+
    '<section class="se-chat-conversation" aria-labelledby="se-chat-messages-heading"><h2 id="se-chat-messages-heading">საუბარი</h2>'+
@@ -349,7 +362,7 @@
  }
  function later(c){
   clearTimeout(c.timer);
-  if(!alive(c)||document.visibilityState!=='visible'||terminal.has(c.error))return;
+  if(!alive(c)||document.visibilityState!=='visible'||terminal.has(c.error)||(c.route==='purchase-chats'&&(c.inboxPaged||c.inboxAbort)))return;
   c.timer=setTimeout(()=>load(c),Math.min(60_000,12_000*Math.max(1,c.failures)));
  }
  function sync(c,{forceBottom=false,prepend=false}={}){
@@ -366,7 +379,7 @@
    });
    return;
   }
-  const content=inbox?inboxRows(c.data?.threads):messageRows(allMessages(c));
+  const content=inbox?inboxMarkup(c):messageRows(allMessages(c));
   if(content!==c.stamp){
    const bottom=area&&(area.scrollHeight-area.scrollTop-area.clientHeight<60),scroll=area?.scrollTop||0,height=area?.scrollHeight||0;
    const focused=inbox?.contains(document.activeElement)?document.activeElement?.getAttribute('href'):null;
@@ -394,12 +407,12 @@
   if(warning&&warning.textContent!==(c.error?explain(c.error):''))warning.textContent=c.error?explain(c.error):'';
  }
  async function load(c){
-  if(!alive(c)||c.request||c.send||document.visibilityState!=='visible')return;
+  if(!alive(c)||c.request||c.send||document.visibilityState!=='visible'||(c.route==='purchase-chats'&&(c.inboxPaged||c.inboxAbort)))return;
   if(c.route==='purchase-chat'&&!uuid.test(c.id||''))return;
   const control=new AbortController();c.request=control;
   const timeout=setTimeout(()=>control.abort(),10_000);
   try{
-   const data=await request({id:c.id,signal:control.signal});
+   const data=await request({id:c.id,q:c.search,signal:control.signal});
    if(!alive(c)||c.request!==control)return;
    if(c.route==='purchase-chat'&&(!data.thread||data.thread.id!==c.id||!Array.isArray(data.messages))||
       c.route==='purchase-chats'&&!Array.isArray(data.threads))throw Error('request_failed');
@@ -420,11 +433,46 @@
    const data=await request({id:c.id,before,signal:control.signal});
    if(!alive(c)||!Array.isArray(data.messages)||data.thread?.id!==c.id)return;
    c.olderPaged=true;c.before=data.nextBefore||null;
-   c.older=[...data.messages,...c.older].slice(0,400);
-   if(c.older.length>=400)c.before=null;
+   const known=new Set(c.older.map(m=>m.id));
+   c.older=[...data.messages.filter(m=>!known.has(m.id)),...c.older];
    sync(c,{prepend:true});
   }catch(e){if(alive(c))api.toast(explain(e.message));}
   finally{clearTimeout(timeout);if(alive(c))c.olderBusy=false;if(button.isConnected)button.disabled=false;}
+ }
+ function searchInbox(c,query){
+  if(!alive(c)||c.route!=='purchase-chats'||typeof query!=='string')return;
+  const q=query.trim().slice(0,120);
+  if(q===c.search&&c.data&&!c.inboxPaged&&!c.inboxAbort)return;
+  clearTimeout(c.timer);
+  const old=c.request;c.request=null;old?.abort();
+  const older=c.inboxAbort;c.inboxAbort=null;older?.abort();
+  c.search=q;c.searchDraft=q;c.data=null;c.error='';c.stamp='';
+  c.inboxOlder=[];c.inboxCursor=null;c.inboxPaged=false;
+  api.render();document.getElementById('sePurchaseChatQuery')?.focus({preventScroll:true});void load(c);
+ }
+ async function loadInboxMore(c,button){
+  const cursor=c?.inboxPaged?c.inboxCursor:c?.data?.nextCursor;
+  if(!alive(c)||c.route!=='purchase-chats'||c.inboxAbort||!listCursor.test(cursor||''))return;
+  clearTimeout(c.timer);
+  const old=c.request;c.request=null;old?.abort();
+  const control=new AbortController();c.inboxAbort=control;button.disabled=true;
+  const timeout=setTimeout(()=>control.abort(),10_000);
+  try{
+   const data=await request({q:c.search,cursor,signal:control.signal});
+   if(!alive(c)||c.inboxAbort!==control)return;
+   if(!Array.isArray(data.threads))throw Error('request_failed');
+   const known=new Set([...c.data.threads,...c.inboxOlder].map(t=>t.id));
+   const added=data.threads.filter(t=>uuid.test(t?.id||'')&&!known.has(t.id)&&known.add(t.id));
+   const focused=document.activeElement===button;
+   c.inboxOlder=[...c.inboxOlder,...added];c.inboxCursor=data.nextCursor!==cursor&&listCursor.test(data.nextCursor||'')?data.nextCursor:null;
+   c.inboxPaged=true;c.error='';sync(c);
+   if(focused)document.querySelector(added.length?'[data-chat-inbox] a[href="#/purchase-chat?id='+added[0].id+'"]':'[data-act="purchase-chat-inbox-more"]')?.focus({preventScroll:true});
+  }catch(e){if(alive(c)&&c.inboxAbort===control){c.error=e.name==='AbortError'?'request_failed':e.message;if(terminal.has(c.error))c.data=null;sync(c);}}
+  finally{
+   clearTimeout(timeout);
+   if(alive(c)&&c.inboxAbort===control){c.inboxAbort=null;later(c);}
+   if(button.isConnected)button.disabled=false;
+  }
  }
  async function start(intent,button){
   if(!intent||opening||button.disabled||window.ShopEasyAccountLoading)return;
@@ -492,15 +540,23 @@
    case 'purchase-chat-milestone':if(active)void advanceMilestone(active,button);break;
    case 'purchase-chat-close':if(active)void closeChat(active);break;
    case 'purchase-chat-older':if(active)loadOlder(active,button);break;
+   case 'purchase-chat-inbox-more':if(active)void loadInboxMore(active,button);break;
+   case 'purchase-chat-search-clear':if(active)searchInbox(active,'');break;
    case 'purchase-chat-retry':if(active){active.error='';load(active);api.render();}break;
   }
  },true);
  document.addEventListener('input',e=>{
   if(!alive(active))return;
+  if(e.target.id==='sePurchaseChatQuery'&&active.route==='purchase-chats')active.searchDraft=e.target.value;
   if(e.target.id==='sePurchaseChatText')active.draft=e.target.value;
   if(e.target.form?.id==='seChatOrderForm'&&e.target.name)active.orderDraft={...active.orderDraft,[e.target.name]:e.target.value};
  });
  document.addEventListener('submit',e=>{
+  if(e.target.id==='sePurchaseChatSearch'){
+   e.preventDefault();e.stopImmediatePropagation();
+   if(active)searchInbox(active,String(new FormData(e.target).get('q')||''));
+   return;
+  }
   if(e.target.id==='seChatOrderForm'){
    e.preventDefault();e.stopImmediatePropagation();
    const c=active,kind=e.target.dataset.kind;

@@ -323,7 +323,8 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'});
     const body=req.method==='POST'?await readJson(req,12000):null;
-    const query={id:url.searchParams.get('id'),before:url.searchParams.get('before'),summary:url.searchParams.get('summary')==='1'};
+    const q=allowedRequestQuery(url.searchParams,req.query,['id','before','summary','cursor','q']);
+    const query={id:q.get('id'),before:q.get('before'),summary:q.get('summary')==='1',cursor:q.get('cursor'),q:q.get('q')};
     return json(res,200,await purchaseChats(pool,user.id,query,body),privateResponse);
    }
    if(publicCloud&&path==='/api/v1/catalog/view'){
@@ -453,12 +454,24 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    const media=path.match(/^\/assets\/img\/media\/([a-f0-9]{64})\.png$/);
    if(media){const {rows:[r]}=await pool.query('SELECT m.content FROM shop.local_media m WHERE m.hash=$1'+(publicCloud?publicSellerMediaCondition:''),[media[1]]);if(!r)return json(res,404,{error:'not_found'});res.writeHead(200,{'Content-Type':'image/png','Content-Length':r.content.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicCloud?'no-store':'public, max-age=31536000, immutable'});return res.end(req.method==='HEAD'?undefined:r.content);}
    if(path==='/data.json'){
+    const query=publicCloud?allowedRequestQuery(url.searchParams,req.query,['catalogPage','catalogAfter']):new URLSearchParams();
+    const paged=query.get('catalogPage')==='1',after=query.get('catalogAfter');
+    if((query.has('catalogPage')&&!paged)||(after!==null&&(!paged||[...after].length<1||[...after].length>160||after.includes(String.fromCharCode(0)))))
+     return json(res,400,{error:'invalid_catalog_page'});
+    const args=after===null?[]:[after];
+    const {rows}=await pool.query("SELECT (jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) || jsonb_build_object('createdAt',p.created_at)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+(after===null?'':' AND p.id>$1')+' ORDER BY p.id'+(paged?' LIMIT 51':''),args);
+    const pageRows=paged?rows.slice(0,50):rows;
+    const products=await liveProducts(pool,pageRows.map(r=>r.payload));
+    const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;
+    const pagination=paged?{nextCatalogAfter:pageCursor}:{};
+    if(after!==null)return json(res,200,{localBackend:true,products,...pagination});
     const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
-    const {rows}=await pool.query("SELECT (jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) || jsonb_build_object('createdAt',p.created_at)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+' ORDER BY p.id');
     let categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
     if(publicCloud)categories=await categoriesWithPopularity(pool,categories);
     const categoryBrands=await storefrontCategoryBrands(pool);
-    return json(res,200,{...original,localBackend:true,categories,categoryBrands,productCount:rows.length,products:await liveProducts(pool,rows.map(r=>r.payload))});
+    const currency=publicCloud&&(await pool.query(`SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='shop.catalog_products'::regclass
+      AND tgname='storefront_gel_currency' AND tgenabled IN ('O','A')) AS gel`)).rows[0].gel?'GEL':original.currency;
+    return json(res,200,{...original,currency,localBackend:true,categories,categoryBrands,productCount:products.length,products,...pagination});
    }
    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
    if(!allowed.has(name)&&!/^assets\/(img|icons)\//.test(name))return json(res,404,{error:'not_found'});
