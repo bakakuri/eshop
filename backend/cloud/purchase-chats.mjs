@@ -112,7 +112,7 @@ function threadObject(row,actor){
  const authorized=next==='delivered'?buyer:staff;
  const nextMilestone=row.closed||!next||!authorized||cancelled||cancelPending||(next==='paid'&&holdState==='expired')?null:next;
  return {milestone,milestoneAt:iso(row.milestone_at||row.created_at),nextMilestone,
-  quote:row.quote??null,shipment:row.shipment??null,holdState,holdExpiresAt:row.hold_expires_at?iso(row.hold_expires_at):null,
+  quote:row.quote??null,...(row.agreement?{agreement:row.agreement}:{}),shipment:row.shipment??null,holdState,holdExpiresAt:row.hold_expires_at?iso(row.hold_expires_at):null,
   cancellation:row.cancellation??null,returnRequest:row.return_request??null,
   canClose:actor===row.founder_id&&!row.closed&&(['requested','delivered'].includes(milestone)||cancelled),
   canRenewHold:staff&&!row.closed&&!cancelled&&!cancelPending&&milestone==='awaiting_payment'&&holdState==='expired',
@@ -123,7 +123,7 @@ function threadObject(row,actor){
   canReply:row.can_reply===true,unread:row.unread===true};
 }
 async function detail(c,actor,id,before=null){
- const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed,'+commerceCols+' FROM shop.purchase_chat_threads t'+commerceJoin+' WHERE t.id=$1',[id]);
+ const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed,'+commerceCols+', (SELECT a.delivery FROM shop.purchase_chat_agreements a WHERE a.thread_id=t.id) AS agreement FROM shop.purchase_chat_threads t'+commerceJoin+' WHERE t.id=$1',[id]);
  if(!row)throw fail(404,'purchase_chat_not_found');
  const {rows}=await c.query(`SELECT id::text,sender_id,body,created_at,milestone,commerce_event FROM shop.purchase_chat_messages
  WHERE thread_id=$1 AND ($2::bigint IS NULL OR id<$2::bigint) ORDER BY purchase_chat_messages.id DESC LIMIT 101`,[id,before]);
@@ -229,15 +229,18 @@ export async function purchaseChats(pool,actor,query,body=null){
   });
  }
  if(['milestone','renew_hold','cancel','return','resolve'].includes(body.action)){
-  const keys={milestone:['status','quote','shipment'],renew_hold:[],cancel:['reason'],return:['reason'],resolve:['request','decision']};
+  const keys={milestone:['status','quote','shipment','agreement'],renew_hold:[],cancel:['reason'],return:['reason'],resolve:['request','decision']};
   if(!hasOnly(body,['action','id',...keys[body.action]])||!uuid(body.id))throw fail(400,'purchase_chat_invalid_request');
   if(body.action==='milestone'&&(!milestones.slice(1).includes(body.status)||(Object.hasOwn(body,'quote')&&body.status!=='awaiting_payment')||(Object.hasOwn(body,'shipment')&&body.status!=='shipped')))throw fail(400,'purchase_chat_invalid_request');
+  if(Object.hasOwn(body,'agreement')&&(body.status!=='awaiting_payment'||!body.agreement||typeof body.agreement!=='object'||Array.isArray(body.agreement)))throw fail(400,'purchase_chat_invalid_request');
   if(body.quote&&(!hasOnly(body.quote,['shippingFee'])||!nMoney(body.quote.shippingFee)))throw fail(400,'purchase_chat_invalid_request');
   if(body.shipment&&(!hasOnly(body.shipment,['carrier','tracking','eta'])||typeof body.shipment.carrier!=='string'||typeof body.shipment.tracking!=='string'||(body.shipment.eta!=null&&typeof body.shipment.eta!=='string')))throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'message');
   const result=await actorTxn(pool,actor,async c=>{
    const {action,id,status,...data}=body;
-   const {rows:[result]}=await c.query('SELECT shop.purchase_chat_commerce_change($1,$2,$3,$4::jsonb) AS outcome',[id,action,status??null,JSON.stringify(data)]);
+   const {rows:[result]}=await (data.agreement
+    ?c.query('SELECT shop.accept_purchase_chat_delivery_agreement($1,$2::jsonb,$3::jsonb) AS outcome',[id,JSON.stringify(data.quote??{shippingFee:0}),JSON.stringify(data.agreement)])
+    :c.query('SELECT shop.purchase_chat_commerce_change($1,$2,$3,$4::jsonb) AS outcome',[id,action,status??null,JSON.stringify(data)]));
    return result.outcome==='ok'?{data:await detail(c,actor,id)}:result;
   });
   if(result.data)return result.data;

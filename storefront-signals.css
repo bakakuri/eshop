@@ -1,0 +1,15 @@
+.se-signal-panel{background:#fff;border:1px solid #e8def5;border-radius:20px;margin:14px 0;padding:14px;color:#31214f;font-size:14px;min-width:0;box-shadow:0 6px 21px #3f207d0e}
+.se-signal-panel h2,.se-signal-panel h3{margin:0 0 .45rem;line-height:1.35;color:#3d2565}
+.se-signal-panel h2{font-size:1.05rem}.se-signal-panel h3{font-size:.92rem}
+.se-signal-panel p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:.45rem 0}.se-signal-panel a{color:#563188;text-decoration:underline;text-underline-offset:.14em}
+.se-signal-group+.se-signal-group,.se-signal-watches+.se-signal-group{margin-top:14px;padding-top:14px;border-top:1px solid #ebe4f5}
+.se-signal-item{min-width:0;border:1px solid #e8def5;border-radius:12px;padding:11px;margin:8px 0}.se-signal-item summary,.se-signal-watches summary{cursor:pointer;line-height:1.4;padding:.28rem 0;font-weight:650;overflow-wrap:anywhere}.se-signal-item[open] h3{margin-top:.55rem}
+.se-signal-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.se-signal-button{font:inherit;font-weight:650;min-height:44px;background:white;color:#522e84;border:1px solid #d5c5ec;padding:.45rem .67rem;border-radius:10px;overflow-wrap:anywhere;cursor:pointer}
+.se-signal-button.is-primary{background:#6036a6;color:#fff;border-color:#6036a6}.se-signal-button:disabled{opacity:.55}
+.se-signal-button:focus-visible,.se-signal-panel :focus-visible{outline:2px solid #621f9e;outline-offset:3px}
+.se-signal-item textarea,.se-signal-panel :is(textarea,select){display:block;width:100%;margin:.3rem 0 .5rem;font:inherit;border:1px solid #d5c4eb;border-radius:8px;padding:8px;background:#fff;color:#2c1e49}.se-signal-item label,.se-signal-panel label{display:block;font-weight:650}.se-signal-panel textarea{resize:vertical}.se-signal-panel select{min-height:44px}
+.se-signal-watches{margin-top:10px}.se-signal-new{font-size:10px;background:#ffe68b;color:#443019;padding:2px 6px;border-radius:10px}
+[data-signal-favorite]{margin:4px 6px 6px;min-width:0}[data-signal-favorite] .se-signal-button{width:100%;font-size:12px;padding:.3rem .4rem}
+.se-signal-notice-dot{position:absolute;inset:0 0 auto auto;background:#6c36b4;color:white;font-size:10px;line-height:13px;font-weight:700;min-width:15px;padding:1px 5px;border-radius:12px;z-index:1}
+button:has(>.se-signal-notice-dot){position:relative}

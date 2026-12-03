@@ -103,3 +103,7 @@
 .se-chat-hold{padding:7px;border-radius:8px;background:#fff2c6;color:#604300;font-weight:700}
 .se-chat-hold.is-expired{background:#ffedef;color:#812b42}
 .se-chat-request p{white-space:pre-wrap;overflow-wrap:anywhere}
+.se-chat-record>summary{cursor:pointer;min-height:36px;padding:5px 0;color:#452266;font-weight:750}
+.se-chat-record select,.se-chat-order-form select{min-width:0;max-width:100%;width:100%;min-height:44px;padding:6px;border:1px solid #cbb4db;border-radius:8px;background:#fff;color:#391b54;font:inherit}
+.se-chat-order-form input[type=checkbox]{width:22px;min-height:22px;accent-color:#6522a5}
+.se-chat-agreement-pinned{border-color:#b990d5;background:#f8edff}

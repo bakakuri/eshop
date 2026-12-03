@@ -1,3 +1,4 @@
+import {changeSellerEditorDraft,readSellerEditorDraft} from '../cloud/seller-editor-drafts.mjs';
 import {brandPhotoChange,setBrandPhoto} from '../cloud/brand-photos.mjs';
 import {activeCategoryParent,assertTaxonomyFounder,changeBrandAssignment,deleteEmptyCategory,moveCategory} from '../cloud/taxonomy-management.mjs';
 import {adminCategoryBrands,assertBrandCategory,assertProductBrandCategory,linkCategoryBrand,normalizeBrandName,setBrandCategories} from '../cloud/category-brands.mjs';
@@ -25,7 +26,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
    const {rows:[a]}=await c.query('SELECT role,blocked FROM shop.local_users WHERE id=$1 FOR SHARE',[actor]);
    if(!a||a.blocked||(expectedRole!==null&&a.role!==expectedRole))throw fail(403,'forbidden');
    let sellerId=null;
-   if(sellerMode){const {rows:[s]}=await c.query("SELECT id FROM shop.seller_stores WHERE owner_id=$1 AND status='approved'",[actor]);if(!s||section!=='catalog')throw fail(403,scopedSeller?'seller_not_approved':'forbidden');sellerId=s.id;}
+   if(sellerMode){const {rows:[s]}=await c.query("SELECT id FROM shop.seller_stores WHERE owner_id=$1 AND status='approved' FOR SHARE",[actor]);if(!s||section!=='catalog')throw fail(403,scopedSeller?'seller_not_approved':'forbidden');sellerId=s.id;}
    else if(!can(a.role,section))throw fail(403,'forbidden');
    const r=await fn(c,a.role,sellerId);await c.query('COMMIT');return r;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
@@ -46,9 +47,13 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
   return result;
  }
  const service={
-  sellerCatalog:actor=>tx(actor,'catalog',(c,_role,sellerId)=>sellerCatalogRead(c,sellerId),true,null,true,false),
+  sellerCatalog:actor=>tx(actor,'catalog',async(c,_role,sellerId)=>({...await sellerCatalogRead(c,sellerId),editorDraft:await readSellerEditorDraft(c,sellerId,actor)}),true,null,true,false),
   sellerMedia:(actor,hash)=>tx(actor,'catalog',(c,_role,sellerId)=>sellerMediaPreview(c,sellerId,hash),true,null,true,false),
-  sellerCatalogChange:(actor,body)=>service.change(actor,checkSellerCatalogInput(body),true,null,true),
+  sellerCatalogChange:(actor,body)=>{
+   const b=checkSellerCatalogInput(body);
+   if(b.entity==='draft')return tx(actor,'catalog',async(c,_role,sellerId)=>({editorDraft:await changeSellerEditorDraft(c,sellerId,actor,b.action,b.data)}),true,null,true,false);
+   return service.change(actor,b,true,null,true);
+  },
   get:(actor,expectedRole=null)=>tx(actor,'overview',async(c,role)=>dashboard(c,role),false,expectedRole),
   async pendingStoreCount(actor){
    // Use one query, not the dashboard's write lock; confirm the founder again on the restricted owner connection.
@@ -289,9 +294,11 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,(scopedSeller?'seller.':'')+b.entity+'.'+action,target]);
     return target;
     }
+    if(scopedSeller&&b.entity==='product'&&b.action==='save'&&b.data.editorDraftRevision)await changeSellerEditorDraft(c,sellerId,actor,'discard',{revision:b.data.editorDraftRevision});
     const target=await mutate(b);
     if(scopedSeller){
      const result=await sellerCatalogRead(c,sellerId);
+     result.editorDraft=await readSellerEditorDraft(c,sellerId,actor);
      if(b.entity==='media'&&b.action==='upload')result.uploadedMedia=result.media.find(x=>x.hash===target);
      if(b.entity==='product')result.productId=target;
      return result;

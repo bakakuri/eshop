@@ -138,7 +138,9 @@
    const search=f.search.normalize('NFC').toLocaleLowerCase('ka'),matched=[];
    for(const p of rows){
      if(f.brand&&brandKey(p)!==f.brand)continue;
-     if(search&&!([p.title,p.name,p.brand,p.sku].filter(Boolean).join(' ').normalize('NFC').toLocaleLowerCase('ka').includes(search)))continue;
+     const engine=window.ShopEasyPublicStore&&window.ShopEasyCatalogUpgrades;
+     const relevance=search?(engine?engine.rank(p,search):[p.title,p.name,p.brand,p.sku].filter(Boolean).join(' ').normalize('NFC').toLocaleLowerCase('ka').includes(search)?1:-1):0;
+     if(relevance<0)continue;
      const profile=profiles.get(p),optionMatches=f.selected.filter(([key])=>profile.groups.has(key));
      if(f.selected.some(([key,val])=>!profile.groups.has(key)&&!profile.fixed.get(key)?.has(val)))continue;
      const hasVariants=Array.isArray(p.variants)&&p.variants.length,offers=hasVariants?p.variants:[p];
@@ -155,9 +157,10 @@
        })))continue;
        prices.push(Number.isFinite(price)?price:Infinity);
      }
-     if(prices.length)matched.push({product:p,price:Math.min(...prices)});
+     if(prices.length)matched.push({product:p,price:Math.min(...prices),relevance});
    }
    if(f.sort!=='default')matched.sort((a,b)=>f.sort==='low'?a.price-b.price:b.price-a.price);
+   else if(search)matched.sort((a,b)=>b.relevance-a.relevance);
    return matched.map(row=>row.product);
  }
  function categorySearch(f,label){
