@@ -26,7 +26,7 @@ export async function assertChatRetention({req,root,buyer,founder,orders,chats,i
  const {rows:generated}=await root.query(`
    INSERT INTO shop.purchase_chat_threads(id,buyer_id,seller_id,founder_id,store_id,product_id,item_key,quantity,snapshot,created_at,updated_at)
    SELECT gen_random_uuid(),t.buyer_id,t.seller_id,t.founder_id,t.store_id,t.product_id,
-     encode(digest('retention regression '||n::text,'sha256'),'hex'),1,
+     encode(sha256(convert_to('retention regression '||n::text,'UTF8')),'hex'),1,
      t.snapshot||jsonb_build_object('title',CASE WHEN n=7 THEN 'Old private needle %_' ELSE 'Older catalog request' END,'sku','RETENTION-REGRESSION'),
      '2026-01-02T03:04:05.001001Z'::timestamptz,
      CASE WHEN n<=52 THEN '2026-01-02T03:04:05.001002Z'::timestamptz ELSE '2026-01-02T03:04:05.001001Z'::timestamptz END
