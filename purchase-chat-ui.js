@@ -70,7 +70,7 @@
   const control=new AbortController();c.reading=control;
   const timeout=setTimeout(()=>control.abort(),8000);
   request({body:{action:'read',id:c.id,through:String(newest)},signal:control.signal}).then(data=>{
-   if(alive(c)){c.lastSeen=String(newest);updateBadge(data.unread);}
+   if(alive(c)){c.lastSeen=String(newest);updateBadge(data.unread);api.purchaseWorklistChanged?.();}
   }).catch(()=>{}).finally(()=>{clearTimeout(timeout);if(c.reading===control)c.reading=null;});
  }
  const founderCanClose=t=>t?.canReply===true&&t.canClose!==false&&t.participants?.some(x=>x.mine&&x.roles?.includes('founder'));
@@ -207,32 +207,99 @@
   preparing:'მონიშნე, რომ ნივთის მომზადება დაიწყე.',shipped:'დაადასტურე მხოლოდ თუ ნივთი უკვე გაგზავნე.',
   delivered:'დაადასტურე მხოლოდ თუ ნივთი უკვე მიიღე. ჩანაწერი გამოჩნდება შენს შეკვეთებში.'
  };
+ const actionNote={cancel:'მიუთითე შეკვეთის გაუქმების მიზეზი.',return:'მიუთითე ნივთის დაბრუნების მიზეზი.'};
+ const requestNames={cancel:'გაუქმება',return:'დაბრუნება'};
+ const requestStatuses={pending:'განხილვაშია',approved:'დამტკიცებულია',rejected:'უარყოფილია'};
+ const dateOnly=new Intl.DateTimeFormat('ka',{dateStyle:'medium',timeZone:'UTC'});
+ const safeDateOnly=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')&&Number.isFinite(Date.parse(value))?dateOnly.format(new Date(value)):'';
+ function allowedOrderAction(t,kind){
+  return kind==='quote'?t.nextMilestone==='awaiting_payment':kind==='shipment'?t.nextMilestone==='shipped':
+   kind==='cancel'?t.canCancel===true:kind==='return'?t.canReturn===true:
+   kind==='renew'?t.canRenewHold===true:kind==='resolve-cancel'?t.canResolveCancellation===true:
+   kind==='resolve-return'?t.canResolveReturn===true:false;
+ }
+ function dataRow(label,value){
+  return value!==''&&value!=null?'<div><dt>'+s(label)+'</dt><dd>'+s(value)+'</dd></div>':'';
+ }
+ function orderRecord(t){
+  if(!t.quote)return '';
+  const p=t.product||{},q=t.quote,sh=t.shipment;
+  const variants=selectionRows(p.selected).map(([label,value])=>label+': '+value).join(' · ');
+  const paid=['paid','preparing','shipped','delivered'].includes(t.milestone);
+  return '<section class="se-chat-record" aria-labelledby="se-chat-record-title"><h3 id="se-chat-record-title">შეკვეთის შეთანხმებული პირობები</h3>'+
+   '<p>ფასი და რაოდენობა ინახება შეთანხმების დროს და კატალოგის ცვლილებით არ იცვლება.</p><dl>'+
+   dataRow('ნივთი',p.title)+dataRow('ვარიანტი',variants)+dataRow('რაოდენობა',p.quantity)+
+   dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდების ღირებულება',money(q.shippingFee,q.currency))+dataRow('ჯამი',money(q.total,q.currency))+
+   dataRow('გადახდა',paid?'ხელით დადასტურებულია':'დადასტურების მოლოდინში')+
+   (sh?dataRow('გადამზიდავი',sh.carrier)+dataRow('თრექინგის ნომერი',sh.tracking)+dataRow('სავარაუდო მიწოდება',safeDateOnly(sh.eta)):'')+'</dl></section>';
+ }
+ function holdRecord(t){
+  if(!t.holdExpiresAt)return '';
+  const deadline=date(t.holdExpiresAt),expired=t.holdState==='expired'||(t.milestone==='awaiting_payment'&&Date.parse(t.holdExpiresAt)<=Date.now());
+  if(expired)return '<p class="se-chat-hold is-expired" role="status">დაჯავშნის ვადა ამოიწურა. ნივთი აღარ არის დაცული.</p>';
+  if(t.milestone!=='awaiting_payment')return '';
+  return '<p class="se-chat-hold" role="status">ნივთი დაჯავშნილია'+(deadline?' · '+s(deadline)+'-მდე':'')+'.</p>';
+ }
+ function requestCard(kind,entry,resolve){
+  if(!entry||!Object.hasOwn(requestStatuses,entry.status))return '';
+  return '<section class="se-chat-request"><h3>'+s(requestNames[kind])+' · '+s(requestStatuses[entry.status])+'</h3>'+
+   (entry.reason?'<p>'+s(entry.reason)+'</p>':'')+(entry.requestedAt?'<small>'+s(date(entry.requestedAt))+'</small>':'')+
+   (resolve?'<div class="se-chat-order-actions">'+btn('დამტკიცება','purchase-chat-resolution:'+kind+':approved')+btn('უარყოფა','purchase-chat-resolution:'+kind+':rejected','soft')+'</div>':'')+'</section>';
+ }
+ function orderForm(c,kind){
+  const d=c.orderDraft||{};
+  const field=(key,label,type,attrs='')=>'<label>'+s(label)+'<input name="'+s(key)+'" type="'+type+'" value="'+s(d[key]??'')+'" '+attrs+'></label>';
+  let fields='';
+  if(kind==='quote')fields=field('shippingFee','მიწოდების ღირებულება ('+(c.data?.thread?.product?.currency||'GBP')+')','number','min="0" max="1000000" step="0.01" required')+'<small>თუ მიწოდება უფასოა, მიუთითე 0. პირობები დადასტურების შემდეგ აღარ შეიცვლება.</small>';
+  if(kind==='shipment')fields=field('carrier','გადამზიდავი','text','maxlength="100" required')+field('tracking','თრექინგის ნომერი','text','maxlength="120" required')+field('eta','სავარაუდო მიწოდება (არასავალდებულო)','date');
+  if(kind==='cancel'||kind==='return')fields='<label>'+s(actionNote[kind])+'<textarea name="reason" rows="3" maxlength="500" required>'+s(d.reason||'')+'</textarea></label>';
+  return '<form class="se-chat-order-form" id="seChatOrderForm" data-kind="'+s(kind)+'">'+fields+
+   '<div class="se-chat-order-actions"><button type="submit" class="se-chat-button main"'+(c.send?' disabled':'')+'>დადასტურება</button>'+btn('ფორმის დახურვა','purchase-chat-order-form-close','soft')+'</div></form>';
+ }
  function milestonePanel(c){
   const t=c.data?.thread||{},ix=purchaseStages.findIndex(([state])=>state===t.milestone);if(ix<0)return '';
   const next=Object.hasOwn(purchaseActions,t.nextMilestone)?t.nextMilestone:'';
-  return '<section class="se-chat-milestones" aria-labelledby="se-chat-milestone-title"><header><h2 id="se-chat-milestone-title" tabindex="-1">შეძენის ეტაპები</h2><strong aria-live="polite">'+s(purchaseStages[ix][1])+'</strong></header>'+
+  const isExpired=t.milestone==='awaiting_payment'&&(t.holdState==='expired'||(t.holdExpiresAt&&Date.parse(t.holdExpiresAt)<=Date.now()));
+  const stage=(isExpired||t.cancellation?.status==='approved')?'':next;
+  const formKind=allowedOrderAction(t,c.orderForm)?c.orderForm:'';
+  return '<section class="se-chat-milestones" aria-labelledby="se-chat-milestone-title"><header><h2 id="se-chat-milestone-title" tabindex="-1">შეძენის ეტაპები</h2><strong aria-live="polite">'+s(t.cancellation?.status==='approved'?'გაუქმებულია':purchaseStages[ix][1])+'</strong></header>'+
    '<ol>'+purchaseStages.map(([id,label],i)=>'<li'+(i===ix?' aria-current="step"':'')+' data-step="'+(i<ix?'done':i===ix?'active':'later')+'">'+s(label)+'</li>').join('')+'</ol>'+
-   '<p>ეტაპებს მონაწილეები ადასტურებენ. საიტი გადახდას არ ამუშავებს.</p>'+
-   (next?'<button type="button" class="se-chat-button main" data-act="purchase-chat-milestone" data-milestone="'+s(next)+'"'+(c.send?' disabled':'')+'>'+s(purchaseActions[next])+'</button>':'')+
-   (c.milestoneError?'<p role="alert">'+s(c.milestoneError)+'</p>':'')+'</section>';
+   '<p>ეტაპებს მონაწილეები ადასტურებენ. საიტი გადახდას, დაბრუნებას ან მიწოდებას ავტომატურად არ ამუშავებს.</p>'+holdRecord(t)+orderRecord(t)+
+   requestCard('cancel',t.cancellation,t.canResolveCancellation===true)+requestCard('return',t.returnRequest,t.canResolveReturn===true)+
+   '<div class="se-chat-order-actions">'+
+   (stage?'<button type="button" class="se-chat-button main" data-act="purchase-chat-milestone" data-milestone="'+s(stage)+'"'+(c.send?' disabled':'')+'>'+s(purchaseActions[stage])+'</button>':'')+
+   (t.canRenewHold===true?btn('ჯავშნის განახლება','purchase-chat-order-renew'):'')+(t.canCancel===true?btn('გაუქმება','purchase-chat-order-open:cancel','soft'):'')+
+   (t.canReturn===true?btn('დაბრუნების მოთხოვნა','purchase-chat-order-open:return','soft'):'')+'</div>'+
+   (formKind?orderForm(c,formKind):'')+(c.milestoneError?'<p role="alert">'+s(c.milestoneError)+'</p>':'')+'</section>';
  }
- async function advanceMilestone(c,button){
-  const next=c.data?.thread?.nextMilestone;
-  if(!alive(c)||c.send||!Object.hasOwn(purchaseActions,next)||button.dataset.milestone!==next||!confirm(purchaseConfirm[next]))return;
+ function openOrderForm(c,kind){
+  if(!alive(c)||c.send||!allowedOrderAction(c.data?.thread||{},kind))return;
+  c.orderForm=kind;c.orderDraft=kind==='quote'?{shippingFee:'0'}:{};c.milestoneError='';sync(c);
+  document.querySelector('#seChatOrderForm :is(input,textarea)')?.focus({preventScroll:true});
+ }
+ async function mutateOrder(c,body,button,confirmation){
+  if(!alive(c)||c.send||!confirm(confirmation))return;
   const previous=c.request;c.request=null;previous?.abort();
-  const control=new AbortController();c.send=control;c.milestoneError='';button.disabled=true;
+  const control=new AbortController();c.send=control;c.milestoneError='';if(button)button.disabled=true;
   const timeout=setTimeout(()=>control.abort(),10000);
   try{
-   const data=await request({body:{action:'milestone',id:c.id,status:next},signal:control.signal});
+   const data=await request({body:{...body,id:c.id},signal:control.signal});
    if(!alive(c))return;
    if(data.thread?.id!==c.id)throw Error('request_failed');
-   c.data=data;c.error='';
-   window.dispatchEvent(new Event('eshop-purchase-milestone-changed'));
-  }catch(e){if(alive(c)){c.milestoneError=e.name==='AbortError'?'დადასტურების პასუხი ვერ მივიღეთ. გადაამოწმე სტატუსი განახლების შემდეგ.':'ეტაპი ვერ განახლდა. გადაამოწმე სტატუსი და სცადე ხელახლა.';}}
+   c.data=data;c.error='';c.orderForm='';c.orderDraft={};
+   window.dispatchEvent(new Event('eshop-purchase-milestone-changed'));api.purchaseWorklistChanged?.();
+  }catch(e){if(alive(c)){c.milestoneError=e.name==='AbortError'?'დადასტურების პასუხი ვერ მივიღეთ. გადაამოწმე სტატუსი განახლების შემდეგ.':Object.hasOwn(failures,e.message)?explain(e.message):'ეტაპი ვერ განახლდა. გადაამოწმე სტატუსი და სცადე ხელახლა.';}}
   finally{
    clearTimeout(timeout);
-   if(alive(c)&&c.send===control){c.send=null;sync(c,{forceBottom:!c.milestoneError});later(c);if(c.milestoneError)void load(c);}
+   if(alive(c)&&c.send===control){c.send=null;sync(c,{forceBottom:!c.milestoneError});later(c);if(c.milestoneError)void load(c);else document.getElementById('se-chat-milestone-title')?.focus({preventScroll:true});}
   }
+ }
+ function advanceMilestone(c,button){
+  const next=c.data?.thread?.nextMilestone;
+  if(!alive(c)||c.send||!Object.hasOwn(purchaseActions,next)||button.dataset.milestone!==next)return;
+  if(next==='awaiting_payment')return openOrderForm(c,'quote');
+  if(next==='shipped')return openOrderForm(c,'shipment');
+  void mutateOrder(c,{action:'milestone',status:next},button,purchaseConfirm[next]);
  }
  function messageRows(messages){
   if(!Array.isArray(messages)||!messages.length)return '<p class="se-chat-quiet">დაიწყე საუბარი პროდუქტზე კითხვით.</p>';
@@ -302,7 +369,17 @@
    if(focused)[...inbox.querySelectorAll('a')].find(x=>x.getAttribute('href')===focused)?.focus({preventScroll:true});
   }
   const progress=document.querySelector('[data-chat-milestone]');
-  if(progress){const html=milestonePanel(c);if(progress.innerHTML!==html){const focused=progress.contains(document.activeElement);progress.innerHTML=html;if(focused)(progress.querySelector('button:not(:disabled)')||progress.querySelector('h2'))?.focus({preventScroll:true});}}
+  if(progress){
+   const html=milestonePanel(c);
+   if(progress.innerHTML!==html){
+    const focus=document.activeElement,focused=progress.contains(focus),field=focused&&focus.form?.id==='seChatOrderForm'&&focus.name;
+    const selection=field&&focus.selectionStart!=null?[focus.selectionStart,focus.selectionEnd]:null;
+    progress.innerHTML=html;
+    const restored=field&&progress.querySelector('form')?.elements.namedItem(field);
+    if(focused)(restored||progress.querySelector('button:not(:disabled)')||progress.querySelector('h2'))?.focus({preventScroll:true});
+    if(restored&&selection)restored.setSelectionRange?.(...selection);
+   }
+  }
   const history=document.querySelector('.se-chat-history-actions'),tail=olderAction(c)+closeButton(c);
   if(history&&history.innerHTML!==tail){const focused=history.contains(document.activeElement);history.innerHTML=tail;if(focused)(history.querySelector('button')||area)?.focus({preventScroll:true});}
   const host=document.querySelector('.se-chat-composer-host'),closed=c.data.thread?.canReply===false||c.error==='purchase_chat_closed';
@@ -392,18 +469,51 @@
  document.addEventListener('click',e=>{
   const button=e.target.closest('[data-act^="purchase-chat-"]');if(!button)return;
   e.preventDefault();e.stopImmediatePropagation();
-  switch(button.dataset.act){
+  const act=button.dataset.act;
+  if(act.startsWith('purchase-chat-order-open:')){if(active)openOrderForm(active,act.split(':')[1]);return;}
+  if(act.startsWith('purchase-chat-resolution:')){
+   const [,kind,decision]=act.split(':');
+   if(active&&['cancel','return'].includes(kind)&&['approved','rejected'].includes(decision)&&allowedOrderAction(active.data?.thread||{},'resolve-'+kind))
+    void mutateOrder(active,{action:'resolve',request:kind,decision},button,decision==='approved'?'დავადასტუროთ მოთხოვნა? თანხის დაბრუნება ავტომატურად არ მოხდება.':'უარვყოთ მოთხოვნა?');
+   return;
+  }
+  switch(act){
    case 'purchase-chat-open':start(api.purchaseDetailSelection(),button);break;
    case 'purchase-chat-cart':start(api.purchaseCartSelection(button.dataset.purchaseKey),button);break;
    case 'purchase-chat-login':keepIntent({type:'inbox'});api.go('login');break;
+   case 'purchase-chat-order-form-close':if(active&&!active.send){active.orderForm='';active.orderDraft={};sync(active);}break;
+   case 'purchase-chat-order-renew':if(active&&allowedOrderAction(active.data?.thread||{},'renew'))void mutateOrder(active,{action:'renew_hold'},button,'განვაახლოთ ჯავშანი იმავე შეთანხმებული პირობებით?');break;
    case 'purchase-chat-milestone':if(active)void advanceMilestone(active,button);break;
    case 'purchase-chat-close':if(active)void closeChat(active);break;
    case 'purchase-chat-older':if(active)loadOlder(active,button);break;
    case 'purchase-chat-retry':if(active){active.error='';load(active);api.render();}break;
   }
  },true);
- document.addEventListener('input',e=>{if(e.target.id==='sePurchaseChatText'&&alive(active))active.draft=e.target.value;});
+ document.addEventListener('input',e=>{
+  if(!alive(active))return;
+  if(e.target.id==='sePurchaseChatText')active.draft=e.target.value;
+  if(e.target.form?.id==='seChatOrderForm'&&e.target.name)active.orderDraft={...active.orderDraft,[e.target.name]:e.target.value};
+ });
  document.addEventListener('submit',e=>{
+  if(e.target.id==='seChatOrderForm'){
+   e.preventDefault();e.stopImmediatePropagation();
+   const c=active,kind=e.target.dataset.kind;
+   if(!alive(c)||c.send||kind!==c.orderForm||!allowedOrderAction(c.data?.thread||{},kind)||!e.target.reportValidity())return;
+   const d=new FormData(e.target);let body,confirmText;
+   if(kind==='quote'){
+    const shippingFee=Number(d.get('shippingFee'));if(!Number.isFinite(shippingFee)||shippingFee<0)return;
+    body={action:'milestone',status:'awaiting_payment',quote:{shippingFee}};confirmText='დავადასტუროთ მოთხოვნა და მიწოდების ღირებულება? შეთანხმებული თანხა აღარ შეიცვლება.';
+   }else if(kind==='shipment'){
+    const carrier=String(d.get('carrier')||'').trim(),tracking=String(d.get('tracking')||'').trim(),eta=String(d.get('eta')||'');
+    if(!carrier||!tracking){c.milestoneError='მიუთითე გადამზიდავი და თრექინგის ნომერი.';sync(c);return;}
+    body={action:'milestone',status:'shipped',shipment:{carrier,tracking,...(eta?{eta}:{})}};confirmText='დაადასტურე მხოლოდ თუ ნივთი უკვე გაგზავნე.';
+   }else if(kind==='cancel'||kind==='return'){
+    const reason=String(d.get('reason')||'').trim();if(!reason){c.milestoneError=actionNote[kind];sync(c);return;}
+    body={action:kind,reason};confirmText=kind==='cancel'?'გავაგზავნოთ გაუქმების მოთხოვნა?':'გავაგზავნოთ დაბრუნების მოთხოვნა?';
+   }
+   if(body)void mutateOrder(c,body,e.submitter,confirmText);
+   return;
+  }
   if(e.target.id!=='sePurchaseChatComposer')return;
   e.preventDefault();e.stopImmediatePropagation();if(active)send(active,e.target);
  },true);

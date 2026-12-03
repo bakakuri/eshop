@@ -15,11 +15,11 @@
  function getBrowse(){
    const params=browseParams();
    const fromUrl=params.get('cat');
-   const cat=tree.roots().find(c=>c[0]===fromUrl)?.[0]||
-     tree.roots().find(c=>c[0]===state.category)?.[0]||
+   const cat=tree.roots().find(c=>c[0]===fromUrl&&c[3]!==false)?.[0]||
+     tree.roots().find(c=>c[0]===state.category&&c[3]!==false)?.[0]||
      tree.roots().find(c=>c[3]!==false)?.[0]||'electronics';
    let id=params.get('node')||'';
-   if(!tree.node(id)||tree.node(id).rootId!==cat)id='';
+   if(!tree.node(id)||tree.node(id).rootId!==cat||tree.ancestors(id).some(n=>n.enabled===false))id='';
    let brand=params.get('brand')||'';
    if(!tree.brands(id).some(x=>x.id===brand))brand='';
    return {cat,id,brand};
@@ -36,47 +36,136 @@
  }
  tree.setBrowse=setBrowse;
  function productRows(cat,nodeId,brandId){
-   return state.items.filter(p=>tree.visible(p)&&p.category===cat&&(!nodeId||tree.isIn(p.taxonomyNodeId,nodeId))&&(!brandId||p.brandId===brandId));
+   return state.items.filter(p=>tree.visible(p)&&p.status!=='archived'&&p.category===cat&&(!nodeId||tree.isIn(p.taxonomyNodeId,nodeId))&&(!brandId||p.brandId===brandId)&&!tree.ancestors(p.taxonomyNodeId).some(n=>n.enabled===false));
  }
  const cleanPrice=value=>value!==null&&/^\d{1,8}(?:\.\d{1,2})?$/.test(String(value))?Number(value):null;
  const brandKey=p=>String(p.brand??'').trim().normalize('NFC').toLocaleLowerCase('ka');
- function currentFilters(){
+ const facetName=value=>String(value??'').trim().normalize('NFKC').toLocaleLowerCase('ka').replace(/[^a-z0-9ა-ჰ]+/g,'');
+ const facetTypes=[
+   ['size','ზომა',['size','sizes','clothing size','shoe size','ზომა','ზომები','ტანსაცმლის ზომა','ფეხსაცმლის ზომა']],
+   ['color','ფერი',['color','colors','colour','colours','tone','finish','ფერი','ფერები']],
+   ['memory','მეხსიერება',['memory','storage','storage size','storage capacity','internal storage','rom','ssd size','მეხსიერება','მეხსიერების მოცულობა','შიდა მეხსიერება','საცავი','დისკის მოცულობა']],
+   ['ram','ოპერატიული მეხსიერება',['ram','ram capacity','operating memory','ოპერატიული მეხსიერება','ოპერატიული']],
+   ['material','მასალა',['material','materials','fabric','მასალა','ქსოვილი']],
+   ['capacity','მოცულობა',['capacity','volume','მოცულობა','ტევადობა']],
+   ['screen','ეკრანის დიაგონალი',['screen size','display size','screen diagonal','ეკრანის ზომა','ეკრანის დიაგონალი','დიაგონალი']],
+   ['connection','კავშირი',['connectivity','connection','connection type','კავშირი','კავშირის ტიპი','დაკავშირება']],
+   ['warranty','გარანტია',['warranty','warranty period','გარანტია','გარანტიის ვადა']],
+   ['age','ასაკი',['age','age range','recommended age','ასაკი','ასაკობრივი ჯგუფი']],
+   ['weight','წონა',['weight','product weight','weight grams','წონა','წონა გრამი']],
+   ['condition','მდგომარეობა',['condition','მდგომარეობა']]
+ ];
+ const facetPriority={
+   fashion:['size','color','material'], electronics:['memory','ram','screen','connection','warranty','color'],
+   home:['material','size','color'], textiles:['material','size','color'], toys:['age','material'], baby:['age','size','material'],
+   beauty:['capacity','color'], fitness:['weight','size','material'], appliances:['capacity','warranty','color']
+ };
+ const facetByAlias=new Map(facetTypes.flatMap(([key,,aliases])=>[key,...aliases].map(name=>[facetName(name),key])));
+ const facetLabel=new Map(facetTypes.map(([key,label])=>[key,label]));
+ const cleanFacetText=value=>typeof value==='number'&&Number.isFinite(value)||typeof value==='string'?
+   String(value).normalize('NFKC').replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,100):'';
+ const facetValue=(value,key)=>{
+   const text=cleanFacetText(value).toLocaleLowerCase('ka');
+   return key==='memory'||key==='ram'?text.replace(/\s*(გბ|ტბ|მბ)$/,(_,unit)=>({გბ:'gb',ტბ:'tb',მბ:'mb'})[unit]).replace(/\s+(gb|tb|mb)$/,'$1'):text;
+ };
+ const facetSort={default:'ნაგულისხმევი',low:'ფასი: ზრდადობით',high:'ფასი: კლებადობით'};
+ const sortKey=value=>Object.hasOwn(facetSort,value)?value:'default';
+ function facetProfile(p){
+   const fixed=new Map(),groups=new Map();
+   const add=(name,value)=>{
+     const key=facetByAlias.get(facetName(name));if(!key)return;
+     for(const raw of Array.isArray(value)?value:[value]){
+       const title=cleanFacetText(raw),id=facetValue(raw,key);
+       if(id){if(!fixed.has(key))fixed.set(key,new Map());fixed.get(key).set(id,title);}
+     }
+   };
+   for(const [name,value] of Object.entries(p.specifications||{}))add(name,value);
+   if(Number(p.weightGrams)>0)add('weight',p.weightGrams+' გ');
+   for(const g of Array.isArray(p.optionGroups)?p.optionGroups:[]){
+     const key=facetByAlias.get(facetName(g?.label))||facetByAlias.get(facetName(g?.id));
+     if(!key||!g?.id||!Array.isArray(g.values))continue;
+     if(!groups.has(key))groups.set(key,[]);
+     groups.get(key).push(g);
+   }
+   return {fixed,groups};
+ }
+ function facetCatalog(rows,cat){
+   const profiles=new Map(),values=new Map();
+   const collect=(key,id,title)=>{
+     if(!id)return;
+     if(!values.has(key))values.set(key,new Map());
+     if(!values.get(key).has(id))values.get(key).set(id,title);
+   };
+   for(const p of rows){
+     const profile=facetProfile(p);
+     profiles.set(p,profile);
+     for(const [key,items] of profile.fixed)if(!profile.groups.has(key))
+       for(const [id,title] of items)collect(key,id,title);
+     const offers=Array.isArray(p.variants)&&p.variants.length?p.variants:null;
+     for(const [key,groups] of profile.groups)for(const g of groups)
+       for(const raw of offers?offers.map(v=>v?.options?.[g.id]):g.values)
+         if(g.values.includes(raw))collect(key,facetValue(raw,key),cleanFacetText(raw));
+   }
+   const order=[...new Set([...(facetPriority[cat]||[]),...facetTypes.map(x=>x[0])])];
+   const options=order.filter(key=>values.has(key)).slice(0,8).map(key=>({
+     key,title:facetLabel.get(key),values:[...values.get(key)].sort((a,b)=>a[1].localeCompare(b[1],'ka',{numeric:true}))
+   }));
+   return {profiles,options};
+ }
+ function currentFilters(options=[]){
    const q=browseParams();
-   return {search:String(q.get('q')||'').trim().slice(0,100),brand:String(q.get('filterBrand')||'').slice(0,100),min:cleanPrice(q.get('minPrice')),max:cleanPrice(q.get('maxPrice')),stock:q.get('inStock')==='1'};
+   const selected=options.flatMap(({key,values})=>{
+     const id=facetValue(q.get('facet-'+key),key);
+     return values.some(([value])=>id===value)?[[key,id]]:[];
+   });
+   return {search:String(q.get('q')||'').trim().slice(0,100),brand:String(q.get('filterBrand')||'').slice(0,100),
+     min:cleanPrice(q.get('minPrice')),max:cleanPrice(q.get('maxPrice')),stock:q.get('inStock')==='1',
+     selected,sort:sortKey(q.get('sort'))};
  }
  function updateFilters(values,{reset=false}={}){
    const q=browseParams(),{cat,id}=getBrowse();
    q.set('cat',cat);
    if(id)q.set('node',id);else q.delete('node');
-   for(const name of ['q','filterBrand','minPrice','maxPrice','inStock']){
+   for(const name of ['q','filterBrand','minPrice','maxPrice','inStock','sort',...facetTypes.map(([key])=>'facet-'+key)]){
      const v=values[name];
-     if(reset||v===null||v==='')q.delete(name);
+     if(reset&&name!=='sort'||v===null||v==='')q.delete(name);
      else if(v!==undefined)q.set(name,String(v));
    }
    if(reset||values.filterBrand!==undefined)q.delete('brand');
    api.go('browse-category?'+q);
  }
- function filterProducts(rows,f){
-   const search=f.search.normalize('NFC').toLocaleLowerCase('ka');
-   return rows.filter(p=>{
-     if(f.brand&&brandKey(p)!==f.brand)return false;
-     if(search&&!([p.title,p.name,p.brand,p.sku].filter(Boolean).join(' ').normalize('NFC').toLocaleLowerCase('ka').includes(search)))return false;
-     if(f.min===null&&f.max===null&&!f.stock)return true;
-     const offers=Array.isArray(p.variants)&&p.variants.length?p.variants:[p];
-     return offers.some(v=>{
-       const rawPrice=v.price??p.price,price=Number(rawPrice);
-       const available=Number(p.stock)>0&&Number(v.stock)>0;
-       return rawPrice!==null&&rawPrice!==''&&Number.isFinite(price)&&(!f.stock||available)&&
-         (f.min===null||price>=f.min)&&(f.max===null||price<=f.max);
-     });
-   });
+ function filterProducts(rows,f,profiles){
+   const search=f.search.normalize('NFC').toLocaleLowerCase('ka'),matched=[];
+   for(const p of rows){
+     if(f.brand&&brandKey(p)!==f.brand)continue;
+     if(search&&!([p.title,p.name,p.brand,p.sku].filter(Boolean).join(' ').normalize('NFC').toLocaleLowerCase('ka').includes(search)))continue;
+     const profile=profiles.get(p),optionMatches=f.selected.filter(([key])=>profile.groups.has(key));
+     if(f.selected.some(([key,val])=>!profile.groups.has(key)&&!profile.fixed.get(key)?.has(val)))continue;
+     const hasVariants=Array.isArray(p.variants)&&p.variants.length,offers=hasVariants?p.variants:[p];
+     const prices=[];
+     for(const offer of offers){
+       const rawPrice=offer.price??p.price,price=Number(rawPrice);
+       const available=Number(p.stock)>0&&Number(offer.stock)>0;
+       if(f.stock&&!available||f.min!==null&&(!Number.isFinite(price)||rawPrice===null||rawPrice===''||price<f.min)||
+         f.max!==null&&(!Number.isFinite(price)||rawPrice===null||rawPrice===''||price>f.max))continue;
+       if(!optionMatches.every(([key,val])=>profile.groups.get(key).some(g=>{
+         const choices=hasVariants?[offer.options?.[g.id]]:g.values;
+         return choices.some(raw=>g.values.includes(raw)&&facetValue(raw,key)===val&&
+           (!f.stock||window.ShopVariants.valueStock(p,g,raw)>0));
+       })))continue;
+       prices.push(Number.isFinite(price)?price:Infinity);
+     }
+     if(prices.length)matched.push({product:p,price:Math.min(...prices)});
+   }
+   if(f.sort!=='default')matched.sort((a,b)=>f.sort==='low'?a.price-b.price:b.price-a.price);
+   return matched.map(row=>row.product);
  }
  function categorySearch(f,label){
    return '<form id="seCategorySearch" class="se-category-search" role="search" aria-label="ამ კატეგორიაში ძიება">'+
      '<input type="search" id="seCategoryQuery" name="q" maxlength="100" placeholder="მოძებნე ამ კატეგორიაში" aria-label="'+safe(label)+' — პროდუქტის ძიება" value="'+safe(f.search)+'">'+
      '<button type="submit" class="se-category-button">ძებნა</button></form>';
  }
- function filtersPanel(rows,f,legacyLabel){
+ function filtersPanel(rows,f,legacyLabel,facets){
    const options=new Map();
    for(const p of rows){
      const key=brandKey(p);
@@ -84,16 +173,19 @@
    }
    if(f.brand&&!options.has(f.brand))options.set(f.brand,legacyLabel||f.brand);
    const brands=[...options].sort((a,b)=>a[1].localeCompare(b[1],'ka'));
-   const total=Number(!!f.brand)+Number(f.min!==null||f.max!==null)+Number(f.stock);
+   const total=Number(!!f.brand)+Number(f.min!==null||f.max!==null)+Number(f.stock)+f.selected.length;
    const prior=document.querySelector('#seCatalogFilters');
    const path=browseParams(),scope=[path.get('cat'),path.get('node')].join('/');
-   const open=prior?.dataset.scope===scope?prior.open:total>0;
+   const open=prior?.dataset.scope===scope?prior.open:total>0||f.sort!=='default';
    return '<details id="seCatalogFilters" class="se-catalog-filters" data-scope="'+safe(scope)+'"'+(open?' open':'')+'><summary>ფილტრები'+(total?' <span>'+total+'</span>':'')+'</summary>'+
      '<form id="seCatalogFilterForm"><label for="seCatalogBrand">ბრენდი</label><select name="brand" id="seCatalogBrand">'+option([['','ყველა ბრენდი'],...brands],f.brand)+'</select>'+
      '<fieldset><legend>ფასი (£)</legend><div class="se-catalog-price">'+
      '<label>მინიმუმი<input id="seCatalogMin" name="min" type="number" inputmode="decimal" min="0" max="99999999" step="0.01" value="'+safe(f.min??'')+'"></label>'+
      '<label>მაქსიმუმი<input id="seCatalogMax" name="max" type="number" inputmode="decimal" min="0" max="99999999" step="0.01" value="'+safe(f.max??'')+'"></label></div></fieldset>'+
      '<p class="se-catalog-filter-hint">ფასი შეიძლება პროდუქტის ვარიანტის მიხედვით იცვლებოდეს.</p>'+
+     (facets.length?'<fieldset class="se-catalog-facets"><legend>მახასიათებლები</legend><div class="se-catalog-price">'+facets.map(({key,title,values})=>
+        '<label>'+safe(title)+'<select name="facet-'+key+'">'+option([['','ყველა'],...values],new Map(f.selected).get(key)||'')+'</select></label>').join('')+'</div></fieldset>':'')+
+     '<label for="seCatalogSort">დალაგება</label><select name="sort" id="seCatalogSort">'+option(Object.entries(facetSort),f.sort)+'</select>'+
      '<label class="se-catalog-stock"><input type="checkbox" name="stock"'+(f.stock?' checked':'')+'> მხოლოდ მარაგში</label>'+
      '<div class="se-catalog-filter-actions"><button type="submit" class="se-category-button">გამოყენება</button><button type="button" class="se-category-button secondary" data-act="tree-filter-reset">გასუფთავება</button></div></form></details>';
  }
@@ -150,11 +242,11 @@
  function browse(){
    const {cat,id,brand}=getBrowse(),root=rootCat(cat),current=tree.node(id);
    state.category=cat;
-   const children=tree.children(id||cat),path=fullPath(id),base=productRows(cat,id,''),f=currentFilters();
+   const children=tree.children(id||cat),path=fullPath(id),base=productRows(cat,id,''),facets=facetCatalog(base,cat),f=currentFilters(facets.options);
    const legacyBrand=brand?tree.brands(id).find(b=>String(b.id)===brand):null;
    if(!f.brand&&legacyBrand)f.brand=String(legacyBrand.title).normalize('NFC').toLocaleLowerCase('ka');
-   const items=filterProducts(base,f);
-   const hasFilters=Boolean(f.search||f.brand||f.stock||f.min!==null||f.max!==null);
+   const items=filterProducts(base,f,facets.profiles);
+   const hasFilters=Boolean(f.search||f.brand||f.stock||f.min!==null||f.max!==null||f.selected.length);
    const trail=[{id:'',title:root?.[1]||cat},...path.map(n=>({id:n.id,title:n.title}))];
    const categoryArt=artFor(current||{rootId:cat,title:root?.[1],image:rootImage(cat),id:cat});
    const hasChildren=children.length>0;
@@ -175,7 +267,7 @@
        '<p>'+safe(subtitle)+'</p></div></div>'+
      (hasChildren?'<div class="tree-level-head"><h2>'+(id?'აირჩიე ქვეკატეგორია':'განყოფილებები')+'</h2>'+
        seeAll('categories')+'</div>'+rail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
-     assignedButtons+(base.length?filtersPanel(base,f,legacyBrand?.title):'')+
+     assignedButtons+(base.length?filtersPanel(base,f,legacyBrand?.title,facets.options):'')+
      '<div class="tree-level-head tree-product-head"><h2>პროდუქტები</h2><span role="status">'+items.length+' პროდუქტი</span></div>'+
      filteredResults(items,base.length,hasFilters)+
      '</main>';
@@ -373,7 +465,9 @@
        form.elements.max.setCustomValidity('მაქსიმალური ფასი მინიმალურზე ნაკლები ვერ იქნება.');
        form.elements.max.reportValidity();return;
      }
-     updateFilters({filterBrand:fd.get('brand')||'',minPrice:min,maxPrice:max,inStock:fd.has('stock')?'1':''});return;
+     const values=Object.fromEntries(facetTypes.map(([key])=>['facet-'+key,facetValue(fd.get('facet-'+key),key)]));
+     const sort=sortKey(fd.get('sort'));
+     updateFilters({...values,filterBrand:fd.get('brand')||'',minPrice:min,maxPrice:max,inStock:fd.has('stock')?'1':'',sort:sort==='default'?'':sort});return;
    }
    if(e.target.id!=='treeAdminEditForm')return;e.preventDefault();
    const form=e.target;if(!form.reportValidity())return;

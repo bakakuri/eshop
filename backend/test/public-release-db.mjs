@@ -19,7 +19,7 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
@@ -293,37 +293,104 @@ try{
 
  // Progress is persisted by the authorized actor and written atomically to the same chat.
  const flow=(await req(chats,buyer,{...openChat,quantity:1})).thread;
- const step=(who,status,http=200,id=flow.id)=>req(chats,who,{action:'milestone',id,status},false,http);
+ const step=(who,status,http=200,id=flow.id,details={})=>req(chats,who,{action:'milestone',id,status,...details},false,http);
+ const work='/api/v1/account/purchase-worklists',inv=async()=> (await root.query('SELECT on_hand,reserved FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0];
+ await req(work,null,undefined,false,401);
+ await req(work+'?userId='+other.user.id,buyer,undefined,false,409);
+ assert.equal((await req(work,buyer)).buyer.active[0].id,flow.id);
  assert.equal(flow.milestone,'requested');assert.equal(flow.nextMilestone,null);
  assert.equal((await req(chats+'?id='+flow.id,founder)).thread.nextMilestone,'awaiting_payment');
  await step(other,'awaiting_payment',404);await step(buyer,'awaiting_payment',403);await step(founder,'paid',409);
  await req(chats,founder,{action:'milestone',id:flow.id,status:'awaiting_payment',text:'Caller-provided body'},false,400);
  await step(founder,'awaiting_payment',409,inquiry.id);
- await Promise.all([step(founder,'awaiting_payment'),step(founder,'awaiting_payment')]);
+ const accepted=await Promise.all([step(founder,'awaiting_payment',200,flow.id,{quote:{shippingFee:3.25}}),step(founder,'awaiting_payment',200,flow.id,{quote:{shippingFee:3.25}})]);
+ assert.deepEqual(accepted[0].thread.quote,{currency:'GBP',subtotal:12.5,shippingFee:3.25,total:15.75});
+ assert.equal(accepted[0].thread.holdState,'active');
+ assert.deepEqual(await inv(),{on_hand:4,reserved:1});
+ await step(founder,'awaiting_payment',409,flow.id,{quote:{shippingFee:4}});
+ await root.query("UPDATE shop.purchase_chat_commerce SET hold_expires_at=now()-interval '1 minute' WHERE thread_id=$1",[flow.id]);
+ await step(founder,'paid',409);
+ assert.deepEqual(await inv(),{on_hand:4,reserved:0});
+ assert.equal((await req(chats+'?id='+flow.id,founder)).thread.canRenewHold,true);
+ await req(chats,founder,{action:'renew_hold',id:flow.id});
+ assert.deepEqual(await inv(),{on_hand:4,reserved:1});
  await req(chats,founder,{action:'close',id:flow.id},false,409);
  assert.deepEqual((await req(ship,buyer)).chatOrders,[]);
- await step(buyer,'paid',403);await step(founder,'paid');await step(founder,'preparing');await step(founder,'shipped');
+ await step(buyer,'paid',403);await step(founder,'paid');
+ assert.deepEqual(await inv(),{on_hand:3,reserved:0});
+ await req(chats,buyer,{action:'cancel',id:flow.id,reason:'Disposable change of mind'});
+ await step(founder,'preparing',409);
+ await req(chats,founder,{action:'resolve',id:flow.id,request:'cancel',decision:'rejected'});
+ await step(founder,'preparing');await step(founder,'shipped',400);
+ const shipment={carrier:'Fixture Courier',tracking:'QA-123'};
+ assert.equal((await step(founder,'shipped',200,flow.id,{shipment})).thread.shipment.tracking,shipment.tracking);
  await step(founder,'delivered',403);
  const complete=await step(buyer,'delivered');await step(buyer,'delivered');
  assert.equal(complete.thread.milestone,'delivered');assert.equal(complete.thread.nextMilestone,null);
- assert.deepEqual(complete.messages.map(m=>[m.role,m.mine,m.milestone]),['awaiting_payment','paid','preparing','shipped','delivered'].map(s=>['system',false,s]));
- assert.match(complete.messages[1].text,/პლატფორმის გარეთ/);
+ assert.deepEqual(complete.messages.filter(m=>m.milestone).map(m=>[m.role,m.mine,m.milestone]),['awaiting_payment','paid','preparing','shipped','delivered'].map(s=>['system',false,s]));
+ assert.match(complete.messages.find(m=>m.milestone==='paid').text,/პლატფორმის გარეთ/);
+ assert.equal(complete.messages.filter(m=>m.event==='hold_expired'&&m.role==='system').length,1);
  const {orders:oldOrders,chatOrders}=await req(ship,buyer);
  assert.equal(chatOrders.length,1);assert.equal(chatOrders[0].threadId,flow.id);assert.equal(chatOrders[0].items[0].quantity,1);
  assert.ok(Array.isArray(oldOrders));assert.equal((await req(ship,other)).chatOrders.length,0);assert.equal((await req(ship,founder)).chatOrders.length,0);
  assert.deepEqual(Object.keys(chatOrders[0]).sort(),['createdAt','deliveredAt','id','image','items','milestone','quantity','threadId','title']);
  await req(chats,founder,{action:'close',id:flow.id});
  assert.equal((await req(ship,buyer)).chatOrders.length,1);
+ await req(chats,buyer,{action:'return',id:flow.id,reason:'Disposable return request'});
+ await req(chats,other,{action:'resolve',id:flow.id,request:'return',decision:'approved'},false,404);
+ await req(chats,founder,{action:'resolve',id:flow.id,request:'return',decision:'approved'});
+ assert.deepEqual(await inv(),{on_hand:3,reserved:0}); // no automatic refund or restock
  const sellerFlow=(await req(chats,other,{...openChat,quantity:1})).thread;
  assert.equal((await req(chats+'?id='+sellerFlow.id,buyer)).thread.nextMilestone,'awaiting_payment');
  await step(buyer,'awaiting_payment',200,sellerFlow.id);
+ assert.ok((await req(work,buyer)).seller.acceptPayment.some(x=>x.id===sellerFlow.id));
  await step(other,'paid',403,sellerFlow.id);await step(buyer,'paid',200,sellerFlow.id);
  assert.deepEqual((await req(ship,other)).chatOrders,[]);
  assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.local_orders')).rows[0].n,1);
- assert.equal((await root.query('SELECT on_hand FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].on_hand,4);
+ assert.deepEqual(await inv(),{on_hand:2,reserved:0});
+ assert.ok((await req(work,buyer)).seller.send.some(x=>x.id===sellerFlow.id));
  await assert.rejects(publicPool.query("UPDATE shop.purchase_chat_threads SET milestone='delivered' WHERE id=$1",[flow.id]),{code:'42501'});
  await assert.rejects(publicPool.query("INSERT INTO shop.purchase_chat_messages(thread_id,sender_id,body,milestone) VALUES($1,$2,'Invalid fake','delivered')",[flow.id,buyer.user.id]),{code:'42501'});
 
+ {
+ // Engagement: only delivered buyers can review; approval is separate from RLS and media visibility.
+ const engagement='/api/v1/storefront/engagement';
+ const statusUrl=engagement+'?productId='+encodeURIComponent(id);
+ assert.equal((await req(statusUrl)).total,0);
+ assert.equal((await req(statusUrl,buyer)).canReview,true);
+ assert.equal((await req(statusUrl,other)).canReview,false);
+ const review={action:'review',productId:id,rating:5,text:'Checked example'};
+ await req(engagement,other,review,false,403);
+ await req(engagement,buyer,review,true,403);
+ const reviewPng=new PNG({width:24,height:24});reviewPng.data.fill(255);
+ assert.equal((await req(engagement,buyer,{...review,photo:PNG.sync.write(reviewPng).toString('base64')})).review,'pending');
+ assert.equal((await req(statusUrl)).reviews.length,0);
+ await req(engagement+'?view=moderation',other,undefined,false,403);
+ const moderation=await req(engagement+'?view=moderation',founder);
+ const pending=moderation.reviews.find(r=>r.productId===id);
+ assert.ok(pending?.hasPhoto);
+ const photoPath=engagement+'?view=photo&id='+pending.id;
+ await req(photoPath,null,undefined,false,404);
+ await req(engagement,founder,{action:'moderate',reviewId:pending.id,decision:'approve'});
+ const publishedReview=(await req(statusUrl)).reviews[0];
+ assert.deepEqual(Object.keys(publishedReview).sort(),['createdAt','hasPhoto','id','rating','text']);
+ assert.equal(publishedReview.text,review.text);
+ const publishedPhoto=await fetch('http://'+allow[0]+photoPath);
+ assert.equal(publishedPhoto.status,200);assert.equal(publishedPhoto.headers.get('content-type'),'image/png');
+ assert.equal(PNG.sync.read(Buffer.from(await publishedPhoto.arrayBuffer())).width,24);
+ await root.query('UPDATE shop.product_inventory SET on_hand=0 WHERE product_id=$1',[id]);
+ await req(engagement,null,{action:'subscribe',productId:id},false,401);
+ await req(engagement,other,{action:'subscribe',productId:id});
+ const inboxUrl=engagement+'?view=inbox';
+ assert.equal((await req(inboxUrl,other)).waiting[0].productId,id);
+ await root.query('UPDATE shop.product_inventory SET on_hand=2 WHERE product_id=$1',[id]);
+ assert.equal((await req(inboxUrl,other)).unread,1);
+ assert.equal((await req(inboxUrl,buyer)).unread,0);
+ await req(engagement,other,{action:'read',productId:id});
+ assert.equal((await req(inboxUrl,other)).unread,0);
+ await req(engagement,other,{action:'unsubscribe',productId:id});
+ assert.deepEqual((await req(inboxUrl,other)).notices,[]);
+ }
  // Hosted seller writes, media privacy in RLS, and founder moderation (before role cleanup).
  const sellerCatalog='/api/v1/seller/catalog',sellerBase64=PNG.sync.write(png).toString('base64');
  await req(sellerCatalog,null,undefined,false,401);

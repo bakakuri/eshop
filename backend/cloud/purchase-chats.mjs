@@ -12,6 +12,8 @@ const asText=(v,max)=>typeof v==='string'?v.replace(/[\u0000-\u0008\u000b\u000c\
 const iso=x=>new Date(x).toISOString();
 const roleColumns=[['buyer','buyer_id'],['seller','seller_id'],['founder','founder_id']];
 const milestones=['requested','awaiting_payment','paid','preparing','shipped','delivered'];
+const commerceCols='c.quote,c.hold_state,c.hold_expires_at,c.shipment,c.cancellation,c.return_request';
+const commerceJoin=' LEFT JOIN shop.purchase_chat_commerce c ON c.thread_id=t.id';
 const closedSql='EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thread_id=t.id)';
 const messageRole=(row,sender,milestone)=>milestone?'system':roleColumns.find(([,column])=>row[column]===sender)?.[0];
 const hasOnly=(body,keys)=>Object.keys(body).every(key=>keys.includes(key));
@@ -104,22 +106,30 @@ function threadObject(row,actor){
  }
  const milestone=row.milestone||'requested';
  const next=milestones[milestones.indexOf(milestone)+1];
- const authorized=next==='delivered'?actor===row.buyer_id:
-  actor!==row.buyer_id&&(actor===row.seller_id||actor===row.founder_id);
- const nextMilestone=row.closed||!next||!authorized?null:next;
+ const buyer=actor===row.buyer_id,staff=!buyer&&(actor===row.seller_id||actor===row.founder_id);
+ const holdState=row.hold_state==='active'&&new Date(row.hold_expires_at).getTime()<=Date.now()?'expired':row.hold_state??null;
+ const cancelled=row.cancellation?.status==='approved',cancelPending=row.cancellation?.status==='pending';
+ const authorized=next==='delivered'?buyer:staff;
+ const nextMilestone=row.closed||!next||!authorized||cancelled||cancelPending||(next==='paid'&&holdState==='expired')?null:next;
  return {milestone,milestoneAt:iso(row.milestone_at||row.created_at),nextMilestone,
-  canClose:actor===row.founder_id&&!row.closed&&['requested','delivered'].includes(milestone),
+  quote:row.quote??null,shipment:row.shipment??null,holdState,holdExpiresAt:row.hold_expires_at?iso(row.hold_expires_at):null,
+  cancellation:row.cancellation??null,returnRequest:row.return_request??null,
+  canClose:actor===row.founder_id&&!row.closed&&(['requested','delivered'].includes(milestone)||cancelled),
+  canRenewHold:staff&&!row.closed&&!cancelled&&!cancelPending&&milestone==='awaiting_payment'&&holdState==='expired',
+  canCancel:buyer&&!row.closed&&!row.cancellation&&['requested','awaiting_payment','paid','preparing'].includes(milestone),
+  canReturn:buyer&&!cancelled&&milestone==='delivered'&&!row.return_request,
+  canResolveCancellation:staff&&cancelPending,canResolveReturn:staff&&row.return_request?.status==='pending',
   id:row.id,product:row.snapshot,participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
   canReply:row.can_reply===true,unread:row.unread===true};
 }
 async function detail(c,actor,id,before=null){
- const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed FROM shop.purchase_chat_threads t WHERE t.id=$1',[id]);
+ const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed,'+commerceCols+' FROM shop.purchase_chat_threads t'+commerceJoin+' WHERE t.id=$1',[id]);
  if(!row)throw fail(404,'purchase_chat_not_found');
- const {rows}=await c.query(`SELECT id::text,sender_id,body,created_at,milestone FROM shop.purchase_chat_messages
+ const {rows}=await c.query(`SELECT id::text,sender_id,body,created_at,milestone,commerce_event FROM shop.purchase_chat_messages
  WHERE thread_id=$1 AND ($2::bigint IS NULL OR id<$2::bigint) ORDER BY purchase_chat_messages.id DESC LIMIT 101`,[id,before]);
  const visible=rows.slice(0,100),nextBefore=rows.length===101?visible[99].id:null;
- const messages=visible.reverse().map(m=>({id:m.id,role:messageRole(row,m.sender_id,m.milestone),milestone:m.milestone??null,
-  text:m.body,createdAt:iso(m.created_at),mine:!m.milestone&&m.sender_id===actor}));
+ const messages=visible.reverse().map(m=>({id:m.id,role:messageRole(row,m.sender_id,m.milestone||m.commerce_event),milestone:m.milestone??null,event:m.commerce_event??null,
+  text:m.body,createdAt:iso(m.created_at),mine:!m.milestone&&!m.commerce_event&&m.sender_id===actor}));
  return {thread:threadObject(row,actor),messages,nextBefore};
 }
 async function list(c,actor){
@@ -128,17 +138,17 @@ async function list(c,actor){
   SELECT id,buyer_id,seller_id,founder_id,store_id,created_at,updated_at,quantity,snapshot,milestone,milestone_at
   FROM shop.purchase_chat_threads WHERE buyer_id=$1 OR seller_id=$1 OR founder_id=$1
   ORDER BY updated_at DESC,id LIMIT 50
- ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,${replySql} AS can_reply,t.milestone,t.milestone_at,${closedSql} AS closed,
+ ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,${replySql} AS can_reply,t.milestone,t.milestone_at,${closedSql} AS closed,${commerceCols},
  jsonb_build_object('id',t.snapshot->'id','title',t.snapshot->'title','image',t.snapshot->'image','quantity',t.quantity,
  'price',t.snapshot->'price','currency',t.snapshot->'currency') AS snapshot,
- latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,latest.milestone AS latest_milestone,
+ latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,latest.milestone AS latest_milestone,latest.commerce_event AS latest_event,
  ${unreadSql} AS unread
- FROM recent t ${readJoin} LEFT JOIN LATERAL (
-   SELECT sender_id,left(body,120) AS body,created_at,milestone FROM shop.purchase_chat_messages m
+ FROM recent t ${readJoin} ${commerceJoin} LEFT JOIN LATERAL (
+   SELECT sender_id,left(body,120) AS body,created_at,milestone,commerce_event FROM shop.purchase_chat_messages m
    WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1
  ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor]);
  return {threads:rows.map(row=>({...threadObject(row,actor),latestMessage:row.latest_sender?{
-   text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone),milestone:row.latest_milestone??null
+   text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone||row.latest_event),milestone:row.latest_milestone??null,event:row.latest_event??null
  }:null}))};
 }
 async function open(c,actor,body){
@@ -218,24 +228,32 @@ export async function purchaseChats(pool,actor,query,body=null){
    return unreadCount(c,actor);
   });
  }
- if(body.action==='milestone'){
-  if(!hasOnly(body,['action','id','status'])||!uuid(body.id)||!milestones.slice(1).includes(body.status))throw fail(400,'purchase_chat_invalid_request');
+ if(['milestone','renew_hold','cancel','return','resolve'].includes(body.action)){
+  const keys={milestone:['status','quote','shipment'],renew_hold:[],cancel:['reason'],return:['reason'],resolve:['request','decision']};
+  if(!hasOnly(body,['action','id',...keys[body.action]])||!uuid(body.id))throw fail(400,'purchase_chat_invalid_request');
+  if(body.action==='milestone'&&(!milestones.slice(1).includes(body.status)||(Object.hasOwn(body,'quote')&&body.status!=='awaiting_payment')||(Object.hasOwn(body,'shipment')&&body.status!=='shipped')))throw fail(400,'purchase_chat_invalid_request');
+  if(body.quote&&(!hasOnly(body.quote,['shippingFee'])||!nMoney(body.quote.shippingFee)))throw fail(400,'purchase_chat_invalid_request');
+  if(body.shipment&&(!hasOnly(body.shipment,['carrier','tracking','eta'])||typeof body.shipment.carrier!=='string'||typeof body.shipment.tracking!=='string'||(body.shipment.eta!=null&&typeof body.shipment.eta!=='string')))throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'message');
-  return actorTxn(pool,actor,async c=>{
-   const {rows:[result]}=await c.query('SELECT shop.apply_purchase_chat_milestone($1,$2) AS outcome',[body.id,body.status]);
-   const errors={not_found:[404,'purchase_chat_not_found'],forbidden:[403,'purchase_chat_milestone_forbidden'],closed:[409,'purchase_chat_closed'],
-     invalid_step:[409,'purchase_chat_invalid_milestone'],invalid:[400,'purchase_chat_invalid_request']};
-   if(result?.outcome!=='ok')throw fail(...(errors[result?.outcome]||[503,'purchase_chat_milestones_unavailable']));
-   return detail(c,actor,body.id);
+  const result=await actorTxn(pool,actor,async c=>{
+   const {action,id,status,...data}=body;
+   const {rows:[result]}=await c.query('SELECT shop.purchase_chat_commerce_change($1,$2,$3,$4::jsonb) AS outcome',[id,action,status??null,JSON.stringify(data)]);
+   return result.outcome==='ok'?{data:await detail(c,actor,id)}:result;
   });
+  if(result.data)return result.data;
+  const errors={not_found:[404,'purchase_chat_not_found'],forbidden:[403,'purchase_chat_milestone_forbidden'],closed:[409,'purchase_chat_closed'],
+   invalid_step:[409,'purchase_chat_invalid_milestone'],invalid:[400,'purchase_chat_invalid_request'],stock_unavailable:[409,'purchase_chat_stock_limit'],
+   hold_expired:[409,'purchase_chat_hold_expired'],quote_locked:[409,'purchase_chat_quote_locked'],shipment_required:[400,'purchase_chat_shipment_required']};
+  throw fail(...(errors[result.outcome]||[503,'purchase_chat_milestones_unavailable']));
  }
  if(body.action==='close'){
   if(!hasOnly(body,['action','id'])||!uuid(body.id))throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'message');
   return actorTxn(pool,actor,async c=>{
-   const {rows:[thread]}=await c.query('SELECT id,milestone FROM shop.purchase_chat_threads WHERE id=$1 AND founder_id=$2 AND shop.purchase_chat_founder_active($2) FOR UPDATE',[body.id,actor]);
+   const {rows:[thread]}=await c.query(`SELECT t.id,t.milestone,(SELECT c.cancellation->>'status' FROM shop.purchase_chat_commerce c WHERE c.thread_id=t.id) AS cancellation_status
+     FROM shop.purchase_chat_threads t WHERE t.id=$1 AND t.founder_id=$2 AND shop.purchase_chat_founder_active($2) FOR UPDATE`,[body.id,actor]);
    if(!thread)throw fail(404,'purchase_chat_not_found');
-   if(!['requested','delivered'].includes(thread.milestone))throw fail(409,'purchase_chat_order_active');
+   if(!['requested','delivered'].includes(thread.milestone)&&thread.cancellation_status!=='approved')throw fail(409,'purchase_chat_order_active');
    await c.query('INSERT INTO shop.purchase_chat_closures(thread_id,founder_id) VALUES($1,$2) ON CONFLICT(thread_id) DO NOTHING',[body.id,actor]);
    return detail(c,actor,body.id);
   });

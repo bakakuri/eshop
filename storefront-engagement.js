@@ -1,0 +1,211 @@
+(()=>{
+'use strict';
+const app=window.ShopEasyStudio, host=document.getElementById('app');
+if(!app||!host||window.ShopEasyPublicStore!==true)return;
+const endpoint='/api/v1/storefront/engagement';
+const safe=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const idOk=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(v);
+const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
+const user=()=>app.state.localUserId||'';
+const founder=()=>app.state.publicFounder===true&&app.state.localRole==='admin';
+const messages={engagement_delivery_required:'შეფასება მხოლოდ მიღების დადასტურების შემდეგ შეგიძლია.',engagement_review_exists:'ეს პროდუქტი უკვე შეაფასე.',
+ engagement_already_available:'პროდუქტი უკვე ხელმისაწვდომია.',engagement_subscription_limit:'100-ზე მეტ პროდუქტზე შეტყობინებას ვერ ჩართავ.',
+ try_again_later:'გთხოვ, ცოტა ხანში სცადე.',engagement_unauthorized:'ანგარიშში ხელახლა შედი.',invalid_review_photo:'ფოტო ვერ დამუშავდა. სხვა სურათი სცადე.'};
+const explain=e=>messages[e?.message]||'ოპერაცია ვერ შესრულდა. სცადე ხელახლა.';
+const button=(id,label,primary=false)=>'<button type="button" class="se-eng-button'+(primary?' is-primary':'')+'" data-eng="'+safe(id)+'">'+safe(label)+'</button>';
+const picture=(r,alt)=>!r.hasPhoto||!uuid(r.id)?'':'<a class="se-eng-photo" href="'+endpoint+'?view=photo&id='+encodeURIComponent(r.id)+'" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" alt="'+safe(alt)+'" src="'+endpoint+'?view=photo&id='+encodeURIComponent(r.id)+'"></a>';
+const date=v=>v&&!Number.isNaN(Date.parse(v))?new Intl.DateTimeFormat('ka-GE',{dateStyle:'medium'}).format(new Date(v)):'';
+const score=n=>Number.isFinite(Number(n))?safe(Number(n).toLocaleString('ka-GE')):'';
+const link=(pid,title)=>idOk(pid)?'<a href="#/detail?id='+encodeURIComponent(pid)+'">'+safe(title)+'</a>':safe(title);
+let epoch=0,stamp='',scope='',data=null,loading=false,error='',focusTimer=0,busy=false,workspace=null;
+let reviewDraft={text:'',rating:'',file:null};
+let inbox={unread:0,waiting:[],notices:[]},moderation=[],inboxFetched=0,inboxRev=0,inboxRequest=null,inboxError='';
+function productId(){const [route,q]=location.hash.replace(/^#\/?/,'').split('?',2);const id=new URLSearchParams(q||'').get('id')||(route==='reviews'?app.state.product:null);return idOk(id)?id:'';}
+function target(){const page=app.state.page; if(page==='detail'||page==='reviews')return productId()?'product:'+productId():'';if((page==='notifications'||page==='notification-settings')&&user())return 'inbox';return '';}
+async function request(q={},body=null){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
+ try {
+  const url=endpoint+(Object.keys(q).length?'?'+new URLSearchParams(q):'');
+  const r=await fetch(url,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:ctl.signal,
+   headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
+  const result=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(result.error||'request_failed');
+  return result;
+ } finally {clearTimeout(timer);}
+}
+function availability(d){
+ if(d.subscription==='waiting')return '<div class="se-eng-stock"><p>შეტყობინება ჩართულია. სიახლე გამოჩნდება ანგარიშის შეტყობინებებში.</p>'+button('unsubscribe','გაუქმება')+'</div>';
+ if(d.subscription==='notified')return '<div class="se-eng-stock"><p>მარაგის შესახებ შეტყობინება უკვე მოგივიდა.</p><a href="#/notifications">შეტყობინებების ნახვა</a> '+button('unsubscribe','გაუქმება')+'</div>';
+ if(d.canSubscribe)return '<div class="se-eng-stock"><p>როდესაც პროდუქტი დაბრუნდება, შეტყობინებას აქ, ShopEasy-ში მიიღებ.</p>'+button(user()?'subscribe':'login',user()?'შემატყობინე მარაგის დაბრუნებაზე':'შედი და ჩართე შეტყობინება',true)+'</div>';
+ return '';
+}
+function reviewSection(d){
+ const waiting={pending:'შეფასება შემოწმების მოლოდინშია.',approved:'შენი შეფასება გამოქვეყნებულია.',rejected:'შეფასება არ გამოქვეყნდა.'};
+ const items=(d.reviews||[]).map(r=>'<article class="se-eng-entry"><header><b>★ '+score(r.rating)+' / 5</b><span>დადასტურებული მყიდველი</span></header><p>'+safe(r.text)+'</p>'+picture(r,'მყიდველის მიერ დამატებული პროდუქტის ფოტო')+'<time datetime="'+safe(r.createdAt)+'">'+safe(date(r.createdAt))+'</time></article>').join('');
+ const form=d.myReview?'<p role="status">'+safe(waiting[d.myReview]||'')+'</p>':
+  d.canReview?'<form id="se-eng-review"><h3>შეაფასე მიღებული პროდუქტი</h3>'+
+  '<label for="se-eng-rating">შეფასება</label><select name="rating" id="se-eng-rating" required><option value="">აირჩიე 1–5</option>'+
+  [5,4,3,2,1].map(n=>'<option value="'+n+'"'+(String(n)===reviewDraft.rating?' selected':'')+'>'+n+' ვარსკვლავი</option>').join('')+'</select>'+
+  '<label for="se-eng-text">შენი გამოცდილება</label><textarea name="text" id="se-eng-text" maxlength="1000" required rows="4" placeholder="როგორი იყო პროდუქტი?">'+safe(reviewDraft.text)+'</textarea>'+
+  '<label for="se-eng-file">პროდუქტის ფოტო (არასავალდებულო)</label><input id="se-eng-file" type="file" accept="image/png,image/jpeg,image/webp">'+
+  '<small id="se-eng-filename">'+safe(reviewDraft.file?reviewDraft.file.name:'PNG, JPG ან WebP · მაქს. 12 მბ')+'</small>'+
+  '<p>ფოტოსა და ტექსტში არ შეიტანო პირადი მონაცემები. შეფასება გამოქვეყნდება შემოწმების შემდეგ.</p>'+
+  '<button class="se-eng-button is-primary" type="submit">შეფასების გაგზავნა</button></form>':
+  '<p class="se-eng-help">შეფასება შეუძლია მყიდველს, რომელმაც პროდუქტის მიღება დაადასტურა.</p>';
+ const aggregate=Number(d.total)>0?'<p><b>★ '+score(d.rating)+' / 5</b> · '+score(d.total)+' შეფასება</p>':'<p>დადასტურებული შეფასებები ჯერ არ არის.</p>';
+ return '<h2>დადასტურებული შეფასებები</h2>'+aggregate+items+form;
+}
+function inboxContent(){
+ const notices=inbox.notices.map(n=>'<article class="se-eng-entry"><h3>'+link(n.productId,n.title)+(n.read?'':' <span class="se-eng-new">ახალი</span>')+'</h3><p>'+
+  (n.availableNow?'პროდუქტი ისევ ხელმისაწვდომია.':'პროდუქტი მარაგში დაბრუნდა, მაგრამ ამჟამად აღარ არის ხელმისაწვდომი.')+'</p>'+
+  '<time datetime="'+safe(n.createdAt)+'">'+safe(date(n.createdAt))+'</time><div class="se-eng-actions">'+
+  (!n.read?button('read:'+n.productId,'წაკითხულად მონიშვნა'):'')+button('unsubscribe:'+n.productId,'შეტყობინების წაშლა')+'</div></article>').join('');
+ const waiting=inbox.waiting.map(n=>'<article class="se-eng-entry"><h3>'+link(n.productId,n.title)+'</h3><div class="se-eng-actions">'+button('unsubscribe:'+n.productId,'გამორთვა')+'</div></article>').join('');
+ const queue=moderation.map(r=>'<article class="se-eng-entry"><h3>'+link(r.productId,r.title)+' · ★ '+score(r.rating)+'</h3><p>'+safe(r.text)+'</p>'+picture(r,'შესამოწმებელი ფოტო')+
+   '<div class="se-eng-actions">'+button('approve:'+r.id,'გამოქვეყნება',true)+button('reject:'+r.id,'უარყოფა')+'</div></article>').join('');
+ return '<h2>მარაგის შეტყობინებები</h2>'+(notices||'<p>ახალი შეტყობინება ჯერ არ არის.</p>')+
+  (waiting?'<h3>მარაგის დაბრუნებას ელოდები</h3>'+waiting:'')+
+  (founder()?'<div class="se-eng-foundership"><h2>შეფასებების მოდერაცია</h2>'+(queue||'<p>შესამოწმებელი შეფასება ჯერ არ არის.</p>')+'</div>':'');
+}
+function updateButtons(){
+ const count=Math.max(0,Number(inbox.unread)||0);
+ for(const b of document.querySelectorAll('[data-act="route:notifications"]')){
+  const existing=b.querySelector('.se-eng-notice-dot');
+  if(!user()||!count){existing?.remove();continue;}
+  if(existing){existing.textContent=count>99?'99+':String(count);continue;}
+  const t=document.createElement('span');t.className='se-eng-notice-dot';t.textContent=count>99?'99+':String(count);
+  t.setAttribute('aria-label',count+' წაუკითხავი შეტყობინება მარაგზე');b.append(t);
+ }
+}
+function draw(){
+ if(!scope){updateButtons();return;}
+ const main=scope.startsWith('product:')&&app.state.page==='detail'?host.querySelector('main.ref-detail'):host.querySelector('main');
+ if(!main){updateButtons();return;}
+ let panel=main.querySelector('[data-eng-panel]');
+ if(!panel){panel=document.createElement('section');panel.dataset.engPanel='';panel.className='se-eng-panel';
+  panel.setAttribute('aria-label',scope==='inbox'?'მარაგის შეტყობინებები':'დადასტურებული შეფასებები და მარაგი');
+  const anchor=main.querySelector(scope==='inbox'?'.se-account-actions':'.ref-related-head');
+  if(anchor&&scope==='inbox')anchor.after(panel);else if(anchor)anchor.before(panel);else main.append(panel);
+ }
+ const kb=scope+'|'+epoch+'|'+(scope==='inbox'?[inboxRev,!!inboxRequest].join(':'):'product')+'|'+(data?.myReview||'')+'|'+(data?.subscription||'')+'|'+loading+'|'+error+'|'+inboxError;
+ if(panel===workspace&&stamp===kb){updateButtons();return;}
+ stamp=kb;workspace=panel;
+ const err=scope==='inbox'?inboxError:error;
+ const content=scope==='inbox'?inboxContent():data?availability(data)+reviewSection(data):'<h2>დადასტურებული შეფასებები</h2>';
+ panel.innerHTML=content+(err?'<p role="alert">'+safe(err)+'</p>'+button('retry','ხელახლა ცდა'):
+  loading||(scope==='inbox'&&inboxRequest&&!inboxFetched)?'<p role="status">იტვირთება…</p>':'');
+ updateButtons();
+}
+async function loadProduct(){
+ if(!scope.startsWith('product:')||loading)return;
+ const e=epoch, pid=scope.slice(8);loading=true;error='';draw();
+ try{const x=await request({productId:pid});if(epoch===e)data=x;}
+ catch(err){if(epoch===e){data=null;error=explain(err);}}
+ finally{if(epoch===e){loading=false;draw();}}
+}
+async function loadInbox(show=scope==='inbox'){
+ const a=user();if(!a||document.hidden)return;
+ if(inboxRequest?.actor===a){if(show)inboxRequest.show=true;return inboxRequest.done;}
+ const ticket={actor:a,show};inboxRequest=ticket;
+ const current=()=>inboxRequest===ticket&&user()===a;
+ if(show){inboxError='';draw();}
+ ticket.done=(async()=>{
+  try{
+   const x=await request({view:'inbox'});if(!current())return;
+   inbox=x;inboxFetched=Date.now();inboxRev++;
+   if(ticket.show&&founder()){
+    const x=await request({view:'moderation'});
+    if(current()){moderation=x.reviews||[];inboxRev++;}
+   }
+  }catch(err){if(ticket.show&&current())inboxError=explain(err);}
+  finally{if(current()){inboxRequest=null;draw();}}
+ })();
+ return ticket.done;
+}
+function route(){
+ const next=target();
+ if(next!==scope){
+  scope=next;workspace=null;stamp='';epoch++;data=null;loading=false;error='';busy=false;
+  reviewDraft={text:'',rating:'',file:null};
+  if(scope.startsWith('product:'))void loadProduct();
+  else if(scope==='inbox')void loadInbox(true);
+ }
+ draw();
+}
+function badgePoll(){
+ clearTimeout(focusTimer);
+ if(user()&&!document.hidden){
+  if(Date.now()-inboxFetched>30_000)void loadInbox();
+  focusTimer=setTimeout(badgePoll,45_000);
+ }
+}
+function fileText(){const x=document.getElementById('se-eng-filename');if(x)x.textContent=reviewDraft.file?.name||'PNG, JPG ან WebP · მაქს. 12 მბ';}
+function reader(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onerror=()=>reject(Error('invalid_review_photo'));r.onload=()=>resolve(String(r.result).split(',')[1]);r.readAsDataURL(blob);});}
+async function imageData(file){
+ if(!file)return undefined;
+ if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('invalid_review_photo');
+ let img;
+ try{
+  img=await createImageBitmap(file,{imageOrientation:'from-image'});
+  if(!img.width||!img.height||img.width*img.height>45_000_000)throw Error('invalid_review_photo');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{alpha:true});if(!ctx)throw Error('invalid_review_photo');
+  for(const size of [512,440,360,280,220]){
+   const ratio=Math.min(1,size/Math.max(img.width,img.height));
+   canvas.width=Math.max(1,Math.round(ratio*img.width));canvas.height=Math.max(1,Math.round(ratio*img.height));
+   if(Math.min(canvas.width,canvas.height)<16)throw Error('invalid_review_photo');
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
+   if(blob&&blob.size<=245_000)return reader(blob);
+  }
+  throw Error('invalid_review_photo');
+ }catch{throw Error('invalid_review_photo');}finally{img?.close();}
+}
+document.addEventListener('input',e=>{if(e.target.id==='se-eng-text')reviewDraft.text=e.target.value;});
+document.addEventListener('change',e=>{
+ if(e.target.id==='se-eng-rating')reviewDraft.rating=e.target.value;
+ if(e.target.id==='se-eng-file'){reviewDraft.file=e.target.files?.[0]||null;fileText();}
+});
+async function change(action,b,details={}){
+ if(busy)return;
+ const a=user(),e=epoch;
+ if(!a){app.go('login');return;}
+ busy=true;b.disabled=true;
+ try{
+  const body=action==='review'?{action,productId:scope.slice(8),rating:Number(reviewDraft.rating),text:reviewDraft.text,photo:await imageData(reviewDraft.file)}:{action,...details};
+  if(a!==user()||e!==epoch)return;
+  await request({},body);if(a!==user()||e!==epoch)return;
+  if(action==='review'){reviewDraft={text:'',rating:'',file:null};app.toast('შეფასება გაიგზავნა');}
+  else if(action==='subscribe')app.toast('მარაგის შეტყობინება ჩართულია');
+  else if(action==='unsubscribe')app.toast('მარაგის შეტყობინება გამორთულია');
+  if(scope.startsWith('product:'))await loadProduct();
+  await loadInbox(scope==='inbox');
+ }catch(err){if(a===user()&&e===epoch)app.toast(explain(err));}
+ finally{if(e===epoch){busy=false;b.disabled=false;}}
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-eng]');if(!b)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const [action,value]=b.dataset.eng.split(':',2);
+ if(action==='login'){app.go('login');return;}
+ if(action==='retry'){if(scope==='inbox')void loadInbox(true);else void loadProduct();return;}
+ if(['approve','reject'].includes(action)&&uuid(value)){void change('moderate',b,{reviewId:value,decision:action});return;}
+ const productId=value||scope.slice(8);
+ if(['subscribe','unsubscribe','read'].includes(action)&&idOk(productId))void change(action,b,{productId});
+},true);
+document.addEventListener('submit',e=>{
+ if(e.target.id!=='se-eng-review')return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(e.target.reportValidity())void change('review',e.target.querySelector('button[type="submit"]'));
+},true);
+window.addEventListener('eshop-account-changed',()=>{epoch++;scope='';data=null;busy=false;inbox={waiting:[],notices:[],unread:0};inboxFetched=0;inboxRev++;inboxRequest=null;inboxError='';moderation=[];badgePoll();route();});
+window.addEventListener('hashchange',()=>queueMicrotask(route));
+window.addEventListener('focus',badgePoll);
+document.addEventListener('visibilitychange',badgePoll);
+new MutationObserver(route).observe(host,{childList:true});
+app.views.reviews=()=>{
+ const id=productId();
+ return '<main class="screen ref-screen has-nav"><header class="se-eng-heading"><button class="se-eng-button" type="button" data-act="'+(id?'back:detail':'route:categories')+'">უკან</button><h1>შეფასებები</h1></header>'+
+  (id?'':'<p>შეფასებების ნახვა პროდუქტის გვერდიდან შეგიძლია.</p>')+'</main>';
+};
+route();badgePoll();
+})();

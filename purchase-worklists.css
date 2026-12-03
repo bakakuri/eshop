@@ -1,0 +1,18 @@
+.se-worklist{min-width:0;margin:12px 0;padding:14px;border:1px solid #e8ddfb;border-radius:20px;background:#fff;box-shadow:0 6px 16px #5635980e;color:#321b57}
+.se-worklist h2{margin:0 0 9px;font-size:1.04rem;line-height:1.35;color:#311955}
+.se-worklist h3{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px;font-size:.88rem;color:#43296b}
+.se-worklist h3 span{flex:none;padding:2px 8px;border-radius:999px;background:#ffe48b;color:#4c3314;font-weight:800}
+.se-worklist ul{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.se-worklist li{min-width:0;margin:0}
+.se-worklist li a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:7px 9px;border-radius:11px;background:#f8f3ff;color:#351956;text-decoration:none}
+.se-worklist li a:focus-visible,.se-worklist button:focus-visible,.se-wl-more:focus-visible{outline:2px solid #6d27ba;outline-offset:2px}
+.se-worklist li a div{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.se-worklist li strong,.se-worklist li small{display:block;font-size:.84rem}
+.se-worklist li small,.se-worklist p{margin:2px 0;font-size:.76rem;color:#5e4d72}
+.se-worklist li i{font-style:normal;font-size:1.35rem;line-height:1;color:#6d27ba}
+.se-worklist .se-wl-group+.se-wl-group{border-top:1px solid #eee6f8;padding-top:9px;margin-top:9px}
+.se-worklist button,.se-worklist .se-wl-more{display:inline-flex;align-items:center;min-height:44px;color:#572497;font-weight:750;background:none;border:0;text-decoration:underline}
+.se-wl-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.se-purchase-unread-count[data-wl-split]{display:inline-flex;align-items:center;justify-content:center;max-width:100%;height:auto;min-height:20px;font-size:0!important;line-height:1.2;white-space:normal;text-align:center}
+.se-purchase-unread-count[data-wl-split]::after{content:attr(data-wl-split);font-size:.64rem;line-height:1.2;overflow-wrap:anywhere}
+.se-seller-dash-tile > .se-purchase-unread-count{grid-column:2/-1;justify-self:start;margin-inline-start:0;max-width:100%}

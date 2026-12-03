@@ -43,6 +43,8 @@ export async function normalizeOptions(c,groups,variants,validate=validateImage)
 }
 export async function saveOptions(c,id,normalized){
  // Active orders may depend on the exact group structure and reservations.
+ const {rows:[inventory]}=await c.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
+ if(inventory?.reserved>0)throw fail(409,'options_reserved');
  if((await c.query("SELECT 1 FROM shop.local_order_lines l JOIN shop.local_orders o ON o.id=l.order_id WHERE l.product_id=$1 AND o.status IN ('processing','prepared') LIMIT 1",[id])).rowCount)throw fail(409,'options_reserved');
  await c.query('UPDATE shop.variants SET enabled=false WHERE product_id=$1 AND enabled',[id]);
  await c.query('DELETE FROM shop.option_groups WHERE product_id=$1',[id]);
