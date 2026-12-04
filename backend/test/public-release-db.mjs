@@ -1,3 +1,4 @@
+import {assertDemoCommerce} from './demo-commerce-release.mjs';
 import {applyCatalogDiscoveryMigrations,assertWishlistCollections,assertCatalogPickup} from './catalog-discovery-db.mjs';
 import {assertFounderCatalogSafety} from './founder-catalog-safety-regression.mjs';
 import {assertMarketplaceGrowth} from './marketplace-growth-regression.mjs';
@@ -54,7 +55,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -974,6 +975,7 @@ try{
  assert.equal(postOpen.product.currency,'GEL');
  const freshAgreement=(await step(founder,'awaiting_payment',200,postOpen.id,{quote:{shippingFee:4.27},agreement})).thread;
  assert.deepEqual(freshAgreement.quote,{currency:'GEL',subtotal:12.5,shippingFee:4.27,total:16.77});
+ await assertDemoCommerce({root,req:strictReq,buyer:other,seller:buyer,founder,outsider:await publicAuth.login({email:catalog.user.email,password}),productId:gelFixture});
  console.log('PASS GEL cutover: unchanged amounts, untouched EUR, existing GBP snapshots & quotes, true GEL deliveries, new founder and seller listings/quotes');
  }
  {

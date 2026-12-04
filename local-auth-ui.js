@@ -93,6 +93,8 @@
   const t=document.createElement('template');t.innerHTML=html;
   const remark=t.content.querySelector('.phase-remark');
   if(remark)remark.textContent='აქ ჩანს შეკვეთები, გაგზავნის მონაცემები და დადასტურებული მიღებები.';
+  if(api.state.localUserId&&remark)remark.insertAdjacentHTML('afterend',
+   '<a class="btn btn-white" href="#/demo-orders">სატესტო შეკვეთების ნახვა</a>');
   const visible=receivedOrders.filter(o=>api.state.orderTab==='all'||o.milestone===api.state.orderTab);
   for(const card of t.content.querySelectorAll('.order-card[data-act^="order-open:"]')){
    const id=card.dataset.act.slice('order-open:'.length);

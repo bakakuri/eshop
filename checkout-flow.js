@@ -124,8 +124,42 @@ function fill(){
 const eligibleDemo=q=>q?.currency==='GEL'&&Number.isSafeInteger(q.totalMinor)&&q.totalMinor>=1&&q.totalMinor<=10000000;
 const testCards={
  approve:{number:'4242 4242 4242 4242',label:'წარმატებული ტესტი'},
- decline:{number:'4000 0000 0000 0002',label:'უარყოფილი ტესტი'}
+ decline:{number:'4000 0000 0000 0002',label:'უარყოფილი ტესტი'},
+ delay:{number:'4000 0000 0000 3220',label:'დაგვიანებული დადასტურება'}
 };
+const demoUrl='/api/v1/account/demo-commerce';
+const cities={tbilisi:'თბილისი',kutaisi:'ქუთაისი',batumi:'ბათუმი'};
+const demoOptions=d=>{
+ const options=d.demoOptions||{};
+ const delivery=options.delivery==='courier'?'courier':'pickup';
+ return {delivery,city:delivery==='courier'&&Object.hasOwn(cities,options.city)?options.city:'',...(options.coupon==='DEMO5'?{coupon:'DEMO5'}:{}),useCredit:options.useCredit===true};
+};
+const amountsOk=q=>eligibleDemo(q)&&['subtotalMinor','shippingMinor','discountMinor','creditMinor'].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0)
+ &&q.subtotalMinor+q.shippingMinor-q.discountMinor-q.creditMinor===q.totalMinor;
+const quoteOk=q=>amountsOk(q)&&typeof q.token==='string'&&/^[a-zA-Z0-9._:-]{1,160}$/.test(q.token);
+const draftPending=d=>d.demo?.protocol===2&&uuid(d.demo.id)&&['pending','processing'].includes(d.demo.state)&&quoteOk(d.demo.quote)&&Object.hasOwn(testCards,d.demo.outcome);
+const demoLive=c=>current(c)&&route()===demoRoute;
+const fmtDemo=n=>safe(money(n,'GEL'));
+const getDemoError=e=>({
+ declined:'სატესტო ბარათი უარყოფილია. შეგიძლია აირჩიო სხვა სატესტო ბარათი.',
+ limit:'ამ ანგარიშზე სატესტო შეკვეთების ლიმიტი ამოიწურა.',
+ demo_commerce_limit:'ამ ანგარიშზე სატესტო შეკვეთების ლიმიტი ამოიწურა.',
+ expired:'მარაგის დროებითი დაჯავშნა გაუქმდა. გადაამოწმე შეკვეთა და ისევ სცადე.',
+ stock:'სატესტო მარაგში არჩეული რაოდენობა აღარ არის.',
+ demo_commerce_stock:'სატესტო მარაგში არჩეული რაოდენობა აღარ არის.',
+ demo_commerce_stock_unavailable:'სატესტო მარაგი დაკავებულია. შეცვალე რაოდენობა ან მოგვიანებით სცადე.',
+ demo_commerce_store_unavailable:'მაღაზია ამჟამად ვერ იღებს შეკვეთას.',
+ demo_commerce_conflict:'ამ შეკვეთაზე მოქმედება ვერ შესრულდა. გადაამოწმე შეკვეთის მდგომარეობა.',
+ demo_commerce_not_found:'ეს სატესტო შეკვეთა ვერ მოიძებნა. გადაამოწმე პირობები და თავიდან სცადე.',
+ demo_commerce_unauthorized:'ანგარიშის სესია დასრულდა. შედი ანგარიშში და გადაამოწმე შეკვეთა.',
+ try_again_later:'დაელოდე ცოტა ხანს და სცადე ხელახლა.',
+ purchase_chat_stock_limit:'არჩეული რაოდენობა მარაგში აღარ არის.',
+ price_changed:'ფასი ან პირობები შეიცვალა. თავიდან გადაამოწმე ჯამი.',
+ demo_commerce_price_changed:'ფასი ან პირობები შეიცვალა. თავიდან გადაამოწმე ჯამი.',
+ purchase_checkout_price_changed:'ფასი ან პირობები შეიცვალა. თავიდან გადაამოწმე ჯამი.',
+ invalid:'შეამოწმე მიწოდების პარამეტრები.',
+ demo_commerce_invalid:'შეამოწმე მიწოდების პარამეტრები.'
+})[e]||'დადასტურება ვერ მივიღეთ. ხელახლა ცდისას იგივე მოთხოვნა მოწმდება.';
 const stateLoading=()=>api.state.catalogStatus==='loading';
 async function submit(c,button){
  if(!current(c)||c.busy||!c.actor||!c.quote?.orderable||c.quote.demoOnly)return;
@@ -152,70 +186,111 @@ function fillCard(){
  if(window.ShopEasyAccountLoading)return shell('<p class="se-co-note" role="status">ანგარიში მოწმდება…</p>');
  const d=read();
  if(!d)return shell('<section class="se-co-card"><h2>შეკვეთა ვერ მოიძებნა</h2><a class="btn btn-white" href="#/checkout">შეკვეთის გაფორმება</a></section>');
- const c=checkoutContext(d),q=c.quote;
- const demo=d.demo;
- const pick=c.card||(demo?.state==='pending'&&Object.hasOwn(testCards,demo.outcome)?demo.outcome:'');
- if(demo?.state==='paid'&&c.actor&&uuid(demo.id)&&Number.isSafeInteger(demo.amount)){
-  const summary=q||localPreview(d);
+ const c=checkoutContext(d), q=c.quote, demo=d.demo, options=demoOptions(d), pending=draftPending(d);
+ const pick=pending?demo.outcome:(c.card||'');
+ if(demo?.protocol===2&&demo.state==='paid'&&c.actor&&uuid(demo.id)&&amountsOk(demo.quote)){
+  const lines=demo.quote.items;
   return shell('<section class="se-co-card se-pay-receipt" role="status"><span>DEMO · წარმატებული</span><h2>სატესტო შეძენა დადასტურდა</h2><p>თანხა არ ჩამოჭრილა და ნივთები რეალურ შეკვეთად არ ითვლება.</p>'+
-   '<div class="se-co-total"><span>სატესტო თანხა</span><strong>'+safe(money(demo.amount,'GEL'))+'</strong></div>'+
-   (summary?'<ul>'+summary.lines.map(l=>'<li>'+safe(l.title)+' · '+l.quantity+' ცალი</li>').join('')+'</ul>':'')+
-   '<p><small>სატესტო ქვითარი: '+safe(demo.id)+'</small></p><a class="btn btn-purple" href="#/demo-payment">სატესტო გადახდების ისტორია</a><a class="btn btn-white" href="#/checkout">შეკვეთის გაფორმებაზე დაბრუნება</a></section>');
+   '<div class="se-co-total"><span>სატესტო თანხა</span><strong>'+fmtDemo(demo.quote.totalMinor)+'</strong></div>'+
+   (Array.isArray(lines)?demoLines(lines):'')+
+   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">ჩემი სატესტო შეკვეთა</a><a class="btn btn-white" href="#/checkout">შეკვეთის გაფორმებაზე დაბრუნება</a></section>');
  }
- const test=pick?testCards[pick]:null,summary=q||localPreview(d),busy=c.busy?' disabled':'';
+ const test=pick?testCards[pick]:null,summary=q||localPreview(d),quote=pending?demo.quote:c.demoQuote;
+ const busy=c.busy||c.demoQuoting,locked=busy||pending,disable=locked?' disabled':'',selected=(a,b)=>a===b?' selected':'';
  const field=(title,value)=>'<label>'+title+'<input type="text" readonly autocomplete="off" value="'+value+'" placeholder="აირჩიე სატესტო ბარათი"></label>';
  const dialog=c.demoError?'<dialog class="se-pay-error" aria-labelledby="se-pay-error-title"><h2 id="se-pay-error-title">გადახდა ვერ შესრულდა</h2><p>'+
-  (c.demoError==='declined'?'სატესტო ბარათი უარყოფილია. შეგიძლია აირჩიო სხვა სატესტო ბარათი.':
-   c.demoError==='demo_payment_limit'?'ამ ანგარიშზე სატესტო გადახდების ლიმიტი ამოიწურა.':
-   c.demoError==='price_changed'?'შეკვეთის ფასი შეიცვალა. გადაამოწმე განახლებული თანხა და ისევ სცადე.':'დადასტურება ვერ მივიღეთ. ხელახლა ცდისას იგივე მოთხოვნა მოწმდება.')+
-  '</p>'+action('დახურვა','close-demo-error',true)+'</dialog>':'';
+  safe(getDemoError(c.demoError))+'</p>'+action('დახურვა','close-demo-error',true)+'</dialog>':'';
  if(c.demoError)requestAnimationFrame(()=>{
-  const el=root.querySelector('.se-pay-error');if(!current(c)||route()!==demoRoute||!el||el.open)return;
+  const el=root.querySelector('.se-pay-error');if(!demoLive(c)||!el||el.open)return;
   el.addEventListener('cancel',e=>{e.preventDefault();el.querySelector('button').click();},{once:true});el.showModal();
  });
- return shell('<section class="se-co-card se-pay-card"><span class="se-pay-demo">DEMO · რეალური თანხის გარეშე</span><h2>სატესტო ბარათის მონაცემები</h2>'+
-  '<p>აირჩიე წინასწარ შევსებული სატესტო ბარათი. ნამდვილი მონაცემების შეყვანა შეუძლებელია.</p>'+
-  (eligibleDemo(summary)?'<div class="se-co-total"><span>სატესტო თანხა</span><strong>'+safe(money(summary.totalMinor,'GEL'))+'</strong></div>'+
-   '<ul class="se-pay-selection" aria-label="არჩეული ნივთები">'+summary.lines.map(l=>'<li>'+safe(l.title)+' · '+l.quantity+' ცალი</li>').join('')+'</ul>':'')+
-  (!c.actor?action('შესვლა და გაგრძელება','login',true):
-   c.error?'<p role="alert">'+safe(errText(c.error))+'</p>'+action('ხელახლა შემოწმება','retry'):
-   !q?'<p role="status">შეკვეთა მოწმდება…</p>':
-   !eligibleDemo(q)||(!q.orderable&&!q.demoOnly)?'<p role="alert">ამ არჩევანზე სატესტო გადახდა მიუწვდომელია.</p>':
-   '<div class="se-pay-fields"><label>სატესტო ბარათი<select aria-label="სატესტო ბარათი" data-checkout-card'+busy+
+ const form='<div class="se-pay-fields"><h3>1. მიწოდება და შეთავაზება</h3>'+
+  '<label>მიწოდების მეთოდი<select aria-label="მიწოდების მეთოდი" data-demo-option="delivery"'+disable+'>'+
+   '<option value="pickup"'+selected(options.delivery,'pickup')+'>ადგილზე გატანა (ტესტი)</option>'+
+   '<option value="courier"'+selected(options.delivery,'courier')+'>კურიერი (ტესტი)</option></select></label>'+
+  (options.delivery==='courier'?'<label>სატესტო ქალაქი<select aria-label="სატესტო ქალაქი" data-demo-option="city"'+disable+'>'+
+   '<option value=""'+selected(options.city,'')+'>აირჩიე ქალაქი</option>'+
+   Object.entries(cities).map(([v,n])=>'<option value="'+v+'"'+selected(options.city,v)+'>'+n+'</option>').join('')+'</select></label>':'')+
+  '<label>სატესტო კუპონი<select aria-label="სატესტო კუპონი" data-demo-option="coupon"'+disable+'>'+
+  '<option value=""'+selected('',options.coupon||'')+'>კუპონის გარეშე</option><option value="DEMO5"'+selected('DEMO5',options.coupon)+'>DEMO5</option></select></label>'+
+  '<label class="se-pay-check"><input type="checkbox" data-demo-option="useCredit"'+disable+(options.useCredit?' checked':'')+'> სატესტო კრედიტის გამოყენება</label>'+
+  (!pending?'<button type="button" class="btn btn-white" data-checkout-action="quote-demo"'+(busy||options.delivery==='courier'&&!options.city?' disabled':'')+'>გადაამოწმე საბოლოო თანხა</button>':'')+
+  (!quote&&!busy?'<p>თანხის დასადასტურებლად ჯერ გადაამოწმე მიწოდება და შეთავაზებები.</p>':'')+
+  (c.demoQuoting?'<p role="status">ჯამი მოწმდება…</p>':'')+
+  (c.demoQuoteError?'<p role="alert">'+safe(getDemoError(c.demoQuoteError))+'</p>':'')+
+  '</div>';
+ const card='<div class="se-pay-fields"><h3>2. სატესტო ბარათი</h3><label>სატესტო ბარათი<select aria-label="სატესტო ბარათი" data-checkout-card'+disable+
    '><option value=""'+(!pick?' selected':'')+' disabled>აირჩიე შედეგი</option>'+
-   Object.entries(testCards).map(([v,t])=>'<option value="'+v+'"'+(pick===v?' selected':'')+'>'+t.label+'</option>').join('')+
+   Object.entries(testCards).map(([v,t])=>'<option value="'+v+'"'+selected(pick,v)+'>'+t.label+'</option>').join('')+
    '</select></label>'+field('ბარათზე მითითებული სახელი',test?'EASYSHOP TEST':'')+field('ბარათის ნომერი',test?.number||'')+
    '<div class="se-pay-field-row">'+field('ვადა',test?'12 / 39':'')+field('უსაფრთხოების კოდი',test?'123':'')+'</div></div>'+
-   '<button type="button" class="btn btn-purple se-pay-confirm" data-checkout-action="pay-demo"'+(test?busy:' disabled')+'>'+
-   (c.busy?'დადასტურებას ველოდებით…':'სატესტო გადახდის დადასტურება')+'</button>')+
+   (pending?'<p class="se-pay-processing" role="status">ვამოწმებთ გადახდას. იგივე შეკვეთას შეგიძლია შეუმოწმო სტატუსი; ახალი გადახდა არ გაიგზავნება.</p>':'')+
+   '<button type="button" class="btn btn-purple se-pay-confirm" data-checkout-action="pay-demo"'+(!test||busy||!quote?' disabled':'')+'>'+
+   (c.busy?'დადასტურებას ველოდებით…':pending?'გადახდის სტატუსის შემოწმება':'სატესტო გადახდის დადასტურება')+'</button>';
+ return shell('<section class="se-co-card se-pay-card"><span class="se-pay-demo">DEMO · რეალური თანხის გარეშე</span><h2>სატესტო ბარათის მონაცემები</h2>'+
+  '<p>აირჩიე წინასწარ შევსებული სატესტო ბარათი. ნამდვილი მონაცემების შეყვანა შეუძლებელია.</p>'+
+  (summary?demoLines(summary.lines):'')+
+  (quote?demoTotals(quote):eligibleDemo(summary)?'<p>ნივთების წინასწარი ჯამი: <b>'+fmtDemo(summary.totalMinor)+'</b></p>':'')+
+  (!c.actor?action('შესვლა და გაგრძელება','login',true):
+   c.error&&!pending?'<p role="alert">'+safe(errText(c.error))+'</p>'+action('ხელახლა შემოწმება','retry'):
+   !q&&!pending?'<p role="status">შეკვეთა მოწმდება…</p>':
+   !pending&&(!eligibleDemo(q)||(!q.orderable&&!q.demoOnly))?'<p role="alert">ამ არჩევანზე სატესტო გადახდა მიუწვდომელია.</p>':
+    form+card)+
   '<a href="#/checkout">შეკვეთის გაფორმება გადახდის გარეშე</a></section>'+dialog);
 }
+function demoLines(lines){
+ if(!Array.isArray(lines))return '';
+ return '<ul class="se-pay-selection" aria-label="არჩეული ნივთები">'+lines.map(l=>'<li>'+safe(l.title)+' · '+safe(String(l.quantity))+' ცალი</li>').join('')+'</ul>';
+}
+function demoTotals(q){
+ return '<dl class="se-pay-breakdown">'+[['ნივთების ჯამი',q.subtotalMinor],['მიწოდება',q.shippingMinor],['სატესტო ფასდაკლება',-q.discountMinor],['სატესტო კრედიტი',-q.creditMinor]].map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+fmtDemo(n)+'</dd></div>').join('')+'</dl>'+
+  '<div class="se-co-total"><span>სატესტო ჯამი</span><strong>'+fmtDemo(q.totalMinor)+'</strong></div>';
+}
+async function quoteDemo(c){
+ if(!demoLive(c)||!c.actor||c.busy||c.demoQuoting||draftPending(c.d))return;
+ const options=demoOptions(c.d);if(options.delivery==='courier'&&!options.city)return;
+ c.demoQuoting=true;c.demoQuote=null;c.demoQuoteError='';api.render();
+ try{
+  const result=await request({action:'quote',items:c.d.items,...options},AbortSignal.any([c.controller.signal,AbortSignal.timeout(10000)]),demoUrl);
+  if(!demoLive(c))return;
+  if(result.mode!=='demo'||!quoteOk(result.quote))throw Error('request_failed');
+  c.demoQuote=result.quote;
+ }catch(e){if(demoLive(c))c.demoQuoteError=e.message||'request_failed';}
+ finally{c.demoQuoting=false;if(demoLive(c))api.render();}
+}
 async function payDemo(c){
- const outcome=c.card||c.d.demo?.outcome,q=c.quote;
- if(!current(c)||route()!==demoRoute||!c.actor||!Object.hasOwn(testCards,outcome)||!eligibleDemo(q)||(!q.orderable&&!q.demoOnly)||c.busy||c.d.demo?.state==='paid')return;
+ const old=draftPending(c.d)?c.d.demo:null,outcome=old?.outcome||c.card,q=old?.quote||c.demoQuote;
+ if(!demoLive(c)||!c.actor||!Object.hasOwn(testCards,outcome)||!quoteOk(q)||c.busy||c.demoQuoting||c.d.demo?.state==='paid'&&c.d.demo.protocol===2)return;
  c.busy=true;c.demoError='';
- const pending=c.d.demo;
- const id=pending?.outcome===outcome&&pending.state==='pending'&&pending.amount===q.totalMinor&&uuid(pending.id)?pending.id:crypto.randomUUID();
- c.d.demo={outcome,id,amount:q.totalMinor,state:'pending'};save();api.render();
+ const id=old?.id||crypto.randomUUID();
+ const demo=c.d.demo={protocol:2,outcome,id,quote:q,state:old?.state||'pending',created:old?.created===true};
+ c.d.at=Date.now();save();api.render();
  const signal=AbortSignal.any([c.controller.signal,AbortSignal.timeout(14000)]);
  try{
-  // Lock the receipt to the current catalog selection, not a user-entered amount.
-  const verified=await request({action:'checkout_preview',items:c.d.items},signal);
-  if(!current(c)||route()!==demoRoute)return;
-  if(verified.token!==q.token||verified.totalMinor!==q.totalMinor||!eligibleDemo(verified)||(!verified.orderable&&!verified.demoOnly)){
-   c.quote=null;c.d.demo=null;save();c.demoError='price_changed';void preview(c);return;
+  if(!demo.created){
+   const initial=await request({action:'create',id,items:c.d.items,...demoOptions(c.d),expected:q.token,outcome},signal,demoUrl);
+   if(initial.mode!=='demo'||initial.order?.id!==id)throw Error('request_failed');
+   demo.created=true;save();
   }
-  const url='/api/v1/account/demo-payment';
-  let result=await request({action:'create',id,amountMinor:verified.totalMinor,outcome},signal,url);
-  if(result.mode!=='demo'||result.id!==id)throw Error('request_failed');
-  if(result.state==='pending')result=await request({action:'pay',id},signal,url);
-  if(!current(c)||route()!==demoRoute)return;
-  if(result.mode!=='demo'||result.id!==id||!['paid','declined'].includes(result.state))throw Error('request_failed');
-  if(result.state==='paid'){c.d.demo.state='paid';c.d.at=Date.now();}
-  else {c.d.demo=null;c.demoError='declined';}
+  if(!demoLive(c))return;
+  const result=await request({action:'pay',id},signal,demoUrl);
+  if(!demoLive(c))return;
+  const state=result.order?.paymentStatus;
+  if(result.mode!=='demo'||result.order?.id!==id||!['paid','declined','pending','processing','expired'].includes(state))throw Error('request_failed');
+  if(['declined','expired'].includes(state)){
+   c.d.demo=null;c.demoError=state;if(state==='expired')c.demoQuote=null;
+  }else if(state==='paid'){
+   demo.state='paid';c.d.at=Date.now();
+  }else{demo.state=state;}
   save();
- }catch(e){if(current(c)&&route()===demoRoute)c.demoError=e.message||'request_failed';}
- finally{c.busy=false;if(current(c)&&route()===demoRoute)api.render();}
+ }catch(e){
+  if(demoLive(c)){
+   c.demoError=e.message||'request_failed';
+   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
+    c.d.demo=null;c.demoQuote=null;save();
+   }
+  }
+ }finally{c.busy=false;if(demoLive(c))api.render();}
 }
 api.views.checkout=fill;
 api.views[demoRoute]=fillCard;
@@ -231,6 +306,7 @@ root.addEventListener('click',e=>{
  }else if(button.dataset.checkoutAction==='retry'){
   c.quote=null;void preview(c);api.render();
  }else if(button.dataset.checkoutAction==='submit')void submit(c,button);
+ else if(button.dataset.checkoutAction==='quote-demo')void quoteDemo(c);
  else if(button.dataset.checkoutAction==='pay-demo')void payDemo(c);
  else if(button.dataset.checkoutAction==='close-demo-error'){
   c.demoError='';
@@ -238,8 +314,21 @@ root.addEventListener('click',e=>{
  }
 });
 root.addEventListener('change',e=>{
- const c=context,el=e.target;if(!el.matches?.('[data-checkout-card]')||!current(c)||route()!==demoRoute||c.busy||!Object.hasOwn(testCards,el.value))return;
- c.card=el.value;api.render();root.querySelector('[data-checkout-card]')?.focus();
+ const c=context,el=e.target;
+ if(!el.matches?.('[data-checkout-card],[data-demo-option]')||!demoLive(c)||c.busy||c.demoQuoting||draftPending(c.d))return;
+ if(el.matches('[data-checkout-card]')){
+  if(!Object.hasOwn(testCards,el.value))return;
+  c.card=el.value;api.render();root.querySelector('[data-checkout-card]')?.focus();return;
+ }
+ const key=el.dataset.demoOption, options=demoOptions(c.d);
+ switch(key){
+  case 'delivery':if(!['courier','pickup'].includes(el.value))return;options.delivery=el.value;if(el.value==='pickup')options.city='';break;
+  case 'city':options.city=Object.hasOwn(cities,el.value)?el.value:'';break;
+  case 'coupon':if(el.value==='DEMO5')options.coupon='DEMO5';else delete options.coupon;break;
+  case 'useCredit':options.useCredit=el.checked;break;
+  default:return;
+ }
+ c.d.demoOptions=options;c.demoQuote=null;c.demoQuoteError='';save();api.render();root.querySelector('[data-demo-option="'+key+'"]')?.focus();
 });
 window.addEventListener('hashchange',()=>{if(!['checkout',demoRoute].includes(route()))stop();});
 window.addEventListener('eshop-account-changed',()=>{

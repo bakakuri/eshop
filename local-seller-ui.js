@@ -931,6 +931,7 @@
    '<section class="se-workspace-block" aria-labelledby="se-workspace-actions"><h2 id="se-workspace-actions">მაღაზიის მართვა</h2>'+
    '<nav aria-label="მაღაზიის მართვა">'+
    tile('ჩემი პროდუქტები','ფასები და მონახაზები','route:seller-products','package')+
+   tile('სატესტო შეკვეთები','გადახდა, გაგზავნა და მიმოწერა','route:demo-seller-orders','truck')+
    tile('შეკვეთები და მარაგი','შეფუთვა და ნაშთები','route:shop-operations','truck')+
    tile('ყიდვის ჩატები','მყიდველებთან მიმოწერა','route:purchase-chats','mail')+
    tile('საჯარო მაღაზია','მყიდველის ხედით','local-seller-public:'+store.id,'eye')+'</nav></section>'+

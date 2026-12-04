@@ -42,3 +42,10 @@
 .se-pay-receipt ul{padding-inline-start:20px;font-size:.85rem}
 .se-pay-receipt small{overflow-wrap:anywhere}
 .se-pay-selection{margin:0;padding-inline-start:20px;font-size:.79rem;line-height:1.55;color:var(--co-copy)}
+.se-pay-fields h3{margin:0;color:var(--co-ink);font-size:.875rem}
+.se-pay-fields .se-pay-check{display:flex;align-items:center;gap:7px;min-height:44px}
+.se-pay-fields .se-pay-check input{width:20px;min-height:20px;margin:0;accent-color:#7626a7}
+.se-pay-breakdown{display:grid;gap:6px;margin:0;padding:9px 10px;border:1px solid var(--co-line);border-radius:11px;font-size:.81rem}
+.se-pay-breakdown>div{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.se-pay-breakdown dd{margin:0;white-space:nowrap;font-weight:700}
+.se-pay-card .se-pay-processing{background:#fff1cd;border-radius:9px;padding:8px;color:#65471d}

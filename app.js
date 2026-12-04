@@ -226,7 +226,7 @@
     categories:['search','results','browse-category','tree-all','subcategories','brands','brand-store','detail'],
     favorites:['comparison'],
     cart:['checkout','checkout-card','success'],
-    profile:['purchase-chats','purchase-chat','addresses','payment-methods','payment-history','local-invoices','edit-profile','return-request','return-status','orders','order-details','tracking','notifications','notification-settings','support','help-center','communication-chat','loyalty','gift-cards','reviews','account-security','legal-center','login','register','store-application','marketplace','marketplace-store']
+    profile:['demo-orders','demo-seller-orders','demo-admin-orders','demo-order','purchase-chats','purchase-chat','addresses','payment-methods','payment-history','local-invoices','edit-profile','return-request','return-status','orders','order-details','tracking','notifications','notification-settings','support','help-center','communication-chat','loyalty','gift-cards','reviews','account-security','legal-center','login','register','store-application','marketplace','marketplace-store']
   };
   const activeTab = () => window.ShopEasyPublicStore&&publicSellerPages.has(state.page)?'profile':Object.keys(shopperTabs).find(tab=>tab===state.page||shopperTabs[tab].includes(state.page))||'home';
   const cartNavCount = () => Object.values(state.cart).reduce((a,b)=>a+Number(b||0),0);
@@ -2180,7 +2180,8 @@
   function referenceProfile(){
     const links=[
       ...(state.loggedIn&&window.ShopEasyPublicStore?[['user','პროფილის რედაქტირება','route:edit-profile']]:[]),
-      ['gift','ჩემი შეკვეთები','route:orders'],['heart','რჩეულები','route:favorites'],
+      ['gift','ჩემი შეკვეთები','route:orders'],
+      ...(state.loggedIn&&window.ShopEasyPublicStore?[['package','სატესტო შეკვეთები','route:demo-orders']]:[]),['heart','რჩეულები','route:favorites'],
       ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],['info','მხარდაჭერა','route:support'],['gift','გამყიდველთან მიმოწერა','route:seller-messages'],['grid','კორპორაციული ანგარიში','route:b2b-dashboard'],
       ['shield','უსაფრთხოება','route:account-security'],['grid',window.ShopEasyLocalBackend?'ადმინისტრაციის პანელი':'ადმინისტრატორის დემო','route:admin-dashboard'],['gift','გამყიდველის პანელი','route:seller-dashboard'],['grid','მაღაზიები','route:marketplace'],
       ...(!cloud?[['user','გამყიდველის დემო','route:seller-dashboard']]:[])].filter(([, ,route])=>!window.ShopEasyPublicStore||!['route:seller-messages','route:seller-dashboard','route:b2b-dashboard'].includes(route)).filter(([, ,route])=>!cloud||route!=='route:admin-dashboard'||(!state.publicFounder&&['admin','catalog_manager','order_manager'].includes(state.localRole))||!window.ShopEasyPublicStore&&state.localRole==='admin');
