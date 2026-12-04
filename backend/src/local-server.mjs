@@ -170,7 +170,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const service=offerPath?(adminPath?sellerOffersAdmin(ownerPool):sellerOffers(ownerPool)):taxonomyRequests(ownerPool);
     // Browser identity comes exclusively from the validated session, never from request data.
     const result=offerPath?(body?await service.change(user.id,body):await service.get(user.id)):
-     (body?await service.change(user.id,scope,body):await service.get(user.id,scope));
+     (body?await service.change(user.id,scope,body):await service.get(user.id,scope,url.searchParams));
     return json(res,200,result,privateResponse);
    }
    if(publicCloud&&path==='/api/v1/seller/status'){
@@ -210,7 +210,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(req.method==='POST'&&(!body||Array.isArray(body)||typeof body!=='object'))return json(res,400,{error:'invalid_action'});
     const expected=body?.userId??url.searchParams.get('userId');
     if(expected!==user.id)return json(res,409,{error:'account_changed'});
-    return json(res,200,await accountPage(pool,user.id,accountPageName,body));
+    return json(res,200,await accountPage(pool,user.id,accountPageName,body,{countOnly:req.method==='GET'&&url.searchParams.get('count')==='1'}),privateResponse);
    }
    if(publicCloud&&['/api/v1/seller/catalog','/api/v1/seller/catalog/media','/api/v1/admin/seller-media'].includes(path)){
     const isCatalog=path==='/api/v1/seller/catalog',founderPreview=path==='/api/v1/admin/seller-media';
@@ -382,7 +382,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(req.method==='GET'&&path==='/api/v1/account/orders'){
      const expected=url.searchParams.get('userId');if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'});
      const ordinaryOrders=await orders.list(user.id);
-     return json(res,200,{orders:ordinaryOrders,...(publicCloud?{chatOrders:await deliveredPurchaseChats(pool,user.id)}:{})});
+     return json(res,200,{orders:ordinaryOrders,...(publicCloud?{chatOrders:await deliveredPurchaseChats(pool,user.id,{includeShipped:true})}:{})});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});

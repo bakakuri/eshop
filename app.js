@@ -215,7 +215,7 @@
     const founder=state.publicFounder===true&&state.localRole==='admin';
     const catalog=state.localRole==='catalog_manager',orders=state.localRole==='order_manager';
     const links=[['admin-dashboard','home','პანელი']];
-    if(founder)links.push(['admin-sellers?filter=pending','package','განაცხადები'],['admin-helpdesk','mail','მხარდაჭერა']);
+    if(founder)links.push(['admin-requests?filter=pending','package','განაცხადები'],['admin-helpdesk','mail','მხარდაჭერა']);
     if(catalog)links.push(['admin-products','package','პროდუქტები'],['admin-inventory','grid','მარაგი']);
     if(orders)links.push(['admin-orders','truck','შეკვეთები']);
     links.push(['admin-menu','grid','მენიუ']);

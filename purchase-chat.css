@@ -122,3 +122,7 @@
 .se-chat-group>header h2,.se-chat-group>header p {margin:0 0 0.3rem}
 .se-chat-group .se-chat-product {margin:0;min-width:0}
 .se-chat-order-records .se-chat-order-lines {margin:0.25rem 0 0.5rem;padding-inline-start:1.2rem;overflow-wrap:anywhere}
+.se-chat-order-records .se-order-tracking{margin:.4rem 0;padding:.6rem .65rem;background:#f8f2ff;border-radius:10px;overflow-wrap:anywhere}
+.se-chat-order-records .se-order-tracking p{margin:.25rem 0 0}
+.se-tracking-link{display:inline-flex;align-items:center;gap:.22rem;min-height:44px;color:#582687;text-decoration:underline}
+.se-chat-record dd{overflow-wrap:anywhere}

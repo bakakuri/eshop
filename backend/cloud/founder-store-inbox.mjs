@@ -2,8 +2,8 @@ import {reviewSeller} from '../src/local-marketplace.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const statuses=['pending','approved','rejected','suspended'];
-const projection='s.id,s.name,s.description,s.status,s.commission_bps,s.created_at,s.updated_at,u.display_name AS applicant_name,u.email,u.created_at AS applicant_created_at';
-const source='shop.seller_stores s JOIN shop.local_users u ON u.id=s.owner_id';
+const projection=`s.id,s.name,s.description,s.status,s.commission_bps,s.created_at,s.updated_at,CASE WHEN s.status='rejected' THEN d.rejection_reason END AS rejection_reason,u.display_name AS applicant_name,u.email,u.created_at AS applicant_created_at`;
+const source='shop.seller_stores s JOIN shop.local_users u ON u.id=s.owner_id LEFT JOIN shop.store_application_decisions d ON d.store_id=s.id';
 const visible=row=>({...row,application_verification:row.status,email_verification:'not_configured'});
 const limitInt=(value,defaultValue,max)=>{
  if(value===null)return defaultValue;
@@ -18,6 +18,7 @@ export function founderStoreInbox(pool){
    if(mutating)await c.query('SELECT pg_advisory_xact_lock(406000)');
    const allowed=await c.query("SELECT 1 FROM shop.local_users WHERE id=$1 AND role='admin' AND is_founder AND NOT blocked"+(mutating?' FOR SHARE':''),[actor]);
    if(!allowed.rowCount)throw fail(403,'founder_required');
+   await c.query("SELECT set_config('eshop.application_founder',$1,true)",[actor]);
    const result=await operation(c);await c.query('COMMIT');return result;
   }catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}
  }
@@ -37,15 +38,20 @@ export function founderStoreInbox(pool){
    return {applications:applications.map(visible),counts:summary,total:summary[status],limit,offset};
   });},
   review(actor,body){return run(actor,async c=>{
-   const {id,status,commissionBps}=body;
-   if(Object.keys(body).some(k=>!['userId','id','status','commissionBps'].includes(k))||typeof id!=='string'||!uuid.test(id)||!['approved','rejected','suspended'].includes(status))throw fail(400,'invalid_seller_review');
+   const {id,status,commissionBps,rejectionReason}=body;
+   if(Object.keys(body).some(k=>!['userId','id','status','commissionBps','rejectionReason'].includes(k))||typeof id!=='string'||!uuid.test(id)||!['approved','rejected','suspended'].includes(status))throw fail(400,'invalid_seller_review');
    if(commissionBps!==undefined&&(!Number.isInteger(commissionBps)||commissionBps<0||commissionBps>10000))throw fail(400,'invalid_seller_review');
-   const {rows:[before]}=await c.query('SELECT status,commission_bps FROM shop.seller_stores WHERE id=$1',[id]);
+   if(rejectionReason!==undefined&&(status!=='rejected'||typeof rejectionReason!=='string'||[...rejectionReason].length>500||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(rejectionReason)))throw fail(400,'invalid_seller_review');
+   const reason=rejectionReason?.trim().normalize('NFC')||'';
+   const {rows:[before]}=await c.query('SELECT s.status,s.commission_bps,d.rejection_reason FROM shop.seller_stores s LEFT JOIN shop.store_application_decisions d ON d.store_id=s.id WHERE s.id=$1',[id]);
    if(!before)throw fail(404,'seller_not_found');
+   if(status==='rejected'&&!reason)throw fail(400,'application_rejection_reason_required');
+   if(status==='rejected'&&before.status==='rejected'&&before.rejection_reason!==reason)throw fail(409,'application_already_rejected');
    // Omitting commission explicitly preserves the current rate. Repeated exact outcomes are idempotent.
    const commission=status==='approved'&&commissionBps!==undefined?commissionBps:before.commission_bps;
    if(before.status!==status||before.commission_bps!==commission){
     await reviewSeller(c,{id,status,commissionBps:commission});
+    if(status==='rejected')await c.query('INSERT INTO shop.store_application_decisions(store_id,rejection_reason) VALUES($1,$2)',[id,reason]);
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,'seller.review',id]);
    }
    const {rows:[application]}=await c.query('SELECT '+projection+' FROM '+source+' WHERE s.id=$1',[id]);

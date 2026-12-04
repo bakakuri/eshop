@@ -5,11 +5,12 @@ if(!app||!host||window.ShopEasyPublicStore!==true)return;
 const endpoint='/api/v1/storefront/engagement';
 const safe=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const idOk=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(v);
+const variantOk=v=>typeof v==='string'&&/^[1-9][0-9]{0,18}$/.test(v);
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const user=()=>app.state.localUserId||'';
 const founder=()=>app.state.publicFounder===true&&app.state.localRole==='admin';
 const messages={engagement_delivery_required:'შეფასება მხოლოდ მიღების დადასტურების შემდეგ შეგიძლია.',engagement_review_exists:'ეს პროდუქტი უკვე შეაფასე.',
- engagement_already_available:'პროდუქტი უკვე ხელმისაწვდომია.',engagement_subscription_limit:'100-ზე მეტ პროდუქტზე შეტყობინებას ვერ ჩართავ.',
+ engagement_already_available:'არჩეული პროდუქტი ან ვარიანტი უკვე ხელმისაწვდომია.',engagement_subscription_limit:'შეტყობინებების ლიმიტი შევსებულია (100).',
  try_again_later:'გთხოვ, ცოტა ხანში სცადე.',engagement_unauthorized:'ანგარიშში ხელახლა შედი.',invalid_review_photo:'ფოტო ვერ დამუშავდა. სხვა სურათი სცადე.'};
 const explain=e=>messages[e?.message]||'ოპერაცია ვერ შესრულდა. სცადე ხელახლა.';
 const button=(id,label,primary=false)=>'<button type="button" class="se-eng-button'+(primary?' is-primary':'')+'" data-eng="'+safe(id)+'">'+safe(label)+'</button>';
@@ -18,6 +19,7 @@ const date=v=>v&&!Number.isNaN(Date.parse(v))?new Intl.DateTimeFormat('ka-GE',{d
 const score=n=>Number.isFinite(Number(n))?safe(Number(n).toLocaleString('ka-GE')):'';
 const link=(pid,title)=>idOk(pid)?'<a href="#/detail?id='+encodeURIComponent(pid)+'">'+safe(title)+'</a>':safe(title);
 let epoch=0,stamp='',scope='',data=null,loading=false,error='',focusTimer=0,busy=false,workspace=null;
+let selectedRestock='';
 let reviewDraft={text:'',rating:'',file:null};
 let inbox={unread:0,waiting:[],notices:[]},moderation=[],inboxFetched=0,inboxRev=0,inboxRequest=null,inboxError='';
 function productId(){const [route,q]=location.hash.replace(/^#\/?/,'').split('?',2);const id=new URLSearchParams(q||'').get('id')||(route==='reviews'?app.state.product:null);return idOk(id)?id:'';}
@@ -39,6 +41,25 @@ function availability(d){
  if(d.canSubscribe)return '<div class="se-eng-stock"><p>როდესაც პროდუქტი დაბრუნდება, შეტყობინებას აქ, ShopEasy-ში მიიღებ.</p>'+button(user()?'subscribe':'login',user()?'შემატყობინე მარაგის დაბრუნებაზე':'შედი და ჩართე შეტყობინება',true)+'</div>';
  return '';
 }
+function variantRestockAction(option){
+ if(!option)return '<p>აირჩიე ზომა, ფერი ან სხვა ვარიანტი.</p>';
+ if(option.subscription==='waiting')return '<p>შეტყობინება ჩართულია მხოლოდ ამ ვარიანტზე.</p>'+button('unsubscribe::'+option.variantId,'გაუქმება');
+ if(option.subscription==='notified')return '<p>ამ ვარიანტზე შეტყობინება უკვე მოგივიდა.</p><a href="#/notifications">შეტყობინებების ნახვა</a> '+button('unsubscribe::'+option.variantId,'გამორთვა');
+ if(!option.available)return '<p>ეს ვარიანტი ახლა ხელმისაწვდომი არაა. დაბრუნებისას შეტყობინებას აქ მიიღებ.</p>'+button(user()?'subscribe::'+option.variantId:'login',user()?'შემატყობინე ამ ვარიანტზე':'შედი და ჩართე შეტყობინება',true);
+ return '';
+}
+function variantAvailability(d){
+ const choices=(Array.isArray(d.variantRestock)?d.variantRestock:[]).filter(v=>variantOk(v.variantId));
+ if(!choices.length)return '';
+ const active=choices.find(v=>v.variantId===selectedRestock);
+ if(!active)selectedRestock='';
+ return '<div class="se-eng-stock se-eng-variant"><h3>შეტყობინება კონკრეტულ ვარიანტზე</h3><label for="se-eng-variant">ზომა, ფერი ან სხვა ვარიანტი</label>'+
+  '<select id="se-eng-variant"><option value="">აირჩიე ვარიანტი</option>'+
+  choices.map(v=>'<option value="'+safe(v.variantId)+'"'+(selectedRestock===v.variantId?' selected':'')+'>'+safe(v.label)+'</option>').join('')+
+  '</select><div class="se-eng-variant-state" aria-live="polite">'+variantRestockAction(active)+'</div></div>';
+}
+const noticeKey=n=>idOk(n.productId)?n.productId+(variantOk(n.variantId)?':'+n.variantId:''):'';
+const noticeName=n=>link(n.productId,n.title)+(n.variantLabel?' <span class="se-eng-variant-label">'+safe(n.variantLabel)+'</span>':'');
 function reviewSection(d){
  const waiting={pending:'შეფასება შემოწმების მოლოდინშია.',approved:'შენი შეფასება გამოქვეყნებულია.',rejected:'შეფასება არ გამოქვეყნდა.'};
  const items=(d.reviews||[]).map(r=>'<article class="se-eng-entry"><header><b>★ '+score(r.rating)+' / 5</b><span>დადასტურებული მყიდველი</span></header><p>'+safe(r.text)+'</p>'+picture(r,'მყიდველის მიერ დამატებული პროდუქტის ფოტო')+'<time datetime="'+safe(r.createdAt)+'">'+safe(date(r.createdAt))+'</time></article>').join('');
@@ -56,11 +77,11 @@ function reviewSection(d){
  return '<h2>დადასტურებული შეფასებები</h2>'+aggregate+items+form;
 }
 function inboxContent(){
- const notices=inbox.notices.map(n=>'<article class="se-eng-entry"><h3>'+link(n.productId,n.title)+(n.read?'':' <span class="se-eng-new">ახალი</span>')+'</h3><p>'+
-  (n.availableNow?'პროდუქტი ისევ ხელმისაწვდომია.':'პროდუქტი მარაგში დაბრუნდა, მაგრამ ამჟამად აღარ არის ხელმისაწვდომი.')+'</p>'+
+ const notices=inbox.notices.filter(noticeKey).map(n=>'<article class="se-eng-entry"><h3>'+noticeName(n)+(n.read?'':' <span class="se-eng-new">ახალი</span>')+'</h3><p>'+
+  (n.variantLabel?(n.availableNow?'არჩეული ვარიანტი ისევ ხელმისაწვდომია.':'ვარიანტი მარაგში დაბრუნდა, მაგრამ ახლა აღარ არის ხელმისაწვდომი.'):(n.availableNow?'პროდუქტი ისევ ხელმისაწვდომია.':'პროდუქტი მარაგში დაბრუნდა, მაგრამ ამჟამად აღარ არის ხელმისაწვდომი.'))+'</p>'+
   '<time datetime="'+safe(n.createdAt)+'">'+safe(date(n.createdAt))+'</time><div class="se-eng-actions">'+
-  (!n.read?button('read:'+n.productId,'წაკითხულად მონიშვნა'):'')+button('unsubscribe:'+n.productId,'შეტყობინების წაშლა')+'</div></article>').join('');
- const waiting=inbox.waiting.map(n=>'<article class="se-eng-entry"><h3>'+link(n.productId,n.title)+'</h3><div class="se-eng-actions">'+button('unsubscribe:'+n.productId,'გამორთვა')+'</div></article>').join('');
+  (!n.read?button('read:'+noticeKey(n),'წაკითხულად მონიშვნა'):'')+button('unsubscribe:'+noticeKey(n),'შეტყობინების წაშლა')+'</div></article>').join('');
+ const waiting=inbox.waiting.filter(noticeKey).map(n=>'<article class="se-eng-entry"><h3>'+noticeName(n)+'</h3><div class="se-eng-actions">'+button('unsubscribe:'+noticeKey(n),'გამორთვა')+'</div></article>').join('');
  const queue=moderation.map(r=>'<article class="se-eng-entry"><h3>'+link(r.productId,r.title)+' · ★ '+score(r.rating)+'</h3><p>'+safe(r.text)+'</p>'+picture(r,'შესამოწმებელი ფოტო')+
    '<div class="se-eng-actions">'+button('approve:'+r.id,'გამოქვეყნება',true)+button('reject:'+r.id,'უარყოფა')+'</div></article>').join('');
  return '<h2>მარაგის შეტყობინებები</h2>'+(notices||'<p>ახალი შეტყობინება ჯერ არ არის.</p>')+
@@ -91,7 +112,7 @@ function draw(){
  if(panel===workspace&&stamp===kb){updateButtons();return;}
  stamp=kb;workspace=panel;
  const err=scope==='inbox'?inboxError:error;
- const content=scope==='inbox'?inboxContent():data?availability(data)+reviewSection(data):'<h2>დადასტურებული შეფასებები</h2>';
+ const content=scope==='inbox'?inboxContent():data?availability(data)+variantAvailability(data)+reviewSection(data):'<h2>დადასტურებული შეფასებები</h2>';
  panel.innerHTML=content+(err?'<p role="alert">'+safe(err)+'</p>'+button('retry','ხელახლა ცდა'):
   loading||(scope==='inbox'&&inboxRequest&&!inboxFetched)?'<p role="status">იტვირთება…</p>':'');
  updateButtons();
@@ -125,7 +146,7 @@ async function loadInbox(show=scope==='inbox'){
 function route(){
  const next=target();
  if(next!==scope){
-  scope=next;workspace=null;stamp='';epoch++;data=null;loading=false;error='';busy=false;
+  scope=next;workspace=null;stamp='';epoch++;data=null;loading=false;error='';busy=false;selectedRestock='';
   reviewDraft={text:'',rating:'',file:null};
   if(scope.startsWith('product:'))void loadProduct();
   else if(scope==='inbox')void loadInbox(true);
@@ -162,6 +183,11 @@ async function imageData(file){
 }
 document.addEventListener('input',e=>{if(e.target.id==='se-eng-text')reviewDraft.text=e.target.value;});
 document.addEventListener('change',e=>{
+ if(e.target.id==='se-eng-variant'){
+  selectedRestock=variantOk(e.target.value)?e.target.value:'';
+  const state=e.target.closest('.se-eng-variant')?.querySelector('.se-eng-variant-state');
+  if(state)state.innerHTML=variantRestockAction(data?.variantRestock?.find(v=>v.variantId===selectedRestock));
+ }
  if(e.target.id==='se-eng-rating')reviewDraft.rating=e.target.value;
  if(e.target.id==='se-eng-file'){reviewDraft.file=e.target.files?.[0]||null;fileText();}
 });
@@ -185,12 +211,12 @@ async function change(action,b,details={}){
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-eng]');if(!b)return;
  e.preventDefault();e.stopImmediatePropagation();
- const [action,value]=b.dataset.eng.split(':',2);
+ const [action,value,exact]=b.dataset.eng.split(':',3);
  if(action==='login'){app.go('login');return;}
  if(action==='retry'){if(scope==='inbox')void loadInbox(true);else void loadProduct();return;}
  if(['approve','reject'].includes(action)&&uuid(value)){void change('moderate',b,{reviewId:value,decision:action});return;}
  const productId=value||scope.slice(8);
- if(['subscribe','unsubscribe','read'].includes(action)&&idOk(productId))void change(action,b,{productId});
+ if(['subscribe','unsubscribe','read'].includes(action)&&idOk(productId)&&(!exact||variantOk(exact)))void change(action,b,{productId,...(exact?{variantId:exact}:{})});
 },true);
 document.addEventListener('submit',e=>{
  if(e.target.id!=='se-eng-review')return;

@@ -5,6 +5,12 @@ const fail=(status,message)=>Object.assign(Error(message),{status});
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const cat=/^[a-zA-Z0-9_-]{1,160}$/;
 const brandId=/^[1-9][0-9]{0,18}$/;
+const queueFilter=query=>{
+ if(!query?.has('queueStatus'))return null;
+ const status=query.get('queueStatus'),kind=query.get('queueKind')??'all',raw=query.get('queueOffset')??'0';
+ if(!['all','pending','approved','rejected'].includes(status)||!['all','category','brand'].includes(kind)||!/^\d{1,5}$/.test(raw)||Number(raw)>10000)throw fail(400,'invalid_taxonomy_filter');
+ return {status,kind,offset:Number(raw)};
+};
 const clean=(value,max)=>{
  if(typeof value!=='string'||value.length>max||/[\u0000-\u001f\u007f]/u.test(value))throw fail(400,'invalid_taxonomy_request');
  return value.normalize('NFC').trim().replace(/\s+/gu,' ');
@@ -45,10 +51,11 @@ export function taxonomyRequests(pool){
    const result=await operation(c,seller,scope==='founder'?actor:null);await c.query('COMMIT');return result;
   }catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}
  }
- async function snapshot(c,seller,founderActor){
+ async function snapshot(c,seller,founderActor,filter=null){
   let result;
   if(founderActor){
-   const {rows}=await c.query('SELECT shop.founder_taxonomy_inbox($1) AS inbox',[founderActor]);
+   const {rows}=filter?await c.query('SELECT shop.founder_taxonomy_queue($1,$2,$3,30,$4) AS inbox',[founderActor,filter.status,filter.kind,filter.offset]):
+    await c.query('SELECT shop.founder_taxonomy_inbox($1) AS inbox',[founderActor]);
    result=rows[0].inbox;
   }else{
    const {rows}=await c.query(`WITH selected AS (
@@ -63,7 +70,7 @@ export function taxonomyRequests(pool){
   return {...result,categories:categories.map(({image,...publicCategory})=>publicCategory),brands};
  }
  return {
-  get(actor,scope){return run(actor,scope,false,snapshot);},
+  get(actor,scope,query){return run(actor,scope,false,(c,seller,founder)=>snapshot(c,seller,founder,founder?queueFilter(query):null));},
   change(actor,scope,body){return run(actor,scope,true,async(c,seller,founderActor)=>{
    if(scope==='seller'){
     ensureKeys(body,['action','parentId','segments','brand','note']);
@@ -83,6 +90,7 @@ export function taxonomyRequests(pool){
     const note=noteText(body.note??''),category=optionalCat(body.categoryId),brand=body.brandId===undefined||body.brandId===null||body.brandId===''?null:body.brandId;
     if(brand!==null&&(typeof brand!=='string'||!brandId.test(brand)||BigInt(brand)>9223372036854775807n))throw fail(400,'invalid_taxonomy_request');
     if(body.status==='rejected'&&(category||brand))throw fail(400,'invalid_taxonomy_request');
+    if(body.status==='rejected'&&!note)throw fail(400,'application_rejection_reason_required');
     const {rows:[request]}=await c.query('SELECT id,status,parent_id,segments,brand,category_id,brand_id::text,review_note FROM shop.taxonomy_requests WHERE id=$1',[body.id]);
     if(!request)throw fail(404,'taxonomy_request_not_found');
     if(request.status!=='pending'){

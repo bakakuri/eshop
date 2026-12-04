@@ -18,6 +18,29 @@ const closedSql='EXISTS (SELECT 1 FROM shop.purchase_chat_closures x WHERE x.thr
 const messageRole=(row,sender,milestone)=>milestone?'system':roleColumns.find(([,column])=>row[column]===sender)?.[0];
 const hasOnly=(body,keys)=>Object.keys(body).every(key=>keys.includes(key));
 const nMoney=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1000000;
+function trackingHref(value){
+ if(typeof value!=='string')return '';
+ const v=value.trim();
+ if(v.length>1500||!/^https?:\/\/[a-z0-9]/i.test(v)||/[\s\x00-\x1f\x7f\\]/.test(v)||/^https?:\/\/[^/?#]*@/i.test(v))return '';
+ try{
+  const u=new URL(v);
+  return /^[a-z0-9][a-z0-9.-]*$/i.test(u.hostname)&&!u.username&&!u.password&&u.href.length<=1500?u.href:'';
+ }catch{return '';}
+}
+export function normalizePurchaseShipment(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||!hasOnly(value,['carrier','tracking','trackingUrl','eta'])
+   ||typeof value.carrier!=='string'||(value.tracking!=null&&typeof value.tracking!=='string')
+   ||(value.trackingUrl!=null&&typeof value.trackingUrl!=='string')||(value.eta!=null&&typeof value.eta!=='string'))throw fail(400,'purchase_chat_invalid_request');
+ const carrier=value.carrier.trim(),tracking=value.tracking?.trim()||'',rawUrl=value.trackingUrl?.trim()||'',trackingUrl=trackingHref(rawUrl);
+ if(!carrier||[...carrier].length>80||/[\x00-\x1f\x7f]/.test(carrier)||(tracking&&!/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,99}$/.test(tracking))
+    ||(rawUrl&&!trackingUrl)||(!tracking&&!trackingUrl))throw fail(400,'purchase_chat_invalid_tracking');
+ return {carrier,tracking,...(trackingUrl?{trackingUrl}:{}),...(value.eta?{eta:value.eta}:{})};
+}
+function readShipment(value){
+ if(!value||typeof value!=='object')return null;
+ const trackingUrl=trackingHref(value.trackingUrl);
+ return {carrier:asText(value.carrier,80),tracking:asText(value.tracking,100),eta:value.eta??null,...(trackingUrl?{trackingUrl}:{})};
+}
 const readCursor=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
 const threadPageSize=50;
 export const maxGroupItems=10;
@@ -129,7 +152,7 @@ function threadObject(row,actor){
  const authorized=next==='delivered'?buyer:staff;
  const nextMilestone=row.closed||!next||!authorized||cancelled||cancelPending||(next==='paid'&&holdState==='expired')?null:next;
  return {milestone,milestoneAt:iso(row.milestone_at||row.created_at),nextMilestone,
-  quote:row.quote??null,...(row.agreement?{agreement:row.agreement}:{}),shipment:row.shipment??null,holdState,holdExpiresAt:row.hold_expires_at?iso(row.hold_expires_at):null,
+  quote:row.quote??null,...(row.agreement?{agreement:row.agreement}:{}),shipment:readShipment(row.shipment),holdState,holdExpiresAt:row.hold_expires_at?iso(row.hold_expires_at):null,
   cancellation:row.cancellation??null,returnRequest:row.return_request??null,
   canClose:actor===row.founder_id&&!row.closed&&(['requested','delivered'].includes(milestone)||cancelled),
   canRenewHold:staff&&!row.closed&&!cancelled&&!cancelPending&&milestone==='awaiting_payment'&&holdState==='expired',
@@ -326,10 +349,11 @@ export async function purchaseChats(pool,actor,query,body=null){
   if(body.action==='milestone'&&(!milestones.slice(1).includes(body.status)||(Object.hasOwn(body,'quote')&&body.status!=='awaiting_payment')||(Object.hasOwn(body,'shipment')&&body.status!=='shipped')))throw fail(400,'purchase_chat_invalid_request');
   if(Object.hasOwn(body,'agreement')&&(body.status!=='awaiting_payment'||!body.agreement||typeof body.agreement!=='object'||Array.isArray(body.agreement)))throw fail(400,'purchase_chat_invalid_request');
   if(body.quote&&(!hasOnly(body.quote,['shippingFee'])||!nMoney(body.quote.shippingFee)))throw fail(400,'purchase_chat_invalid_request');
-  if(body.shipment&&(!hasOnly(body.shipment,['carrier','tracking','eta'])||typeof body.shipment.carrier!=='string'||typeof body.shipment.tracking!=='string'||(body.shipment.eta!=null&&typeof body.shipment.eta!=='string')))throw fail(400,'purchase_chat_invalid_request');
+  const shipment=Object.hasOwn(body,'shipment')?normalizePurchaseShipment(body.shipment):null;
   await rate(pool,actor,'message');
   const result=await actorTxn(pool,actor,async c=>{
    const {action,id,status,...data}=body;
+   if(shipment)data.shipment=shipment;
    const {rows:[result]}=await (data.agreement
     ?c.query('SELECT shop.accept_purchase_chat_delivery_agreement($1,$2::jsonb,$3::jsonb) AS outcome',[id,JSON.stringify(data.quote??{shippingFee:0}),JSON.stringify(data.agreement)])
     :c.query('SELECT shop.purchase_chat_commerce_change($1,$2,$3,$4::jsonb) AS outcome',[id,action,status??null,JSON.stringify(data)]));
@@ -374,17 +398,23 @@ export async function purchaseChats(pool,actor,query,body=null){
  throw fail(400,'purchase_chat_invalid_request');
 }
 
-export async function deliveredPurchaseChats(pool,actor){
+export async function deliveredPurchaseChats(pool,actor,{includeShipped=false}={}){
  if(!uuid(actor))throw fail(401,'unauthorized');
  return actorTxn(pool,actor,async c=>{
-  const {rows}=await c.query(`SELECT id,quantity,created_at,milestone_at,snapshot
-   FROM shop.purchase_chat_threads WHERE buyer_id=$1 AND milestone='delivered' ORDER BY milestone_at DESC,id LIMIT 100`,[actor]);
+  const {rows}=await c.query(`WITH recent AS (
+    (SELECT id,quantity,created_at,milestone,milestone_at,snapshot FROM shop.purchase_chat_threads
+      WHERE buyer_id=$1 AND milestone='delivered' ORDER BY milestone_at DESC,id LIMIT 100)
+    UNION ALL
+    (SELECT id,quantity,created_at,milestone,milestone_at,snapshot FROM shop.purchase_chat_threads
+      WHERE $2::boolean AND buyer_id=$1 AND milestone='shipped' ORDER BY milestone_at DESC,id LIMIT 100)
+   ) SELECT t.*,c.shipment FROM recent t${commerceJoin} ORDER BY t.milestone_at DESC,t.id`,[actor,includeShipped]);
   return rows.map(row=>{
    const p=row.snapshot,image=asset(p.image)?p.image:null,title=asText(p.title,160)||'პროდუქტი',group=Array.isArray(p.items);
    const items=group?p.items.map(line=>({id:line.id,itemId:line.itemId,title:line.title,image:asset(line.image)?line.image:null,
     quantity:line.quantity,price:line.price,currency:line.currency,selected:line.selected})):[{id:p.id,title,image,quantity:row.quantity}];
-   return {id:row.id,threadId:row.id,title,image,quantity:group?p.quantity:row.quantity,milestone:'delivered',
-    deliveredAt:iso(row.milestone_at),createdAt:iso(row.created_at),items};
+   return {id:row.id,threadId:row.id,title,image,quantity:group?p.quantity:row.quantity,milestone:row.milestone,
+    ...(row.milestone==='delivered'?{deliveredAt:iso(row.milestone_at)}:{shippedAt:iso(row.milestone_at)}),
+    shipment:readShipment(row.shipment),createdAt:iso(row.created_at),items};
   });
  });
 }

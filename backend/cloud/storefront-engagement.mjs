@@ -4,6 +4,8 @@ import {PNG} from 'pngjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
 const slug=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(x);
+// PostgreSQL bigints travel as strings so identifiers retain full precision.
+const variantKey=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
 const actions=new Set(['review','subscribe','unsubscribe','read','moderate']);
 const statusMap={unauthorized:401,founder_required:403,unavailable:404,review_unavailable:404,delivery_required:403,
  review_exists:409,already_available:409,subscription_limit:409,invalid:400};
@@ -99,9 +101,15 @@ export async function storefrontEngagement(pool,user,query,body=null){
     return {ok:true,review:'pending'};
    });
   }
-  if(!keys(body,['action','productId']))throw fail(400,'engagement_invalid');
+  const exact=Object.hasOwn(body,'variantId');
+  if(!keys(body,['action','productId','variantId'])||(exact&&!variantKey(body.variantId)))throw fail(400,'engagement_invalid');
   await rate(pool,actor,body.action);
-  return transaction(pool,actor,async c=>{status(await setResult(c,'SELECT shop.storefront_restock_change($1,$2) AS value',[body.productId,body.action]));return {ok:true};});
+  return transaction(pool,actor,async c=>{
+   const args=[body.productId,body.action];
+   if(exact)args.splice(1,0,body.variantId);
+   status(await setResult(c,exact?'SELECT shop.storefront_restock_variant_change($1,$2::bigint,$3) AS value':'SELECT shop.storefront_restock_change($1,$2) AS value',args));
+   return {ok:true};
+  });
  }
  const view=query.get('view');
  if(view==='photo'){
@@ -119,13 +127,20 @@ export async function storefrontEngagement(pool,user,query,body=null){
   return transaction(pool,actor,async c=>{
    const result=await setResult(c,view==='inbox'?'SELECT shop.storefront_restock_inbox() AS value':'SELECT shop.storefront_review_queue() AS value',[]);
    if(!result)throw fail(view==='inbox'?401:403,view==='inbox'?'engagement_unauthorized':'engagement_founder_required');
-   return view==='inbox'?result:{reviews:result};
+   if(view!=='inbox')return {reviews:result};
+   const exact=await setResult(c,'SELECT shop.storefront_variant_restock_inbox() AS value',[]);
+   if(!exact)throw fail(401,'engagement_unauthorized');
+   return {
+    unread:Number(result.unread||0)+Number(exact.unread||0),
+    waiting:[...(result.waiting||[]),...(exact.waiting||[])],
+    notices:[...(result.notices||[]),...(exact.notices||[])].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))
+   };
   });
  }
  if(!querySet(query,['productId'])||!slug(query.get('productId')))throw fail(400,'engagement_invalid');
  return transaction(pool,actor,async c=>{
   const result=await setResult(c,'SELECT shop.storefront_product_engagement($1) AS value',[query.get('productId')]);
   if(!result)throw fail(404,'engagement_unavailable');
-  return result;
+  return {...result,variantRestock:await setResult(c,'SELECT shop.storefront_restock_variant_choices($1) AS value',[query.get('productId')])||[]};
  });
 }

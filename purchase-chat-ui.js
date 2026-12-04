@@ -12,6 +12,7 @@
   purchase_chat_mixed_currencies:'ერთ საუბარში სხვადასხვა ვალუტის ნივთები ვერ გაერთიანდება.',
   purchase_chat_duplicate_line:'ერთი და იგივე ვარიანტი ორჯერ ვერ დაემატება. შეცვალე მისი რაოდენობა კალათაში.',
   purchase_chat_invalid_group:'მონიშნე 2–10 განსხვავებული პოზიცია და გადაამოწმე მათი რაოდენობა.',
+  purchase_chat_invalid_tracking:'მიუთითე სწორი გზავნილის ნომერი ან გადამზიდავის HTTP/HTTPS ბმული.',
   purchase_chat_order_active:'მიმოწერა შესყიდვის მიმდინარეობისას ვერ დაიხურება.',
   unauthorized:'გასაგრძელებლად ხელახლა შედი ანგარიშში.',
   purchase_chat_seller_unavailable:'ამ პროდუქტზე დადასტურებული გამყიდველი ჯერ არ არის.',
@@ -247,9 +248,18 @@
  function dataRow(label,value){
   return value!==''&&value!=null?'<div><dt>'+s(label)+'</dt><dd>'+s(value)+'</dd></div>':'';
  }
+ function shipmentRows(sh){
+  if(!sh)return '';
+  const link=api.purchaseTrackingLink?.(sh.trackingUrl)||'';
+  return dataRow('გადამზიდავი',sh.carrier)+dataRow('გზავნილის ნომერი',sh.tracking)+dataRow('სავარაუდო მიწოდება',safeDateOnly(sh.eta))+
+   (link?'<div><dt>გზავნილის თვალყურის დევნება</dt><dd>'+link+'</dd></div>':'');
+ }
  const deliveryNames={courier:'კურიერი',post:'ფოსტა',express:'ექსპრესი',pickup:'ადგილზე გატანა'};
  function orderRecord(t){
-  if(!t.quote)return '';
+  if(!t.quote){
+   const sh=t.shipment;
+   return sh?'<section class="se-chat-record"><h3>გზავნილის თვალყურის დევნება</h3><dl>'+shipmentRows(sh)+'</dl></section>':'';
+  }
   const p=t.product||{},q=t.quote,sh=t.shipment,a=t.agreement||{};
   const variants=selectionRows(p.selected).map(([label,value])=>label+': '+value).join(' · ');
   const paid=['paid','preparing','shipped','delivered'].includes(t.milestone);
@@ -260,7 +270,7 @@
    dataRow('მიწოდების ადგილი',[a.city,a.country].filter(Boolean).join(', '))+dataRow('მიწოდების მეთოდი',deliveryNames[a.method])+dataRow('პირობები',a.conditions)+
    dataRow('შეთანხმებული მიწოდება',[safeDateOnly(a.etaEarliest),a.etaLatest===a.etaEarliest?'':safeDateOnly(a.etaLatest)].filter(Boolean).join(' – '))+
    dataRow('გადახდა',paid?'ხელით დადასტურებულია':'დადასტურების მოლოდინში')+
-   (sh?dataRow('გადამზიდავი',sh.carrier)+dataRow('თრექინგის ნომერი',sh.tracking)+dataRow('სავარაუდო მიწოდება',safeDateOnly(sh.eta)):'')+'</dl></details>';
+   shipmentRows(sh)+'</dl></details>';
  }
  function holdRecord(t){
   if(!t.holdExpiresAt)return '';
@@ -283,7 +293,10 @@
   if(kind==='quote')fields+=field('city','მიწოდების ქალაქი','text','maxlength="100"')+field('country','ქვეყნის კოდი','text','pattern="[A-Za-z]{2}" maxlength="2" placeholder="GE"')+
    '<label>მეთოდი<select name="method"><option value="">არ არის მითითებული</option>'+Object.entries(deliveryNames).map(([v,name])=>'<option value="'+s(v)+'"'+(d.method===v?' selected':'')+'>'+s(name)+'</option>').join('')+'</select></label>'+
    field('conditions','მიწოდების პირობები','text','maxlength="500"')+field('etaEarliest','სავარაუდო მიწოდება: პირველი დღე','date')+field('etaLatest','სავარაუდო მიწოდება: ბოლო დღე','date');
-  if(kind==='shipment')fields=field('carrier','გადამზიდავი','text','maxlength="100" required')+field('tracking','თრექინგის ნომერი','text','maxlength="120" required')+field('eta','სავარაუდო მიწოდება (არასავალდებულო)','date');
+  if(kind==='shipment')fields=field('carrier','გადამზიდავი','text','maxlength="80" required')+
+   field('tracking','გზავნილის ნომერი','text','maxlength="100"')+
+   field('trackingUrl','გადამზიდავის ბმული','url','maxlength="1500" placeholder="https://"')+
+   '<small>საკმარისია გზავნილის ნომერი ან გადამზიდავის ბმული. შეგიძლია ორივეს მითითებაც.</small>'+field('eta','სავარაუდო მიწოდება (არასავალდებულო)','date');
   if(kind==='cancel'||kind==='return')fields='<label>'+s(actionNote[kind])+'<textarea name="reason" rows="3" maxlength="500" required>'+s(d.reason||'')+'</textarea></label>';
   return '<form class="se-chat-order-form" id="seChatOrderForm" data-kind="'+s(kind)+'">'+fields+
    '<div class="se-chat-order-actions"><button type="submit" class="se-chat-button main"'+(c.send?' disabled':'')+'>დადასტურება</button>'+btn('ფორმის დახურვა','purchase-chat-order-form-close','soft')+'</div></form>';
@@ -592,8 +605,11 @@
     if(Object.keys(terms).length)body.agreement=terms;
    }else if(kind==='shipment'){
     const carrier=String(d.get('carrier')||'').trim(),tracking=String(d.get('tracking')||'').trim(),eta=String(d.get('eta')||'');
-    if(!carrier||!tracking){c.milestoneError='მიუთითე გადამზიდავი და თრექინგის ნომერი.';sync(c);return;}
-    body={action:'milestone',status:'shipped',shipment:{carrier,tracking,...(eta?{eta}:{})}};confirmText='დაადასტურე მხოლოდ თუ ნივთი უკვე გაგზავნე.';
+    const rawUrl=String(d.get('trackingUrl')||'').trim(),trackingUrl=rawUrl?api.purchaseTrackingHref?.(rawUrl):'';
+    if(!carrier||(tracking&&!/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,99}$/.test(tracking))||(rawUrl&&!trackingUrl)||(!tracking&&!trackingUrl)){
+     c.milestoneError=failures.purchase_chat_invalid_tracking;sync(c);return;
+    }
+    body={action:'milestone',status:'shipped',shipment:{carrier,tracking,...(trackingUrl?{trackingUrl}:{}),...(eta?{eta}:{})}};confirmText='დაადასტურე მხოლოდ თუ ნივთი უკვე გაგზავნე.';
    }else if(kind==='cancel'||kind==='return'){
     const reason=String(d.get('reason')||'').trim();if(!reason){c.milestoneError=actionNote[kind];sync(c);return;}
     body={action:kind,reason};confirmText=kind==='cancel'?'გავაგზავნოთ გაუქმების მოთხოვნა?':'გავაგზავნოთ დაბრუნების მოთხოვნა?';

@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
 import {assertSellerImport} from './seller-import-db.mjs';
 import {assertChatRetention} from './chat-retention-regression.mjs';
+import {assertOrderNotifications} from './order-notifications-regression.mjs';
 import {assertGroupedPurchase} from './group-purchase-regression.mjs';
 import {assertAdminCatalogActions} from './admin-catalog-regression.mjs';
 import {localAuth} from '../src/local-auth.mjs';
@@ -28,6 +29,10 @@ try{
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
  await root.query(await readFile(new URL('../cloud/041_catalog_read_indexes.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/042_purchase_chat_group_items.sql',import.meta.url),'utf8'));
+ await root.query(await readFile(new URL('../cloud/045_order_notifications.sql',import.meta.url),'utf8'));
+ await root.query(await readFile(new URL('../cloud/046_purchase_chat_tracking.sql',import.meta.url),'utf8'));
+ await root.query(await readFile(new URL('../cloud/047_founder_application_queue.sql',import.meta.url),'utf8'));
+ await root.query(await readFile(new URL('../cloud/048_variant_restock.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -46,6 +51,21 @@ try{
   const r=await fetch('http://'+allow[0]+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:crossOrigin?'https://other.example.invalid':'https://'+allow[0]})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const payload=r.status===204?null:await r.json();assert.equal(r.status,status,path+' '+JSON.stringify(payload));return payload;
  }
+ // The public deployment gate exercises the real login HTTP path, including the cookie consumed by /me.
+ const httpAuth='http://'+allow[0]+'/api/v1/auth/';
+ const releaseLogin=await fetch(httpAuth+'login',{method:'POST',
+  headers:{origin:'https://'+allow[0],'content-type':'application/json','x-vercel-forwarded-for':'192.0.2.207'},
+  body:JSON.stringify({email:other.user.email,password})});
+ assert.equal(releaseLogin.status,200);
+ assert.equal((await releaseLogin.json()).user.id,other.user.id);
+ const releaseSession=releaseLogin.headers.get('set-cookie');
+ assert.match(releaseSession,/^eshop_local_session=[^;]+; HttpOnly; SameSite=Strict; Path=\/; Max-Age=86400; Secure$/);
+ const releaseMe=await fetch(httpAuth+'me',{headers:{cookie:releaseSession.split(';')[0]}});
+ assert.equal(releaseMe.status,200);
+ assert.equal((await releaseMe.json()).user.id,other.user.id);
+ const releaseLogout=await fetch(httpAuth+'logout',{method:'POST',headers:{origin:'https://'+allow[0],cookie:releaseSession.split(';')[0],'content-type':'application/json'},body:'{}'});
+ assert.equal(releaseLogout.status,200);
+ assert.equal((await fetch(httpAuth+'me',{headers:{cookie:releaseSession.split(';')[0]}})).status,401);
  const profile='/api/v1/account/profile',adm='/api/v1/admin',ship='/api/v1/account/orders';
  for(const who of [founder,catalog,orders,buyer,other]){
   const userId=who.user.id;
@@ -386,7 +406,7 @@ try{
  const {orders:oldOrders,chatOrders}=await req(ship,buyer);
  assert.equal(chatOrders.length,1);assert.equal(chatOrders[0].threadId,flow.id);assert.equal(chatOrders[0].items[0].quantity,1);
  assert.ok(Array.isArray(oldOrders));assert.equal((await req(ship,other)).chatOrders.length,0);assert.equal((await req(ship,founder)).chatOrders.length,0);
- assert.deepEqual(Object.keys(chatOrders[0]).sort(),['createdAt','deliveredAt','id','image','items','milestone','quantity','threadId','title']);
+ assert.deepEqual(Object.keys(chatOrders[0]).sort(),['createdAt','deliveredAt','id','image','items','milestone','quantity','shipment','threadId','title']);
  await req(chats,founder,{action:'close',id:flow.id});
  assert.equal((await req(ship,buyer)).chatOrders.length,1);
  await req(chats,buyer,{action:'return',id:flow.id,reason:'Disposable return request'});
@@ -446,6 +466,26 @@ try{
  assert.equal((await req(inboxUrl,other)).unread,0);
  await req(engagement,other,{action:'unsubscribe',productId:id});
  assert.deepEqual((await req(inboxUrl,other)).notices,[]);
+ // Exact-variant stock notice through the same endpoint, with two independently changed sizes.
+ await root.query("INSERT INTO shop.option_groups(product_id,group_id,label,position) VALUES($1,'size','ზომა',0)",[id]);
+ await root.query("INSERT INTO shop.option_values(product_id,group_id,value,position) VALUES($1,'size','M',0),($1,'size','L',1)",[id]);
+ const variant=async size=>(await root.query("INSERT INTO shop.variants(product_id,options,price) VALUES($1,jsonb_build_object('size',$2::text),12.5) RETURNING id::text",[id,size])).rows[0].id;
+ const m=await variant('M'),l=await variant('L');
+ await root.query("INSERT INTO shop.variant_inventory(variant_id,product_id,on_hand) VALUES($1,$3,0),($2,$3,0)",[m,l,id]);
+ const mSubscribe={action:'subscribe',productId:id,variantId:m};
+ await req(engagement,other,mSubscribe);
+ assert.ok((await req(inboxUrl,other)).waiting.some(x=>x.variantId===m));
+ assert.ok(!(await req(inboxUrl,buyer)).waiting.some(x=>x.variantId===m));
+ await root.query('UPDATE shop.variant_inventory SET on_hand=1 WHERE variant_id=$1',[l]);
+ assert.equal((await req(inboxUrl,other)).unread,0);
+ await root.query('UPDATE shop.variant_inventory SET on_hand=1 WHERE variant_id=$1',[m]);
+ assert.equal((await req(inboxUrl,other)).unread,1);
+ assert.equal((await req(inboxUrl,other)).notices[0].variantId,m);
+ await req(engagement,other,{...mSubscribe,action:'read'});
+ assert.equal((await req(inboxUrl,other)).unread,0);
+ await req(engagement,other,{...mSubscribe,action:'unsubscribe'});
+ await root.query('DELETE FROM shop.variants WHERE id=ANY($1::bigint[])',[[m,l]]);
+ await root.query("DELETE FROM shop.option_groups WHERE product_id=$1 AND group_id='size'",[id]);
  }
  // Hosted seller writes, media privacy in RLS, and founder moderation (before role cleanup).
  const sellerCatalog='/api/v1/seller/catalog',sellerBase64=PNG.sync.write(png).toString('base64');
@@ -644,7 +684,8 @@ try{
  const founderQueue=await req(taxA,founder);
  assert.equal(founderQueue.pending,1);
  assert.ok(founderQueue.requests.some(x=>x.id===selfTax.id));
- await req(taxA,founder,{action:'review',id:selfTax.id,status:'rejected'});
+ await req(taxA,founder,{action:'review',id:selfTax.id,status:'rejected',note:'Existing category should be used'});
+ assert.equal((await req(taxS,founder)).requests.find(x=>x.id===selfTax.id).reviewNote,'Existing category should be used');
  await assert.rejects(publicPool.query('SELECT shop.founder_taxonomy_inbox($1)',[ownerId]),{code:'42501'});
  const founderImage=(await req(sellerCatalog,founder,picture)).uploadedMedia;
  const unbranded={...listing,sku:'founder-unbranded-qa',brandId:null,images:[founderImage.path]};
@@ -771,6 +812,7 @@ try{
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
  await req(adm+'/unlock',founder,{},false,403);
+ await assertOrderNotifications({req,root,chats,buyer,seller:buyer,founder,other,sellerFlow,flow,inquiry});
  await assertChatRetention({req,root,buyer,founder,orders,chats,id,flow,inquiry,openChat});
  // A real catalog larger than one page must retain exact membership, visibility and order.
  await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position) VALUES('qa-page-root',NULL,'qa-page-root','Cursor test','brand-bags.png',0)");
@@ -861,6 +903,45 @@ try{
  console.log('PASS category readiness: founder stages hidden listing, no public leak and direct enable blocked; only confirmed ready root is published.');
  }
  await assertGroupedPurchase({root,req,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id,orderRoute:ship,mediaHash:imageHash,baseUrl:'http://'+allow[0]});
+ {
+ const mailbox='application-queue-fixture@example.invalid';
+ await publicAuth.register({email:mailbox,name:'Application Queue Fixture',password});
+ const applying=await publicAuth.login({email:mailbox,password});
+ const {store}=await req(form,applying,{userId:applying.user.id,name:'Application Queue Fixture'},false,201);
+ const rejection={id:store.id,status:'rejected',userId:ownerId,rejectionReason:'Please add a description <literal>'};
+ await req(storeInbox,founder,{...rejection,rejectionReason:'  '},false,400);
+ await req(storeInbox,founder,rejection,true,403);
+ await req(storeInbox,applying,{...rejection,userId:applying.user.id},false,403);
+ assert.equal((await req(sellerStatus,applying)).store.status,'pending');
+ assert.equal((await req(storeInbox,founder,rejection)).application.rejection_reason,rejection.rejectionReason);
+ assert.equal((await req(storeInbox,founder,rejection)).application.rejection_reason,rejection.rejectionReason);
+ await req(storeInbox,founder,{...rejection,rejectionReason:'Changed'},false,409);
+ assert.equal((await req(storeInbox+'?status=rejected',founder)).applications.find(x=>x.id===store.id).rejection_reason,rejection.rejectionReason);
+ assert.equal((await req(sellerStatus,applying)).store.rejectionReason,rejection.rejectionReason);
+ assert.equal((await req(form+'?userId='+applying.user.id,applying)).store.rejectionReason,rejection.rejectionReason);
+ assert.equal((await req(sellerStatus,buyer)).store.rejectionReason,undefined);
+ assert.ok(!(await req(market)).stores.some(x=>x.id===store.id));
+ assert.equal((await publicPool.query('SELECT rejection_reason FROM shop.store_application_decisions WHERE store_id=$1',[store.id])).rowCount,0);
+ assert.equal((await owners.query('SELECT rejection_reason FROM shop.store_application_decisions WHERE store_id=$1',[store.id])).rowCount,0);
+ const categoryOnly=(await req(taxS,buyer,{action:'create',parentId:'qa-root',segments:['Queue category fixture'],brand:''})).requests[0];
+ const brandOnly=(await req(taxS,buyer,{action:'create',parentId:'qa-root',segments:[],brand:'Queue brand fixture'})).requests.find(x=>x.brand==='Queue brand fixture');
+ const combined=(await req(taxS,buyer,{action:'create',parentId:'qa-root',segments:['Queue combined fixture'],brand:'Queue combined fixture'})).requests.find(x=>x.brand==='Queue combined fixture');
+ const pagedTax=taxA+'?queueStatus=pending&queueKind=';
+ assert.deepEqual((await req(pagedTax+'category',founder)).requests.map(x=>x.id).sort(),[categoryOnly.id,combined.id].sort());
+ assert.deepEqual((await req(pagedTax+'brand',founder)).requests.map(x=>x.id).sort(),[brandOnly.id,combined.id].sort());
+ assert.deepEqual((await req(pagedTax+'brand&queueOffset=2',founder)).requests,[]);
+ assert.equal((await req(pagedTax+'brand&queueOffset=2',founder)).total,2);
+ await req(pagedTax+'brand',buyer,undefined,false,403);
+ await req(pagedTax+'invalid',founder,undefined,false,400);
+ await assert.rejects(publicPool.query("SELECT shop.founder_taxonomy_queue($1,'pending','all',30,0)",[ownerId]),{code:'42501'});
+ await req(taxA,founder,{action:'review',id:categoryOnly.id,status:'rejected'},false,400);
+ const categoryReason='Please use the existing item <literal>';
+ await req(taxA,founder,{action:'review',id:categoryOnly.id,status:'rejected',note:categoryReason});
+ assert.equal((await req(taxA+'?queueStatus=rejected&queueKind=category',founder)).requests.find(x=>x.id===categoryOnly.id).reviewNote,categoryReason);
+ assert.equal((await req(taxS,buyer)).requests.find(x=>x.id===categoryOnly.id).reviewNote,categoryReason);
+ assert.ok(!(await req(taxS,founder)).requests.some(x=>x.id===categoryOnly.id));
+ console.log('PASS founder application queue: private rejection reasons, store transitions, taxonomy kind/status pagination and applicant scope.');
+ }
  console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));

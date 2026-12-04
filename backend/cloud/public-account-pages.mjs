@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {accountNoticeList} from './order-notifications.mjs';
 const fail=(status,message)=>Object.assign(new Error(message),{status});
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const fields=['recipient','street','city','postal_code','country'];
@@ -9,7 +10,7 @@ function address(d){
  if(!/^[A-Z]{2}$/.test(values[4]))throw fail(400,'invalid_address');
  return values;
 }
-export async function accountPage(pool,actor,page,body){
+export async function accountPage(pool,actor,page,body,options={}){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -38,7 +39,7 @@ export async function accountPage(pool,actor,page,body){
      if(!(await c.query('UPDATE shop.communication_notifications SET '+set+' WHERE user_id=$1 AND id=$2',[actor,body.id])).rowCount)throw fail(404,'notification_not_found');
     }else throw fail(400,'invalid_action');
    }
-   result={notices:(await c.query('SELECT id::text,kind,created_at,read_at,archived_at FROM shop.communication_notifications WHERE user_id=$1 ORDER BY id DESC LIMIT 200',[actor])).rows};
+   result=await accountNoticeList(c,actor,options);
   }else throw fail(404,'not_found');
   await c.query('COMMIT');return result;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

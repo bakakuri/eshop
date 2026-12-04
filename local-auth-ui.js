@@ -47,9 +47,21 @@
  const orderCall=async(path='',body)=>{const r=await fetch('/api/v1/account/orders'+path+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify({userId:account.id,...body}),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
  let receivedOrders=[],ordersRefresh=null;
  const threadId=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ // Carrier links are rendered locally, never previewed or fetched by EasyShop.
+ api.purchaseTrackingHref=value=>{
+  if(typeof value!=='string')return '';
+  const v=value.trim();
+  if(v.length>1500||!/^https?:\/\/[a-z0-9]/i.test(v)||/[\s\x00-\x1f\x7f\\]/.test(v)||/^https?:\/\/[^/?#]*@/i.test(v))return '';
+  try{const u=new URL(v);return /^[a-z0-9][a-z0-9.-]*$/i.test(u.hostname)&&!u.username&&!u.password&&u.href.length<=1500?u.href:'';}catch{return '';}
+ };
+ api.purchaseTrackingLink=value=>{
+  const href=api.purchaseTrackingHref(value);
+  return href?'<a class="se-tracking-link" href="'+escape(href)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">გადამზიდავის საიტზე ნახვა <span aria-hidden="true">↗</span></a>':'';
+ };
+
  const applyOrders=(d,redraw=true)=>{
   if(Array.isArray(d.orders))api.state.orders=d.orders.map(o=>({...o,date:new Date(o.date).toLocaleDateString('ka-GE')}));
-  receivedOrders=Array.isArray(d.chatOrders)?d.chatOrders.filter(o=>o?.milestone==='delivered'&&threadId.test(o.threadId||'')):[];
+  receivedOrders=Array.isArray(d.chatOrders)?d.chatOrders.filter(o=>['shipped','delivered'].includes(o?.milestone)&&threadId.test(o?.threadId||'')):[];
   if(redraw)api.render();
  };
  const originalOrders=api.views.orders;
@@ -58,24 +70,29 @@
   if(!publicMode()||!account)return html;
   const t=document.createElement('template');t.innerHTML=html;
   const remark=t.content.querySelector('.phase-remark');
-  if(remark)remark.textContent='აქ ჩანს შეკვეთები და ჩატში დადასტურებული მიღებები.';
-  if(!receivedOrders.length||!['all','delivered'].includes(api.state.orderTab))return t.innerHTML;
+  if(remark)remark.textContent='აქ ჩანს შეკვეთები, გაგზავნის მონაცემები და დადასტურებული მიღებები.';
+  const visible=receivedOrders.filter(o=>api.state.orderTab==='all'||o.milestone===api.state.orderTab);
+  if(!visible.length)return t.innerHTML;
   const stack=t.content.querySelector('.orders-stack');if(!stack)return t.innerHTML;
-  const rows=receivedOrders.map(o=>{
+  const rows=visible.map(o=>{
    const media=typeof o.image==='string'?/^media\/([a-f0-9]{64})\.png$/i.exec(o.image):null;
    const source=media?'/api/v1/account/purchase-chats/media?id='+encodeURIComponent(o.threadId)+'&hash='+media[1]:
     typeof o.image==='string'&&/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.png$/i.test(o.image)?'/assets/img/'+o.image:'/assets/img/shopping-bags.png';
-   const raw=o.deliveredAt||o.createdAt,when=raw&&Number.isFinite(Date.parse(raw))?new Date(raw).toLocaleDateString('ka-GE'):'';
+   const raw=o.deliveredAt||o.shippedAt||o.createdAt,when=raw&&Number.isFinite(Date.parse(raw))?new Date(raw).toLocaleDateString('ka-GE'):'';
    const lines=Array.isArray(o.items)&&o.items.length>1?'<ul class="se-chat-order-lines">'+o.items.map(line=>{
     const options=(Array.isArray(line.selected)?line.selected:[]).map(choice=>choice.label+': '+choice.valueId).join(' · ');
     return '<li>'+escape(line.title)+' × '+escape(line.quantity)+(options?' · '+escape(options):'')+'</li>';
    }).join('')+'</ul>':'';
+   const sh=o.shipment,link=api.purchaseTrackingLink(sh?.trackingUrl);
+   const shipment=sh&&(sh.carrier||sh.tracking||link)?'<div class="se-order-tracking"><strong>გზავნილის თვალყურის დევნება</strong>'+
+    (sh.carrier?'<p>'+escape(sh.carrier)+'</p>':'')+(sh.tracking?'<p>გზავნილის ნომერი: <b>'+escape(sh.tracking)+'</b></p>':'')+link+'</div>':'';
+   const orderStatus=o.milestone==='delivered'?'მიღება დადასტურებულია':'გაგზავნილია';
    return '<article><img alt="" loading="lazy" decoding="async" src="'+escape(source)+'"><div><h3>'+escape(o.title||'პროდუქტი')+'</h3>'+
-    '<p>მიღება დადასტურებულია'+(Number.isSafeInteger(o.quantity)&&o.quantity>0?' · რაოდენობა: '+o.quantity:'')+(when?' · '+escape(when):'')+'</p>'+lines+
+    '<p>'+orderStatus+(Number.isSafeInteger(o.quantity)&&o.quantity>0?' · რაოდენობა: '+o.quantity:'')+(when?' · '+escape(when):'')+'</p>'+lines+shipment+
     '<a href="#/purchase-chat?id='+encodeURIComponent(o.threadId)+'">შეძენის მიმოწერა</a></div></article>';
   }).join('');
   if(!api.state.orders.some(o=>api.state.orderTab==='all'||o.status===api.state.orderTab))stack.querySelector('.phase-empty')?.remove();
-  stack.insertAdjacentHTML('beforebegin','<section class="se-chat-order-records" aria-labelledby="se-chat-received"><h2 id="se-chat-received">ჩატში დადასტურებული შენაძენები</h2>'+rows+'</section>');
+  stack.insertAdjacentHTML('beforebegin','<section class="se-chat-order-records" aria-labelledby="se-chat-received"><h2 id="se-chat-received">ჩატიდან გაფორმებული შეკვეთები</h2>'+rows+'</section>');
   return t.innerHTML;
  };
  function refreshReceivedOrders(){

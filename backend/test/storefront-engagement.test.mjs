@@ -23,6 +23,9 @@ test('reject anonymous, body actor spoof, duplicate query, customer moderation, 
  const never={connect(){throw Error('must not use DB');},query(){throw Error('must not use DB');}};
  await assert.rejects(storefrontEngagement(never,null,qp(),{action:'subscribe',productId:'test'}),{status:401});
  await assert.rejects(storefrontEngagement(never,buyer,qp(),{action:'subscribe',productId:'test',actorId:other.id}),{status:400});
+ for(const variantId of [1,'0001','9223372036854775808','-2','1e2',null]){
+  await assert.rejects(storefrontEngagement(never,buyer,qp(),{action:'subscribe',productId:'test',variantId}),{status:400});
+ }
  await assert.rejects(storefrontEngagement(never,buyer,qp(),{action:'review',productId:'test',rating:6,text:'test'}),{status:400});
  await assert.rejects(storefrontEngagement(never,buyer,qp(),{action:'moderate',reviewId:thread,decision:'approve'}),{status:403});
  await assert.rejects(storefrontEngagement(never,buyer,new URLSearchParams('productId=test&productId=another')),{status:400});
@@ -39,9 +42,9 @@ test('isolated DB: verified delivered reviewer, visibility and moderation; sella
  CREATE TABLE shop.seller_stores (id uuid PRIMARY KEY,owner_id uuid REFERENCES shop.local_users,status text NOT NULL);
  CREATE TABLE shop.product_details (product_id text PRIMARY KEY REFERENCES shop.catalog_products,category_id text REFERENCES shop.categories,seller_id uuid REFERENCES shop.seller_stores,is_demo boolean DEFAULT false);
  CREATE TABLE shop.product_inventory(product_id text PRIMARY KEY REFERENCES shop.catalog_products,on_hand int DEFAULT 0,reserved int DEFAULT 0);
- CREATE TABLE shop.variants(id int PRIMARY KEY,product_id text REFERENCES shop.catalog_products,options jsonb,enabled boolean DEFAULT true,price numeric);
- CREATE TABLE shop.variant_inventory(variant_id int REFERENCES shop.variants,product_id text REFERENCES shop.catalog_products,on_hand int DEFAULT 0,reserved int DEFAULT 0);
- CREATE TABLE shop.option_groups(product_id text,group_id text);
+ CREATE TABLE shop.variants(id bigint PRIMARY KEY,product_id text REFERENCES shop.catalog_products,options jsonb,enabled boolean DEFAULT true,price numeric,UNIQUE(id,product_id));
+ CREATE TABLE shop.variant_inventory(variant_id bigint REFERENCES shop.variants,product_id text REFERENCES shop.catalog_products,on_hand int DEFAULT 0,reserved int DEFAULT 0);
+ CREATE TABLE shop.option_groups(product_id text,group_id text,label text DEFAULT 'ზომა',position int DEFAULT 0);
  CREATE TABLE shop.option_values(product_id text,group_id text,value text,stock_limit int);
  CREATE TABLE shop.purchase_chat_threads(id uuid PRIMARY KEY,buyer_id uuid REFERENCES shop.local_users,product_id text,milestone text,milestone_at timestamptz);
  CREATE TABLE shop.purchase_chat_messages(thread_id uuid REFERENCES shop.purchase_chat_threads,sender_id uuid,milestone text);
@@ -69,6 +72,7 @@ test('isolated DB: verified delivered reviewer, visibility and moderation; sella
  await db.exec(await readFile(new URL('../cloud/029_storefront_engagement.sql',import.meta.url),'utf8'));
  // Migration is additive and safe to rerun.
  await db.exec(await readFile(new URL('../cloud/029_storefront_engagement.sql',import.meta.url),'utf8'));
+ for(let i=0;i<2;i++)await db.exec(await readFile(new URL('../cloud/048_variant_restock.sql',import.meta.url),'utf8'));
  const query=async (sql,args=[])=>{const r=await db.query(sql,args);for(const row of r.rows)if(row.value instanceof Uint8Array)row.value=Buffer.from(row.value);return {...r,rowCount:r.rows.length};};
  const pool={query,connect:async()=>({query,release(){}})};
  const asPublic=async fn=>{await db.exec('SET ROLE eshop_public_app');try{return await fn();}finally{await db.exec('RESET ROLE');}};
@@ -122,6 +126,37 @@ test('isolated DB: verified delivered reviewer, visibility and moderation; sella
   assert.equal((await inbox(buyer)).unread,0);
   await db.exec("UPDATE shop.variants SET enabled=true WHERE id=1");
   assert.equal((await inbox(buyer)).unread,1);
+  const exact=(actor,action,variantId='2',productId='options')=>route(actor,null,{action,productId,variantId});
+  assert.deepEqual((await product(null,'options')).variantRestock,[{variantId:'2',available:false,label:'ზომა: l',subscription:null}]);
+  await assert.rejects(exact(null,'subscribe'),{status:401});
+  await assert.rejects(exact(buyer,'subscribe','2','test'),{status:404});
+  await assert.rejects(exact(buyer,'subscribe','1'),{status:409});
+  await assert.rejects(asPublic(()=>query('SELECT * FROM shop.storefront_variant_restock')),/permission denied/);
+  await exact(buyer,'subscribe');await exact(buyer,'subscribe');
+  assert.equal((await product(buyer,'options')).variantRestock[0].subscription,'waiting');
+  assert.equal((await product(other,'options')).variantRestock[0].subscription,null);
+  assert.deepEqual((await inbox(buyer)).waiting.map(x=>[x.variantId,x.variantLabel]),[['2','ზომა: l']]);
+  assert.equal((await inbox(other)).waiting.length,0);
+  // A different variant moves, while the exact opted-in size is still excluded.
+  await db.exec("UPDATE shop.variant_inventory SET on_hand=3 WHERE variant_id=1");
+  assert.equal((await inbox(buyer)).notices.filter(x=>x.variantId).length,0);
+  // Ignore temporarily available intermediate inventory during an atomic stock edit.
+  await db.exec(`BEGIN; UPDATE shop.catalog_products SET payload=payload #- '{optionGroups,0,unavailableValues}' WHERE id='options';
+    UPDATE shop.variant_inventory SET on_hand=2,reserved=2 WHERE variant_id=2; COMMIT;`);
+  assert.equal((await inbox(buyer)).notices.filter(x=>x.variantId).length,0);
+  // Hidden category must not send a notice even if exact inventory returns.
+  await db.exec("UPDATE shop.categories SET enabled=false WHERE id='base'; UPDATE shop.variant_inventory SET reserved=1 WHERE variant_id=2;");
+  await assert.rejects(exact(other,'subscribe'),{status:404});
+  assert.equal((await inbox(buyer)).notices.filter(x=>x.variantId).length,0);
+  await db.exec("UPDATE shop.categories SET enabled=true WHERE id='base'; UPDATE shop.variant_inventory SET reserved=0 WHERE variant_id=2;");
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM shop.storefront_variant_restock WHERE notified_at IS NOT NULL")).rows[0].n,1);
+  assert.deepEqual((await inbox(buyer)).notices.filter(x=>x.variantId).map(x=>[x.variantId,x.availableNow,x.read]),[['2',true,false]]);
+  assert.equal((await inbox(buyer)).unread,2); // one legacy, one exact
+  assert.equal((await inbox(other)).unread,0);
+  await exact(other,'read');await exact(other,'unsubscribe');
+  assert.equal((await inbox(buyer)).unread,2);
+  await exact(buyer,'read'); assert.equal((await inbox(buyer)).unread,1);
+  await exact(buyer,'unsubscribe');assert.equal((await inbox(buyer)).notices.length,1);
   await db.exec("UPDATE shop.categories SET enabled=false WHERE id='base'");
   await assert.rejects(product(null),{status:404});
   await assert.rejects(route(null,{view:'photo',id:reviewId}),{status:404});

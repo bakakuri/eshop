@@ -74,13 +74,26 @@ export async function assertGroupedPurchase({root,req,chats,buyer,seller,outside
  await milestone(seller,'paid');
  assert.deepEqual(await products(),[[3,0],[3,0]]);assert.deepEqual(await variant(),[[2,0]]);
  await milestone(seller,'preparing');
- await milestone(seller,'shipped',200,{shipment:{carrier:'Fixture courier',tracking:'GROUP-1'}});
+ const trackingUrl='https://carrier.example.invalid/shipments/group?code=1&locale=ka';
+ const shipment={carrier:'Fixture courier',trackingUrl};
+ await milestone(buyer,'shipped',403,{shipment});
+ await milestone(outsider,'shipped',404,{shipment});
+ assert.equal((await milestone(seller,'shipped',400,{shipment:{carrier:shipment.carrier,trackingUrl:'mailto:carrier@example.invalid'}})).error,'purchase_chat_invalid_tracking');
+ assert.equal((await req(chats+'?id='+id,buyer)).thread.milestone,'preparing');
+ const dispatched=await milestone(seller,'shipped',200,{shipment});
+ assert.deepEqual(dispatched.thread.shipment,{carrier:shipment.carrier,tracking:'',trackingUrl,eta:null});
+ const shipmentOrder=(await req(orderRoute,buyer)).chatOrders.find(o=>o.id===id);
+ assert.equal(shipmentOrder.milestone,'shipped');assert.equal(shipmentOrder.shipment.trackingUrl,trackingUrl);
+ assert.ok(!(await req(orderRoute,outsider)).chatOrders.some(o=>o.id===id));
+ // Replaying the same transition must not replace the number or link participants already saw.
+ await milestone(seller,'shipped',200,{shipment:{carrier:shipment.carrier,tracking:'GROUP-2'}});
+ assert.equal((await req(chats+'?id='+id,buyer)).thread.shipment.trackingUrl,trackingUrl);
  await milestone(seller,'delivered',403);
  const delivered=await milestone(buyer,'delivered');
  assert.deepEqual(delivered.messages.filter(m=>m.milestone).map(m=>m.milestone),['awaiting_payment','paid','preparing','shipped','delivered']);
  const order=(await req(orderRoute,buyer)).chatOrders.find(o=>o.id===id);
  assert.deepEqual(order.items.map(l=>[l.id,l.quantity,l.currency,l.price]),[[a,2,'GEL',12.15],[b,1,'GEL',19.99]]);
- assert.equal(order.quantity,3);assert.ok(!(await req(orderRoute,seller)).chatOrders.some(o=>o.id===id));
+ assert.equal(order.shipment.trackingUrl,trackingUrl);assert.equal(order.quantity,3);assert.ok(!(await req(orderRoute,seller)).chatOrders.some(o=>o.id===id));
  await req(chats,buyer,{action:'return',id,reason:'Disposable return'});
  assert.equal((await req(chats,founder,{action:'resolve',id,request:'return',decision:'approved'})).thread.returnRequest.status,'approved');
  assert.deepEqual(await products(),[[3,0],[3,0]],'manual returns do not restock or refund');

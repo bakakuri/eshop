@@ -19,6 +19,8 @@ window.ShopEasyStudio={state,views:{},render:repaint,go:p=>location.hash='#/'+p,
 window.addEventListener('hashchange',repaint);repaint();
 </script><link href="/style" rel="stylesheet"><script src="/module"></script></html>`;
 let stock=false,waiting=false,status='',unread=0,foreignPayload=false;
+let exactStock=false,exactUnread=0,exactWaiting=false;
+const variantId='9223372036854775807', variantLabel='ზომა: L · ფერი: <script>ლურჯი</script>';
 const reviews=[];
 await page.route('https://fixture.invalid/**',async(route)=>{
  const url=new URL(route.request().url()),path=url.pathname,request=route.request();
@@ -34,6 +36,13 @@ await page.route('https://fixture.invalid/**',async(route)=>{
    assert.equal(x.productId,product);assert.equal(x.rating,4);assert.equal(x.text,'<script>ისტორია</script>');
    assert.equal(PNG.sync.read(Buffer.from(x.photo,'base64')).width,24);status='pending';
   }
+  if(x.variantId){
+   assert.equal(x.variantId,variantId);
+   if(x.action==='subscribe')exactWaiting=true;
+   if(x.action==='unsubscribe'){exactWaiting=false;exactUnread=0;}
+   if(x.action==='read')exactUnread=0;
+   return json({ok:true});
+  }
   if(x.action==='subscribe')waiting=true;
   if(x.action==='unsubscribe'){waiting=false;unread=0;}
   if(x.action==='read')unread=0;
@@ -42,12 +51,23 @@ await page.route('https://fixture.invalid/**',async(route)=>{
  }
  if(url.searchParams.get('view')==='photo')return route.fulfill({contentType:'image/png',body:png});
  if(url.searchParams.get('view')==='moderation')return json({reviews:status==='pending'?[{id,productId:product,rating:4,title:'Isolated product',hasPhoto:true,text:'<script>ისტორია</script>'}]:[]});
- if(url.searchParams.get('view')==='inbox')return json({unread,waiting:waiting&&!stock?[{productId:product,title:'Isolated product'}]:[],notices:waiting&&stock?[{productId:product,title:'Isolated product',availableNow:true,read:!unread}]:[]});
- return json({canSubscribe:!stock,subscription:waiting?(stock?'notified':'waiting'):null,canReview:true,myReview:status||null,reviews,total:reviews.length,rating:reviews.length?4:null});
+ if(url.searchParams.get('view')==='inbox'){
+  const exact={productId:product,title:'Isolated product',variantId,variantLabel,availableNow:exactStock,read:!exactUnread};
+  return json({unread:unread+exactUnread,
+   waiting:[...(waiting&&!stock?[{productId:product,title:'Isolated product'}]:[]),...(exactWaiting&&!exactStock?[exact]:[])],
+   notices:[...(waiting&&stock?[{productId:product,title:'Isolated product',availableNow:true,read:!unread}]:[]),...(exactWaiting&&exactStock?[exact]:[])]});
+ }
+ return json({variantRestock:[{variantId,label:variantLabel,available:exactStock,subscription:exactWaiting?(exactStock?'notified':'waiting'):null}],canSubscribe:!stock,subscription:waiting?(stock?'notified':'waiting'):null,canReview:true,myReview:status||null,reviews,total:reviews.length,rating:reviews.length?4:null});
 });
 try {
  await page.goto('https://fixture.invalid/#/detail?id='+product);
  const panel=page.locator('.se-eng-panel');
+ const variants=panel.getByLabel('ზომა, ფერი ან სხვა ვარიანტი');
+ await variants.selectOption(variantId);
+ assert.equal(await variants.locator('option').last().textContent(),variantLabel);
+ await panel.getByRole('button',{name:'შემატყობინე ამ ვარიანტზე'}).click();
+ await panel.getByText('შეტყობინება ჩართულია მხოლოდ ამ ვარიანტზე.').waitFor();
+ assert.equal(await variants.inputValue(),variantId);
  await panel.getByRole('button',{name:'შემატყობინე მარაგის დაბრუნებაზე'}).click();
  await panel.getByText('შეტყობინება ჩართულია.',{exact:false}).waitFor();
  await panel.getByLabel('შეფასება',{exact:true}).selectOption('4');
@@ -55,12 +75,17 @@ try {
  await panel.getByLabel('პროდუქტის ფოტო (არასავალდებულო)').setInputFiles({name:'review.png',mimeType:'image/png',buffer:png});
  await panel.getByRole('button',{name:'შეფასების გაგზავნა'}).click();
  await panel.getByText('შეფასება შემოწმების მოლოდინშია.',{exact:true}).waitFor();
- stock=true;unread=1;
+ stock=true;unread=1;exactStock=true;exactUnread=1;
  await page.evaluate(()=>{window.ShopEasyStudio.state.localUserId='founder';window.ShopEasyStudio.state.publicFounder=true;window.ShopEasyStudio.state.localRole='admin';window.dispatchEvent(new Event('eshop-account-changed'));location.hash='#/notifications';});
  const pending=panel.getByRole('button',{name:'გამოქვეყნება',exact:true});await pending.waitFor();
  assert.equal(await panel.locator('script').count(),0);
  await pending.click();
  await panel.getByText('შესამოწმებელი შეფასება ჯერ არ არის.').waitFor();
+ const exactNotice=panel.locator('article').filter({hasText:variantLabel});
+ await exactNotice.getByRole('button',{name:'წაკითხულად მონიშვნა'}).click();
+ await exactNotice.getByRole('button',{name:'წაკითხულად მონიშვნა'}).waitFor({state:'detached'});
+ await exactNotice.getByRole('button',{name:'შეტყობინების წაშლა'}).click();
+ await exactNotice.waitFor({state:'detached'});
  await panel.getByRole('button',{name:'წაკითხულად მონიშვნა'}).click();
  await panel.getByRole('button',{name:'წაკითხულად მონიშვნა'}).waitFor({state:'detached'});
  await panel.getByRole('button',{name:'შეტყობინების წაშლა'}).click();
@@ -71,5 +96,5 @@ try {
  assert.equal(await panel.getByRole('img',{name:'მყიდველის მიერ დამატებული პროდუქტის ფოტო'}).count(),1);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.equal(foreignPayload,false);
- console.log('360px review photo and approval, escaped text, restock subscribe/read/remove, no horizontal overflow');
+ console.log('360px review photo and approval, escaped text, product and exact-variant restock subscribe/read/remove, no horizontal overflow');
 } finally {await browser.close();}

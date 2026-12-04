@@ -36,3 +36,11 @@
 .phone>.se-public-admin-nav button{min-width:0;padding:4px 2px}
 .phone>.se-public-admin-nav small{display:block;width:100%;font-size:clamp(.65rem,2.9cqw,.83rem);line-height:1.13;text-align:center;white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
 .phone>.se-public-admin-nav button.on small{color:#611ba1}
+
+.se-unified-queue{display:grid;gap:12px}
+.se-unified-queue>p{margin:0;color:#594468}
+.se-unified-queue .se-store-tabs{margin:0}
+.se-unified-queue-section{display:grid;gap:10px;padding:clamp(10px,4vw,16px);min-width:0;background:#f8f2fe;border:1px solid #e8dbf4;border-radius:16px}
+.se-unified-queue-section .se-founder-inbox-head{flex-wrap:wrap}
+.se-unified-queue-section .se-founder-inbox-head button{min-height:44px}
+.se-store-review textarea{box-sizing:border-box;display:block;width:100%;margin-block:5px}
