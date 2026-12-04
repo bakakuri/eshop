@@ -265,16 +265,16 @@
    const title=current?.title||root?.[1]||'კატეგორიები';
    const subtitle=hasChildren?'აირჩიე შემდეგი განყოფილება':base.length?'დაათვალიერე პროდუქცია':'კატალოგის განყოფილება';
    return '<main class="screen has-nav ref-screen commerce-browse tree-browse">'+
+     '<div class="tree-current-hero">'+categoryArtwork(categoryArt,'tree-current-art')+'<div>'+
+       '<small>'+(path.length?'დონე '+path.length:'კატეგორია')+'</small>'+
+       '<h2 role="presentation">'+safe(current?.title||root?.[1]||'კატეგორია')+'</h2>'+
+       '<p>'+safe(subtitle)+'</p></div></div>'+
      referenceCompactHeading(title,'categories')+
      '<div class="se-tree-controls">'+categorySearch(f,title)+
      ((state.catalogStatus==='ready'||base.length)?filtersPanel(base,f,legacyBrand?.title,facets.options):'')+'</div>'+
      '<nav class="tree-breadcrumb" aria-label="კატეგორიის დონეები">'+trail.map((v,i)=>
        '<button type="button" data-act="tree-crumb:'+safe(v.id||'root')+'"'+(i===trail.length-1?' class="active" aria-current="page"':'')+'>'+
        safe(v.title)+'</button>').join('<span aria-hidden="true">›</span>')+'</nav>'+
-     '<div class="tree-current-hero">'+categoryArtwork(categoryArt,'tree-current-art')+'<div>'+
-       '<small>'+(path.length?'დონე '+path.length:'კატეგორია')+'</small>'+
-       '<h2>'+safe(current?.title||root?.[1]||'კატეგორია')+'</h2>'+
-       '<p>'+safe(subtitle)+'</p></div></div>'+
      (hasChildren?'<div class="tree-level-head"><h2>'+(id?'აირჩიე ქვეკატეგორია':'განყოფილებები')+'</h2>'+
        seeAll('categories')+'</div>'+api.referenceCategoryRail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
      assignedButtons+
