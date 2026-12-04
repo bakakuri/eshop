@@ -123,7 +123,7 @@ const rateSql=`INSERT INTO shop.public_auth_rate_limits(bucket,window_start,atte
  ON CONFLICT(bucket,window_start) DO UPDATE SET attempts=shop.public_auth_rate_limits.attempts+1
  WHERE shop.public_auth_rate_limits.attempts<$2 RETURNING attempts`;
 export async function rate(pool,actor,verb){
- const limit={read:40,open:8,message:20}[verb];
+ const limit={read:40,open:8,message:20,preview:20}[verb];
  const bucket=createHash('sha256').update('eshop-purchase-chat-rate:v1:'+verb+':'+actor).digest('hex');
  if(!(await pool.query(rateSql,[bucket,limit])).rowCount)throw fail(429,'try_again_later');
 }
@@ -218,8 +218,8 @@ async function list(c,actor,cursor,search,complaintsOnly=false){
    text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone||row.latest_event),milestone:row.latest_milestone??null,event:row.latest_event??null
  }:null}))};
 }
-function normalizedGroupItems(items){
- if(!Array.isArray(items)||items.length<2||items.length>maxGroupItems)throw fail(400,'purchase_chat_invalid_group');
+function normalizedGroupItems(items,min=2){
+ if(!Array.isArray(items)||items.length<min||items.length>maxGroupItems)throw fail(400,'purchase_chat_invalid_group');
  const unique=new Set();
  return items.map(line=>{
   if(!line||typeof line!=='object'||Array.isArray(line)||!hasOnly(line,['productId','options','quantity'])||
@@ -249,10 +249,9 @@ export async function inquiryLine(c,{productId,quantity,options}){
  LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 ORDER BY v.id`,[productId]);
  return {row,snapshot:buildInquirySnapshot(productId,row,variants,selection,quantity)};
 }
-async function open(c,actor,body){
- const group=Array.isArray(body.items);
+async function prepareCheckout(c,items){
  const lines=[],productDemand=new Map();
- for(const request of group?body.items:[body]){
+ for(const request of items){
   const {row,snapshot}=await inquiryLine(c,request);
   if(lines.length){
    const lead=lines[0];
@@ -261,6 +260,30 @@ async function open(c,actor,body){
   }
   productDemand.set(snapshot.id,(productDemand.get(snapshot.id)||0)+snapshot.quantity);
   lines.push({row,snapshot});
+ }
+ return {lines,productDemand};
+}
+const priceToken=lines=>createHash('sha256').update(JSON.stringify(lines.map(({snapshot:p,row})=>
+ [row.store_id,p.itemId,p.variantId,p.quantity,p.currency,Math.round(p.price*100)]).sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0))).digest('hex');
+const previewToken=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const noStock=({lines,productDemand})=>lines.some(({row,snapshot:p})=>p.quantity>p.availableStock||productDemand.get(p.id)>Number(row.available_stock));
+const demoListing=({row,snapshot:p})=>row.payload.testBatch!=null||p.title.trim().toLowerCase().startsWith('[სატესტო]');
+async function checkoutPreview(c,items){
+ const prepared=await prepareCheckout(c,items);
+ const {lines}=prepared;
+ const totalMinor=lines.reduce((sum,{snapshot:p})=>sum+Math.round(p.price*100)*p.quantity,0);
+ if(!Number.isSafeInteger(totalMinor)||totalMinor>100000000000000)throw fail(400,'purchase_chat_invalid_group');
+ const demoOnly=lines.some(demoListing);
+ return {lines:lines.map(({snapshot:p})=>({id:p.id,title:p.title,image:p.image,sku:p.sku,quantity:p.quantity,selected:p.selected,unitMinor:Math.round(p.price*100)})),
+   currency:lines[0].snapshot.currency,totalMinor,demoOnly,orderable:!demoOnly&&!noStock(prepared),token:priceToken(lines)};
+}
+async function open(c,actor,body){
+ const group=Array.isArray(body.items);
+ const prepared=await prepareCheckout(c,group?body.items:[body]);
+ const {lines}=prepared;
+ if(body.expected!==undefined){
+  if(lines.some(demoListing))throw fail(409,'purchase_checkout_demo_only');
+  if(priceToken(lines)!==body.expected)throw fail(409,'purchase_checkout_price_changed');
  }
  // Canonical identity is independent of request ordering and never includes mutable catalog data.
  if(group)lines.sort(({snapshot:a},{snapshot:b})=>a.itemId<b.itemId?-1:a.itemId>b.itemId?1:0);
@@ -296,7 +319,7 @@ async function open(c,actor,body){
  };
  const same=await family();
  if(same&&!same.terminal)return detail(c,actor,same.id);
- if(lines.some(({row,snapshot:p})=>p.quantity>p.availableStock||productDemand.get(p.id)>Number(row.available_stock)))throw fail(409,'purchase_chat_stock_limit');
+ if(noStock(prepared))throw fail(409,'purchase_chat_stock_limit');
  const id=randomUUID();
  // The first conversation also dedupes against an older deployment during rollout.
  const nextKey=same?createHash('sha256').update(identity+'|'+id).digest('hex'):identity;
@@ -367,17 +390,23 @@ export async function purchaseChats(pool,actor,query,body=null){
   await rate(pool,actor,'read');
   return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor,marker,q?.trim()||'',complaintsOnly));
  }
+ if(body.action==='checkout_preview'){
+  if(!hasOnly(body,['action','items']))throw fail(400,'purchase_chat_invalid_request');
+  const items=normalizedGroupItems(body.items,1);
+  await rate(pool,actor,'preview');
+  return actorTxn(pool,actor,c=>checkoutPreview(c,items));
+ }
  if(body.action==='open'){
-  if(!hasOnly(body,['action','productId','options','quantity','termsVersion','campaign'])||(body.campaign!==undefined&&!uuid(body.campaign))||(body.termsVersion!==undefined&&body.termsVersion!==2)||!slug(body.productId)||
+  if(!hasOnly(body,['action','productId','options','quantity','termsVersion','campaign','expected'])||(body.expected!==undefined&&!previewToken(body.expected))||(body.campaign!==undefined&&!uuid(body.campaign))||(body.termsVersion!==undefined&&body.termsVersion!==2)||!slug(body.productId)||
     !Number.isInteger(body.quantity)||body.quantity<1||body.quantity>1000000)throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'open');
   return actorTxn(pool,actor,c=>open(c,actor,body));
  }
  if(body.action==='open_group'){
-  if(!hasOnly(body,['action','items','termsVersion'])||(body.termsVersion!==undefined&&body.termsVersion!==2))throw fail(400,'purchase_chat_invalid_group');
+  if(!hasOnly(body,['action','items','termsVersion','expected'])||(body.expected!==undefined&&!previewToken(body.expected))||(body.termsVersion!==undefined&&body.termsVersion!==2))throw fail(400,'purchase_chat_invalid_group');
   const items=normalizedGroupItems(body.items);
   await rate(pool,actor,'open');
-  return actorTxn(pool,actor,c=>open(c,actor,{items,termsVersion:body.termsVersion}));
+  return actorTxn(pool,actor,c=>open(c,actor,{items,termsVersion:body.termsVersion,expected:body.expected}));
  }
  if(body.action==='read'){
   if(!hasOnly(body,['action','id','through'])||!uuid(body.id)||(body.through!=='0'&&!readCursor(body.through)))throw fail(400,'purchase_chat_invalid_request');

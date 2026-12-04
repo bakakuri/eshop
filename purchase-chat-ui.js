@@ -53,7 +53,7 @@
   const imageUrl=hash&&uuid.test(chatId)?endpoint+'/media?id='+encodeURIComponent(chatId)+'&hash='+hash:'/assets/img/'+src;
   return '<img class="'+className+'" src="'+s(imageUrl)+'" alt="'+s(alt)+'" loading="lazy" decoding="async">';
  }
- let active=null,opening=false,remembered=null,openingAbort=null;
+ let active=null,remembered=null;
  function chatRead(c){
   if(!alive(c)||c.route!=='purchase-chat'||c.reading||document.visibilityState!=='visible'||!c.data)return;
   const area=document.querySelector('[data-chat-id="'+s(c.id)+'"]');
@@ -103,6 +103,7 @@
  }
  async function afterLogin(){
   const intent=takeIntent();
+  if(window.ShopEasyCheckout?.resumeAfterLogin())return;
   if(intent?.type==='cart'){api.go('cart');api.toast('გადაამოწმე კალათა და ისევ მონიშნე ის ნივთები, რომლებიც ერთად გინდა განიხილო');return;}
   if(intent?.type==='inbox'){api.go('purchase-chats');return;}
   if(intent?.type==='product'){
@@ -632,23 +633,6 @@
    if(button.isConnected)button.disabled=false;
   }
  }
- async function start(intent,button){
-  if(!intent||opening||button.disabled||window.ShopEasyAccountLoading)return;
-  const campaign=!intent.items&&window.ShopEasyGrowth?.campaign?.(intent.productId);
-  if(!api.state.localUserId){keepIntent(intent.items?{type:'cart'}:{...intent,type:'product',...(campaign?{campaign}:{})});api.go('login');return;}
-  opening=true;button.disabled=true;
-  const origin=location.hash,actor=api.state.localUserId,control=new AbortController();openingAbort=control;
-  const timeout=setTimeout(()=>control.abort(),12_000);
-  try{
-   const out=await request({body:{...intent,...(campaign?{campaign}:{}),termsVersion:2,action:intent.items?'open_group':'open'},signal:control.signal});
-   if(api.state.localUserId===actor&&location.hash===origin){
-    if(!uuid.test(out.thread?.id||''))throw Error('request_failed');
-    window.ShopEasyGrowth?.clearReminder();
-    api.go('purchase-chat?id='+out.thread.id);
-   }
-  }catch(e){if(api.state.localUserId===actor&&location.hash===origin)api.toast(explain(e.message));}
-  finally{clearTimeout(timeout);if(openingAbort===control){openingAbort=null;opening=false;}if(button.isConnected)button.disabled=false;}
- }
  async function send(c,form){
   if(!alive(c)||c.send||!c.data)return;
   const text=String(new FormData(form).get('message')||'').trim();
@@ -711,11 +695,11 @@
     if(t?.canConfirmTerms&&uuid.test(t.proposal?.revision||''))void mutateOrder(active,{action:'confirm_terms',revision:t.proposal.revision},button,'ეთანხმები ამ შეკვეთის თანხას, ვადას და გადახდის პირობებს? საიტი თანხას არ ჩამოგაჭრის.');
     break;
    }
-   case 'purchase-chat-open':start(api.purchaseDetailSelection(),button);break;
-   case 'purchase-chat-cart':start(api.purchaseCartSelection(button.dataset.purchaseKey),button);break;
+   case 'purchase-chat-open':window.ShopEasyCheckout?.begin(api.purchaseDetailSelection(),'detail');break;
+   case 'purchase-chat-cart':window.ShopEasyCheckout?.begin(api.purchaseCartSelection(button.dataset.purchaseKey),'cart');break;
    case 'purchase-chat-cart-group':{
     const group=api.selectedPurchaseCart();
-    if(group.items)void start({items:group.items},button);
+    if(group.items)window.ShopEasyCheckout?.begin({items:group.items},'cart');
     else api.toast(explain('purchase_chat_invalid_group'));
     break;
    }
@@ -816,5 +800,5 @@
  });
  window.addEventListener('hashchange',()=>{if(!routeNames.has(page())||active?.key!==current()?.key)stop();});
  document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('[data-chat-id]'))chatRead(active);},true);
- window.addEventListener('eshop-account-changed',()=>{stop();openingAbort?.abort();openingAbort=null;opening=false;});
+ window.addEventListener('eshop-account-changed',()=>{stop();});
 })();

@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=resolve(fileURLToPath(new URL('../public/',import.meta.url))),host='http://localhost:19194';
 const item=(id,title,brand,sku,category='electronics')=>({id,title,name:title,brand,sku,category,status:'active',stock:4,
- price:60,oldPrice:60,currency:'GEL',image:'brand-bags.png',images:['brand-bags.png']});
+ price:60,oldPrice:60,currency:'GEL',sellerId:'33333333-3333-4333-8333-333333333333',image:'brand-bags.png',images:['brand-bags.png']});
 const keyboard=item('fixture-keyboard','მექანიკური კლავიატურა','Orivexa','KB-729');
 const headphone={stockLevel:4,...item('fixture-headphones','უსადენო ყურსასმენი','Nivora','NV-732')};
 const hidden=item('hidden-headphones','Nivora ფარული პროდუქტი','Nivora','DRAFT-9','fashion');

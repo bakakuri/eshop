@@ -12,7 +12,9 @@
  const date=x=>{const d=new Date(x);return x&&Number.isFinite(d.getTime())?d.toLocaleString('ka-GE'):'';};
  const card=(title,body)=>'<section class="se-business-card"><h2>'+safe(title)+'</h2>'+body+'</section>';
  const action=(title,action,id='')=>'<button type="button" class="btn btn-white" data-demo-action="'+action+'" data-demo-id="'+safe(id)+'">'+title+'</button>';
- const form='<form data-demo-payment-form><label>სატესტო თანხა (₾)<input type="text" name="amount" value="10.00" maxlength="9" inputmode="decimal" autocomplete="off" required></label>'+
+ const demoParams=()=>new URLSearchParams(location.hash.split('?')[1]||'');
+ const prefill=()=>{const v=demoParams().get('amount');return /^[1-9]\d{0,7}$/.test(v||'')&&Number(v)<=10000000?(Number(v)/100).toFixed(2):'10.00';};
+ const form=()=>'<form data-demo-payment-form><label>სატესტო თანხა (₾)<input type="text" name="amount" value="'+prefill()+'"  maxlength="9" inputmode="decimal" autocomplete="off" required></label>'+
   '<label>გადახდის შედეგი<select name="outcome"><option value="approve">წარმატებული</option><option value="decline">უარყოფილი</option></select></label>'+
   '<div class="se-business-actions"><button type="submit" class="btn btn-purple">ტესტის შექმნა</button></div><p data-demo-form-status role="status"></p></form>';
  const notice='ეს მხოლოდ სიმულაციაა. თანხა არ ჩამოგეჭრება და არ დაგიბრუნდება. ბარათი და საბანკო მონაცემები არ გჭირდება. რეალური შეკვეთები და ბალანსები არ იცვლება.';
@@ -35,7 +37,7 @@
  }
  function show(){
   const title='გადახდის სიმულაცია';
-  const page=body=>'<main class="screen has-nav se-business-page">'+api.referenceCompactHeading(title,'profile')+body+'</main>';
+  const page=body=>'<main class="screen has-nav se-business-page">'+api.referenceCompactHeading(title,demoParams().get('from')==='checkout'?'checkout':'profile')+body+'</main>';
   const actor=api.state.localUserId;
   if(!actor)return page(card('წვდომა შეზღუდულია','<p>გასაგრძელებლად შედი ანგარიშში.</p><a class="btn btn-purple" href="#/login">შესვლა</a>'));
   if(live?.actor!==actor){
@@ -47,7 +49,7 @@
   return page('<div class="se-business-grid">'+card('DEMO · სატესტო გადახდები','<p>'+notice+'</p>')+
    (c.banner?'<p role="status">'+safe(c.banner)+'</p>':'')+
    (c.error?card('ვერ ჩაიტვირთა','<p role="alert">'+safe(msg(c.error))+'</p>'+action('ხელახლა ცდა','reload')):
-    !c.data?'<p role="status">იტვირთება…</p>':card('ახალი სატესტო სცენარი',form)+
+    !c.data?'<p role="status">იტვირთება…</p>':card('ახალი სატესტო სცენარი',form())+
     (c.data.scenarios.length?c.data.scenarios.map(fmtScenario).join(''):card('ისტორია','<p>სატესტო ჩანაწერები ჯერ არ გაქვს.</p>')))+'</div>');
  }
  function parseAmount(value){

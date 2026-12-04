@@ -21,7 +21,7 @@ const thread={id:threadId,milestone:'awaiting_payment',items,subtotal:43.29,quot
 const delivered={...thread.product,id:threadId,threadId,milestone:'delivered',items,deliveredAt:'2026-03-01T10:00:00Z'};
 const categories=[{id:'fashion',root_id:'fashion',parent_id:null,title:'ტანსაცმელი',image:'categories/fashion.png',enabled:true,position:0}];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
-const errors=[];const opens=[];
+const errors=[];const opens=[];const checkoutToken='a'.repeat(64),checkouts=[];
 try{
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  page.setDefaultTimeout(10_000);page.on('pageerror',error=>errors.push(error.message));
@@ -37,12 +37,18 @@ try{
     if(req.method()==='POST'){
      const body=req.postDataJSON();
      if(body.action==='read')return route.fulfill({json:{unread:0}});
+     if(body.action==='checkout_preview'){
+      if(body.items.length===1)return route.fulfill({json:{lines:[{id:product.id,title:product.title,image:product.image,quantity:1,unitMinor:1215,selected:[]}],currency:'GEL',totalMinor:1215,orderable:false,demoOnly:true,token:checkoutToken}});
+      checkouts.push(body);
+      return route.fulfill({json:{lines:[{id:product.id,title:product.title,image:product.image,quantity:2,unitMinor:1215,selected:[]},{id:b.id,title:b.title,image:b.image,quantity:1,unitMinor:1899,selected:[{label:'ფერი',valueId:'pink'}]}],currency:'GEL',totalMinor:4329,orderable:true,demoOnly:false,token:checkoutToken}});
+     }
      opens.push(body);return route.fulfill({json:{thread,messages:[]}});
     }
     if(u.searchParams.has('summary'))return route.fulfill({json:{unread:0}});
     if(u.searchParams.has('id'))return route.fulfill({json:{thread,messages:[]}});
     return route.fulfill({json:{threads:[]}});
    }
+   if(path==='/api/v1/account/demo-payment')return route.fulfill({json:{mode:'demo',scenarios:[]}});
    if(path.startsWith('/api/'))return route.fulfill({status:404,json:{error:'fixture_only'}});
    const file=resolve(root,'.'+(path==='/'?'/index.html':path));
    if(!file.startsWith(root+'/'))return route.abort();
@@ -50,6 +56,12 @@ try{
    return route.fulfill({body,contentType});
   }catch(error){if(error.code!=='ENOENT')errors.push(error.message);return route.fulfill({status:404});}
  });
+ await page.goto(host+'/#/home');
+ await page.getByRole('button',{name:'შეიძინე: Fixture item A',exact:true}).first().click();
+ await page.waitForURL('**/#/checkout');
+ await page.getByText('ეს სატესტო პროდუქტია და რეალურ შეკვეთად არ იგზავნება.',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'შეკვეთის მოთხოვნის გაგზავნა'}).count(),0);
+ assert.equal(opens.length,0);
  await page.goto(host+'/#/cart');
  const group=page.locator('[data-act="purchase-chat-cart-group"]');
  await page.getByText('ერთად მონიშნე მხოლოდ ერთი დადასტურებული მაღაზიის ნივთები.',{exact:true}).waitFor();
@@ -60,8 +72,23 @@ try{
  await page.locator('[data-act="select:fixture-d"]').click();
  await group.waitFor();assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),4,'individual chat actions remain available');
  await group.click();
+ await page.waitForURL('**/#/checkout');
+ await page.getByRole('heading',{name:'შეკვეთის გაფორმება',exact:true}).waitFor();
+ const submit=page.getByRole('button',{name:'შეკვეთის მოთხოვნის გაგზავნა',exact:true});
+ await submit.waitFor();
+ assert.equal(opens.length,0,'opening checkout cannot send an order');
+ assert.match(await page.locator('.se-co-total').innerText(),/43[.,]29/);
+ await page.getByRole('link',{name:'სატესტო გადახდის ცდა'}).click();
+ await page.waitForURL('**/#/demo-payment?from=checkout&amount=4329');
+ assert.equal(await page.locator('input[name=amount]').inputValue(),'43.29');
+ assert.equal(opens.length,0,'entering demo cannot send an order');
+ await page.goBack();
+ await page.waitForURL('**/#/checkout');
+ await submit.click();
  await page.waitForURL('**/#/purchase-chat?id='+threadId);
- assert.deepEqual(opens,[{action:'open_group',termsVersion:2,items:[{productId:product.id,options:[],quantity:2},{productId:b.id,options,quantity:1}]}]);
+ const items=[{productId:product.id,options:[],quantity:2},{productId:b.id,options,quantity:1}];
+ assert.deepEqual(opens,[{action:'open_group',expected:checkoutToken,termsVersion:2,items}]);
+ assert.ok(checkouts.length>=1);for(const sent of checkouts)assert.deepEqual(sent.items,items);
  await page.locator('.se-chat-group h2').getByText('Fixture item B',{exact:true}).waitFor();
  await page.locator('.se-chat-group').getByText('pink',{exact:true}).waitFor();
  assert.match(await page.locator('.se-chat-group > header').innerText(),/43[.,]29/);
