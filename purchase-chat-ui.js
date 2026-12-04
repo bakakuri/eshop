@@ -8,6 +8,10 @@
  const routeNames=new Set(['purchase-chat','purchase-chats']);
  const roles=Object.freeze({buyer:'მყიდველი',seller:'გამყიდველი',founder:'დამფუძნებელი'});
  const failures={
+  purchase_chat_mixed_sellers:'მონიშნე ერთი და იმავე მაღაზიის ნივთები.',
+  purchase_chat_mixed_currencies:'ერთ საუბარში სხვადასხვა ვალუტის ნივთები ვერ გაერთიანდება.',
+  purchase_chat_duplicate_line:'ერთი და იგივე ვარიანტი ორჯერ ვერ დაემატება. შეცვალე მისი რაოდენობა კალათაში.',
+  purchase_chat_invalid_group:'მონიშნე 2–10 განსხვავებული პოზიცია და გადაამოწმე მათი რაოდენობა.',
   purchase_chat_order_active:'მიმოწერა შესყიდვის მიმდინარეობისას ვერ დაიხურება.',
   unauthorized:'გასაგრძელებლად ხელახლა შედი ანგარიშში.',
   purchase_chat_seller_unavailable:'ამ პროდუქტზე დადასტურებული გამყიდველი ჯერ არ არის.',
@@ -110,6 +114,7 @@
  }
  async function afterLogin(){
   const intent=takeIntent();
+  if(intent?.type==='cart'){api.go('cart');api.toast('გადაამოწმე კალათა და ისევ მონიშნე ის ნივთები, რომლებიც ერთად გინდა განიხილო');return;}
   if(intent?.type==='inbox'){api.go('purchase-chats');return;}
   if(intent?.type==='product'){
    let target=api.restorePurchaseDetail(intent);
@@ -162,7 +167,7 @@
    const last=t.latestMessage?.text||'ელოდება პირველ შეტყობინებას';
    return '<li><a href="#/purchase-chat?id='+s(t.id)+'">'+(image(p.image,'','se-chat-thumbnail',t.id)||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
     '<span class="se-chat-thread-copy"><strong>'+s(p.title||'პროდუქტი')+'</strong>'+(t.unread?'<b class="se-purchase-unread-label">წაუკითხავი</b>':'')+
-    '<small>'+s([p.quantity?('რაოდენობა: '+p.quantity):'',price,time].filter(Boolean).join(' · '))+'</small><span class="se-chat-thread-preview">'+s(last)+'</span></span><span class="se-chat-thread-arrow" aria-hidden="true">›</span></a>'+
+    '<small>'+s([p.itemCount?('პოზიციები: '+p.itemCount):p.quantity?('რაოდენობა: '+p.quantity):'',price,time].filter(Boolean).join(' · '))+'</small><span class="se-chat-thread-preview">'+s(last)+'</span></span><span class="se-chat-thread-arrow" aria-hidden="true">›</span></a>'+
     participantList(t.participants)+'</li>';
   }).join('')+'</ul>';
  }
@@ -185,7 +190,8 @@
  function keyValues(entries){
   return entries.length?'<dl>'+entries.map(([key,value])=>'<div><dt>'+s(key)+'</dt><dd>'+s(value)+'</dd></div>').join('')+'</dl>':'';
  }
- function snapshot(p={},chatId){
+ function snapshot(p={},chatId,index=0){
+  const heading='se-chat-product-title'+(index?'-'+index:'');
   const photoPaths=[...new Set([p.image,...(Array.isArray(p.images)?p.images:[])])].slice(0,8);
   const photos=photoPaths.map((x,i)=>image(x,(p.title||'პროდუქტი')+' — ფოტო '+(i+1),'se-chat-thumbnail',chatId)).join('');
   const chosen=selectionRows(p.selected),attrs=facts({...p.details,weightGrams:p.details?.weightGrams??p.weightGrams}),price=money(p.price,p.currency);
@@ -196,10 +202,11 @@
    return [];
   }):Object.entries(p.details?.specs||{}).slice(0,20).flatMap(([k,v])=>scalar(v)?[[k,scalar(v)]]:[]);
   const variants=Array.isArray(p.variants)?p.variants.slice(0,40):[];
-  return '<section class="se-chat-product" aria-labelledby="se-chat-product-title"><div class="se-chat-product-main">'+
+  return '<section class="se-chat-product" aria-labelledby="'+heading+'"><div class="se-chat-product-main">'+
    (image(p.image,'','se-chat-thumbnail',chatId)||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
-   '<div><h2 id="se-chat-product-title">'+s(p.title||'პროდუქტი')+'</h2><small>პროდუქტის ID: '+s(p.itemId||p.id||'—')+'</small>'+
-   '<p><strong>'+s(price||'ფასი დასაზუსტებელია')+'</strong> · რაოდენობა: '+s(p.quantity||'—')+'</p></div></div>'+
+   '<div><h2 id="'+heading+'">'+s(p.title||'პროდუქტი')+'</h2><small>პროდუქტის ID: '+s(p.itemId||p.id||'—')+'</small>'+
+   '<p><strong>'+s(price||'ფასი დასაზუსტებელია')+'</strong> · რაოდენობა: '+s(p.quantity||'—')+
+   (index?' · პოზიციის ჯამი: '+s(money(p.price*p.quantity,p.currency)):'')+'</p></div></div>'+
    (chosen.length?'<h3>არჩეული ვარიანტი</h3>'+keyValues(chosen):'')+
    ((attrs.length||codes.length||specs.length||p.description||photos||variants.length)?'<details><summary>აღწერა და დამატებითი მონაცემები</summary>'+
     (p.description?'<p>'+s(p.description)+'</p>':'')+keyValues([...attrs,...codes,...specs])+
@@ -209,6 +216,12 @@
         Object.values(v.options||{}).flatMap(x=>scalar(x)?[scalar(x)]:[]);
       return '<li>'+s([...labels,money(v.price,v.currency||p.currency)].filter(Boolean).join(' · ')||'ვარიანტი')+'</li>';
     }).join('')+'</ul></details>':'')+'</details>':'')+'</section>';
+ }
+ function inquirySnapshot(thread){
+  if(!Array.isArray(thread.items)||thread.items.length<2)return snapshot(thread.product,thread.id);
+  return '<section class="se-chat-group" aria-labelledby="se-chat-group-title"><header><h2 id="se-chat-group-title">ერთი მაღაზიის შეკვეთა</h2>'+
+   '<p>'+s(thread.items.length)+' პოზიცია · ნივთების ჯამი: <strong>'+s(money(thread.subtotal,thread.product?.currency))+'</strong></p></header>'+
+   thread.items.map((line,i)=>snapshot(line,thread.id,i+1)).join('')+'</section>';
  }
  const purchaseStages=[
   ['requested','მოთხოვნა გაგზავნილია'],['awaiting_payment','გადახდის მოლოდინში'],['paid','გადახდა დადასტურებულია'],
@@ -242,7 +255,7 @@
   const paid=['paid','preparing','shipped','delivered'].includes(t.milestone);
   return '<details open class="se-chat-record se-chat-agreement-pinned"><summary><strong>შეკვეთის შეთანხმება · '+s(money(q.total,q.currency))+'</strong></summary>'+
    '<p>ფასი და რაოდენობა ინახება შეთანხმების დროს და კატალოგის ცვლილებით არ იცვლება.</p><dl>'+
-   dataRow('ნივთი',p.title)+dataRow('ვარიანტი',variants)+dataRow('რაოდენობა',p.quantity)+
+   (t.items?dataRow('პოზიციების რაოდენობა',t.items.length):dataRow('ნივთი',p.title)+dataRow('ვარიანტი',variants))+dataRow('რაოდენობა',p.quantity)+
    dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდების ღირებულება',money(q.shippingFee,q.currency))+dataRow('ჯამი',money(q.total,q.currency))+
    dataRow('მიწოდების ადგილი',[a.city,a.country].filter(Boolean).join(', '))+dataRow('მიწოდების მეთოდი',deliveryNames[a.method])+dataRow('პირობები',a.conditions)+
    dataRow('შეთანხმებული მიწოდება',[safeDateOnly(a.etaEarliest),a.etaLatest===a.etaEarliest?'':safeDateOnly(a.etaLatest)].filter(Boolean).join(' – '))+
@@ -349,7 +362,7 @@
    (c.error==='unauthorized'?btn('შესვლა','purchase-chat-login'):terminal.has(c.error)?btn('მიმოწერის სია','route:purchase-chats'):btn('ხელახლა ცდა','purchase-chat-retry')):status('მიმოწერა იტვირთება…')),room);
   if(!room)return shell(title,intro+inboxSearch(c)+'<div class="se-chat-inbox" data-chat-inbox>'+inboxMarkup(c)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
   const thread=c.data.thread||{};
-  return shell(title,intro+participantList(thread.participants)+snapshot(thread.product,thread.id)+'<div data-chat-milestone>'+milestonePanel(c)+'</div>'+
+  return shell(title,intro+participantList(thread.participants)+inquirySnapshot(thread)+'<div data-chat-milestone>'+milestonePanel(c)+'</div>'+
    '<section class="se-chat-conversation" aria-labelledby="se-chat-messages-heading"><h2 id="se-chat-messages-heading">საუბარი</h2>'+
    '<div class="se-chat-history-actions">'+olderAction(c)+closeButton(c)+'</div><div class="se-chat-messages" data-chat-id="'+s(ctx.id)+'" tabindex="0" aria-label="საუბრის შეტყობინებები">'+messageRows(allMessages(c))+'</div>'+
    '<p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>'+
@@ -476,12 +489,12 @@
  }
  async function start(intent,button){
   if(!intent||opening||button.disabled||window.ShopEasyAccountLoading)return;
-  if(!api.state.localUserId){keepIntent({...intent,type:'product'});api.go('login');return;}
+  if(!api.state.localUserId){keepIntent(intent.items?{type:'cart'}:{...intent,type:'product'});api.go('login');return;}
   opening=true;button.disabled=true;
   const origin=location.hash,actor=api.state.localUserId,control=new AbortController();openingAbort=control;
   const timeout=setTimeout(()=>control.abort(),12_000);
   try{
-   const out=await request({body:{...intent,action:'open'},signal:control.signal});
+   const out=await request({body:{...intent,action:intent.items?'open_group':'open'},signal:control.signal});
    if(api.state.localUserId===actor&&location.hash===origin){
     if(!uuid.test(out.thread?.id||''))throw Error('request_failed');
     api.go('purchase-chat?id='+out.thread.id);
@@ -534,6 +547,12 @@
   switch(act){
    case 'purchase-chat-open':start(api.purchaseDetailSelection(),button);break;
    case 'purchase-chat-cart':start(api.purchaseCartSelection(button.dataset.purchaseKey),button);break;
+   case 'purchase-chat-cart-group':{
+    const group=api.selectedPurchaseCart();
+    if(group.items)void start({items:group.items},button);
+    else api.toast(explain('purchase_chat_invalid_group'));
+    break;
+   }
    case 'purchase-chat-login':keepIntent({type:'inbox'});api.go('login');break;
    case 'purchase-chat-order-form-close':if(active&&!active.send){active.orderForm='';active.orderDraft={};sync(active);}break;
    case 'purchase-chat-order-renew':if(active&&allowedOrderAction(active.data?.thread||{},'renew'))void mutateOrder(active,{action:'renew_hold'},button,'განვაახლოთ ჯავშანი იმავე შეთანხმებული პირობებით?');break;

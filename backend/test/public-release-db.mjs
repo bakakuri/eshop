@@ -4,7 +4,9 @@ import {PNG} from 'pngjs';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
+import {assertSellerImport} from './seller-import-db.mjs';
 import {assertChatRetention} from './chat-retention-regression.mjs';
+import {assertGroupedPurchase} from './group-purchase-regression.mjs';
 import {assertAdminCatalogActions} from './admin-catalog-regression.mjs';
 import {localAuth} from '../src/local-auth.mjs';
 import {localOrders} from '../src/local-orders.mjs';
@@ -20,11 +22,12 @@ const mk=role=>{const target=new URL(db);target.username=role;target.password=te
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
 let server;
 try{
- for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust','037_founder_operations','038_search_insights','039_purchase_chat_reorders']){
+ for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust','037_founder_operations','038_search_insights','039_purchase_chat_reorders','044_storefront_delivery_cities']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  }
  await root.query(`ALTER ROLE eshop_public_app LOGIN PASSWORD '${testRolePassword}'; ALTER ROLE eshop_owner_runtime LOGIN PASSWORD '${testRolePassword}';`);
  await root.query(await readFile(new URL('../cloud/041_catalog_read_indexes.sql',import.meta.url),'utf8'));
+ await root.query(await readFile(new URL('../cloud/042_purchase_chat_group_items.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -305,7 +308,11 @@ try{
 
  // Progress is persisted by the authorized actor and written atomically to the same chat.
  const quotePath=(city)=>'/api/v1/marketplace/delivery-quote?'+new URLSearchParams({productId:id,country:'GE',city});
+ const citiesPath='/api/v1/marketplace/delivery-cities?productId=';
  const ratesPath='/api/v1/seller/delivery-rates?storeId='+fresh.id;
+ assert.deepEqual(await req(citiesPath+'nonexistent-fixture'),{cities:[]});
+ assert.deepEqual(await req(citiesPath+id),{cities:[]});
+ await req(citiesPath+id+'&productId=nonexistent-fixture',null,undefined,false,400);
  const trustPath='/api/v1/storefront/seller-trust?productId=';
  assert.deepEqual(await req(trustPath+id),{trust:{approved:true,identityVerified:null,completedOrders:null,buyerConfirmedDeliveries:null,averageFirstReplyMinutes:null,windowDays:90}});
  assert.deepEqual(await req(trustPath+'nonexistent-fixture'),{trust:null});
@@ -316,9 +323,15 @@ try{
  const cityRate={country:'GE',city:'თბილისი',method:'courier',currency:'GBP',feeMinor:325,minDays:2,maxDays:4,enabled:true};
  await req(ratesPath,buyer,cityRate,true,403);
  await req(ratesPath,buyer,cityRate);
+ assert.deepEqual(await req(citiesPath+id),{cities:[{country:'GE',city:'თბილისი'}]});
+ await req(ratesPath,buyer,{...cityRate,method:'post',city:'თბილისი'});
+ await req(ratesPath,buyer,{...cityRate,city:'ბორჯომი',currency:'EUR'});
+ assert.deepEqual(await req(citiesPath+id),{cities:[{country:'GE',city:'თბილისი'}]});
+ await req(ratesPath,buyer,{...cityRate,method:'post',enabled:false});
  assert.deepEqual(await req(quotePath('თბილისი')),{status:'available',options:[{method:'courier',currency:'GBP',fee:3.25,minDays:2,maxDays:4}]});
  assert.equal((await req(quotePath('გორი'))).status,'unknown');
  await req(ratesPath,founder,{...cityRate,enabled:false});
+ assert.deepEqual(await req(citiesPath+id),{cities:[]});
  assert.equal((await req(quotePath('თბილისი'))).status,'unavailable');
  await req(ratesPath,buyer,cityRate);
  const flow=(await req(chats,buyer,{...openChat,quantity:1})).thread;
@@ -524,6 +537,7 @@ try{
  const otherImage=(await req(sellerCatalog,other,picture)).uploadedMedia;
  assert.notEqual(ownImage.hash,otherImage.hash); // Identical PNGs, isolated namespaces.
  assert.equal((await req(sellerCatalog,buyer,picture)).uploadedMedia.hash,ownImage.hash);
+ await assertSellerImport({req,root,sellerCatalog,buyer,other,firstStore:fresh,secondStore:second,leaf,ownImage,otherImage});
  const imgGet=async (url,who)=>fetch('http://'+allow[0]+url,{headers:who?{cookie:'eshop_local_session='+who.token}:{}});
  assert.equal((await imgGet('/assets/img/'+ownImage.path)).status,404);
  assert.equal((await publicPool.query('SELECT content FROM shop.local_media WHERE hash=$1',[ownImage.hash])).rowCount,0);
@@ -822,6 +836,31 @@ try{
  assert.deepEqual(freshAgreement.quote,{currency:'GEL',subtotal:12.5,shippingFee:4.27,total:16.77});
  console.log('PASS GEL cutover: unchanged amounts, untouched EUR, existing GBP snapshots & quotes, true GEL deliveries, new founder and seller listings/quotes');
  }
+ {
+ const rootId='qa-launch-root',leafId='qa-launch-leaf',stagedId='qa-hidden-listing';
+ await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position,enabled) VALUES($1,NULL,$1,'Future catalog fixture','brand-bags.png',0,false),($2,$1,$1,'Future leaf','brand-bags.png',0,true)",[rootId,leafId]);
+ const readyPath='/api/v1/admin/category-readiness?userId='+founder.user.id;
+ await req(readyPath,null,undefined,false,403);
+ await req(readyPath,catalog,undefined,false,403);
+ await req('/api/v1/admin/category-readiness?userId='+buyer.user.id,founder,undefined,false,409);
+ await req(adm,founder,{userId:founder.user.id,entity:'category',action:'save',data:{id:rootId,title:'Future catalog fixture',enabled:true}},false,409);
+ const listingInput={id:stagedId,title:'Verified ready item',sku:'qa-hidden-listing',price:12.25,stock:5,categoryId:leafId,brandId:null,sellerId:fresh.id,image:'brand-bags.png',status:'active'};
+ const changeListing=(actor,data,status=200)=>req(adm,actor,{userId:actor.user.id,entity:'product',action:'save',data},false,status);
+ await changeListing(founder,listingInput,400);
+ await changeListing(catalog,{...listingInput,stageHiddenRoot:true},403);
+ await changeListing(founder,{...listingInput,stageHiddenRoot:true});
+ assert.equal((await req('/data.json')).products.some(p=>p.id===stagedId),false);
+ assert.deepEqual(await req('/api/v1/marketplace/delivery-cities?productId='+stagedId),{cities:[]});
+ const preview=(await req(readyPath,founder)).categories.find(x=>x.id===rootId);
+ assert.equal(preview.enabled,false);assert.equal(preview.count,1);
+ const publish={categoryId:rootId,previewToken:preview.previewToken,confirm:true};
+ await req(readyPath,founder,publish,true,403);
+ await req(readyPath,founder,{...publish,confirm:false},false,400);
+ assert.deepEqual((await req(readyPath,founder,publish)).category,{id:rootId,title:'Future catalog fixture',enabled:true,count:1});
+ assert.ok((await req('/data.json')).products.some(p=>p.id===stagedId));
+ console.log('PASS category readiness: founder stages hidden listing, no public leak and direct enable blocked; only confirmed ready root is published.');
+ }
+ await assertGroupedPurchase({root,req,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id,orderRoute:ship,mediaHash:imageHash,baseUrl:'http://'+allow[0]});
  console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));

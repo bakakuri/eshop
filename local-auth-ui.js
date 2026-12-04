@@ -66,8 +66,12 @@
    const source=media?'/api/v1/account/purchase-chats/media?id='+encodeURIComponent(o.threadId)+'&hash='+media[1]:
     typeof o.image==='string'&&/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.png$/i.test(o.image)?'/assets/img/'+o.image:'/assets/img/shopping-bags.png';
    const raw=o.deliveredAt||o.createdAt,when=raw&&Number.isFinite(Date.parse(raw))?new Date(raw).toLocaleDateString('ka-GE'):'';
+   const lines=Array.isArray(o.items)&&o.items.length>1?'<ul class="se-chat-order-lines">'+o.items.map(line=>{
+    const options=(Array.isArray(line.selected)?line.selected:[]).map(choice=>choice.label+': '+choice.valueId).join(' · ');
+    return '<li>'+escape(line.title)+' × '+escape(line.quantity)+(options?' · '+escape(options):'')+'</li>';
+   }).join('')+'</ul>':'';
    return '<article><img alt="" loading="lazy" decoding="async" src="'+escape(source)+'"><div><h3>'+escape(o.title||'პროდუქტი')+'</h3>'+
-    '<p>მიღება დადასტურებულია'+(Number.isSafeInteger(o.quantity)&&o.quantity>0?' · რაოდენობა: '+o.quantity:'')+(when?' · '+escape(when):'')+'</p>'+
+    '<p>მიღება დადასტურებულია'+(Number.isSafeInteger(o.quantity)&&o.quantity>0?' · რაოდენობა: '+o.quantity:'')+(when?' · '+escape(when):'')+'</p>'+lines+
     '<a href="#/purchase-chat?id='+encodeURIComponent(o.threadId)+'">შეძენის მიმოწერა</a></div></article>';
   }).join('');
   if(!api.state.orders.some(o=>api.state.orderTab==='all'||o.status===api.state.orderTab))stack.querySelector('.phase-empty')?.remove();

@@ -20,6 +20,7 @@ const hasOnly=(body,keys)=>Object.keys(body).every(key=>keys.includes(key));
 const nMoney=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=1000000;
 const readCursor=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
 const threadPageSize=50;
+export const maxGroupItems=10;
 export function parsePurchaseChatCursor(value){
  if(typeof value!=='string'||!/^[A-Za-z0-9_-]{1,180}$/.test(value))throw fail(400,'purchase_chat_invalid_request');
  try{
@@ -117,6 +118,9 @@ function threadObject(row,actor){
   if(!set.has(id))set.set(id,{roles:[],mine:id===actor});
   set.get(id).roles.push(role);
  }
+ const product={...row.snapshot};
+ const {items}=product;
+ delete product.items;
  const milestone=row.milestone||'requested';
  const next=milestones[milestones.indexOf(milestone)+1];
  const buyer=actor===row.buyer_id,staff=!buyer&&(actor===row.seller_id||actor===row.founder_id);
@@ -132,7 +136,7 @@ function threadObject(row,actor){
   canCancel:buyer&&!row.closed&&!row.cancellation&&['requested','awaiting_payment','paid','preparing'].includes(milestone),
   canReturn:buyer&&!cancelled&&milestone==='delivered'&&!row.return_request,
   canResolveCancellation:staff&&cancelPending,canResolveReturn:staff&&row.return_request?.status==='pending',
-  id:row.id,product:row.snapshot,participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
+  id:row.id,product,...(Array.isArray(items)?{items,subtotal:product.price}:{}),participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
   canReply:row.can_reply===true,unread:row.unread===true};
 }
 async function detail(c,actor,id,before=null){
@@ -154,12 +158,15 @@ async function list(c,actor,cursor,search){
     AND ($2::timestamptz IS NULL OR (updated_at<=$2 AND (updated_at<$2 OR id>$3::uuid)))
     AND ($4::text='' OR strpos(lower(coalesce(snapshot->>'title','')),lower($4))>0
      OR strpos(lower(coalesce(snapshot->>'sku','')),lower($4))>0
-     OR strpos(product_id,lower($4))>0 OR strpos(id::text,lower($4))>0)
+     OR strpos(product_id,lower($4))>0 OR strpos(id::text,lower($4))>0 OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(coalesce(snapshot->'items','[]'::jsonb)) i
+       WHERE strpos(lower(coalesce(i->>'title','')),lower($4))>0 OR strpos(lower(coalesce(i->>'sku','')),lower($4))>0
+         OR strpos(i->>'id',lower($4))>0))
   ORDER BY updated_at DESC,id LIMIT $5
  ) SELECT t.id,t.buyer_id,t.seller_id,t.founder_id,t.created_at,t.updated_at,
  to_char(t.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_stamp,${replySql} AS can_reply,t.milestone,t.milestone_at,${closedSql} AS closed,${commerceCols},
- jsonb_build_object('id',t.snapshot->'id','title',t.snapshot->'title','image',t.snapshot->'image','quantity',t.quantity,
- 'price',t.snapshot->'price','currency',t.snapshot->'currency') AS snapshot,
+ jsonb_build_object('id',t.snapshot->'id','title',t.snapshot->'title','image',t.snapshot->'image','quantity',coalesce(t.snapshot->'quantity',to_jsonb(t.quantity)),
+ 'price',t.snapshot->'price','currency',t.snapshot->'currency','itemCount',jsonb_array_length(t.snapshot->'items')) AS snapshot,
  latest.sender_id AS latest_sender,latest.body AS latest_text,latest.created_at AS latest_created_at,latest.milestone AS latest_milestone,latest.commerce_event AS latest_event,
  ${unreadSql} AS unread
  FROM recent t ${readJoin} ${commerceJoin} LEFT JOIN LATERAL (
@@ -171,9 +178,22 @@ async function list(c,actor,cursor,search){
    text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone||row.latest_event),milestone:row.latest_milestone??null,event:row.latest_event??null
  }:null}))};
 }
-async function open(c,actor,body){
- const {productId,quantity}=body;
- const selection=normalizeInquiryOptions(body.options??[]);
+function normalizedGroupItems(items){
+ if(!Array.isArray(items)||items.length<2||items.length>maxGroupItems)throw fail(400,'purchase_chat_invalid_group');
+ const unique=new Set();
+ return items.map(line=>{
+  if(!line||typeof line!=='object'||Array.isArray(line)||!hasOnly(line,['productId','options','quantity'])||
+     !slug(line.productId)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>1000000)throw fail(400,'purchase_chat_invalid_group');
+  const options=normalizeInquiryOptions(line.options??[]);
+  const key=JSON.stringify([line.productId,options.slice().sort(([a],[b])=>a<b?-1:a>b?1:0)]);
+  if(unique.has(key))throw fail(400,'purchase_chat_duplicate_line');
+  unique.add(key);
+  return {...line,options};
+ });
+}
+
+async function inquiryLine(c,{productId,quantity,options}){
+ const selection=normalizeInquiryOptions(options??[]);
  const {rows:[row]}=await c.query(`SELECT p.payload,d.sku,category.title AS category_label,d.seller_id AS store_id,s.owner_id AS seller_id,(i.on_hand-i.reserved) AS available_stock
  FROM shop.catalog_products p JOIN shop.product_details d ON d.product_id=p.id
  JOIN shop.product_inventory i ON i.product_id=p.id
@@ -184,14 +204,43 @@ async function open(c,actor,body){
  if(!row.seller_id)throw fail(409,'purchase_chat_seller_unavailable');
  const {rows:[seller]}=await c.query('SELECT shop.purchase_chat_store_active($1,$2) AS active',[row.store_id,row.seller_id]);
  if(!seller?.active)throw fail(409,'purchase_chat_seller_unavailable');
- const {rows:[founder]}=await c.query("SELECT id FROM shop.local_users WHERE is_founder AND role='admin' AND NOT blocked LIMIT 1");
- if(!founder)throw fail(409,'purchase_chat_founder_unavailable');
  const {rows:variants}=await c.query(`SELECT v.id::text,v.enabled,v.options,v.price,v.old_price,v.image_paths,
  COALESCE(i.on_hand-i.reserved,0) AS stock FROM shop.variants v
  LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id WHERE v.product_id=$1 ORDER BY v.id`,[productId]);
- const snapshot=buildInquirySnapshot(productId,row,variants,selection,quantity);
- const identity=createHash('sha256').update(snapshot.itemId).digest('hex');
+ return {row,snapshot:buildInquirySnapshot(productId,row,variants,selection,quantity)};
+}
+async function open(c,actor,body){
+ const group=Array.isArray(body.items);
+ const lines=[],productDemand=new Map();
+ for(const request of group?body.items:[body]){
+  const {row,snapshot}=await inquiryLine(c,request);
+  if(lines.length){
+   const lead=lines[0];
+   if(row.store_id!==lead.row.store_id||row.seller_id!==lead.row.seller_id)throw fail(400,'purchase_chat_mixed_sellers');
+   if(snapshot.currency!==lead.snapshot.currency)throw fail(400,'purchase_chat_mixed_currencies');
+  }
+  productDemand.set(snapshot.id,(productDemand.get(snapshot.id)||0)+snapshot.quantity);
+  lines.push({row,snapshot});
+ }
+ // Canonical identity is independent of request ordering and never includes mutable catalog data.
+ if(group)lines.sort(({snapshot:a},{snapshot:b})=>a.itemId<b.itemId?-1:a.itemId>b.itemId?1:0);
+ const {row,snapshot:lead}=lines[0];
+ const {rows:[founder]}=await c.query("SELECT id FROM shop.local_users WHERE is_founder AND role='admin' AND NOT blocked LIMIT 1");
+ if(!founder)throw fail(409,'purchase_chat_founder_unavailable');
+ const productId=lead.id,quantity=group?1:lead.quantity;
+ const itemId=group?'group:'+createHash('sha256').update(JSON.stringify(lines.map(({snapshot:p})=>[p.itemId,p.quantity]))).digest('hex'):lead.itemId;
+ const identity=createHash('sha256').update(itemId).digest('hex');
  const members=[actor,row.seller_id,founder.id,row.store_id];
+ let snapshot=lead;
+ if(group){
+  const items=lines.map(({snapshot:{availableStock,optionGroups,variants,...p}})=>({...p,price:Math.round(p.price*100)/100}));
+  const subtotalCents=items.reduce((sum,p)=>sum+Math.round(p.price*100)*p.quantity,0);
+  if(!Number.isSafeInteger(subtotalCents)||subtotalCents>100000000000000)throw fail(400,'purchase_chat_invalid_group');
+  // One checkout quote and one reservation per thread. Legacy consumers see a summary
+  // (price = subtotal, SQL quantity = 1); the immutable items hold each unit price.
+  snapshot={id:lead.id,itemId,title:(lead.title.slice(0,151)+' + '+(items.length-1)),image:lead.image,
+   price:subtotalCents/100,currency:lead.currency,quantity:items.reduce((sum,p)=>sum+p.quantity,0),items};
+ }
  // Serialize matching opens across Vercel instances without changing any historic row.
  const lock=createHash('sha256').update(JSON.stringify(['purchase-chat-open-v2',...members,identity,quantity])).digest().readBigInt64BE();
  await c.query('SELECT pg_advisory_xact_lock($1::bigint)',[String(lock)]);
@@ -201,12 +250,12 @@ async function open(c,actor,body){
    FROM shop.purchase_chat_threads t${commerceJoin}
    WHERE t.buyer_id=$1 AND t.seller_id=$2 AND t.founder_id=$3 AND t.store_id=$4 AND t.product_id=$5 AND t.quantity=$6
      AND (t.item_key=$7 OR t.snapshot->>'itemId'=$8)
-   ORDER BY terminal ASC,t.created_at DESC,t.id LIMIT 1`,[...members,productId,quantity,identity,snapshot.itemId]);
+   ORDER BY terminal ASC,t.created_at DESC,t.id LIMIT 1`,[...members,productId,quantity,identity,itemId]);
   return match;
  };
  const same=await family();
  if(same&&!same.terminal)return detail(c,actor,same.id);
- if(quantity>snapshot.availableStock)throw fail(409,'purchase_chat_stock_limit');
+ if(lines.some(({row,snapshot:p})=>p.quantity>p.availableStock||productDemand.get(p.id)>Number(row.available_stock)))throw fail(409,'purchase_chat_stock_limit');
  const id=randomUUID();
  // The first conversation also dedupes against an older deployment during rollout.
  const nextKey=same?createHash('sha256').update(identity+'|'+id).digest('hex'):identity;
@@ -227,7 +276,8 @@ export async function purchaseChatMedia(pool,ownerPool,actor,id,hash){
   const {rows:[row]}=await c.query('SELECT snapshot FROM shop.purchase_chat_threads WHERE id=$1',[id]);
   if(!row)return false;
   const p=row.snapshot||{};
-  return [p.image,...(Array.isArray(p.images)?p.images:[]),...(Array.isArray(p.variants)?p.variants.map(v=>v.image):[])].includes(path);
+  return (Array.isArray(p.items)?p.items:[p]).some(line=>[line.image,...(Array.isArray(line.images)?line.images:[]),
+   ...(Array.isArray(line.variants)?line.variants.map(v=>v.image):[])].includes(path));
  });
  if(!allowed)throw fail(404,'purchase_chat_not_found');
  if(!ownerPool)throw fail(503,'purchase_chat_media_unavailable');
@@ -251,6 +301,12 @@ export async function purchaseChats(pool,actor,query,body=null){
     !Number.isInteger(body.quantity)||body.quantity<1||body.quantity>1000000)throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'open');
   return actorTxn(pool,actor,c=>open(c,actor,body));
+ }
+ if(body.action==='open_group'){
+  if(!hasOnly(body,['action','items']))throw fail(400,'purchase_chat_invalid_group');
+  const items=normalizedGroupItems(body.items);
+  await rate(pool,actor,'open');
+  return actorTxn(pool,actor,c=>open(c,actor,{items}));
  }
  if(body.action==='read'){
   if(!hasOnly(body,['action','id','through'])||!uuid(body.id)||(body.through!=='0'&&!readCursor(body.through)))throw fail(400,'purchase_chat_invalid_request');
@@ -321,13 +377,14 @@ export async function purchaseChats(pool,actor,query,body=null){
 export async function deliveredPurchaseChats(pool,actor){
  if(!uuid(actor))throw fail(401,'unauthorized');
  return actorTxn(pool,actor,async c=>{
-  const {rows}=await c.query(`SELECT id,quantity,created_at,milestone_at,snapshot->>'id' AS product_id,
-   snapshot->>'title' AS title,snapshot->>'image' AS image
+  const {rows}=await c.query(`SELECT id,quantity,created_at,milestone_at,snapshot
    FROM shop.purchase_chat_threads WHERE buyer_id=$1 AND milestone='delivered' ORDER BY milestone_at DESC,id LIMIT 100`,[actor]);
   return rows.map(row=>{
-   const image=asset(row.image)?row.image:null,title=asText(row.title,160)||'პროდუქტი';
-   return {id:row.id,threadId:row.id,title,image,quantity:row.quantity,milestone:'delivered',
-    deliveredAt:iso(row.milestone_at),createdAt:iso(row.created_at),items:[{id:row.product_id,title,image,quantity:row.quantity}]};
+   const p=row.snapshot,image=asset(p.image)?p.image:null,title=asText(p.title,160)||'პროდუქტი',group=Array.isArray(p.items);
+   const items=group?p.items.map(line=>({id:line.id,itemId:line.itemId,title:line.title,image:asset(line.image)?line.image:null,
+    quantity:line.quantity,price:line.price,currency:line.currency,selected:line.selected})):[{id:p.id,title,image,quantity:row.quantity}];
+   return {id:row.id,threadId:row.id,title,image,quantity:group?p.quantity:row.quantity,milestone:'delivered',
+    deliveredAt:iso(row.milestone_at),createdAt:iso(row.created_at),items};
   });
  });
 }

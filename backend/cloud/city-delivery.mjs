@@ -7,9 +7,17 @@ const place=(city,country)=>{
  if(!label||label.length>100)throw fail(400,'delivery_invalid_city');
  return {city:label,key:label.toLowerCase(),country};
 };
-export async function cityDeliveryQuote(pool,query){
- const product=query.get('productId'),country=query.get('country'),city=query.get('city');
+const validProduct=product=>{
  if(typeof product!=='string'||!/^[a-z0-9][a-z0-9_-]{0,159}$/.test(product))throw fail(400,'delivery_invalid_product');
+ return product;
+};
+export async function cityDeliveryDestinations(pool,query){
+ const product=validProduct(query.get('productId'));
+ const {rows:[result]}=await pool.query('SELECT shop.store_city_delivery_destinations($1) AS delivery',[product]);
+ return result.delivery;
+}
+export async function cityDeliveryQuote(pool,query){
+ const product=validProduct(query.get('productId')),country=query.get('country'),city=query.get('city');
  const p=place(city,country);
  const {rows:[result]}=await pool.query('SELECT shop.store_city_delivery_quote($1,$2,$3) AS quote',[product,p.country,p.key]);
  return result.quote;

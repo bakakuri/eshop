@@ -1,3 +1,4 @@
+import {sellerImportPlan,sellerImportSummary} from '../cloud/seller-import.mjs';
 import {sellerBulkApply} from '../cloud/seller-bulk.mjs';
 import {changeSellerEditorDraft,readSellerEditorDraft} from '../cloud/seller-editor-drafts.mjs';
 import {brandPhotoChange,setBrandPhoto} from '../cloud/brand-photos.mjs';
@@ -71,11 +72,12 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
   change:(actor,b,sellerMode=false,expectedRole=null,scopedSeller=false)=>{
    if(hostedSellerMedia&&expectedRole!=='admin'&&['category','brand'].includes(b.entity))throw fail(403,'founder_required');
    if(expectedRole==='order_manager'&&(b.entity!=='order'||b.action!=='status'||!['prepared','shipped','delivered'].includes(b.data?.status)))throw fail(403,'forbidden');
-   const sections={product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog',seller:'users'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
+   const sections={'seller-import':'catalog',product:'catalog',category:'catalog',brand:'catalog',user:'users',order:'orders',media:'catalog',import:'catalog',seller:'users'};const section=Object.hasOwn(sections,b.entity)?sections[b.entity]:null;
    if(!section)throw fail(400,'invalid_entity');
-   if(sellerMode&&b.entity!=='product'&&!(scopedSeller&&b.entity==='media'))throw fail(403,'forbidden');
+   if(b.entity==='seller-import'&&(!scopedSeller||!hostedSellerMedia))throw fail(403,'forbidden');
+   if(sellerMode&&b.entity!=='product'&&!(scopedSeller&&['media','seller-import'].includes(b.entity)))throw fail(403,'forbidden');
    return tx(actor,section,async(c,role,sellerId)=>{
-    async function mutate(b){
+    async function mutate(b,importId=null){
     const action=b.action,d=b.data||{};if(typeof d!=='object'||Array.isArray(d))throw fail(400,'invalid_data');let target='';
     if(b.entity==='seller'){
      if(action!=='review')throw fail(400,'invalid_action');target=await reviewSeller(c,d);
@@ -90,9 +92,10 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       target=await archiveMedia(c,d.hash,d.archived,scopedSeller?sellerId:null);
      }else throw fail(400,'invalid_action');
     }else if(b.entity==='product'){
-     const id=slug(d.id||'product-'+randomUUID());
+     const id=slug(importId||d.id||'product-'+randomUUID());
      target=id;
      const {rows:[oldRow]}=await c.query('SELECT p.payload,d.seller_id,d.category_id,d.brand_id::text,d.sku,d.is_demo FROM shop.catalog_products p LEFT JOIN shop.product_details d ON d.product_id=p.id WHERE p.id=$1',[id]);const old=oldRow?.payload;
+     if(importId&&old)throw fail(409,'seller_import_exists');
      if(sellerMode&&old&&oldRow.seller_id!==sellerId)throw fail(404,'not_found');
      if(scopedSeller&&!old&&d.id!==undefined)throw fail(404,'not_found');
      const imageValidator=scopedSeller?scopedSellerImages(sellerId,old):validateImage;
@@ -140,20 +143,25 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       const {rows:[brand]}=brandId===null?{rows:[]}:await c.query('SELECT * FROM shop.brands WHERE id=$1 AND enabled',[brandId]);
       if(!cat||(brandId!==null&&!brand))throw fail(400,'invalid_category_or_brand');
       const {rows:path}=await c.query("WITH RECURSIVE a AS (SELECT id,parent_id,title,enabled,0 AS depth FROM shop.categories WHERE id=$1 UNION ALL SELECT x.id,x.parent_id,x.title,x.enabled,a.depth+1 FROM shop.categories x JOIN a ON x.id=a.parent_id) SELECT * FROM a ORDER BY depth DESC",[category]);
-      if(path.some(x=>!x.enabled))throw fail(400,'disabled_category');
+      if(path.some(x=>!x.enabled)){
+       const canStage=hostedSellerMedia&&!sellerMode&&expectedRole==='admin'&&role==='admin'&&d.stageHiddenRoot===true&&path.length>1&&
+        path[0].parent_id===null&&!path[0].enabled&&path.slice(1).every(x=>x.enabled);
+       if(!canStage)throw fail(400,'disabled_category');
+       if((await c.query('SELECT 1 FROM shop.categories WHERE parent_id=$1 LIMIT 1',[category])).rowCount)throw fail(409,'seller_category_not_terminal');
+      }
       if(scopedSeller&&oldRow?.category_id!==category&&(await c.query('SELECT 1 FROM shop.categories WHERE parent_id=$1 LIMIT 1',[category])).rowCount)throw fail(409,'seller_category_not_terminal');
       if(hostedSellerMedia&&brandId!==null&&(!oldRow||oldRow.category_id!==category||oldRow.brand_id!==brandId))await assertProductBrandCategory(c,brandId,path.map(x=>x.id));
       const status=scopedSeller?(old?.status||'draft'):(d.status||'active');if(!['active','draft','archived'].includes(status))throw fail(400,'invalid_status');
       const {rows:[inv]}=await c.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
       if(inv&&stock<inv.reserved)throw fail(409,'stock_reserved');
       const mediaInput=d.images??(d.image===undefined?old?.images??(old?.image?[old.image]:[]):[d.image,...(old?.images||[]).filter(x=>x!==d.image)]);
-      const images=scopedSeller?await gallery(c,mediaInput,imageValidator):
+      const images=importId&&Array.isArray(mediaInput)&&!mediaInput.length?[]:scopedSeller?await gallery(c,mediaInput,imageValidator):
        d.images!==undefined?await gallery(c,d.images):[old&&d.image===old.image?old.image:await validateImage(c,d.image),...(old?.images||[]).filter(x=>x!==d.image)];
       const img=images[0];
       const normalized=d.optionGroups!==undefined||d.variants!==undefined?await normalizeOptions(c,d.optionGroups??old?.optionGroups??[],d.variants??old?.variants??[],imageValidator):null;
       if(scopedSeller&&!normalized&&old)await normalizeOptions(c,old.optionGroups??[],old.variants??[],imageValidator);
       if(d.weightGrams!==undefined&&d.weightGrams!==null&&(!Number.isSafeInteger(d.weightGrams)||d.weightGrams<1||d.weightGrams>10000000))throw fail(400,'invalid_weight');
-      const p={...(old||{id,slug:id,currency:'GBP',demo:false,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand?.name||'',category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
+      const p={...(old||{id,slug:id,currency:importId?'GEL':'GBP',demo:false,optionGroups:[],variants:[],rating:0,reviews:0,optionMode:'custom'}),id,title,name:title,sku,price:amount,oldPrice,stock,status,brand:brand?.name||'',category:cat.root_id,categoryLabel:path[0].title,taxonomyNodeId:category,subcategoryId:category,taxonomyPathIds:path.map(x=>x.id),taxonomyPath:path.map(x=>x.title),image:img,images,description:typeof d.description==='string'?d.description.slice(0,2000):old?.description||'',...(normalized||{})};
       if(scopedSeller)for(const key of ['sellerReturnsPolicy','sellerWarrantyPolicy'])if(Object.hasOwn(d,key)){
        const value=d[key];if(typeof value!=='string'||value.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw fail(400,'invalid_seller_policy');
        if(value.trim())p[key]=value.trim();else delete p[key];
@@ -202,6 +210,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
      const requestedParent=suppliedParent&&d.parentId!==null&&d.parentId!==''?slug(d.parentId):null;
      if(old&&suppliedParent&&requestedParent!==old.parent_id)throw fail(409,'category_move_required');
      const enabled=boolean(d.enabled);
+     if(hostedSellerMedia&&old?.parent_id===null&&!old.enabled&&enabled)throw fail(409,'category_readiness_required');
      if(!enabled){
       const r=await c.query("WITH RECURSIVE t AS (SELECT id FROM shop.categories WHERE id=$1 UNION ALL SELECT c.id FROM shop.categories c JOIN t ON c.parent_id=t.id) SELECT 1 FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id WHERE d.category_id IN (SELECT id FROM t) AND p.status='active' LIMIT 1",[id]);
       if(r.rowCount)throw fail(409,'category_in_use');
@@ -308,6 +317,15 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
     await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,(scopedSeller?'seller.':'')+b.entity+'.'+action,target]);
     return target;
     }
+    if(b.entity==='seller-import'){
+     if(!['preview','create'].includes(b.action))throw fail(400,'invalid_action');
+     const rows=await sellerImportPlan(c,sellerId,b.data);
+     if(b.action==='create')for(const row of rows)if(row.status==='ready'){
+      await mutate({entity:'product',action:'save',data:row.product},row.productId);
+      row.status='created';
+     }
+     return sellerImportSummary(rows);
+    }
     if(scopedSeller&&b.entity==='product'&&b.action==='save'&&b.data.editorDraftRevision)await changeSellerEditorDraft(c,sellerId,actor,'discard',{revision:b.data.editorDraftRevision});
     const target=await mutate(b);
     if(scopedSeller){
@@ -318,7 +336,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
      return result;
     }
     return sellerMode?sellerDashboard(c,actor):dashboard(c,role);
-   },sellerMode,expectedRole,scopedSeller);
+   },sellerMode,expectedRole,scopedSeller,b.entity!=='seller-import'||b.action==='create');
   }
  };
  return service;

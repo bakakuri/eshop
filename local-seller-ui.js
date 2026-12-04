@@ -144,6 +144,7 @@
  }
  const catalogPage=()=>api.state.page==='seller-products';
  function resetCatalog(){
+  window.ShopEasySellerImport?.close();
   sellerBulk=null;
   clearTimeout(partialTimer);partialRequest?.abort();partialRequest=null;
   catalogRequest?.abort();catalogRequest=null;catalog=null;catalogActor=null;catalogEdit=null;catalogError='';catalogNotice='';catalogTime=0;catalogFile=null;catalogReading=false;sellerFeedback={};
@@ -510,6 +511,7 @@
    (sellerBulk?sellerBulkPanel():catalogEdit?sellerCatalogForm(catalogEdit):
     '<div class="se-seller-catalog-title"><h2>ჩემი პროდუქტები</h2>'+(!catalog.editorDraft?catalogButton('ახალი პროდუქტი','new','','primary'):'')+'</div>'+
     (catalog.editorDraft?'<section class="se-seller-panel"><h3>დაუმთავრებელი პროდუქტი</h3><p>'+s(catalog.editorDraft.form?.title||'უსათაურო პირადი მონახაზი')+'</p><div class="se-seller-actions">'+catalogButton('გაგრძელება','resume-partial','','primary')+catalogButton('მონახაზის წაშლა','discard-partial','','soft')+'</div></section>':'')+
+    (window.ShopEasySellerImport&&catalog.categories.some(x=>x.terminal)?'<div class="se-seller-actions">'+catalogButton('Excel-იდან პროდუქტების დამატება','import-open','','soft')+'</div>':'')+
     (catalog.products.some(bulkEligible)?'<div class="se-seller-actions">'+catalogButton('ფასები / მარაგი ერთიანად','bulk-open','','soft')+'</div>':'')+
     (!catalog.categories.length?'<p>პროდუქტის დამატებამდე დამაარსებელმა უნდა დაამატოს აქტიური კატეგორია.</p>':'')+
     (catalog.hasMore?'<p>ნაჩვენებია ბოლო 250 პროდუქტი.</p>':'')+sellerProductCards(catalog.products)+sellerMedia(null))+'</div>';
@@ -716,6 +718,13 @@
   if(action==='reload'){sellerBulk=null;await readSellerCatalog(true);return;}
   if(!catalog||catalogActor!==api.state.localUserId)return;
   const x=catalogEdit,product=catalog.products.find(p=>p.id===arg),files=catalog.media.filter(f=>!f.archived&&typeof f.path==='string');
+  if(action==='import-open'&&!x&&!sellerBulk&&window.ShopEasySellerImport){
+   const actor=api.state.localUserId,storeId=catalog.store.id;
+   window.ShopEasySellerImport.open({actor,storeId,catalog,
+    current:()=>catalogPage()&&api.state.localUserId===actor&&deskData?.store?.status==='approved'&&deskData.store.id===storeId&&catalog?.store?.id===storeId,
+    refresh:()=>readSellerCatalog(true)});
+   return;
+  }
   if(action==='bulk-open'&&!x){sellerBulk={fields:Object.create(null),review:null};api.render();return;}
   if(action==='bulk-close'&&sellerBulk){sellerBulk=null;api.render();return;}
   if(action==='bulk-back'&&sellerBulk){sellerBulk.review=null;api.render();return;}
@@ -1051,5 +1060,5 @@
   if(catalogPage()&&deskData?.store?.status==='approved'&&catalog&&!catalogEdit&&!catalogRequest)void readSellerCatalog();
  });
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&window.ShopEasyPublicStore&&liveDeskPages.has(api.state.page))loadDesk();});
- window.addEventListener('hashchange',()=>{document.getElementById('seSellerPreview')?.close();edit=null;if(window.ShopEasyPublicStore&&liveDeskPages.has(location.hash.replace(/^#\/?/,'').split('?')[0]))loadDesk();if(!window.ShopEasyPublicStore&&location.hash.includes('seller-')&&api.state.localUserId&&!busy){data=null;error='';refresh();}if(location.hash==='#/marketplace'){publicKey='';publicData=null;api.render();}});
+ window.addEventListener('hashchange',()=>{window.ShopEasySellerImport?.close();document.getElementById('seSellerPreview')?.close();edit=null;if(window.ShopEasyPublicStore&&liveDeskPages.has(location.hash.replace(/^#\/?/,'').split('?')[0]))loadDesk();if(!window.ShopEasyPublicStore&&location.hash.includes('seller-')&&api.state.localUserId&&!busy){data=null;error='';refresh();}if(location.hash==='#/marketplace'){publicKey='';publicData=null;api.render();}});
 })();

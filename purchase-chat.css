@@ -115,3 +115,10 @@
 .se-chat-inbox-search>button{justify-self:start}
 .se-chat-inbox-search input:focus-visible{outline:2px solid #6b2bb1;outline-offset:1px}
 .se-chat-inbox-more{display:flex;justify-content:center;margin-top:10px}
+
+.se-cart-group-purchase {width:100%;margin-top:0.65rem;min-height:44px}
+.se-chat-group {display:grid;gap:0.8rem;min-width:0;margin-block:0.8rem}
+.se-chat-group>header {padding-inline:0.25rem}
+.se-chat-group>header h2,.se-chat-group>header p {margin:0 0 0.3rem}
+.se-chat-group .se-chat-product {margin:0;min-width:0}
+.se-chat-order-records .se-chat-order-lines {margin:0.25rem 0 0.5rem;padding-inline-start:1.2rem;overflow-wrap:anywhere}
