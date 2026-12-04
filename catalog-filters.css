@@ -363,5 +363,5 @@
 .tree-browse .se-tree-controls :is(.se-category-search,.se-catalog-filters){margin:0}
 .tree-browse .se-tree-controls+.tree-breadcrumb{margin:0;padding-block:2px 10px}
 
-/* Keep the category artwork first, with space before the existing controls. */
-.tree-browse>.tree-current-hero:first-child{margin-block:0 10px}
+/* Separate the category artwork from the controls immediately below it. */
+.tree-browse>.tree-current-hero{margin-block:0 10px}

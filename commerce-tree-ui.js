@@ -265,11 +265,11 @@
    const title=current?.title||root?.[1]||'კატეგორიები';
    const subtitle=hasChildren?'აირჩიე შემდეგი განყოფილება':base.length?'დაათვალიერე პროდუქცია':'კატალოგის განყოფილება';
    return '<main class="screen has-nav ref-screen commerce-browse tree-browse">'+
+     referenceCompactHeading(title,'categories')+
      '<div class="tree-current-hero">'+categoryArtwork(categoryArt,'tree-current-art')+'<div>'+
        '<small>'+(path.length?'დონე '+path.length:'კატეგორია')+'</small>'+
        '<h2 role="presentation">'+safe(current?.title||root?.[1]||'კატეგორია')+'</h2>'+
        '<p>'+safe(subtitle)+'</p></div></div>'+
-     referenceCompactHeading(title,'categories')+
      '<div class="se-tree-controls">'+categorySearch(f,title)+
      ((state.catalogStatus==='ready'||base.length)?filtersPanel(base,f,legacyBrand?.title,facets.options):'')+'</div>'+
      '<nav class="tree-breadcrumb" aria-label="კატეგორიის დონეები">'+trail.map((v,i)=>
