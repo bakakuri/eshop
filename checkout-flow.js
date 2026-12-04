@@ -28,12 +28,15 @@ function read(){
  return draft;
 }
 function stop(){context?.controller.abort();context=null;}
-function begin(intent,back='cart',split=null){
+function begin(intent,back='cart',split=null,marketplace=false){
  const items=cleanIntent(intent);
  if(!items){api.toast('გადაამოწმე არჩეული პროდუქტი და რაოდენობა.');return;}
  const campaign=items.length===1?window.ShopEasyGrowth?.campaign?.(items[0].productId):null;
- stop();draft={items,at:Date.now(),back:back==='detail'?'detail':'cart',actor:api.state.localUserId||null,...(uuid(campaign)?{campaign}:{}),...(split?{split}:{})};save();
- api.go(eligibleDemo(localPreview(draft))?demoRoute:'checkout',{fresh:true});
+ const previous=read();
+ if(marketplace&&previous?.marketplace&&JSON.stringify(previous.items)===JSON.stringify(items)&&
+  (draftPending(previous)||previous.demo?.state==='paid')){api.go(demoRoute);return;}
+ stop();draft={items,marketplace,at:Date.now(),back:back==='detail'?'detail':'cart',actor:api.state.localUserId||null,...(uuid(campaign)?{campaign}:{}),...(split?{split}:{})};save();
+ api.go(marketplace||eligibleDemo(localPreview(draft))?demoRoute:'checkout',{fresh:true});
 }
 function splitGroup(d){
  const x=d.split;
@@ -74,6 +77,13 @@ function startCartGroup(index){
  const rows=api.checkoutCartGroups?.().groups;
  const groups=Array.isArray(rows)?rows.map(({items,label,currency})=>({items,label,currency})):[];
  chooseGroup(groups,index);
+}
+function startMarketplace(){
+ const {groups,unavailable}=api.checkoutCartGroups?.()||{};
+ if(!Array.isArray(groups)||groups.length<2||unavailable?.length||groups.some(g=>g.currency!=='GEL'))return;
+ const items=groups.flatMap(g=>g.items);
+ if(items.length>10){api.toast('ერთ სატესტო გადახდაზე მაქსიმუმ 10 პოზიცია შეგიძლია აირჩიო.');return;}
+ begin({items},'cart',null,true);
 }
 function unfinished(x,d){
  const states=readGroups(x.groups);
@@ -131,6 +141,12 @@ function localPreview(d){
 }
 async function preview(c){
  if(c.loading||!c.actor||!current(c))return;
+ if(c.d.marketplace){
+  const local=localPreview(c.d);
+  c.quote=local?{...local,orderable:true}:null;
+  if(!local)c.error='purchase_chat_invalid_selection';
+  api.render();return;
+ }
  c.loading=true;c.error='';const timeout=AbortSignal.timeout(10000);
  try{
   const d=await request({action:'checkout_preview',items:c.d.items},AbortSignal.any([c.controller.signal,timeout]));
@@ -248,11 +264,11 @@ function fillCard(){
  const c=checkoutContext(d), q=c.quote, demo=d.demo, options=demoOptions(d), pending=draftPending(d);
  const pick=pending?demo.outcome:(c.card||'');
  if(demo?.protocol===2&&demo.state==='paid'&&c.actor&&uuid(demo.id)&&amountsOk(demo.quote)){
-  const lines=demo.quote.items;
+  const lines=demo.quote.items,combined=demo.quote.kind==='marketplace_batch';
   return shell('<section class="se-co-card se-pay-receipt" role="status"><span>DEMO · წარმატებული</span><h2>სატესტო შეძენა დადასტურდა</h2><p>თანხა არ ჩამოჭრილა და ნივთები რეალურ შეკვეთად არ ითვლება.</p>'+
    '<div class="se-co-total"><span>სატესტო თანხა</span><strong>'+fmtDemo(demo.quote.totalMinor)+'</strong></div>'+
-   (Array.isArray(lines)?demoLines(lines):'')+splitSummary(d,true)+
-   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">ჩემი სატესტო შეკვეთა</a><a class="btn btn-white" href="#/checkout">შეკვეთის გაფორმებაზე დაბრუნება</a></section>');
+   (Array.isArray(lines)?demoLines(lines):'')+(combined?demoBreakdown(demo.quote):'')+splitSummary(d,true)+
+   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">'+(combined?'შეკვეთებისა და გადახდის ნახვა':'ჩემი სატესტო შეკვეთა')+'</a><a class="btn btn-white" href="#/'+(combined?'cart':'checkout')+'">'+(combined?'კალათაში დაბრუნება':'შეკვეთის გაფორმებაზე დაბრუნება')+'</a></section>');
  }
  const test=pick?testCards[pick]:null,summary=q||localPreview(d),quote=pending?demo.quote:c.demoQuote;
  const busy=c.busy||c.demoQuoting,locked=busy||pending,disable=locked?' disabled':'',selected=(a,b)=>a===b?' selected':'';
@@ -296,13 +312,13 @@ function fillCard(){
  return shell('<section class="se-co-card se-pay-card"><header class="se-pay-mast"><span class="se-pay-demo">DEMO · რეალური თანხის გარეშე</span>'+
   '<h2>შეკვეთის გაფორმება</h2><p>გამოიყენე მხოლოდ სატესტო ბარათი. ნამდვილ მონაცემებს არ ვითხოვთ.</p>'+
   (hasLines?'<details class="se-pay-order-items"><summary>შენი ნივთები <span>'+summary.lines.length+' პოზიცია</span></summary>'+demoLines(summary.lines)+'</details>':'')+'</header>'+
-  splitSummary(d)+
+  (d.marketplace?'<p class="se-pay-split-status"><strong>ერთი სატესტო გადახდა</strong> · შეკვეთები, მიწოდება და დაბრუნებები თითოეულ მაღაზიას ცალ-ცალკე აქვს.</p>':splitSummary(d))+
   (!c.actor?action('შესვლა და გაგრძელება','login',true):
    c.error&&!pending?'<p role="alert">'+safe(errText(c.error))+'</p>'+action('ხელახლა შემოწმება','retry'):
    !q&&!pending?'<p role="status">შეკვეთა მოწმდება…</p>':
    !pending&&(!eligibleDemo(q)||(!q.orderable&&!q.demoOnly))?'<p role="alert">ამ არჩევანზე სატესტო გადახდა მიუწვდომელია.</p>':
     '<div class="se-pay-workflow">'+delivery+payment+total+'</div>')+
-  '<a class="se-pay-secondary" href="#/checkout">შეკვეთის გაფორმება გადახდის გარეშე</a></section>'+dialog);
+  (d.marketplace?'<a class="se-pay-secondary" href="#/cart">კალათაში დაბრუნება</a>':'<a class="se-pay-secondary" href="#/checkout">შეკვეთის გაფორმება გადახდის გარეშე</a>')+'</section>'+dialog);
 }
 function demoLines(lines){
  if(!Array.isArray(lines))return '';
@@ -315,9 +331,15 @@ function eta(q){
   minDays===maxDays?minDays+' სამუშაო დღე':minDays+'–'+maxDays+' სამუშაო დღე';
  return '<p class="se-pay-eta"><strong>სატესტო ვადა:</strong> '+label+'. ეს არ არის რეალური მიწოდების დაპირება.</p>';
 }
+function demoBreakdown(q){
+ const groups=Array.isArray(q.groups)?q.groups:[];
+ if(groups.length<2)return '';
+ return '<div class="se-pay-split-status"><strong>ჯამი მაღაზიების მიხედვით</strong><ul class="se-pay-selection">'+groups.map((g,i)=>
+  '<li>'+safe(g.storeName||'მაღაზია '+(i+1))+' · '+fmtDemo(g.totalMinor)+(g.shippingMinor?' (მიწოდება '+fmtDemo(g.shippingMinor)+')':'')+'</li>').join('')+'</ul></div>';
+}
 function demoTotals(q){
  return '<dl class="se-pay-breakdown">'+[['ნივთების ჯამი',q.subtotalMinor],['მიწოდება',q.shippingMinor],['სატესტო ფასდაკლება',-q.discountMinor],['სატესტო კრედიტი',-q.creditMinor]].map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+fmtDemo(n)+'</dd></div>').join('')+'</dl>'+
-  '<div class="se-co-total"><span>სატესტო ჯამი</span><strong>'+fmtDemo(q.totalMinor)+'</strong></div>'+eta(q);
+  '<div class="se-co-total"><span>სატესტო ჯამი</span><strong>'+fmtDemo(q.totalMinor)+'</strong></div>'+demoBreakdown(q)+eta(q);
 }
 async function quoteDemo(c){
  if(!demoLive(c)||!c.actor||c.busy||c.demoQuoting||draftPending(c.d))return;
@@ -376,10 +398,11 @@ api.views.checkout=fill;
 api.views[demoRoute]=fillCard;
 window.ShopEasyCheckout={begin,resumeAfterLogin};
 root.addEventListener('click',e=>{
- const button=e.target.closest('[data-checkout-action],[data-act^="checkout-product:"],[data-act^="checkout-group:"],[data-act="checkout-selected"]');if(!button)return;
+ const button=e.target.closest('[data-checkout-action],[data-act^="checkout-product:"],[data-act^="checkout-group:"],[data-act="checkout-selected"],[data-act="checkout-marketplace"]');if(!button)return;
  e.preventDefault();e.stopPropagation();
  if(button.dataset.act?.startsWith('checkout-product:')){begin(api.checkoutFromCard(button.dataset.act.slice('checkout-product:'.length)),'detail');return;}
  if(button.dataset.act?.startsWith('checkout-group:')){startCartGroup(Number(button.dataset.act.slice('checkout-group:'.length)));return;}
+ if(button.dataset.act==='checkout-marketplace'){startMarketplace();return;}
  if(button.dataset.act==='checkout-selected'){begin(api.checkoutFromCart(),'cart');return;}
  const c=context;if(!c||!current(c))return;
  if(button.dataset.checkoutAction==='login'){

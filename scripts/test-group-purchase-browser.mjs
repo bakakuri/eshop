@@ -61,6 +61,18 @@ try{
     }
     const body=req.postDataJSON();demoCalls.push(body);
     assert.ok(!['cardNumber','number','expiry','cvc'].some(k=>Object.hasOwn(body,k)));
+    const combinedLines=body.items?.some(x=>x.productId===c.id);
+    const children=[{id:'55555555-5555-4555-8555-555555555555',storeName:'პირველი მაღაზია',totalMinor:4329,firstItemTitle:product.title},
+     {id:'66666666-6666-4666-8666-666666666666',storeName:'მეორე მაღაზია',totalMinor:1215,firstItemTitle:c.title}];
+    const groupFields={kind:'marketplace_batch',currency:'GEL',subtotalMinor:5544,shippingMinor:0,discountMinor:0,creditMinor:0,totalMinor:5544,
+     groups:children,items:[{...product,quantity:2},{...b,quantity:1},{...c,quantity:1}]};
+    if(body.action==='quote'&&combinedLines)return route.fulfill({json:{mode:'demo',quote:{...groupFields,token:checkoutToken}}});
+    if(body.action==='create'&&combinedLines){
+     assert.equal(body.expected,checkoutToken);
+     const order={id:body.id,role:'buyer',...groupFields,children,paymentStatus:'pending'};
+     scenarios.set(body.id,{outcome:body.outcome,order});
+     return route.fulfill({json:{mode:'demo',order}});
+    }
     if(body.action==='quote')return route.fulfill({json:{mode:'demo',quote:{
      token:checkoutToken,items:[{id:product.id,title:product.title,quantity:2,unitMinor:1215},{id:b.id,title:b.title,quantity:1,unitMinor:1899}],
      currency:'GEL',subtotalMinor:4329,shippingMinor:body.delivery==='courier'?500:0,minDays:body.delivery==='courier'?1:0,maxDays:body.delivery==='courier'?2:1,discountMinor:0,creditMinor:0,totalMinor:4329+(body.delivery==='courier'?500:0)
@@ -76,6 +88,7 @@ try{
     const fixture=scenarios.get(body.id);assert.ok(fixture);
     if(body.action==='pay'){
      fixture.order.paymentStatus=fixture.outcome==='approve'?'paid':fixture.outcome==='delay'?(fixture.order.paymentStatus==='pending'?'processing':'paid'):'declined';
+     if(fixture.order.kind==='marketplace_batch')fixture.order.children=fixture.order.children.map(x=>({...x,paymentStatus:fixture.order.paymentStatus}));
      if(simulateNetworkFailure){simulateNetworkFailure=false;return route.fulfill({status:503,json:{error:'fixture_only'}});}
     }
     if(body.action==='message')fixture.order.events.push({id:1,kind:'message',role:'buyer',at:'2026-03-01T10:00:00Z',text:body.text});
@@ -98,7 +111,7 @@ try{
  await page.goto(host+'/#/cart');
  const group=page.locator('[data-act="purchase-chat-cart-group"]');
  const split=page.locator('[data-act^="checkout-group:"]');
- await page.getByText('კალათა ავტომატურად იყოფა მაღაზიისა და ვალუტის მიხედვით.',{exact:false}).waitFor();
+ await page.getByText('კალათა იყოფა მაღაზიისა და ვალუტის მიხედვით.',{exact:false}).waitFor();
  assert.equal(await split.count(),3);
  assert.equal(await group.count(),0);
  assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),0,'old per-item chat buttons are not checkout calls to action');
@@ -170,6 +183,23 @@ try{
  await page.locator('[data-act="checkout-group:0"]').click();
  await page.getByText('სატესტო შეძენა დადასტურდა',{exact:true}).waitFor();
  assert.equal(demoCalls.filter(x=>x.action==='create').length,2,'reopening an already confirmed group restores the receipt instead of charging again');
+ await page.goto(host+'/#/cart');
+ await page.locator('[data-act="select:fixture-d"]').click();
+ const batchStart=demoCalls.length;
+ await page.getByRole('button',{name:'ერთად გადახდა · DEMO'}).click();
+ await page.getByText('ერთი სატესტო გადახდა',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'გადაამოწმე საბოლოო თანხა'}).click();
+ await page.getByText(/პირველი მაღაზია/).waitFor();
+ await page.getByLabel('სატესტო ბარათი',{exact:true}).selectOption('approve');
+ await page.getByRole('button',{name:'სატესტო გადახდის დადასტურება',exact:true}).click();
+ await page.getByRole('link',{name:'შეკვეთებისა და გადახდის ნახვა'}).click();
+ await page.getByRole('heading',{name:'საერთო სატესტო გადახდა',exact:true}).waitFor();
+ await page.getByText('მეორე მაღაზია',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'შეკვეთის დეტალები',exact:true}).count(),2);
+ assert.deepEqual(demoCalls.slice(batchStart).map(x=>x.action),['quote','create','pay']);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+ await page.goto(host+'/#/cart');
+ await page.locator('[data-act="select:fixture-d"]').click();
  await page.goto(host+'/#/cart');
  await page.locator('[data-act="select:fixture-c"]').click();
  await page.locator('[data-act="select:fixture-d"]').click();

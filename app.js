@@ -1980,10 +1980,14 @@
     }
     return {groups:[...groups.values()].flat(),unavailable};
   }
+  function canPayCartTogether({groups,unavailable}){
+    return groups.length>1&&!unavailable.length&&groups.every(g=>g.currency==='GEL')&&groups.reduce((sum,g)=>sum+g.items.length,0)<=10;
+  }
   function splitCartMarkup(grouping){
     const {groups,unavailable}=grouping;
     const warning=unavailable.length?'<p class="se-checkout-status" role="status">გადაამოწმე მაღაზია და ვარიანტები: '+unavailable.slice(0,5).map(safe).join(', ')+(unavailable.length>5?'…':'')+'</p>':'';
-    return '<div class="se-cart-split"><p class="se-checkout-status">კალათა ავტომატურად იყოფა მაღაზიისა და ვალუტის მიხედვით. თითოეულ შეკვეთას ცალ-ცალკე დაადასტურებ.</p>'+
+    const combined=canPayCartTogether(grouping);
+    return '<div class="se-cart-split"><p class="se-checkout-status">'+(combined?'ერთი სატესტო გადახდა, ცალკე მიწოდება და დაბრუნება თითოეული მაღაზიისთვის. სურვილის შემთხვევაში ცალ-ცალკეც შეგიძლია გაფორმება.':'კალათა იყოფა მაღაზიისა და ვალუტის მიხედვით. ამ არჩევანს ცალ-ცალკე დაადასტურებ.')+'</p>'+
       '<ol aria-label="ცალკეული შეკვეთები">'+groups.map((g,i)=>'<li><div><strong>'+safe(g.label)+' · '+safe(g.currency)+'</strong><span>'+g.items.length+' პოზიცია · '+safe(pound(g.subtotal,g.currency))+'</span></div>'+
       '<small>'+g.titles.slice(0,3).map(safe).join(', ')+(g.titles.length>3?'…':'')+'</small>'+
       (g.currency!=='GEL'?'<small>ამ ვალუტაზე მხოლოდ შეკვეთის მოთხოვნაა ხელმისაწვდომი.</small>':'')+
@@ -1992,13 +1996,13 @@
   function publicCartCheckout(grouping,chosen){
     const {groups,unavailable}=grouping;
     const multi=groups.length>1||unavailable.length>0;
-    const single=groups[0];
-    const action=multi?'cart-groups':chosen.length===1?'checkout-selected':'purchase-chat-cart-group';
-    const label=multi?'შეკვეთების არჩევა':!single||single.currency==='GEL'?'შეკვეთის გაფორმება':'შეკვეთის მოთხოვნა';
-    const note=chosen.length===0?'გაგრძელებისთვის მონიშნე ნივთები.':multi&&groups.length?'თითო შეკვეთას ცალ-ცალკე დაადასტურებ.':!single?
+    const single=groups[0],combined=canPayCartTogether(grouping);
+    const action=combined?'checkout-marketplace':multi?'cart-groups':chosen.length===1?'checkout-selected':'purchase-chat-cart-group';
+    const label=combined?'ერთად გადახდა · DEMO':multi?'შეკვეთების არჩევა':!single||single.currency==='GEL'?'შეკვეთის გაფორმება':'შეკვეთის მოთხოვნა';
+    const note=chosen.length===0?'გაგრძელებისთვის მონიშნე ნივთები.':combined?'ერთი სატესტო გადახდა ყველა მონიშნულ მაღაზიაზე.':multi&&groups.length?'თითო შეკვეთას ცალ-ცალკე დაადასტურებ.':!single?
       'მონიშნულ ნივთს გადაამოწმე მაღაზია და ვარიანტები.':single.currency==='GEL'?'სატესტო გადახდა · თანხა არ ჩამოგეჭრება.':'ამ ვალუტაზე ხელმისაწვდომია შეკვეთის მოთხოვნა.';
     return {multi,note,cta:'<button class="se-cart-cta" type="button" data-act="'+action+'"'+(!single?' disabled':'')+
-      (multi?' aria-controls="cart-checkout-options"':'')+'>'+label+' <span aria-hidden="true">→</span></button>'};
+      (multi&&!combined?' aria-controls="cart-checkout-options"':'')+'>'+label+' <span aria-hidden="true">→</span></button>'};
   }
   function restorePurchaseDetail(intent){
     const p=baseItem(intent?.productId);

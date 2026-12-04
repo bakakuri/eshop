@@ -38,9 +38,8 @@ export function parseDemoCheckout(body){
  return {rows,delivery:body.delivery,city:body.city||'',coupon:body.coupon||'',useCredit:body.useCredit};
 }
 async function quote(c,parts){
- const {rows,delivery,city,coupon,useCredit}=parts,items=[],stock=new Map();
- let storeId;
- function reserve(key,available,quantity){
+ const {rows,delivery,city,coupon,useCredit}=parts,byStore=new Map();
+ function reserve(stock,key,available,quantity){
   if(!Number.isSafeInteger(available)||available<0)throw fail(409,'demo_commerce_stock');
   const present=stock.get(key);
   stock.set(key,{key,available:Math.min(available,present?.available??available),quantity:quantity+(present?.quantity||0)});
@@ -48,27 +47,41 @@ async function quote(c,parts){
  for(const item of rows){
   const {row,snapshot:p}=await inquiryLine(c,item);
   if(p.currency!=='GEL')throw fail(409,'demo_commerce_currency');
-  if(storeId&&storeId!==row.store_id)throw fail(409,'demo_commerce_mixed_sellers');
-  storeId=row.store_id;
   if(p.quantity>p.availableStock)throw fail(409,'demo_commerce_stock');
-  reserve('product:'+p.id,Number(row.available_stock),p.quantity);
-  if(p.variantId)reserve('variant:'+p.variantId,p.availableStock,p.quantity);
-  items.push({id:p.id,itemId:p.itemId,variantId:p.variantId,title:p.title,sku:p.sku,image:p.image,quantity:p.quantity,
+  if(!byStore.has(row.store_id))byStore.set(row.store_id,{items:[],stock:new Map(),storeName:row.store_name||''});
+  const group=byStore.get(row.store_id);
+  reserve(group.stock,'product:'+p.id,Number(row.available_stock),p.quantity);
+  if(p.variantId)reserve(group.stock,'variant:'+p.variantId,p.availableStock,p.quantity);
+  group.items.push({id:p.id,itemId:p.itemId,variantId:p.variantId,title:p.title,sku:p.sku,image:p.image,quantity:p.quantity,
    unitMinor:Math.round(p.price*100),selected:p.selected,...(p.details?{details:{color:p.details.color,size:p.details.size,weight:p.details.weight,weightGrams:p.details.weightGrams}}:{})});
  }
- for(const s of stock.values())if(s.quantity>s.available)throw fail(409,'demo_commerce_stock');
- const subtotalMinor=items.reduce((sum,p)=>sum+p.unitMinor*p.quantity,0),shippingMinor=delivery==='pickup'?0:500;
- if(!amount(subtotalMinor))throw invalid();
- const discountMinor=coupon?Math.floor(subtotalMinor*5/100):0;
- const creditMinor=useCredit?Math.min(300,Math.max(0,subtotalMinor-discountMinor-1)):0;
- const totalMinor=subtotalMinor+shippingMinor-discountMinor-creditMinor;
- if(!amount(totalMinor))throw invalid();
- const [minDays,maxDays]=delivery==='pickup'?[0,1]:city==='tbilisi'?[1,2]:[2,3];
- const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays]);
- return {items,storeId,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cities.get(city)||'',coupon,minDays,maxDays,
-  stock:[...stock.values()],token:quoteKey};
+ const [minDays,maxDays]=delivery==='pickup'?[0,1]:city==='tbilisi'?[1,2]:[2,3],groups=[];
+ let remaining=useCredit?300:0;
+ for(const [storeId,{items,stock,storeName}] of [...byStore].sort(([a],[b])=>a<b?-1:a>b?1:0)){
+  for(const s of stock.values())if(s.quantity>s.available)throw fail(409,'demo_commerce_stock');
+  const subtotalMinor=items.reduce((sum,p)=>sum+p.unitMinor*p.quantity,0),shippingMinor=delivery==='pickup'?0:500;
+  if(!amount(subtotalMinor))throw invalid();
+  const discountMinor=coupon?Math.floor(subtotalMinor*5/100):0;
+  const creditMinor=Math.min(remaining,Math.max(0,subtotalMinor-discountMinor-1));
+  remaining-=creditMinor;
+  const totalMinor=subtotalMinor+shippingMinor-discountMinor-creditMinor;
+  if(!amount(totalMinor))throw invalid();
+  const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays]);
+  groups.push({items,storeId,storeName,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cities.get(city)||'',coupon,minDays,maxDays,
+   stock:[...stock.values()],token:quoteKey});
+ }
+ if(groups.length===1)return groups[0];
+ const totals=Object.fromEntries(['subtotalMinor','shippingMinor','discountMinor','creditMinor','totalMinor'].map(k=>[k,groups.reduce((sum,g)=>sum+g[k],0)]));
+ if(!amount(totals.subtotalMinor)||!amount(totals.totalMinor))throw invalid();
+ return {...totals,currency:'GEL',items:groups.flatMap(g=>g.items),
+  kind:'marketplace_batch',groups,delivery,city:cities.get(city)||'',minDays,maxDays,
+  token:hash(['marketplace_batch_v1',...groups.map(g=>g.token)])};
 }
 
+function publicQuote(q){
+ const {stock,groups,...fields}=q;
+ return groups?{...fields,groups:groups.map(publicQuote)}:fields;
+}
 function normalizeAction(body){
  const {action,id}=body;
  if(!uuid(id))throw invalid();
@@ -102,6 +115,7 @@ function normalizeAction(body){
  throw invalid();
 }
 const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_settlement($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
+const batchOf=async(c,action,id,data={})=>(await c.query('SELECT shop.demo_marketplace_checkout($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
 const unwrap=r=>{
  if(r?.error)throw fail(Object.hasOwn(errors,r.error)?errors[r.error]:409,'demo_commerce_'+r.error);
  if(!r||r.mode!=='demo')throw fail(503,'demo_commerce_unavailable');
@@ -120,20 +134,45 @@ export async function demoCommerce(pool,user,query,body=null){
  if(!(await pool.query(rateSql,[hash(['demo-commerce',category,user.id]),rate])).rowCount)throw fail(429,'try_again_later');
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
-  if(!body)return unwrap(await resultOf(c,id?'get':'list',id,{role:role||'buyer',before,beforeId}));
+  if(!body){
+   if(id&&(role===null||role==='buyer')){
+    const batch=await batchOf(c,'get',id);
+    if(!batch?.missing)return unwrap(batch);
+   }
+   const answer=unwrap(await resultOf(c,id?'get':'list',id,{role:role||'buyer',before,beforeId}));
+   if(id&&answer.viewer==='buyer'){
+    const parent=await batchOf(c,'parent',id);
+    if(parent?.checkoutId)answer.order.checkoutId=parent.checkoutId;
+   }
+   return answer;
+  }
   if(['quote','create'].includes(body.action)){
    const selection=parseDemoCheckout(body);
    if(body.action==='create'){
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended('easyshop:marketplace-checkout:'||$1::text,0))",[body.id]);
+    const batch=await batchOf(c,'get',body.id);
+    if(!batch?.missing)return unwrap(batch);
     const prior=await resultOf(c,'get',body.id,{role:'buyer'});
     if(prior?.mode==='demo')return prior;
     if(prior?.error!=='not_found')return unwrap(prior);
    }
    const q=await quote(c,selection);
-   if(body.action==='quote'){const {stock,...publicQuote}=q;return {mode:'demo',quote:publicQuote};}
+   if(body.action==='quote')return {mode:'demo',quote:publicQuote(q)};
    if(q.token!==body.expected)throw fail(409,'demo_commerce_price_changed');
-   return unwrap(await resultOf(c,'create',body.id,{...q,outcome:body.outcome}));
+   return q.groups?unwrap(await batchOf(c,'create',body.id,{groups:q.groups,outcome:body.outcome})):
+    unwrap(await resultOf(c,'create',body.id,{...q,outcome:body.outcome}));
   }
   const normalized=normalizeAction(body);
-  return unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
+  if(['pay','cancel'].includes(normalized.action)){
+   const batch=await batchOf(c,normalized.action,normalized.id);
+   if(!batch?.missing)return unwrap(batch);
+   if((await batchOf(c,'parent',normalized.id))?.checkoutId)throw fail(409,'demo_commerce_batch_required');
+  }
+  const response=unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
+  if(response.viewer==='buyer'&&response.order){
+   const parent=await batchOf(c,'parent',normalized.id);
+   if(parent?.checkoutId)response.order.checkoutId=parent.checkoutId;
+  }
+  return response;
  });
 }

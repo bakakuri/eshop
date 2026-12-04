@@ -12,7 +12,7 @@
  Object.assign(events,{dispute_opened:'დავა გაიხსნა',dispute_resolved:'დავა გადაწყდა',receipt_confirmed:'მყიდველმა მიღება დაადასტურა',seller_settlement_recorded:'გამყიდველის სატესტო ჩარიცხვა დაფიქსირდა'});
  const returns={requested:'განხილვაშია',pending:'განხილვაშია',approved:'დადასტურდა',rejected:'უარყოფილია'};
  const errors={unauthorized:'გასაგრძელებლად შედი საკუთარ ანგარიშში.',forbidden:'ამ შეკვეთაზე ამ მოქმედების უფლება არ გაქვს.',not_found:'შეკვეთა ვერ მოიძებნა.',conflict:'ამ ეტაპზე ეს მოქმედება შეუძლებელია. განაახლე შეკვეთა.',invalid:'შეყვანილი მონაცემები გადაამოწმე.',stock:'სატესტო მარაგი აღარ არის საკმარისი.',limit:'სატესტო ჩანაწერების ლიმიტი ამოიწურა.',tracking_required:'კურიერისთვის მიუთითე სატესტო ტრეკინგის კოდი.',return_pending:'ამ შეკვეთაზე ერთ დაბრუნებას უკვე განვიხილავთ.',try_again_later:'დაელოდე და სცადე ხელახლა.'};
- Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთს დასაბრუნებელი თანხა არ აქვს.',settlement_not_ready:'ჩარიცხვა ჯერ ვერ დაფიქსირდება. გადაამოწმე ჩაბარება, დავა და დაბრუნებები.'});
+ Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთს დასაბრუნებელი თანხა არ აქვს.',batch_required:'გადახდა საერთო შეკვეთის გვერდიდან მართე.',settlement_not_ready:'ჩარიცხვა ჯერ ვერ დაფიქსირდება. გადაამოწმე ჩაბარება, დავა და დაბრუნებები.'});
  const lookup=(dictionary,key,fallback)=>Object.hasOwn(dictionary,key)?dictionary[key]:fallback;
  const failText=error=>lookup(errors,String(error||'').replace(/^demo_commerce_/,''),'ვერ შესრულდა. სცადე ხელახლა.');
  const uuid=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
@@ -179,7 +179,8 @@
     '</div><span>'+num(i.quantity)+' ც. · '+money(i.unitMinor,o.currency)+'</span></li>';
   }).join('');
   const anyReturn=integer(o.refundedMinor);
-  const processing=role==='buyer'&&o.paymentStatus==='processing',pending=role==='buyer'&&o.paymentStatus==='pending';
+  const parent=role==='buyer'&&uuid(o.checkoutId)?detailLink(o.checkoutId,'buyer'):'';
+  const processing=!parent&&role==='buyer'&&o.paymentStatus==='processing',pending=!parent&&role==='buyer'&&o.paymentStatus==='pending';
   return section('ნივთები და სატესტო ქვითარი','<b class="se-dco-no">'+safe(orderNo(o.id))+'</b>'+marks(o)+
    '<ul class="se-dco-items">'+rows+'</ul><dl class="se-dco-costs">'+
    cleanRow('ნივთების ფასი',money(o.subtotalMinor,o.currency))+cleanRow('მიწოდება',money(o.shippingMinor,o.currency))+
@@ -188,6 +189,7 @@
    cleanRow('ჯამი',money(o.totalMinor,o.currency))+
    (anyReturn?cleanRow('სატესტოდ დაბრუნდა',money(o.refundedMinor,o.currency)):'')+
    (typeof o.points==='number'?cleanRow('დარიცხული სატესტო ქულები',num(o.points)):'')+'</dl>'+
+   (parent?'<p><a class="btn btn-white" href="'+parent+'">საერთო სატესტო გადახდა</a></p>':'')+
    (processing?'<form data-dco-form="pay"><p>ახალი გადახდა არ გაიგზავნება. მოწმდება იმავე სიმულაციის პასუხი.</p>'+
     btn('გადახდის სტატუსის შემოწმება','purple')+'<p data-dco-status-line role="status"></p></form>':'')+
    (pending?'<form data-dco-form="cancel"><p>თუ გადახდას აღარ გააგრძელებ, შეგიძლია სატესტო დაჯავშნა გააუქმო.</p>'+
@@ -297,11 +299,25 @@
    (typeof o.sellerBalanceMinor==='number'?cleanRow('გამყიდველის სატესტო ბალანსი',money(o.sellerBalanceMinor,o.currency)):'')+'</dl>':'')+
    (!ledger.length&&!hasStats?'<p>ფინანსური ჩანაწერები ჯერ არ არის.</p>':''));
  }
+ function combinedOrder(o,c){
+  const pending=['pending','processing'].includes(o.paymentStatus);
+  const control=(name,label,style)=>'<form data-dco-form="'+name+'">'+btn(label,style)+'<p data-dco-status-line role="status"></p></form>';
+  return shell('საერთო სატესტო გადახდა',intro()+status(c)+section('გადახდის შეჯამება',
+   '<p>ერთ გადახდას რამდენიმე დამოუკიდებელი შეკვეთა აქვს. მიწოდებას, დაბრუნებასა და დავებს შესაბამისი მაღაზიის შეკვეთაში მართავ.</p>'+
+   '<div>'+marks(o)+'</div><dl class="se-dco-costs">'+cleanRow('სატესტო ჯამი',money(o.totalMinor))+'</dl>'+
+   (pending?control('pay',o.paymentStatus==='processing'?'გადახდის სტატუსის შემოწმება':'სატესტო გადახდის გაგრძელება','purple'):'')+
+   (o.paymentStatus==='pending'?control('cancel','ყველა დაჯავშნის გაუქმება','white'):'')+
+   (o.paymentStatus==='declined'||o.paymentStatus==='expired'?'<a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a>':''))+
+   section('შეკვეთები მაღაზიების მიხედვით','<ul class="se-dco-returns">'+arr(o.children).filter(x=>uuid(x.id)).map((x,i)=>
+     '<li><div class="se-dco-document-meta"><strong>'+safe(x.storeName||'მაღაზია '+(i+1))+'</strong><b>'+money(x.totalMinor)+'</b></div>'+
+     '<p>'+safe(x.firstItemTitle||'')+'</p>'+marks(x)+'<a href="'+detailLink(x.id,'buyer')+'">შეკვეთის დეტალები</a></li>').join('')+'</ul>'),'orders');
+ }
  function detail(){
   const {id,role:raw}=context(),role=roleOrBuyer(raw),back=role==='buyer'?'orders':routes[role],title='სატესტო შეკვეთა';
   const gate=busyOrGuest(title,back);if(gate)return gate;
   if(!uuid(id))return shell(title,intro()+section('შეკვეთა ვერ მოიძებნა','<a class="btn btn-white" href="#/'+back+'">სატესტო შეკვეთებში დაბრუნება</a>'),back);
   const c=ensure(id,role),o=c.data;
+  if(o?.kind==='marketplace_batch'&&o.role==='buyer')return combinedOrder(o,c);
   // URL role is only context for the back link and GET request; do not infer permissions from it.
   const actual=['buyer','seller','admin','founder'].includes(o?.role)?(o.role==='founder'?'admin':o.role):'';
   return shell(title,intro()+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
