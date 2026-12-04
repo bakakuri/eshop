@@ -214,17 +214,8 @@
  const count=n=>tree.productCount(n.id);
  const rootImage=id=>rootCat(id)?.[2]||'';
  const artFor=n=>tree.imageFor(n);
- function cardFor(n){
-   const amount=count(n),children=tree.children(n.id).length,art=artFor(n);
-   return '<button type="button" class="tree-image-card" data-act="tree-open:'+safe(n.id)+'" aria-label="'+safe(n.title)+', '+amount+' პროდუქტი">'+
-     '<span class="tree-card-picture">'+categoryArtwork(art,'tree-card-art')+'</span>'+
-     '<span class="tree-card-caption"><b>'+safe(n.title)+'</b><small>'+amount+' პროდუქტი'+(children?' · '+children+' ტიპი':'')+'</small></span>'+
-     '<span class="tree-card-arrow" aria-hidden="true">→</span></button>';
- }
- const rail=(items,type)=>'<div class="tree-rail-shell">'+
-   '<button type="button" class="tree-rail-nav prev" data-act="tree-rail-prev" aria-label="მარცხნივ გადაფურცვლა">‹</button>'+
-   '<div class="tree-cards-rail" role="group" aria-label="'+safe(type)+'">'+items.join('')+'</div>'+
-   '<button type="button" class="tree-rail-nav next" data-act="tree-rail-next" aria-label="მარჯვნივ გადაფურცვლა">›</button></div>';
+ const cardFor=n=>api.referenceCategoryRailCard({id:n.id,title:n.title,image:artFor(n),action:'tree-open:'+n.id,
+   products:count(n),children:tree.children(n.id).length});
  function openAll(kind='categories'){
    const {cat,id}=getBrowse();
    const q=new URLSearchParams({cat,kind:kind==='brands'?'brands':'categories'});
@@ -266,8 +257,11 @@
    const categoryArt=artFor(current||{rootId:cat,title:root?.[1],image:rootImage(cat),id:cat});
    const hasChildren=children.length>0;
    const assigned=hasChildren?[]:(tree.assignedBrands?.(id||cat)||[]);
-   const assignedButtons=assigned.length?'<section aria-label="ამ კატეგორიის ბრენდები"><div class="tree-level-head"><h2>ბრენდები</h2></div><div class="tree-breadcrumb">'+assigned.map(b=>
-     '<button type="button" class="'+(f.brand===brandKey({brand:b.title})?'active':'')+'" aria-pressed="'+(f.brand===brandKey({brand:b.title}))+'" data-act="tree-linked-brand:'+safe(b.id)+'">'+safe(b.title)+'</button>').join('')+'</div></section>':'';
+   const assignedButtons=assigned.length?'<section aria-label="ამ კატეგორიის ბრენდები"><div class="tree-level-head"><h2>ბრენდები</h2></div><div class="tree-breadcrumb">'+assigned.map(b=>{
+     const selected=f.brand===brandKey({brand:b.title});
+     const logo=b.image?photo(b.image+(window.ShopEasyPublicStore?'?thumb=1':''),'tree-brand-logo','data-tree-brand-logo width="24" height="24" loading="lazy" decoding="async"'):'';
+     return '<button type="button" class="tree-linked-brand'+(selected?' active':'')+'" aria-pressed="'+selected+'" data-act="tree-linked-brand:'+safe(b.id)+'">'+logo+safe(b.title)+'</button>';
+   }).join('')+'</div></section>':'';
    const title=current?.title||root?.[1]||'კატეგორიები';
    const subtitle=hasChildren?'აირჩიე შემდეგი განყოფილება':base.length?'დაათვალიერე პროდუქცია':'კატალოგის განყოფილება';
    return '<main class="screen has-nav ref-screen commerce-browse tree-browse">'+
@@ -281,7 +275,7 @@
        '<h2>'+safe(current?.title||root?.[1]||'კატეგორია')+'</h2>'+
        '<p>'+safe(subtitle)+'</p></div></div>'+
      (hasChildren?'<div class="tree-level-head"><h2>'+(id?'აირჩიე ქვეკატეგორია':'განყოფილებები')+'</h2>'+
-       seeAll('categories')+'</div>'+rail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
+       seeAll('categories')+'</div>'+api.referenceCategoryRail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
      assignedButtons+(base.length?filtersPanel(base,f,legacyBrand?.title,facets.options):'')+
      '<div class="tree-level-head tree-product-head"><h2>პროდუქტები</h2><span role="status">'+items.length+' პროდუქტი</span></div>'+
      filteredResults(items,base.length,hasFilters)+
@@ -432,11 +426,6 @@
  function handleClick(e){
    const button=e.target.closest('[data-act^="tree-"]');if(!button)return;
    const raw=button.dataset.act;const colon=raw.indexOf(':'),act=colon<0?raw:raw.slice(0,colon),arg=colon<0?'':raw.slice(colon+1);
-   if(act==='tree-rail-prev'||act==='tree-rail-next'){
-     const rail=button.parentElement?.querySelector('.tree-cards-rail');
-     rail?.scrollBy({left:(act==='tree-rail-next'?1:-1)*Math.max(190,rail.clientWidth*.68),behavior:'smooth'});
-     return;
-   }
    if(act==='tree-filter-reset'){updateFilters({}, {reset:true});return;}
    if(act==='tree-catalog-retry'){button.disabled=true;api.reloadLocalCatalog().then(()=>{state.catalogStatus='ready';render();}).catch(()=>{button.disabled=false;api.toast('კატალოგთან კავშირი ვერ დამყარდა');});return;}
    if(act==='tree-see-all'){openAll(arg);return;}
@@ -481,6 +470,11 @@
      }
    }
  }
+ // A missing public logo must not obscure the brand or break its filter.
+ document.addEventListener('error',e=>{
+   const img=e.target;
+   if(img instanceof HTMLImageElement&&img.hasAttribute('data-tree-brand-logo'))img.hidden=true;
+ },true);
  document.addEventListener('click',handleClick);
  document.addEventListener('change',e=>{
    if(e.target.id==='treeAdminRoot'){adminRoot=e.target.value;adminFocus='';adminSearch='';render();return;}

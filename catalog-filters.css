@@ -352,3 +352,8 @@
 .phone .se-luxe-card .se-extra-card-action[aria-pressed=true] {
   border-color:#dcc3f5;background:#f0e2fd;color:#451279;
 }
+
+/* Keep the original brand chips compact and readable with or without art. */
+.tree-breadcrumb .tree-linked-brand{display:inline-flex;align-items:center;gap:6px}
+.tree-breadcrumb .tree-brand-logo{inline-size:24px;block-size:24px;object-fit:contain;flex:0 0 24px}
+.tree-breadcrumb .tree-brand-logo[hidden]{display:none}

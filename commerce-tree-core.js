@@ -337,7 +337,8 @@
    for(const link of Array.isArray(links)?links:[]){
     if(!link||typeof link.categoryId!=='string'||typeof link.name!=='string'||!link.name.trim()||!/^\d+$/.test(String(link.id)))continue;
     const entries=assignedCategoryBrands.get(link.categoryId)||[];
-    entries.push({id:String(link.id),title:link.name});assignedCategoryBrands.set(link.categoryId,entries);
+    const image=typeof link.image==='string'&&/^media\/[a-f0-9]{64}\.png$/.test(link.image)?link.image:'';
+    entries.push({id:String(link.id),title:link.name,image});assignedCategoryBrands.set(link.categoryId,entries);
    }
    for(const p of state.items)linkProduct(p);
  };
