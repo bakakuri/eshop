@@ -17,13 +17,82 @@
   }
   return previous[b.length];
  }
+const colloquial={...ge,ფ:'f',ქ:'q',ხ:'x',ც:'c',ძ:'dz',წ:'w',ჭ:'ch',ღ:'gh',ყ:'y'};
+const shortGeo={...colloquial,შ:'s',ჩ:'c',ჭ:'c',ღ:'g',ძ:'z'};
+const qGeo={...colloquial,ხ:'q'};
+const token=x=>fold(x).normalize('NFKD').replace(/\p{M}/gu,'').replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)||[];
+const transliterate=(t,map)=>t.replace(/[ა-ჰ]/g,c=>map[c]||c);
+const aliases=t=>[...new Set([t,transliterate(t,ge),transliterate(t,colloquial),transliterate(t,shortGeo),transliterate(t,qGeo)])];
+const lexical=Object.freeze({
+ shoes:['ფეხსაცმელი','ფეხსაცმელები','shoe','shoes','sneaker','sneakers','trainer','trainers','boots','sandal','sandals'],
+ smartphone:['სმარტფონი','სმარტფონები','smartphone','smartphones','ტელეფონი','ტელეფონები','iphone'],
+ tablet:['ტაბლეტი','ტაბლეტები','tablet','tablets','ipad'],
+ laptop:['ლეპტოპი','ლეპტოპები','laptop','laptops','ნოუთბუქი','notebook','notebooks'],
+ headphones:['ყურსასმენი','ყურსასმენები','headphone','headphones','earbuds'],
+ speaker:['დინამიკი','დინამიკები','speaker','speakers'],
+ camera:['კამერა','კამერები','camera','cameras'],
+ monitor:['მონიტორი','მონიტორები','monitor','monitors'],
+ dress:['კაბა','კაბები','dress','dresses'],
+ bag:['ჩანთა','ჩანთები','bag','bags','handbag','handbags'],
+ perfume:['სუნამო','სუნამოები','perfume','perfumes'],
+ watch:['საათი','საათები','watch','watches'],
+ sofa:['დივანი','დივანები','sofa','sofas','couch'],
+ printer:['პრინტერი','პრინტერები','printer','printers'],
+ console:['კონსოლი','კონსოლები','console','consoles'],
+ washing_machine:['სარეცხი მანქანა','სარეცხი მანქანები','washing machine','washing machines']
+});
+const indexTopic=new Map(Object.entries(lexical).flatMap(([key,labels])=>labels.flatMap(label=>{
+ const columns=token(label).map(aliases);
+ return columns.reduce((phrases,parts)=>phrases.flatMap(prefix=>parts.map(part=>prefix?prefix+' '+part:part)),['']).map(x=>[x,key]);
+})));
+function searchTopic(query){
+ const all=token(query);
+ return all.length&&all.length<=3&&!/[\d@+_:;=\/\\]/u.test(query)?indexTopic.get(all.join(' '))||null:null;
+}
+function fallbackScore(q,w){
+ if(q===w) return 7;
+ if(/\d/.test(q+w))return -1; // Existing SKU matching runs separately.
+ const qa=aliases(q),wa=aliases(w);
+ for(const a of qa)for(const b of wa){
+  if(a===b)return 5;
+ }
+ if(q.length<4||q.length>32||w.length>32)return -1;
+ for(const a of qa)for(const b of wa){
+  if(a.length>=4&&b.startsWith(a))return 3;
+  const n=a.length>=8?2:1;
+  if(a.length<=32&&b.length<=32&&distance(a,b,n)<=n)return 0;
+ }
+ return -1;
+}
+function expandedRank(query,catalog){
+ const inputs=token(query).slice(0,12);
+ if(!inputs.length)return -1;
+ const exactTopic=searchTopic(query);
+ if(exactTopic){
+  const values=lexical[exactTopic];
+  if(catalog.slice(0,2).some(text=>{const w=token(text);return values.some(name=>{
+   const term=token(name);
+   return w.some((_,i)=>term.every((t,j)=>w[i+j]&&aliases(t).some(a=>aliases(w[i+j]).includes(a))));
+  });}))return 1;
+ }
+ const words=[...new Set(catalog.flatMap(token))];
+ let score=0;
+ for(const q of inputs){
+  let best=-1;
+  for(const w of words)best=Math.max(best,fallbackScore(q,w));
+  if(best<0)return -1;
+  score+=best;
+ }
+ // Fallback scores stay below the weakest legacy match, so legacy order is unchanged.
+ return Math.min(0.9,score/(inputs.length*8));
+}
  const wordCache=new WeakMap();
  function wordsFor(p){
   let words=wordCache.get(p);
   if(!words){words=[...new Set([p.title,p.name,p.brand,p.sku,p.model].flatMap(catalogText))];wordCache.set(p,words);}
   return words;
  }
- function rank(p,query){
+ function baselineRank(p,query){
   const words=catalogText(query).slice(0,12);if(!words.length)return fold(query)?-1:0;
   let result=0;
   for(const q of words){
@@ -40,6 +109,10 @@
    result+=best;
   }
   return result;
+ }
+ function rank(p,query){
+  const old=baselineRank(p,query);
+  return old>=0?old:expandedRank(query,[p.title,p.name,p.brand,p.sku,p.model]);
  }
  const specs=p=>p?.specifications&&typeof p.specifications==='object'&&!Array.isArray(p.specifications)?Object.entries(p.specifications):[];
  const spec=(p,keys)=>specs(p).find(([key])=>keys.includes(fold(key)))?.[1];
@@ -74,7 +147,7 @@
   return products.filter(x=>x.id!==p.id&&(tokens(spec(x,['compatible product ids','თავსებადი პროდუქტის id'])).includes(wantedId)||
    (qualifiedMatch&&tokens(spec(x,['compatible models','თავსებადი მოდელები'])).some(claim=>claim.split('|').map(fold).join('|')===qualified)))).slice(0,12);
  }
- const engine={rank,matches:(p,q)=>rank(p,q)>=0,readChart,chartFor,relatedTo};
+ const engine={rank,searchTopic,matches:(p,q)=>rank(p,q)>=0,readChart,chartFor,relatedTo};
  window.ShopEasyCatalogUpgrades=engine;
  const api=window.ShopEasyStudio,host=document.getElementById('app');
  if(!api||!host||!window.ShopEasyPublicStore)return;

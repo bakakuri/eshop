@@ -22,10 +22,12 @@ const label=x=>x.query||x.categoryLabel||'ყველა კატეგორ�
 const button=(verb,text,primary=false)=>'<button type="button" class="se-search-tools-btn'+(primary?' is-primary':'')+'" data-search-act="'+s(verb)+'">'+s(text)+'</button>';
 const productLink=n=>slug(n.productId)?'<a href="#/detail?id='+encodeURIComponent(n.productId)+'">'+s(n.title)+'</a>':s(n.title);
 let account='',page='',rev=0,requestSlot=null,mutationSlot=null,summarySlot=null,info=null,analytics=null,warning='',unread=0,lastSummary=0;
+let reportDays=30;
 let badgeTimer=0,zeroTimer=0,zeroOnce=new Set(),panel=null,painted='',optedIn=false,resultKey='';
 
 function showPage(){
  const p=app.state.page;
+ if(p==='admin-dashboard'&&founder())return 'report';
  return p==='search'||p==='results'?p:(p==='notifications'||p==='notification-settings'?'inbox':'');
 }
 function criteria(){
@@ -38,10 +40,10 @@ function criteria(){
  return {query,category:cat,discounted};
 }
 function searchKey(c){return c?JSON.stringify([c.query.toLocaleLowerCase('ka'),c.category,c.discounted]):'';}
-async function request(view='',body=null){
+async function request(view='',body=null,days=null){
  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),10000);
  try{
-  const path=endpoint+(view?'?'+new URLSearchParams({view}):'');
+  const path=endpoint+(view?'?'+new URLSearchParams(days?{view,days}:{view}):'');
   const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:ctl.signal,
    headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
   const data=await r.json().catch(()=>({}));
@@ -85,8 +87,11 @@ function analyticsSection(){
  if(!founder())return '';
  const rows=analytics?.topics?.filter(t=>Object.hasOwn(topics,t.topic)).map(t=>'<li><span>'+s(topics[t.topic])+
   ' · '+s(categoryText[t.category]||'')+(t.discounted?' · ფასდაკლებული':'')+'</span><b>'+s(Number(t.total)||0)+'</b></li>').join('');
- return '<div class="se-search-tools-insights"><h2>უშედეგო ძიებები</h2><p>ბოლო 30 დღე. ჩანს მხოლოდ წინასწარ განსაზღვრული პროდუქტის თემები, რომლებსაც სულ მცირე 5 უშედეგო ძიება ჰქონდათ მინიმუმ ორ დღეს. ზუსტი საძიებო ფრაზები და მომხმარებელთა ვინაობა არ ინახება ამ ანალიტიკაში.</p>'+
- (rows?'<ul>'+rows+'</ul>':analytics?'<p>საკმარისი მონაცემები ჯერ არ არის.</p>':'<p role="status">იტვირთება…</p>')+'</div>';
+ const controls='<div class="se-search-tools-actions" aria-label="ანგარიშის პერიოდი">'+[7,14,30].map(d=>'<button type="button" class="se-search-tools-btn" data-search-act="days:'+d+'" aria-pressed="'+(d===reportDays)+'">'+d+' დღე</button>').join('')+'</div>';
+ const range=analytics?.from&&analytics?.to?'<p>'+s(analytics.from)+' — '+s(analytics.to)+' (UTC)</p>':'';
+ return '<div class="se-search-tools-insights"><h2>უშედეგო ძიებები</h2>'+controls+range+
+ '<p>ჩანს პროდუქტის თემები, რომლებსაც სულ მცირე 5 უშედეგო ძიება ჰქონდათ მინიმუმ ორ დღეს. ზუსტი საძიებო ფრაზები და მომხმარებელთა ვინაობა არ ინახება ამ ანალიტიკაში.</p>'+
+ (rows?'<ul>'+rows+'</ul>':analytics?'<p>საკმარისი მონაცემები ჯერ არ არის.</p>':warning?'':'<p role="status">იტვირთება…</p>')+'</div>';
 }
 function render(){
  paintBadges();
@@ -94,14 +99,14 @@ function render(){
  const main=host.querySelector(page==='results'?'main.ref-results':'main');
  if(!main)return;
  let area=main.querySelector('[data-search-tools]');
- if(!account){area?.remove();return;}
+ if(!account||page==='report'&&!founder()){area?.remove();return;}
  if(!area){
   area=document.createElement('section');area.className='se-search-tools';area.dataset.searchTools='';
-  area.setAttribute('aria-label',page==='inbox'?'ძიების შეტყობინებები':'შენახული ძიებები');
-  const anchor=page==='results'?main.querySelector('.ref-results-actions'):page==='inbox'?main.querySelector('[data-signal-panel],[data-eng-panel],.se-account-actions'):main.querySelector('.ref-search-page form');
+  area.setAttribute('aria-label',page==='report'?'უშედეგო ძიებების ანგარიში':page==='inbox'?'ძიების შეტყობინებები':'შენახული ძიებები');
+  const anchor=page==='results'?main.querySelector('.ref-results-actions'):page==='inbox'?main.querySelector('[data-signal-panel],[data-eng-panel],.se-account-actions'):page==='report'?main.querySelector('.se-admin-intro'):main.querySelector('.ref-search-page form');
   if(anchor)anchor.after(area);else main.append(area);
  }
- const content=page==='inbox'?noticeList()+analyticsSection():'<h2>შენახული ძიებები</h2>'+createLine()+
+ const content=page==='report'?analyticsSection():page==='inbox'?noticeList()+analyticsSection():'<h2>შენახული ძიებები</h2>'+createLine()+
   (savedList()||(info?'<p>შენახული ძიება ჯერ არ არის.</p>':'<p role="status">იტვირთება…</p>'));
  const html=content+(warning?'<p role="alert">'+s(warning)+'</p>'+button('reload','ხელახლა ცდა'):'');
  if(area!==panel||html!==painted){panel=area;painted=html;area.innerHTML=html;}
@@ -114,10 +119,11 @@ async function load(){
  const alive=()=>requestSlot===t&&account===t.account&&rev===t.rev;
  t.done=(async()=>{
   try{
+   if(t.page==='report'){const out=await request('analytics',null,reportDays);if(alive())analytics=out;return;}
    const data=await request('saved');if(!alive())return;
    info=data;unread=Number(info.unread)||0;lastSummary=Date.now();render();
    if(t.page==='inbox'&&founder()){
-    const out=await request('analytics');if(alive())analytics=out;
+    const out=await request('analytics',null,reportDays);if(alive())analytics=out;
    }
   }catch(e){if(alive())warning=explain(e);}
   finally{if(alive()){requestSlot=null;render();}}
@@ -139,7 +145,7 @@ function schedule(){
 function zeroSignal(){
  clearTimeout(zeroTimer);
  if(page!=='results'||!account||app.state.catalogStatus!=='ready'||document.hidden)return;
- const c=criteria(),topic=c?.category==='all'?dictionary.get(c.query.toLocaleLowerCase('ka')):null;
+ const c=criteria(),topic=c?.category==='all'?(window.ShopEasyCatalogUpgrades?.searchTopic(c.query)||dictionary.get(c.query.toLocaleLowerCase('ka'))):null;
  if(!topic||!host.querySelector('main.ref-results .ref-empty')||host.querySelector('main.ref-results article.ref-product'))return;
  const key=topic+'|'+c.discounted,e=rev,principal=account;
  if(zeroOnce.has(key))return;
@@ -154,7 +160,8 @@ function zeroSignal(){
 function route(){
  const a=actor(),p=showPage();
  if(a!==account||p!==page){
-  if(a!==account){info=null;analytics=null;unread=0;lastSummary=0;zeroOnce=new Set();}
+  if(page==='report'&&p!=='report')host.querySelector('[data-search-tools]')?.remove();
+  if(a!==account){info=null;analytics=null;unread=0;lastSummary=0;zeroOnce=new Set();reportDays=30;}
   page=p;account=a;rev++;requestSlot=null;summarySlot=null;mutationSlot=null;warning='';panel=null;painted='';optedIn=false;resultKey='';
   if(page)void load();else schedule();
  }
@@ -186,6 +193,10 @@ document.addEventListener('click',e=>{
  e.preventDefault();e.stopImmediatePropagation();
  const [action,id,productId]=control.dataset.searchAct.split(':',3);
  if(action==='reload'){void load();return;}
+ if(action==='days'){
+  const days=Number(id);if(!founder()||![7,14,30].includes(days)||reportDays===days)return;
+  reportDays=days;analytics=null;requestSlot=null;render();void load();return;
+ }
  if(!uuid(id))return;
  const saved=info?.saved?.find(row=>row.id===id);
  if(action==='open'&&saved?.valid){

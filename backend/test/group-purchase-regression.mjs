@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
+import {assertPurchaseOrderTools} from './purchase-order-tools-regression.mjs';
 
-export async function assertGroupedPurchase({root,req,chats,buyer,seller,outsider,founder,storeId,orderRoute,mediaHash,baseUrl}){
+export async function assertGroupedPurchase({root,req,strictReq=req,chats,buyer,seller,outsider,founder,storeId,orderRoute,mediaHash,baseUrl}){
  // Only in the explicitly disposable database; keep long-running release fixture budgets out of this check.
  await root.query('TRUNCATE shop.public_auth_rate_limits');
  const scope='qa-group',a=scope+'-a',b=scope+'-b',currency=scope+'-currency',wrongStore=scope+'-other';
@@ -114,5 +115,7 @@ export async function assertGroupedPurchase({root,req,chats,buyer,seller,outside
  assert.deepEqual(await products(),win===contender?[[3,3],[3,2]]:[[3,0],[3,1]]);
  assert.deepEqual(await variant(),win===contender?[[2,2]]:[[2,1]]);
  assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.purchase_chat_commerce WHERE thread_id=ANY($1) AND hold_state=\'active\'',[ [contender.id,single.id] ])).rows[0].n,1);
+ await req(chats,win===contender?outsider:buyer,{action:'cancel',id:win.id,reason:'Release test hold'});
+ await assertPurchaseOrderTools({root,req:strictReq,chats,buyer,seller,outsider,founder,group,baseUrl});
  console.log('PASS grouped purchases: immutable lines, one chat, actor and asset scope, currency/duplicate rejection, one quote, atomic hold, expiry and cancellation, My Orders and returns');
 }

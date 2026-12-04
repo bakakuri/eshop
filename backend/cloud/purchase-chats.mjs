@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {PNG} from 'pngjs';
 import {publicCatalogProduct} from './public-catalog.mjs';
 const engine=createRequire(import.meta.url)('../../variant-engine.js');
 
@@ -150,6 +151,7 @@ function threadObject(row,actor){
  const holdState=row.hold_state==='active'&&new Date(row.hold_expires_at).getTime()<=Date.now()?'expired':row.hold_state??null;
  const cancelled=row.cancellation?.status==='approved',cancelPending=row.cancellation?.status==='pending';
  const authorized=next==='delivered'?buyer:staff;
+ const exact=row.order_tools===true, proposal=row.proposal??null, partialReturns=row.partial_returns??[], complaint=row.complaint??null;
  const nextMilestone=row.closed||!next||!authorized||cancelled||cancelPending||(next==='paid'&&holdState==='expired')?null:next;
  return {milestone,milestoneAt:iso(row.milestone_at||row.created_at),nextMilestone,
   quote:row.quote??null,...(row.agreement?{agreement:row.agreement}:{}),shipment:readShipment(row.shipment),holdState,holdExpiresAt:row.hold_expires_at?iso(row.hold_expires_at):null,
@@ -157,13 +159,25 @@ function threadObject(row,actor){
   canClose:actor===row.founder_id&&!row.closed&&(['requested','delivered'].includes(milestone)||cancelled),
   canRenewHold:staff&&!row.closed&&!cancelled&&!cancelPending&&milestone==='awaiting_payment'&&holdState==='expired',
   canCancel:buyer&&!row.closed&&!row.cancellation&&['requested','awaiting_payment','paid','preparing'].includes(milestone),
-  canReturn:buyer&&!cancelled&&milestone==='delivered'&&!row.return_request,
+  canReturn:buyer&&!cancelled&&milestone==='delivered'&&!row.return_request&&!partialReturns.some(r=>r.status!=='rejected'),
   canResolveCancellation:staff&&cancelPending,canResolveReturn:staff&&row.return_request?.status==='pending',
+  ...(exact?{
+   orderTools:true,proposal,partialReturns,complaint,
+   canOfferTerms:!buyer&&actor===row.seller_id&&!row.closed&&!cancelled&&!cancelPending&&milestone==='requested',
+   canConfirmTerms:buyer&&!row.closed&&!cancelled&&!cancelPending&&milestone==='requested'&&Boolean(proposal?.revision)&&!proposal.buyerConfirmedAt,
+   canCreatePartialReturn:buyer&&milestone==='delivered'&&Array.isArray(items)&&!cancelled&&!['pending','approved'].includes(row.return_request?.status),
+   canReviewPartialReturn:staff&&milestone==='delivered',
+   canCreateComplaint:buyer&&!complaint&&['paid','preparing','shipped','delivered'].includes(milestone),
+   canReviewComplaint:!buyer&&actor===row.founder_id&&Boolean(complaint)&&!complaint.reviewedAt
+  }:{}),
   id:row.id,product,...(Array.isArray(items)?{items,subtotal:product.price}:{}),participants:[...set.values()],createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),
   canReply:row.can_reply===true,unread:row.unread===true};
 }
 async function detail(c,actor,id,before=null){
- const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed,'+commerceCols+', (SELECT a.delivery FROM shop.purchase_chat_agreements a WHERE a.thread_id=t.id) AS agreement FROM shop.purchase_chat_threads t'+commerceJoin+' WHERE t.id=$1',[id]);
+ const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed,'+commerceCols+', (SELECT a.delivery FROM shop.purchase_chat_agreements a WHERE a.thread_id=t.id) AS agreement, true AS order_tools, '+
+ "(SELECT jsonb_build_object('revision',x.revision,'quote',x.quote,'terms',x.terms,'items',x.items,'sellerConfirmedAt',x.seller_confirmed_at,'buyerConfirmedAt',x.buyer_confirmed_at) FROM shop.purchase_chat_proposals x WHERE x.thread_id=t.id) AS proposal, "+
+ "(SELECT jsonb_agg(jsonb_build_object('id',r.id,'line',r.line_no,'quantity',r.quantity,'reason',r.reason,'status',r.status) ORDER BY r.requested_at,r.id) FROM shop.purchase_chat_line_returns r WHERE r.thread_id=t.id) AS partial_returns, "+
+ 'shop.purchase_chat_get_complaint(t.id) AS complaint FROM shop.purchase_chat_threads t'+commerceJoin+' WHERE t.id=$1',[id]);
  if(!row)throw fail(404,'purchase_chat_not_found');
  const {rows}=await c.query(`SELECT id::text,sender_id,body,created_at,milestone,commerce_event FROM shop.purchase_chat_messages
  WHERE thread_id=$1 AND ($2::bigint IS NULL OR id<$2::bigint) ORDER BY purchase_chat_messages.id DESC LIMIT 101`,[id,before]);
@@ -172,12 +186,13 @@ async function detail(c,actor,id,before=null){
   text:m.body,createdAt:iso(m.created_at),mine:!m.milestone&&!m.commerce_event&&m.sender_id===actor}));
  return {thread:threadObject(row,actor),messages,nextBefore};
 }
-async function list(c,actor,cursor,search){
+async function list(c,actor,cursor,search,complaintsOnly=false){
  const {rows}=await c.query(`
  WITH recent AS MATERIALIZED (
   SELECT id,buyer_id,seller_id,founder_id,store_id,created_at,updated_at,quantity,snapshot,milestone,milestone_at
   FROM shop.purchase_chat_threads
   WHERE (buyer_id=$1 OR seller_id=$1 OR founder_id=$1)
+    AND (NOT $6::boolean OR (founder_id=$1 AND shop.purchase_chat_founder_active(founder_id) AND EXISTS(SELECT 1 FROM shop.purchase_order_complaints o WHERE o.thread_id=purchase_chat_threads.id)))
     AND ($2::timestamptz IS NULL OR (updated_at<=$2 AND (updated_at<$2 OR id>$3::uuid)))
     AND ($4::text='' OR strpos(lower(coalesce(snapshot->>'title','')),lower($4))>0
      OR strpos(lower(coalesce(snapshot->>'sku','')),lower($4))>0
@@ -195,7 +210,7 @@ async function list(c,actor,cursor,search){
  FROM recent t ${readJoin} ${commerceJoin} LEFT JOIN LATERAL (
    SELECT sender_id,left(body,120) AS body,created_at,milestone,commerce_event FROM shop.purchase_chat_messages m
    WHERE m.thread_id=t.id ORDER BY m.id DESC LIMIT 1
- ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor,cursor?.stamp??null,cursor?.id??null,search,threadPageSize+1]);
+ ) latest ON true ORDER BY t.updated_at DESC,t.id`,[actor,cursor?.stamp??null,cursor?.id??null,search,threadPageSize+1,complaintsOnly]);
  const page=rows.slice(0,threadPageSize),tail=page.at(-1);
  return {nextCursor:rows.length>threadPageSize?threadCursor(tail.cursor_stamp,tail.id):null,threads:page.map(row=>({...threadObject(row,actor),latestMessage:row.latest_sender?{
    text:row.latest_text,createdAt:iso(row.latest_created_at),role:messageRole(row,row.latest_sender,row.latest_milestone||row.latest_event),milestone:row.latest_milestone??null,event:row.latest_event??null
@@ -264,6 +279,7 @@ async function open(c,actor,body){
   snapshot={id:lead.id,itemId,title:(lead.title.slice(0,151)+' + '+(items.length-1)),image:lead.image,
    price:subtotalCents/100,currency:lead.currency,quantity:items.reduce((sum,p)=>sum+p.quantity,0),items};
  }
+ if(body.termsVersion===2)snapshot={...snapshot,termsVersion:2};
  // Serialize matching opens across Vercel instances without changing any historic row.
  const lock=createHash('sha256').update(JSON.stringify(['purchase-chat-open-v2',...members,identity,quantity])).digest().readBigInt64BE();
  await c.query('SELECT pg_advisory_xact_lock($1::bigint)',[String(lock)]);
@@ -291,7 +307,27 @@ async function open(c,actor,body){
  return detail(c,actor,result.id);
 }
 
-export async function purchaseChatMedia(pool,ownerPool,actor,id,hash){
+export function complaintPng(data){
+ if(typeof data!=='string'||data.length>204800||data.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))throw fail(400,'purchase_complaint_invalid_photo');
+ const raw=Buffer.from(data,'base64');
+ if(raw.length<33||raw.toString('hex',0,8)!=='89504e470d0a1a0a'||raw.readUInt32BE(8)!==13||raw.toString('ascii',12,16)!=='IHDR'||raw[28]!==0||
+   raw.readUInt32BE(16)<1||raw.readUInt32BE(16)>900||raw.readUInt32BE(20)<1||raw.readUInt32BE(20)>900)
+  throw fail(400,'purchase_complaint_invalid_photo');
+ try{
+  const fresh=PNG.sync.write(PNG.sync.read(raw,{checkCRC:true}),{colorType:6,inputColorType:6});
+  if(fresh.length<=153600)return fresh;
+ }catch{}
+ throw fail(400,'purchase_complaint_invalid_photo');
+}
+
+export async function purchaseChatMedia(pool,ownerPool,actor,id,hash,complaint=null){
+ if(complaint!==null){
+  if(hash!==null||!uuid(actor)||!uuid(id)||!uuid(complaint))throw fail(404,'purchase_chat_not_found');
+  await rate(pool,actor,'read');
+  const data=await actorTxn(pool,actor,async c=>(await c.query('SELECT shop.purchase_chat_complaint_photo($1,$2) AS data',[id,complaint])).rows[0].data);
+  if(!data)throw fail(404,'purchase_chat_not_found');
+  return data;
+ }
  if(!uuid(actor)||!uuid(id)||typeof hash!=='string'||!(/^[a-f0-9]{64}$/).test(hash))throw fail(404,'purchase_chat_not_found');
  await rate(pool,actor,'read');
  const path='media/'+hash+'.png';
@@ -312,24 +348,24 @@ export async function purchaseChatMedia(pool,ownerPool,actor,id,hash){
 export async function purchaseChats(pool,actor,query,body=null){
  if(!uuid(actor))throw fail(401,'unauthorized');
  if(!body){
-  const {id=null,before=null,summary,cursor=null,q=null}=query;
-  if((id!==null&&!uuid(id))||(before!==null&&(!id||!readCursor(before)))||(id||summary)&&(cursor!==null||q!==null)||
+  const {id=null,before=null,summary,cursor=null,q=null,complaintsOnly=false}=query;
+  if((complaintsOnly&&(id!==null||summary))||(id!==null&&!uuid(id))||(before!==null&&(!id||!readCursor(before)))||(id||summary)&&(cursor!==null||q!==null)||
     q!==null&&(typeof q!=='string'||q.length>120||/[\u0000-\u001f\u007f]/.test(q)))throw fail(400,'purchase_chat_invalid_request');
   const marker=cursor===null?null:parsePurchaseChatCursor(cursor);
   await rate(pool,actor,'read');
-  return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor,marker,q?.trim()||''));
+  return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor,marker,q?.trim()||'',complaintsOnly));
  }
  if(body.action==='open'){
-  if(!hasOnly(body,['action','productId','options','quantity'])||!slug(body.productId)||
+  if(!hasOnly(body,['action','productId','options','quantity','termsVersion'])||(body.termsVersion!==undefined&&body.termsVersion!==2)||!slug(body.productId)||
     !Number.isInteger(body.quantity)||body.quantity<1||body.quantity>1000000)throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'open');
   return actorTxn(pool,actor,c=>open(c,actor,body));
  }
  if(body.action==='open_group'){
-  if(!hasOnly(body,['action','items']))throw fail(400,'purchase_chat_invalid_group');
+  if(!hasOnly(body,['action','items','termsVersion'])||(body.termsVersion!==undefined&&body.termsVersion!==2))throw fail(400,'purchase_chat_invalid_group');
   const items=normalizedGroupItems(body.items);
   await rate(pool,actor,'open');
-  return actorTxn(pool,actor,c=>open(c,actor,{items}));
+  return actorTxn(pool,actor,c=>open(c,actor,{items,termsVersion:body.termsVersion}));
  }
  if(body.action==='read'){
   if(!hasOnly(body,['action','id','through'])||!uuid(body.id)||(body.through!=='0'&&!readCursor(body.through)))throw fail(400,'purchase_chat_invalid_request');
@@ -341,6 +377,43 @@ export async function purchaseChats(pool,actor,query,body=null){
    await c.query(`INSERT INTO shop.purchase_chat_reads(thread_id,account_id,last_read_id) VALUES($1,$2,$3)
     ON CONFLICT(thread_id,account_id) DO UPDATE SET last_read_id=GREATEST(shop.purchase_chat_reads.last_read_id,EXCLUDED.last_read_id)`,[body.id,actor,body.through]);
    return unreadCount(c,actor);
+  });
+ }
+ if(['offer_terms','confirm_terms','return_line','review_line_return','complaint','review_complaint'].includes(body.action)){
+  const {id,action,requestId,revision,line,quantity,decision}=body;
+  const reason=typeof body.reason==='string'?body.reason.replace(/\r\n?/g,'\n'):body.reason;
+  const resolution=typeof body.resolution==='string'?body.resolution.replace(/\r\n?/g,'\n'):body.resolution;
+  if(!uuid(id))throw fail(400,'purchase_chat_invalid_request');
+  const text=(x,max)=>typeof x==='string'&&x.trim()&&[...x.trim()].length<=max&&!/[\u0000-\u0009\u000b-\u001f\u007f]/.test(x);
+  let sql,params;
+  if(action==='offer_terms'){
+   if(!hasOnly(body,['id','action','shippingFee','terms'])||!nMoney(body.shippingFee)||!body.terms||Array.isArray(body.terms)||typeof body.terms!=='object'||
+     !hasOnly(body.terms,['city','country','method','conditions','etaEarliest','etaLatest','paymentTerms'])||
+     Object.values(body.terms).some(x=>typeof x!=='string'||x.length>500))throw fail(400,'purchase_chat_invalid_request');
+   sql='SELECT shop.purchase_chat_offer_terms($1,$2,$3::jsonb,$4::jsonb) AS outcome';
+   params=[id,randomUUID(),{shippingFee:body.shippingFee},body.terms];
+  }else if(action==='confirm_terms'){
+   if(!hasOnly(body,['id','action','revision'])||!uuid(revision))throw fail(400,'purchase_chat_invalid_request');
+   sql='SELECT shop.purchase_chat_confirm_terms($1,$2) AS outcome';params=[id,revision];
+  }else if(action==='return_line'||action==='review_line_return'){
+   const review=action==='review_line_return';
+   if(!uuid(requestId)||(review?(!hasOnly(body,['id','action','requestId','decision'])||!['approved','rejected'].includes(decision)):
+    (!hasOnly(body,['id','action','requestId','line','quantity','reason'])||!Number.isInteger(line)||line<0||line>9||!Number.isInteger(quantity)||quantity<1||quantity>1000000||!text(reason,500))))throw fail(400,'purchase_chat_invalid_request');
+   sql='SELECT shop.purchase_chat_manage_line_return($1,$2,$3,$4,$5,$6) AS outcome';params=[id,requestId,review?null:line,review?null:quantity,review?null:reason,review?decision:null];
+  }else{
+   const review=action==='review_complaint';
+   if(!uuid(requestId)||(review?(!hasOnly(body,['id','action','requestId','resolution'])||!text(resolution,700)):
+    (!hasOnly(body,['id','action','requestId','reason','photo'])||!text(reason,1200))))throw fail(400,'purchase_chat_invalid_request');
+   sql='SELECT shop.purchase_chat_change_complaint($1,$2,$3,$4,$5) AS outcome';
+   params=[id,requestId,review?null:reason,review||body.photo===undefined?null:complaintPng(body.photo),review?resolution:null];
+  }
+  await rate(pool,actor,'message');
+  return actorTxn(pool,actor,async c=>{
+   const {rows:[result]}=await c.query(sql,params);
+   if(result.outcome==='ok')return detail(c,actor,id);
+   const failures={not_found:[404,'purchase_chat_not_found'],invalid:[400,'purchase_chat_invalid_request'],forbidden:[403,'purchase_chat_milestone_forbidden'],
+    invalid_step:[409,'purchase_chat_invalid_milestone'],stale:[409,'purchase_agreement_stale'],quantity:[409,'purchase_partial_quantity'],stock_unavailable:[409,'purchase_chat_stock_limit']};
+   throw fail(...(failures[result.outcome]||[409,'purchase_chat_invalid_milestone']));
   });
  }
  if(['milestone','renew_hold','cancel','return','resolve'].includes(body.action)){
@@ -356,7 +429,10 @@ export async function purchaseChats(pool,actor,query,body=null){
    if(shipment)data.shipment=shipment;
    const {rows:[result]}=await (data.agreement
     ?c.query('SELECT shop.accept_purchase_chat_delivery_agreement($1,$2::jsonb,$3::jsonb) AS outcome',[id,JSON.stringify(data.quote??{shippingFee:0}),JSON.stringify(data.agreement)])
-    :c.query('SELECT shop.purchase_chat_commerce_change($1,$2,$3,$4::jsonb) AS outcome',[id,action,status??null,JSON.stringify(data)]));
+    :c.query('SELECT shop.purchase_chat_commerce_change($1,$2,$3,$4::jsonb) AS outcome',[id,action,status??null,JSON.stringify(data)])).catch(error=>{
+    if(error.code==='23514'&&['purchase_agreement_pending','purchase_partial_return_active'].includes(error.message))throw fail(409,error.message);
+    throw error;
+   });
    return result.outcome==='ok'?{data:await detail(c,actor,id)}:result;
   });
   if(result.data)return result.data;

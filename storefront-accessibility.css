@@ -1,0 +1,18 @@
+.se-readability,.se-pause-panel{margin:12px 0;padding:16px;border:1px solid #d5cae2;border-radius:16px;background:#fff;color:#261940}
+.se-readability h2,.se-pause-panel h2{margin:0 0 6px;font-size:1.05rem}
+.se-readability p,.se-pause-panel p{margin:0 0 8px;line-height:1.55}
+.se-readability-choice{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 0;border-top:1px solid #e6deee;cursor:pointer}
+.se-readability-choice input{width:24px;height:24px;flex-shrink:0;accent-color:#5a288d}
+.se-a11y-large .phone :is(p,label,summary,.ref-profile-links b,.ref-product-title,.ref-bigcategory b,.ref-product-name){font-size:clamp(16px,4.45vw,19px);overflow-wrap:anywhere}
+.se-a11y-large .phone :is(button,input,select,textarea,.bottom-nav .navitem,[role="button"]){min-height:44px;touch-action:manipulation}
+.se-a11y-large .phone :is(.ref-home-photo-controls button,.se-home-photo-controls button){min-width:44px}
+.se-a11y-large .phone :is(.bottom-nav .navitem,.ref-header button){min-width:44px}
+.se-a11y-contrast .phone,.se-a11y-contrast .phone .screen{background:#fffcf2!important;color:#150a23!important}
+.se-a11y-contrast .phone :is(.ref-profile-links button,.ref-product,.se-readability,.ref-bigcategory,.ref-cart-item,.se-pause-panel){border-color:#3c2455!important;background:#fff!important;color:#150a23!important}
+.se-a11y-contrast .phone :is(.ref-product,.ref-bigcategory,.ref-profile-links,.ref-cart-item,.se-readability,.se-pause-panel) :is(p,small,b,span,a,strong,h2,h3){color:#150a23!important}
+.se-a11y-contrast .phone :is(button,a,input,select,textarea,[tabindex]):focus-visible{
+ outline:3px solid #164cad!important;outline-offset:3px;box-shadow:0 0 0 2px #fff!important
+}
+.se-a11y-motion .phone,.se-a11y-motion .phone *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+.se-a11y-motion::view-transition-old(*),.se-a11y-motion::view-transition-new(*){animation-duration:.01ms!important}
+.se-public-pause-note{font-weight:600;background:#ffefbd;color:#492b10;padding:10px 12px;border-radius:10px;margin:6px 0}

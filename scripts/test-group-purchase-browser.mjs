@@ -61,7 +61,7 @@ try{
  await group.waitFor();assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),4,'individual chat actions remain available');
  await group.click();
  await page.waitForURL('**/#/purchase-chat?id='+threadId);
- assert.deepEqual(opens,[{action:'open_group',items:[{productId:product.id,options:[],quantity:2},{productId:b.id,options,quantity:1}]}]);
+ assert.deepEqual(opens,[{action:'open_group',termsVersion:2,items:[{productId:product.id,options:[],quantity:2},{productId:b.id,options,quantity:1}]}]);
  await page.locator('.se-chat-group h2').getByText('Fixture item B',{exact:true}).waitFor();
  await page.locator('.se-chat-group').getByText('pink',{exact:true}).waitFor();
  assert.match(await page.locator('.se-chat-group > header').innerText(),/43[.,]29/);

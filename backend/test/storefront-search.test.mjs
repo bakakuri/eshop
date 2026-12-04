@@ -22,6 +22,22 @@ test('server search matching mirrors the live storefront Georgian, SKU, typo and
   assert.equal(storefrontSearchMatches(item,term),window.ShopEasyCatalogUpgrades.matches(item,term),term+' '+item.id);
  }
 });
+test('Georgian keyboard spelling, native typos and controlled bilingual category aliases preserve exact rank',async()=>{
+ const code=await readFile(new URL('../../catalog-upgrades.js',import.meta.url),'utf8');
+ const window={};runInNewContext(code,{window,document:{getElementById:()=>null}});
+ const engine=window.ShopEasyCatalogUpgrades;
+ const native={title:'თეთრი ფეხსაცმელი',sku:'SHOES-42'},english={title:'Black Suede Sneakers'},unrelated={title:'ტყავის სამაჯური და კამერა',sku:'SHOES-99'};
+ for(const term of ['feqsacmeli','FEQSACMELI','pex sacmeli'.replace(' ',''),'ფეხსაცემლი','ფეხსაცმელი']){
+  assert.ok(engine.rank(native,term)>=0,term);
+  assert.equal(storefrontSearchMatches(native,term),true,term);
+  assert.equal(storefrontSearchMatches(unrelated,term),false,term);
+ }
+ assert.equal(engine.searchTopic('feqsacmeli'),'shoes');
+ assert.equal(engine.searchTopic('feqsacmeli@example.test'),null);
+ assert.ok(engine.rank(native,'ფეხსაცმელი')>engine.rank(english,'ფეხსაცმელი'));
+ assert.equal(storefrontSearchMatches(english,'ფეხსაცმელი'),true);
+ assert.equal(storefrontSearchMatches(native,'SHOES-43'),false);
+});
 test('auth, ownership-shaped actions, unknown criteria and raw telemetry are denied before SQL',async()=>{
  const never={connect(){throw Error('must not touch DB');},query(){throw Error('must not touch DB');}};
  await assert.rejects(storefrontSearchTools(never,null,query({view:'saved'})),{status:401});
@@ -36,6 +52,10 @@ test('auth, ownership-shaped actions, unknown criteria and raw telemetry are den
  ])await assert.rejects(storefrontSearchTools(never,buyer,query(),body),{status:400});
  assert.throws(()=>searchToolsQuery(new URLSearchParams('view=saved&view=saved'),{}),{status:400});
  assert.throws(()=>searchToolsQuery(query({view:'saved'}),{view:'analytics'}),{status:400});
+ assert.throws(()=>searchToolsQuery(query({view:'saved',days:'7'})),{status:400});
+ assert.throws(()=>searchToolsQuery(query({view:'analytics',days:'9'})),{status:400});
+ assert.throws(()=>searchToolsQuery(query({view:'analytics',days:'7'}),{view:'analytics',days:'14'}),{status:400});
+ assert.equal(searchToolsQuery(query({view:'analytics',days:'7'}),{view:'analytics',days:'7'}).get('days'),'7');
 });
 
 test('PostgreSQL: first publication only, no historical/duplicate alert; private saved filters and analytics thresholds',
@@ -52,7 +72,7 @@ test('PostgreSQL: first publication only, no historical/duplicate alert; private
   await root.query("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN; CREATE EXTENSION IF NOT EXISTS pgcrypto; CREATE SCHEMA shop; CREATE TABLE shop.schema_migrations(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());");
   for(const directory of ['migrations','cloud']){
    const dir=fileURLToPath(new URL('../'+directory+'/',import.meta.url));
-   for(const name of (await readdir(dir)).filter(n=>n.endsWith('.sql')&&!n.includes('supabase_auth')&&!['002_clean_catalog.sql','030_purchase_chat_expiration_hosted.sql','038_search_insights.sql'].includes(n)).sort()){
+   for(const name of (await readdir(dir)).filter(n=>n.endsWith('.sql')&&!n.includes('supabase_auth')&&!['002_clean_catalog.sql','030_purchase_chat_expiration_hosted.sql','038_search_insights.sql','049_founder_search_periods.sql'].includes(n)).sort()){
     await root.query(await readFile(dir+name,'utf8'));
    }
   }
@@ -74,6 +94,8 @@ test('PostgreSQL: first publication only, no historical/duplicate alert; private
   await root.query("INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,'seller.product.publish','archived-as-draft')",[seller.id]);
   const migration=await readFile(new URL('../cloud/038_search_insights.sql',import.meta.url),'utf8');
   await root.query(migration);await root.query(migration);
+  const periods=await readFile(new URL('../cloud/049_founder_search_periods.sql',import.meta.url),'utf8');
+  await root.query(periods);await root.query(periods);
   const runtime=async fn=>{const c=db.getPgClient();await c.connect();try{await c.query('SET ROLE eshop_public_app');return await fn(c);}finally{await c.end();}};
   const pool={query:(...args)=>runtime(c=>c.query(...args)),async connect(){const c=db.getPgClient();await c.connect();await c.query('SET ROLE eshop_public_app');return {query:c.query.bind(c),release:()=>void c.end()};}};
   const api=(user,q,body)=>storefrontSearchTools(pool,user,query(q),body);
@@ -127,6 +149,15 @@ test('PostgreSQL: first publication only, no historical/duplicate alert; private
   const analytics=await get(founder,'analytics');
   assert.deepEqual(analytics.topics,[{topic:'laptop',category:'all',discounted:false,total:5}]);
   assert.doesNotMatch(JSON.stringify(analytics),/@|reporter|account|postal|query/);
+  await root.query("INSERT INTO shop.storefront_zero_result_days VALUES ((now() AT TIME ZONE 'UTC')::date-9,'shoes','all',false,2),((now() AT TIME ZONE 'UTC')::date-8,'shoes','all',false,4)");
+  await assert.rejects(api(buyer,{view:'analytics',days:'7'}),{status:403});
+  const seven=await api(founder,{view:'analytics',days:'7'});
+  const fortnight=await api(founder,{view:'analytics',days:'14'});
+  assert.equal(seven.days,7);assert.equal(fortnight.days,14);
+  assert.equal((Date.parse(seven.to)-Date.parse(seven.from))/86400000,6);
+  assert.deepEqual(seven.topics.map(x=>[x.topic,x.total]),[['laptop',5]]);
+  assert.deepEqual(fortnight.topics.map(x=>[x.topic,x.total]),[['shoes',6],['laptop',5]]);
+  await assert.rejects(api(founder,{view:'analytics',days:'90'}),{status:400});
  }finally{
   try{await root?.end();}finally{try{await db.stop();}finally{await rm(base,{recursive:true,force:true});}}
  }

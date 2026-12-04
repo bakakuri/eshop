@@ -34,7 +34,7 @@
  if(!window.ShopEasyPublicStore||!assets)return;
  const sellerRoutes=new Set(['seller-dashboard','seller-store','seller-products','seller-messages','seller-taxonomy-requests']);
  const marketplaceRoutes=new Set(['marketplace','marketplace-store']);
- const extraRoutes=new Set(['admin-requests','admin-subcategories','admin-taxonomy','admin-taxonomy-requests','admin-seller-offers','seller-taxonomy-requests',...marketplaceRoutes]);
+ const extraRoutes=new Set(['admin-catalog-ops','admin-requests','admin-subcategories','admin-taxonomy','admin-taxonomy-requests','admin-seller-offers','seller-taxonomy-requests',...marketplaceRoutes]);
  // These pages were replaced by modules that follow local-admin/local-seller
  // in the original order; keep the same owners when loading management later.
  const laterViews=[

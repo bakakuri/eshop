@@ -31,6 +31,75 @@ function distance(a,b,limit){
  }
  return previous[b.length];
 }
+const colloquial={...ge,ფ:'f',ქ:'q',ხ:'x',ც:'c',ძ:'dz',წ:'w',ჭ:'ch',ღ:'gh',ყ:'y'};
+const shortGeo={...colloquial,შ:'s',ჩ:'c',ჭ:'c',ღ:'g',ძ:'z'};
+const qGeo={...colloquial,ხ:'q'};
+const token=x=>fold(x).normalize('NFKD').replace(/\p{M}/gu,'').replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)||[];
+const transliterate=(t,map)=>t.replace(/[ა-ჰ]/g,c=>map[c]||c);
+const aliases=t=>[...new Set([t,transliterate(t,ge),transliterate(t,colloquial),transliterate(t,shortGeo),transliterate(t,qGeo)])];
+const lexical=Object.freeze({
+ shoes:['ფეხსაცმელი','ფეხსაცმელები','shoe','shoes','sneaker','sneakers','trainer','trainers','boots','sandal','sandals'],
+ smartphone:['სმარტფონი','სმარტფონები','smartphone','smartphones','ტელეფონი','ტელეფონები','iphone'],
+ tablet:['ტაბლეტი','ტაბლეტები','tablet','tablets','ipad'],
+ laptop:['ლეპტოპი','ლეპტოპები','laptop','laptops','ნოუთბუქი','notebook','notebooks'],
+ headphones:['ყურსასმენი','ყურსასმენები','headphone','headphones','earbuds'],
+ speaker:['დინამიკი','დინამიკები','speaker','speakers'],
+ camera:['კამერა','კამერები','camera','cameras'],
+ monitor:['მონიტორი','მონიტორები','monitor','monitors'],
+ dress:['კაბა','კაბები','dress','dresses'],
+ bag:['ჩანთა','ჩანთები','bag','bags','handbag','handbags'],
+ perfume:['სუნამო','სუნამოები','perfume','perfumes'],
+ watch:['საათი','საათები','watch','watches'],
+ sofa:['დივანი','დივანები','sofa','sofas','couch'],
+ printer:['პრინტერი','პრინტერები','printer','printers'],
+ console:['კონსოლი','კონსოლები','console','consoles'],
+ washing_machine:['სარეცხი მანქანა','სარეცხი მანქანები','washing machine','washing machines']
+});
+const indexTopic=new Map(Object.entries(lexical).flatMap(([key,labels])=>labels.flatMap(label=>{
+ const columns=token(label).map(aliases);
+ return columns.reduce((phrases,parts)=>phrases.flatMap(prefix=>parts.map(part=>prefix?prefix+' '+part:part)),['']).map(x=>[x,key]);
+})));
+function searchTopic(query){
+ const all=token(query);
+ return all.length&&all.length<=3&&!/[\d@+_:;=\/\\]/u.test(query)?indexTopic.get(all.join(' '))||null:null;
+}
+function fallbackScore(q,w){
+ if(q===w) return 7;
+ if(/\d/.test(q+w))return -1; // Existing SKU matching runs separately.
+ const qa=aliases(q),wa=aliases(w);
+ for(const a of qa)for(const b of wa){
+  if(a===b)return 5;
+ }
+ if(q.length<4||q.length>32||w.length>32)return -1;
+ for(const a of qa)for(const b of wa){
+  if(a.length>=4&&b.startsWith(a))return 3;
+  const n=a.length>=8?2:1;
+  if(a.length<=32&&b.length<=32&&distance(a,b,n)<=n)return 0;
+ }
+ return -1;
+}
+function expandedRank(query,catalog){
+ const inputs=token(query).slice(0,12);
+ if(!inputs.length)return -1;
+ const exactTopic=searchTopic(query);
+ if(exactTopic){
+  const values=lexical[exactTopic];
+  if(catalog.slice(0,2).some(text=>{const w=token(text);return values.some(name=>{
+   const term=token(name);
+   return w.some((_,i)=>term.every((t,j)=>w[i+j]&&aliases(t).some(a=>aliases(w[i+j]).includes(a))));
+  });}))return 1;
+ }
+ const words=[...new Set(catalog.flatMap(token))];
+ let score=0;
+ for(const q of inputs){
+  let best=-1;
+  for(const w of words)best=Math.max(best,fallbackScore(q,w));
+  if(best<0)return -1;
+  score+=best;
+ }
+ // Fallback scores stay below the weakest legacy match, so legacy order is unchanged.
+ return Math.min(0.9,score/(inputs.length*8));
+}
 // Product identity and matching rules intentionally mirror ShopEasyCatalogUpgrades.rank.
 // A bounded test compares this implementation against the browser search.
 export function storefrontSearchMatches(p,query){
@@ -42,7 +111,7 @@ export function storefrontSearchMatches(p,query){
   if(/\d/.test(q+w)||q.length<4||q.length>32||w.length>32)return false;
   const n=q.length>=8?2:1;
   return distance(q,w,n)<=n;
- }));
+ }))||expandedRank(query,catalogKeys.map(k=>p?.[k]))>=0;
 }
 function safeQuery(raw){
  if(typeof raw!=='string'||[...raw].length>80||/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(raw))throw invalid();
@@ -51,16 +120,20 @@ function safeQuery(raw){
  return q;
 }
 export function searchToolsQuery(search,transport){
- const out=new URLSearchParams(),key='view',values=search.getAll(key);
- if(values.length>1)throw invalid();
- if(transport&&typeof transport==='object'&&Object.hasOwn(transport,key)){
-  const v=transport[key];
-  if(typeof v==='string')values.push(v);
-  else if(Array.isArray(v)&&v.length===1&&typeof v[0]==='string')values.push(v[0]);
-  else if(v!==undefined)throw invalid();
+ const out=new URLSearchParams();
+ for(const key of ['view','days']){
+  const values=search.getAll(key);
+  if(values.length>1)throw invalid();
+  if(transport&&typeof transport==='object'&&Object.hasOwn(transport,key)){
+   const v=transport[key];
+   if(typeof v==='string')values.push(v);
+   else if(Array.isArray(v)&&v.length===1&&typeof v[0]==='string')values.push(v[0]);
+   else if(v!==undefined)throw invalid();
+  }
+  if(new Set(values).size>1)throw invalid();
+  if(values.length)out.set(key,values[0]);
  }
- if(new Set(values).size>1)throw invalid();
- if(values.length)out.set(key,values[0]);
+ if(out.has('days')&&(out.get('view')!=='analytics'||!['7','14','30'].includes(out.get('days'))))throw invalid();
  return out;
 }
 async function txn(pool,a,fn){
@@ -133,11 +206,14 @@ export async function storefrontSearchTools(pool,user,q,body=null){
   return txn(pool,a,async c=>{checkedStatus(await val(c,call,params));return {ok:true};});
  }
  const view=q.get('view');
- if(q.getAll('view').length!==1||[...q.keys()].some(k=>k!=='view')||!['saved','summary','analytics'].includes(view))throw invalid();
+ if(q.getAll('view').length!==1||[...q.keys()].some(k=>k!=='view'&&(view!=='analytics'||k!=='days'))||!['saved','summary','analytics'].includes(view))throw invalid();
  if(view==='analytics'){
   if(!user?.founder)throw error(403,'search_tools_founder_required');
+  const days=q.get('days');
+  if(q.getAll('days').length>1||days!==null&&!['7','14','30'].includes(days))throw invalid();
   return txn(pool,a,async c=>{
-   const r=await val(c,'SELECT shop.storefront_zero_analytics() AS value');
+   const r=days===null?await val(c,'SELECT shop.storefront_zero_analytics() AS value'):
+    await val(c,'SELECT shop.storefront_zero_report($1::integer) AS value',[Number(days)]);
    if(!r)throw error(403,'search_tools_founder_required');
    return r;
   });

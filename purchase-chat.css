@@ -126,3 +126,5 @@
 .se-chat-order-records .se-order-tracking p{margin:.25rem 0 0}
 .se-tracking-link{display:inline-flex;align-items:center;gap:.22rem;min-height:44px;color:#582687;text-decoration:underline}
 .se-chat-record dd{overflow-wrap:anywhere}
+
+.se-chat-order-tools ul{padding-inline-start:1.35rem;margin:.5rem 0}.se-chat-order-tools li,.se-chat-request p{overflow-wrap:anywhere;white-space:pre-wrap}.se-chat-complaint-photo{display:block;width:min(100%,360px);height:auto;object-fit:contain;max-height:300px;border-radius:.65rem;margin:.5rem 0}.se-chat-order-actions a[aria-current=page]{font-weight:700;text-decoration:underline;text-underline-offset:.2em}

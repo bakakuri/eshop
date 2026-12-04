@@ -1,0 +1,6 @@
+.se-pickup-panel{padding:.875rem;margin:1rem 0;border:1px solid #d5c9e8;border-radius:1rem;background:#fff;color:#2d1f45;overflow-wrap:anywhere}
+.se-pickup-panel h2{margin:.16rem 0 .45rem;font-size:1.04rem}.se-pickup-panel p,.se-pickup-panel li{font-size:.875rem;line-height:1.45}
+.se-pickup-panel form,.se-pickup-panel label{display:grid;gap:.45rem}.se-pickup-panel form{margin:.75rem 0}
+.se-pickup-panel input,.se-pickup-panel select{width:100%;min-width:0;box-sizing:border-box;padding:.6rem;border:1px solid #8470ad;border-radius:.65rem;background:#fff;color:#2d1f45;font:inherit}
+.se-pickup-panel ul{padding-inline-start:1rem}.se-pickup-button{display:inline-flex;align-items:center;margin:.3rem .3rem .3rem 0;padding:.48rem .7rem;min-height:44px;border:1px solid #8051bc;border-radius:.7rem;background:#f2eafb;color:#351369;font:inherit;font-weight:650;cursor:pointer}
+.se-order-pdf-legacy{margin-bottom:1rem}.se-pickup-button:disabled{opacity:.55;cursor:progress}.se-pickup-button:focus-visible{outline:2px solid #602f9f;outline-offset:3px}

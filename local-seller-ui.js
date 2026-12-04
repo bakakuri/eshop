@@ -58,7 +58,7 @@
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
   if(!single)return shell('მაღაზიები',(window.ShopEasyPublicStore?btn('მაღაზიის რეგისტრაცია','route:store-application'):'')+section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
-  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
+  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(window.ShopEasyPublicStore?window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'':'')+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
  }
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
@@ -101,6 +101,8 @@
   seller_media_quota:'მაღაზიის ფოტოების ბიბლიოთეკის ლიმიტი ამოიწურა. გამოყენებული ადგილი იხილე „ჩემს ფოტოებში“.',
   media_quota:'პლატფორმის ფოტოების საერთო საცავი შევსებულია. დაუკავშირდი ადმინისტრაციას.',
   seller_product_media_conflict:'ერთი ან რამდენიმე ფოტო სხვა მაღაზიას ეკუთვნის. შეცვალე შენი ფოტოთი.',
+  seller_quality_failed:'გამოქვეყნების შემოწმება ვერ გაიარა. გახსენი პროდუქტის გადახედვა და ნახე პრობლემები.',
+  seller_schedule_invalid:'აირჩიე დრო მინიმუმ 2 წუთის შემდეგ და მომდევნო 180 დღეში.',
   seller_listing_state:'ამ სტატუსის პროდუქტზე ეს მოქმედება შეუძლებელია.',
   seller_invalid_catalog_request:'მონაცემების ნაწილი არასწორია. შეამოწმე ველები.',
   variant_limit:'150-ზე მეტი კომბინაცია გამოვიდა. შეამცირე ვარიანტების რაოდენობა.',
@@ -478,10 +480,12 @@
   if(!list.length)return '<p class="se-seller-panel">შენს მაღაზიაში პროდუქტები ჯერ არ არის. დასაწყებად შექმენი მონახაზი.</p>';
   return '<ul class="se-seller-products">'+list.map(p=>'<li><div class="se-seller-product-head">'+sellerPhoto(p.image||p.images?.[0])+
    '<div><h3>'+s(p.title)+'</h3><p>'+s(p.sku||'')+' · '+s(pound(p.price,p.currency))+' · მარაგი: '+s(p.stock??0)+'</p>'+
-   sellerStatusChip(p.status)+'</div></div>'+
+   sellerStatusChip(p.status)+(p.schedule&&p.status==='draft'?'<p class="se-seller-schedule-state" role="status">'+(p.schedule.state==='pending'?'დაგეგმილია: '+s(new Date(p.schedule.publishAt).toLocaleString('ka-GE')):'ავტომატურად ვერ გამოქვეყნდა. გადაამოწმე მონაცემები და ხელახლა დაგეგმე.')+'</p>':'')+'</div></div>'+
    (p.status==='archived'?'<p>არქივშია. აღდგენა მხოლოდ დამაარსებელს შეუძლია.</p>':
     '<div class="se-seller-actions">'+catalogButton('რედაქტირება','edit',p.id,'soft')+
     (p.status==='draft'?catalogButton('გადახედვა და გამოქვეყნება','preview',p.id,'primary'):catalogButton('საჯარო გვერდი','view',p.id,'soft'))+
+    (!p.demo?catalogButton('ასლის შექმნა','duplicate',p.id,'soft'):'')+
+    (p.schedule?.state==='pending'?catalogButton('გეგმის გაუქმება','unschedule',p.id,'soft'):'')+
     catalogButton('არქივში გადატანა','archive',p.id,'soft')+'</div>'+
     '<details class="se-seller-quick-stock"><summary>მარაგის სწრაფი შეცვლა</summary><form class="seSellerQuickStockForm" data-product-id="'+s(p.id)+'">'+
     '<label><span>სრული მარაგი</span><input name="stock" aria-label="'+s(p.title)+' — სრული მარაგი" type="number" inputmode="numeric" min="0" max="1000000" step="1" value="'+s(p.stock??0)+'" required></label>'+
@@ -493,7 +497,7 @@
   const rows=sellerBulk?.review;
   if(rows)return '<section class="se-seller-panel se-seller-bulk"><h2>ცვლილებების გადამოწმება</h2><p>შეამოწმე '+rows.length+' პროდუქტი. ყველა ცვლილება ერთად შეინახება.</p><ul>'+rows.map(r=>{
    const product=catalog.products.find(x=>x.id===r.id);
-   const title=product?.title||r.id,currency=product?.currency;
+   const title=r.title||product?.title||r.id,currency=r.currency||product?.currency;
    const nextOld=r.price!==undefined?(r.expectedOldPrice>r.expectedPrice?Math.max(r.expectedOldPrice,r.price):r.price):r.expectedOldPrice;
    return '<li><strong>'+s(title)+'</strong><p>'+[r.price!==undefined?'ფასი: '+pound(r.expectedPrice,currency)+' → '+pound(r.price,currency):'',r.stock!==undefined?'მარაგი: '+r.expectedStock+' → '+r.stock:'',r.expectedOldPrice>r.expectedPrice&&r.expectedOldPrice!==nextOld?'ძველი ფასი: '+pound(r.expectedOldPrice,currency)+' → '+pound(nextOld,currency):''].filter(Boolean).join(' · ')+'</p></li>';
   }).join('')+'</ul><div class="se-seller-actions">'+catalogButton('უკან რედაქტირებაზე','bulk-back','','soft')+catalogButton('ყველას შენახვა','bulk-apply','','primary')+'</div></section>';
@@ -675,14 +679,17 @@
   if(!(p.images?.length||p.image))issues.push('მინიმუმ ერთი ფოტო');
   return issues;
  }
+ const qualityLabels={state:'მხოლოდ მონახაზი ქვეყნდება',title:'შეავსე დასახელება',price:'გაასწორე ფასი',stock:'გადაამოწმე სრული და დაჯავშნილი მარაგი',
+  category:'აირჩიე მოქმედი კატეგორიის ბოლო დონე',brand:'აირჩიე მოქმედი ბრენდი ან დატოვე ბრენდის გარეშე',photo_missing:'ატვირთე მინიმუმ ერთი ფოტო',
+  specifications_invalid:'გაასწორე დამატებული მახასიათებლების სახელები და მნიშვნელობები',photo_invalid:'შეცვალე მიუწვდომელი ან არასწორი ფოტო',variant_invalid:'შეამოწმე ვარიანტების კომბინაციები, ფასი და მარაგი'};
  function showSellerReview(p,productId,category){
   const actor=api.state.localUserId,shop=catalog?.store?.id;
   document.getElementById('seSellerPreview')?.close();
   const dialog=document.createElement('dialog');dialog.id='seSellerPreview';dialog.className='se-seller-review';dialog.setAttribute('aria-labelledby','seSellerReviewTitle');
   const issues=sellerReviewMissing(p,category);
   dialog.innerHTML='<header><div><h2 id="seSellerReviewTitle">მყიდველის ხედის შემოწმება</h2><p>ეს მხოლოდ პირადი წინასწარი ხედია.</p></div><button type="button" class="se-seller-button soft" data-review-close autofocus>დახურვა</button></header>'+
-   (issues.length?'<section class="se-seller-warning" role="status"><h3>გამოქვეყნებამდე შეავსე</h3><ul>'+issues.map(k=>'<li>'+s(k)+'</li>').join('')+'</ul></section>':'<p class="se-seller-success">ძირითადი ველები შევსებულია.</p>')+
-   '<div data-review-preview></div>'+(productId&&!issues.length?'<footer><button type="button" class="se-seller-button primary" data-review-publish>პროდუქტის გამოქვეყნება</button></footer>':!productId?'<p>გამოქვეყნებისთვის ჯერ შეინახე პროდუქტი, შემდეგ სიიდან გადახედე.</p>':'');
+   (productId?'<div data-quality-summary role="status">პროდუქტი მოწმდება…</div>':issues.length?'<section class="se-seller-warning" role="status"><h3>გამოქვეყნებამდე შეავსე</h3><ul>'+issues.map(k=>'<li>'+s(k)+'</li>').join('')+'</ul></section>':'<p class="se-seller-success">ძირითადი ველები შევსებულია.</p>')+
+   '<div data-review-preview></div>'+(productId?'<footer data-quality-controls></footer>':'<p>გამოქვეყნებისთვის ჯერ შეინახე პროდუქტი, შემდეგ სიიდან გადახედე.</p>');
   const sample={...p,sellerId:shop,title:p.title||'უსათაურო პროდუქტი',price:p.price??0,image:p.image||'shopping-bags.png',images:p.images?.length?p.images:['shopping-bags.png']};
   try{
    const t=document.createElement('template');t.innerHTML=api.referenceSellerPreview(sample);
@@ -708,8 +715,26 @@
    if(!e.target.closest('[data-review-publish]')||catalogRequest||!catalogPage()||api.state.localUserId!==actor||catalog?.store?.id!==shop||catalog.products.find(x=>x.id===productId)?.status!=='draft')return;
    dialog.close();await sellerMutation('product','publish',{id:productId},'პროდუქტი გამოქვეყნდა.');
   });
+  dialog.addEventListener('submit',async e=>{
+   if(!e.target.matches('[data-schedule-form]'))return;
+   e.preventDefault();
+   if(catalogRequest||!catalogPage()||api.state.localUserId!==actor||catalog?.store?.id!==shop)return;
+   const input=e.target.elements.namedItem('publishAt'),date=new Date(input.value);
+   if(!Number.isFinite(date.getTime())||date.getTime()-Date.now()<120_000){input.setCustomValidity(catalogMessage('seller_schedule_invalid'));input.reportValidity();return;}
+   dialog.close();await sellerMutation('product','schedule',{id:productId,publishAt:date.toISOString()},'გამოქვეყნება დაიგეგმა. პროდუქტის შეცვლის შემდეგ თარიღი ხელახლა დაადასტურე.');
+  });
+  dialog.addEventListener('input',e=>{if(e.target.name==='publishAt')e.target.setCustomValidity('');});
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   document.body.append(dialog);dialog.showModal();
+  if(productId)void catalogCall({entity:'product',action:'quality',data:{id:productId}}).then(result=>{
+   if(!dialog.isConnected||!dialog.open||!catalogPage()||actor!==api.state.localUserId||shop!==catalog?.store?.id)return;
+   const section=dialog.querySelector('[data-quality-summary]'), quality=result?.quality;
+   if(!quality){section.textContent=catalogMessage(catalogError);return;}
+   section.innerHTML=(quality.issues.length?'<section class="se-seller-warning"><h3>გამოქვეყნებამდე გაასწორე</h3><ul>'+quality.issues.map(key=>'<li>'+s(qualityLabels[key]||'გადაამოწმე პროდუქტის მონაცემები')+'</li>').join('')+'</ul></section>':'<p class="se-seller-success">გამოქვეყნების შემოწმება გავლილია.</p>')+
+    (quality.suggestions?.length?'<p>სურვილისამებრ დაამატე: '+quality.suggestions.map(k=>k==='description'?'აღწერა':'მახასიათებლები').map(s).join(', ')+'.</p>':'');
+   if(!quality.issues.length)dialog.querySelector('[data-quality-controls]').innerHTML=
+    '<button type="button" class="se-seller-button primary" data-review-publish>პროდუქტის გამოქვეყნება</button><form data-schedule-form><label><span>გამოქვეყნების თარიღი და დრო (შენი მოწყობილობის დროით)</span><input type="datetime-local" name="publishAt" required></label><p>შეგიძლია დაგეგმო 2 წუთიდან 180 დღემდე. თუ მონახაზს შეცვლი, თარიღი ხელახლა დაადასტურე.</p><button class="se-seller-button soft" type="submit">გამოქვეყნების დაგეგმვა</button></form>';
+  });
  }
  async function handleSellerCatalog(action,arg){
   if(catalogRequest||catalogReading||!catalogPage())return;
@@ -729,7 +754,7 @@
   if(action==='bulk-close'&&sellerBulk){sellerBulk=null;api.render();return;}
   if(action==='bulk-back'&&sellerBulk){sellerBulk.review=null;api.render();return;}
   if(action==='bulk-apply'&&sellerBulk?.review){
-   const rows=sellerBulk.review,actor=api.state.localUserId;
+   const rows=sellerBulk.review.map(({title,currency,...row})=>row),actor=api.state.localUserId;
    await sellerMutation('bulk','update',{rows},()=>{sellerBulk=null;catalogNotice='ცვლილებები შენახულია ყველა არჩეულ პროდუქტზე.';});
    if(actor===api.state.localUserId&&catalogError==='seller_bulk_changed'&&sellerBulk){sellerBulk=null;await readSellerCatalog(true);if(catalogPage()){catalogError='seller_bulk_changed';api.render();}}
    return;
@@ -755,6 +780,12 @@
     if(!saved&&!confirm('ბოლო ცვლილებები ვერ შეინახა. გინდა რედაქტორის დახურვა?'))return;
    }
    sellerFeedback={};catalogFile=null;catalogEdit=null;api.render();return;
+  }
+  if(action==='duplicate'&&product&&!product.demo&&product.status!=='archived'){
+   await sellerMutation('product','duplicate',{id:product.id},'ასლი შეიქმნა პირად მონახაზად. პროდუქტის კოდი შეიცვალა; მარაგი არ გადატანილა.');return;
+  }
+  if(action==='unschedule'&&product?.schedule?.state==='pending'){
+   await sellerMutation('product','unschedule',{id:product.id},'დაგეგმილი გამოქვეყნება გაუქმდა.');return;
   }
   if(action==='view'&&product?.status==='active'){try{await api.reloadLocalCatalog?.();api.go('detail?id='+encodeURIComponent(product.id));}catch{api.toast('პროდუქტის ჩატვირთვა ვერ მოხერხდა');}return;}
   if(action==='preview'&&product?.status==='draft'){showSellerReview(product,product.id);return;}
@@ -867,6 +898,7 @@
   return '<section class="se-seller-dash"><header class="se-seller-hero"><div><p>გამყიდველის სამუშაო სივრცე</p><h1>'+s(store.name)+'</h1>'+
    '<span class="se-seller-approval">✓ დამტკიცებული მაღაზია</span></div><img alt="" src="/assets/img/brand-bags.png" width="50" height="50"></header>'+
    (api.sellerOfferBanner?.()||'')+(window.ShopEasyCityDelivery?.manage(false)||'')+
+   (window.ShopEasySellerPause?.panel()||'')+
    '<h2>სწრაფი მოქმედებები</h2><nav aria-label="მაღაზიის მართვა">'+
    tile('პროდუქტების მართვა','მონახაზები, ფასები და მარაგი','route:seller-products','package')+
    tile('ყიდვის ჩატები','მყიდველებთან პირადი მიმოწერა','route:purchase-chats','mail')+
@@ -1011,7 +1043,13 @@
     rows.push({id:p.id,expectedPrice:Number(p.price),expectedOldPrice:Number(p.oldPrice??p.price),expectedStock:p.stock,...(amount!==undefined&&amount!==Number(p.price)?{price:amount}:{}),...(quantity!==undefined&&quantity!==p.stock?{stock:quantity}:{})});
    }
    if(!rows.length||rows.length>25){catalogError='seller_bulk_invalid';api.render();return;}
-   sellerBulk.review=rows;api.render();document.querySelector('[data-act="local-seller-catalog-bulk-apply"]')?.focus();return;
+   const state=sellerBulk,actor=api.state.localUserId,promise=catalogCall({entity:'bulk',action:'preview',data:{rows}});
+   api.render();
+   void promise.then(result=>{
+    if(actor!==api.state.localUserId||state!==sellerBulk||!catalogPage())return;
+    if(result?.bulkPreview)state.review=result.bulkPreview;
+    api.render();document.querySelector('[data-act="local-seller-catalog-bulk-apply"]')?.focus();
+   });return;
   }
   if(e.target.matches('form.seSellerQuickStockForm')){
    e.preventDefault();e.stopImmediatePropagation();

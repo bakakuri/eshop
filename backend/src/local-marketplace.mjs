@@ -64,12 +64,16 @@ export function localMarketplace(pool,{publicCloud=false}={}){
 }
 // Each line's share uses cumulative integer arithmetic, so all shares sum to the exact order discount.
 export async function allocateSellerLines(c,order,q){
- let running=0n,allocated=0n;const subtotal=BigInt(q.subtotal),discount=BigInt(q.discount);
+ let running=0n,allocated=0n;const allocations=[];const subtotal=BigInt(q.subtotal),discount=BigInt(q.discount);
  for(const l of q.lines){
   const gross=BigInt(l.unit)*BigInt(l.quantity);running+=gross;
   const cumulative=subtotal?running*discount/subtotal:0n,share=cumulative-allocated;allocated=cumulative;
   if(!l.sellerId)continue;
   const commission=((gross-share)*BigInt(l.commissionBps)+5000n)/10000n;
-  await c.query('INSERT INTO shop.seller_order_lines VALUES($1,$2,$3,$4,$5,$6,$7)',[order,l.key,l.sellerId,String(gross),String(share),l.commissionBps,String(commission)]);
+  allocations.push([order,l.key,l.sellerId,String(gross),String(share),l.commissionBps,String(commission)]);
  }
+ // Writes acquire seller order-pause locks in stable store order. Discount shares
+ // were computed in the original line order and therefore do not change.
+ for(const row of allocations.sort((a,b)=>a[2].localeCompare(b[2])))
+  await c.query('INSERT INTO shop.seller_order_lines VALUES($1,$2,$3,$4,$5,$6,$7)',row);
 }

@@ -163,17 +163,17 @@
  const select=(name,label,options,value)=>'<label class="phase-label">'+s(label)+'<select class="phase-input" name="'+name+'">'+options.map(([id,title])=>'<option value="'+s(id)+'" '+(String(id)===String(value)?'selected':'')+'>'+s(title)+'</option>').join('')+'</select></label>';
  const section=(title,body)=>'<div class="p4-section"><h2>'+s(title)+'</h2></div><div class="p4-white-list">'+body+'</div>';
  const row=(title,desc,buttons='')=>'<div class="p4-setting-row"><div style="min-width:0;overflow-wrap:anywhere"><b>'+s(title)+'</b><small>'+s(desc)+'</small></div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">'+buttons+'</div></div>';
- const menu=[['admin-dashboard','პანელი'],['admin-products','პროდუქტები'],['admin-categories','ძირითადი კატეგორიები'],['admin-subcategories','ქვეკატეგორიები'],['admin-brands','ბრენდები'],['admin-inventory','მარაგი'],['admin-banners','მთავარი გვერდის ბანერები'],['admin-seller-offers','მაღაზიების ბანერები'],['admin-taxonomy-requests','კატეგორიის მოთხოვნები'],['admin-media','მედიათეკა'],['admin-import-export','იმპორტი / ექსპორტი'],['admin-orders','შეკვეთები'],['admin-logistics','ლოგისტიკა'],['admin-helpdesk','მხარდაჭერა'],['admin-b2b','B2B'],['admin-analytics','ანალიტიკა'],['admin-marketing','მარკეტინგი'],['admin-coupons','კუპონები'],['admin-loyalty','ლოიალობა'],['admin-gift-cards','სასაჩუქრე კრედიტი'],['admin-customers','მომხმარებლები'],['admin-sellers','გამყიდველები'],['admin-requests','განაცხადების ერთიანი რიგი'],['admin-finance','ფინანსები'],['admin-refunds','Refund'],['admin-tax','ინვოისები'],['admin-payouts','ბალანსები'],['admin-audit','აუდიტი'],['admin-roles','როლები']];
+ const menu=[['admin-dashboard','პანელი'],['admin-products','პროდუქტები'],['admin-categories','ძირითადი კატეგორიები'],['admin-subcategories','ქვეკატეგორიები'],['admin-brands','ბრენდები'],['admin-inventory','მარაგი'],['admin-banners','მთავარი გვერდის ბანერები'],['admin-seller-offers','მაღაზიების ბანერები'],['admin-taxonomy-requests','კატეგორიის მოთხოვნები'],['admin-media','მედიათეკა'],['admin-catalog-ops','კატალოგის კონტროლი'],['admin-import-export','იმპორტი / ექსპორტი'],['admin-orders','შეკვეთები'],['admin-logistics','ლოგისტიკა'],['admin-helpdesk','მხარდაჭერა'],['admin-b2b','B2B'],['admin-analytics','ანალიტიკა'],['admin-marketing','მარკეტინგი'],['admin-coupons','კუპონები'],['admin-loyalty','ლოიალობა'],['admin-gift-cards','სასაჩუქრე კრედიტი'],['admin-customers','მომხმარებლები'],['admin-sellers','გამყიდველები'],['admin-requests','განაცხადების ერთიანი რიგი'],['admin-finance','ფინანსები'],['admin-refunds','Refund'],['admin-tax','ინვოისები'],['admin-payouts','ბალანსები'],['admin-audit','აუდიტი'],['admin-roles','როლები']];
  const catalogPages=['admin-products','admin-categories','admin-subcategories','admin-brands','admin-inventory','admin-taxonomy','admin-media','admin-import-export'];
  function permitted(page){return api.state.localRole==='admin'||page==='admin-dashboard'||page==='admin-menu'||(api.state.localRole==='catalog_manager'&&catalogPages.includes(page))||(api.state.localRole==='order_manager'&&['admin-orders','admin-logistics'].includes(page));}
  const groups=[
-  ['კატალოგი','package',['admin-products','admin-categories','admin-subcategories','admin-brands','admin-inventory','admin-media','admin-import-export','admin-banners','admin-seller-offers','admin-taxonomy-requests']],
+  ['კატალოგი','package',['admin-products','admin-categories','admin-subcategories','admin-brands','admin-inventory','admin-media','admin-catalog-ops','admin-import-export','admin-banners','admin-seller-offers','admin-taxonomy-requests']],
   ['შეკვეთები და მაღაზიები','truck',['admin-orders','admin-requests','admin-sellers']],
   ['გუნდი და უსაფრთხოება','shield',['admin-customers','admin-roles','admin-audit','admin-helpdesk']]
  ];
  const disabledPages=new Set(menu.filter(([p])=>p!=='admin-dashboard'&&!groups.some(g=>g[2].includes(p))).map(([p])=>p));
  const publicMode=()=>window.ShopEasyPublicStore;
- const visibleAdminLink=id=>['admin-banners','admin-helpdesk','admin-seller-offers','admin-taxonomy-requests','admin-requests'].includes(id)?publicMode()&&api.state.publicFounder===true:permitted(id);
+ const visibleAdminLink=id=>['admin-catalog-ops','admin-banners','admin-helpdesk','admin-seller-offers','admin-taxonomy-requests','admin-requests'].includes(id)?publicMode()&&api.state.publicFounder===true:permitted(id);
  const canEditTaxonomy=()=>!publicMode()||api.state.publicFounder===true;
  const catalogCreateLinks={
   'admin-subcategories':{route:'admin-subcategories?new=1',title:'ქვეკატეგორიის დამატება'},
@@ -530,6 +530,7 @@
  function view(page){
   if(window.ShopEasyAccountLoading)return shell('იტვირთება','<p>ანგარიში მოწმდება…</p>');
   if(!allowed()||!permitted(page))return '<main class="screen p4-screen"><div class="p4-heading"><h1>წვდომა შეზღუდულია</h1><p>საჭიროა შესაბამისი ადმინისტრატორის უფლებები.</p></div>'+btn('პროფილი','route:profile')+'</main>';
+  if(page==='admin-catalog-ops')return shell('კატალოგის კონტროლი',founderInboxActive()?'<div class="se-founder-catalog-ops" data-founder-catalog-ops></div>':'<p role="alert">წვდომა აქვს მხოლოდ დამაარსებელს.</p>');
   if(page==='admin-requests')return founderInboxActive()?unifiedApplicationView():shell('განაცხადების ერთიანი რიგი','<p role="alert">წვდომა აქვს მხოლოდ დამაარსებელს.</p>');
   if(page==='admin-sellers'&&founderInboxActive())return applicationView();
   if(owner!==api.state.localUserId||!data){

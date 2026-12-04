@@ -1,0 +1,22 @@
+.se-guide-stack {display:grid;gap:.55rem;margin:.75rem 0}
+.se-guides-card {border:1px solid #e6dcfc;background:#fbf8ff;color:#24163a;border-radius:1rem;padding:.75rem;min-width:0;text-align:start}
+.se-guides-card summary{cursor:pointer;font-weight:750;padding:.15rem;line-height:1.55}
+.se-guides-card :is(a,button,input,select):focus-visible{outline:2px solid #6d27b5;outline-offset:3px}
+.se-guides-card :is(p,ol,ul){margin:.65rem 0}
+.se-guides-card table{width:100%;border-collapse:collapse;min-width:max-content;margin:.35rem 0}
+.se-guides-card :is(th,td){padding:.55rem;text-align:start;border-bottom:1px solid #e6dcfc}
+.se-guides-card caption{text-align:start;margin-bottom:.3rem}
+.se-guides-table {overflow:auto}
+.se-guide-components {list-style:none;padding:0}
+.se-guide-components li {display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.4rem 0;border-bottom:1px solid #e6dcfc}
+.se-guide-components label {display:flex;align-items:center;gap:.45rem;flex:1 1 11rem}
+.se-guide-components a {color:#61248e}
+.se-guide-components input {appearance:auto}
+.se-guides-card time {margin-inline-end:.65rem}
+.se-guides-admin {margin:1rem 0}
+.se-guides-admin label {display:grid;gap:.3rem;min-width:0}
+.se-guides-admin :is(select,input:not([type=checkbox])){box-sizing:border-box;min-width:0;width:100%;border:1px solid #c8b7e5;border-radius:.5rem;padding:.55rem;background:white;color:#24163a}
+.se-guides-admin fieldset,.se-guides-selects{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5rem,1fr));gap:.5rem;margin:.65rem 0;min-width:0}
+.se-guides-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.se-guides-admin form {margin:.75rem 0;border-block-start:1px solid #e6dcfc;padding-block:.65rem}
+.se-guides-admin [data-se-guide-choices] label{display:flex;align-items:center;gap:.45rem}

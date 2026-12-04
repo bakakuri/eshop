@@ -1,3 +1,5 @@
+import {assertSellerListingTools} from './seller-listing-tools-regression.mjs';
+import {assertFounderCatalogOps} from './founder-catalog-ops-regression.mjs';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {PNG} from 'pngjs';
@@ -6,8 +8,10 @@ import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
 import {assertSellerImport} from './seller-import-db.mjs';
 import {assertChatRetention} from './chat-retention-regression.mjs';
+import {assertPurchasePickup} from './purchase-pickup-regression.mjs';
 import {assertOrderNotifications} from './order-notifications-regression.mjs';
 import {assertGroupedPurchase} from './group-purchase-regression.mjs';
+import {assertProductGuides} from './product-guides-release.mjs';
 import {assertAdminCatalogActions} from './admin-catalog-regression.mjs';
 import {localAuth} from '../src/local-auth.mjs';
 import {localOrders} from '../src/local-orders.mjs';
@@ -21,7 +25,7 @@ const root=new pg.Pool({connectionString:db.href});
 const testRolePassword=randomBytes(24).toString('hex');
 const mk=role=>{const target=new URL(db);target.username=role;target.password=testRolePassword;return new pg.Pool({connectionString:target.href});};
 const publicPool=mk('eshop_public_app'),owners=mk('eshop_owner_runtime');
-let server;
+let server,strictServer;
 try{
  for(const name of ['001_runtime_role','003_public_auth_rate_limits','004_public_runtime_role','005_public_login_trigger','006_public_founder','007_owner_password_management','008_public_account_pages','009_public_profile','010_public_actor_scope','011_public_store_applications','012_catalog_popularity','013_private_purchase_chats','014_public_banners','015_seller_catalog_media','016_account_helpdesk','017_purchase_chat_read_and_close','018_optional_product_brand','019_taxonomy_requests','020_seller_offers','021_founder_taxonomy_inbox','022_managed_home_guides','023_category_brands','024_taxonomy_management','025_brand_category_inheritance','026_brand_photos','027_purchase_chat_milestones','028_purchase_chat_commerce','029_storefront_engagement','032_store_city_delivery_quotes','033_storefront_signals','034_seller_editor_drafts','035_public_seller_trust','037_founder_operations','038_search_insights','039_purchase_chat_reorders','044_storefront_delivery_cities']){
   await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
@@ -33,6 +37,7 @@ try{
  await root.query(await readFile(new URL('../cloud/046_purchase_chat_tracking.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/047_founder_application_queue.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/048_variant_restock.sql',import.meta.url),'utf8'));
+ for(const name of ['049_founder_search_periods', '051_product_guides', '053_purchase_terms_partial_returns', '054_purchase_order_complaints', '055_pickup_slots', '057_seller_publication_schedule', '059_founder_catalog_media_audit', '061_seller_order_pause']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -44,11 +49,17 @@ try{
  await publicAuth.register({email:'other@example.invalid',name:'other',password});
  const other=await publicAuth.login({email:'other@example.invalid',password});
  const allow=[];
- server=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:allow});
+ // This server covers historical clients; production's default is enforced by strictServer below.
+ server=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:allow,requireOrderTerms:false});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  allow.push('127.0.0.1:'+server.address().port);
- async function req(path,actor=null,body,crossOrigin=false,status=200){
-  const r=await fetch('http://'+allow[0]+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:crossOrigin?'https://other.example.invalid':'https://'+allow[0]})},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const strictHosts=[];
+ strictServer=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:strictHosts});
+ await new Promise(resolve=>strictServer.listen(0,'127.0.0.1',resolve));
+ strictHosts.push('127.0.0.1:'+strictServer.address().port);
+ const strictReq=(path,actor=null,body,crossOrigin=false,status=200)=>req(path,actor,body,crossOrigin,status,strictHosts[0]);
+ async function req(path,actor=null,body,crossOrigin=false,status=200,host=allow[0]){
+  const r=await fetch('http://'+host+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:crossOrigin?'https://other.example.invalid':'https://'+host})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const payload=r.status===204?null:await r.json();assert.equal(r.status,status,path+' '+JSON.stringify(payload));return payload;
  }
  // The public deployment gate exercises the real login HTTP path, including the cookie consumed by /me.
@@ -291,6 +302,31 @@ try{
  await req(chats,other,{action:'message',id:inquiry.id,text:'Denied outsider'},false,404);
  assert.deepEqual((await req(chats,other)).threads,[]);
  assert.equal((await req(chats+'?id='+inquiry.id,founder)).thread.id,inquiry.id);
+ const pausePath='/api/v1/seller/order-pause',availability='/api/v1/marketplace/order-availability?store='+fresh.id;
+ assert.deepEqual(await req(availability),{acceptsOrders:true});
+ await req(pausePath,null,undefined,false,401);
+ await req(pausePath,other,{paused:true},false,403);
+ await req(pausePath,buyer,{paused:true},true,403);
+ assert.equal((await req(pausePath,buyer,{paused:true})).paused,true);
+ assert.equal((await req(pausePath,buyer,{paused:true})).paused,true);
+ assert.deepEqual(await req(availability),{acceptsOrders:false});
+ assert.ok((await req('/api/v1/marketplace/stores')).stores.some(s=>s.id===fresh.id));
+ const pauseEmail='pause-buyer@example.invalid';
+ await ordinary.register({email:pauseEmail,name:'Pause buyer fixture',password});
+ const pauseBuyer=await publicAuth.login({email:pauseEmail,password});
+ assert.deepEqual(await req(chats,pauseBuyer,{...openChat,quantity:1},false,409),{error:'seller_orders_paused'});
+ await req('/api/v1/account/commerce',buyer,{userId:buyerId,action:'add',key:id,quantity:1});
+ const pausedQuote=await localOrder.quote(buyerId,request);
+ const pausedStock=(await root.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].reserved;
+ await assert.rejects(localOrder.place(buyerId,{...request,expectedTotal:pausedQuote.total,requestId:randomUUID()}),{message:'seller_orders_paused',code:'P0001'});
+ assert.equal((await root.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1',[id])).rows[0].reserved,pausedStock);
+ await req('/api/v1/account/commerce',buyer,{userId:buyerId,action:'remove',key:id});
+
+ assert.equal((await req(chats+'?id='+inquiry.id,founder)).thread.canReply,true);
+ assert.equal((await req(pausePath,buyer,{paused:false})).paused,false);
+ assert.deepEqual(await req(availability),{acceptsOrders:true});
+ await assert.rejects(publicPool.query('SELECT * FROM shop.seller_order_pauses'),{code:'42501'});
+
  const chatPhoto=async(who,hash=imageHash)=>fetch('http://'+allow[0]+chats+'/media?id='+inquiry.id+'&hash='+hash,{headers:who?{cookie:'eshop_local_session='+who.token}:{}});
  assert.equal((await chatPhoto(null)).status,401);
  assert.equal((await chatPhoto(other)).status,404);
@@ -809,6 +845,7 @@ try{
  await taxonomyChange(founder,'media','archive',{hash:replacedPhoto.image.slice(6,-4),archived:true});
  assert.equal((await imgGet('/assets/img/'+replacedPhoto.image)).status,404);
  await assertAdminCatalogActions(req,founder,catalog,other);
+ await assertProductGuides({root,req,owners,publicPool,founder,buyer,catalog,store:fresh.id});
  await req(adm,founder,{userId:ownerId,entity:'user',action:'assign-role',data:{id:catalogId,role:'customer'}});
  await req(adm+'?userId='+catalogId,catalog,undefined,false,403);
  await req(adm+'/unlock',founder,{},false,403);
@@ -902,7 +939,7 @@ try{
  assert.ok((await req('/data.json')).products.some(p=>p.id===stagedId));
  console.log('PASS category readiness: founder stages hidden listing, no public leak and direct enable blocked; only confirmed ready root is published.');
  }
- await assertGroupedPurchase({root,req,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id,orderRoute:ship,mediaHash:imageHash,baseUrl:'http://'+allow[0]});
+ await assertGroupedPurchase({root,req,strictReq,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id,orderRoute:ship,mediaHash:imageHash,baseUrl:'http://'+allow[0]});
  {
  const mailbox='application-queue-fixture@example.invalid';
  await publicAuth.register({email:mailbox,name:'Application Queue Fixture',password});
@@ -942,8 +979,13 @@ try{
  assert.ok(!(await req(taxS,founder)).requests.some(x=>x.id===categoryOnly.id));
  console.log('PASS founder application queue: private rejection reasons, store transitions, taxonomy kind/status pagination and applicant scope.');
  }
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ await assertSellerListingTools({root,req,sellerCatalog,buyer,other,publicPool,owners,listing,leaf:'qa-move-brand',media:ownImage});
+ await assertPurchasePickup({req,root,pool:publicPool,chats,buyer:other,seller:buyer,founder,outsider:await publicAuth.login({email:catalog.user.email,password}),unapproved:await publicAuth.login({email:'application-queue-fixture@example.invalid',password}),thread:sellerFlow});
+ await assertFounderCatalogOps({root,req,founder,buyer,publicPool});
  console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));
+ if(strictServer)await new Promise(r=>strictServer.close(r));
  await Promise.all([root.end(),publicPool.end(),owners.end()]);
 }

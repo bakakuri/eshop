@@ -1,4 +1,5 @@
 import {sellerImportPlan,sellerImportSummary} from '../cloud/seller-import.mjs';
+import {copySellerListing,inspectSellerListing,scheduleSellerListing} from '../cloud/seller-listing-tools.mjs';
 import {sellerBulkApply} from '../cloud/seller-bulk.mjs';
 import {changeSellerEditorDraft,readSellerEditorDraft} from '../cloud/seller-editor-drafts.mjs';
 import {brandPhotoChange,setBrandPhoto} from '../cloud/brand-photos.mjs';
@@ -56,9 +57,25 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
    const b=checkSellerCatalogInput(body);
    if(b.entity==='draft')return tx(actor,'catalog',async(c,_role,sellerId)=>({editorDraft:await changeSellerEditorDraft(c,sellerId,actor,b.action,b.data)}),true,null,true,false);
    if(b.entity==='bulk')return tx(actor,'catalog',async(c,_role,sellerId)=>{
-    const bulkUpdated=await sellerBulkApply(c,sellerId,actor,b.data);
-    return {...await sellerCatalogRead(c,sellerId),editorDraft:await readSellerEditorDraft(c,sellerId,actor),bulkUpdated};
+    const preview=b.action==='preview', result=await sellerBulkApply(c,sellerId,actor,b.data,{preview});
+    return {...await sellerCatalogRead(c,sellerId),editorDraft:await readSellerEditorDraft(c,sellerId,actor),...(preview?{bulkPreview:result}:{bulkUpdated:result})};
    },true,null,true);
+   if(b.entity==='product'&&['quality','duplicate','schedule','unschedule'].includes(b.action))
+    return tx(actor,'catalog',async(c,_role,sellerId)=>{
+     const {id,publishAt}=b.data;
+     const {rows:[row]}=await c.query('SELECT p.payload,d.is_demo FROM shop.catalog_products p JOIN shop.product_details d ON d.product_id=p.id WHERE p.id=$1 AND d.seller_id=$2',[id,sellerId]);
+     if(!row||row.is_demo)throw fail(404,'not_found');
+     let meta={};
+     if(b.action==='quality')meta.quality=await inspectSellerListing(c,sellerId,id,row.payload);
+     else if(b.action==='duplicate')meta.duplicateId=await copySellerListing(c,sellerId,id,row.payload);
+     else if(b.action==='schedule'){
+      if((await inspectSellerListing(c,sellerId,id,row.payload)).issues.length)throw fail(409,'seller_quality_failed');
+      await scheduleSellerListing(c,actor,sellerId,id,publishAt);
+     }else await c.query('DELETE FROM shop.seller_scheduled_publications WHERE product_id=$1 AND seller_id=$2',[id,sellerId]);
+     if(b.action!=='quality')await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,'seller.product.'+b.action,meta.duplicateId??id]);
+     return {...await sellerCatalogRead(c,sellerId),editorDraft:await readSellerEditorDraft(c,sellerId,actor),...meta};
+    },true,null,true);
+
    return service.change(actor,b,true,null,true);
   },
   get:(actor,expectedRole=null)=>tx(actor,'overview',async(c,role)=>dashboard(c,role),false,expectedRole),
@@ -111,18 +128,14 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
      }else if(scopedSeller&&action==='publish'){
       if(!old)throw fail(404,'not_found');
       if(old.status!=='draft'||old.demo===true||oldRow.is_demo===true)throw fail(409,'seller_listing_state');
-      str(old.title,160);price(old.price);if(old.oldPrice!==undefined&&price(old.oldPrice)<old.price)throw fail(400,'invalid_price');
-      const {rows:[publishStock]}=await c.query('SELECT on_hand,reserved FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
-      if(!publishStock||integer(publishStock.on_hand)<publishStock.reserved)throw fail(409,'stock_reserved');
-      const {rows:[ready]}=await c.query(`WITH RECURSIVE a AS (
-       SELECT id,parent_id,enabled FROM shop.categories WHERE id=$1
-       UNION SELECT c.id,c.parent_id,c.enabled FROM shop.categories c JOIN a ON c.id=a.parent_id
-      ) SELECT (EXISTS (SELECT 1 FROM a WHERE parent_id IS NULL) AND NOT EXISTS (SELECT 1 FROM a WHERE NOT enabled)
-       AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM shop.brands WHERE id=$2 AND enabled))) AS valid`,[oldRow.category_id,oldRow.brand_id]);
-      if(!ready?.valid)throw fail(400,'invalid_category_or_brand');
-      await gallery(c,Array.isArray(old.images)&&old.images.length?old.images:[old.image],imageValidator);
-      await normalizeOptions(c,old.optionGroups??[],old.variants??[],imageValidator);
+      await c.query('SELECT product_id FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
+      const {issues}=await inspectSellerListing(c,sellerId,id,old);
+      if(issues.includes('photo_missing'))throw fail(400,'invalid_gallery');
+      if(issues.includes('stock'))throw fail(409,'stock_reserved');
+      if(issues.includes('category')||issues.includes('brand'))throw fail(400,'invalid_category_or_brand');
+      if(issues.length)throw fail(409,'seller_quality_failed');
       await c.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}',to_jsonb('active'::text)) WHERE id=$1",[id]);
+      await c.query('DELETE FROM shop.seller_scheduled_publications WHERE product_id=$1 AND seller_id=$2',[id,sellerId]);
      }else if(action==='archive'){
       if(!old)throw fail(404,'not_found');
       await c.query('SELECT product_id FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);

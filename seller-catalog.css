@@ -130,3 +130,8 @@
 .se-seller-variant-preview-images img{width:42px;height:42px}
 .se-seller-variant-photos button[hidden]{display:none}
 .se-seller-variant-photo-options input[type=checkbox]{width:17px;height:17px;min-height:0;margin:0;accent-color:#763aa1}
+
+[data-quality-controls] form{display:grid;gap:.65rem;margin-block-start:.8rem;padding:.8rem;border:1px solid #dcd0ee;border-radius:.75rem}
+[data-quality-controls] label{display:grid;gap:.4rem}
+[data-quality-controls] input{min-width:0;width:100%;padding:.55rem;border:1px solid #a68fc9;border-radius:.5rem}
+.se-seller-schedule-state{font-size:.875rem;overflow-wrap:anywhere}

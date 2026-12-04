@@ -13,10 +13,10 @@ const sha=/^[a-f0-9]{64}$/;
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
 const fields={
  'product:save':['id','title','sku','price','oldPrice','stock','categoryId','brandId','image','images','description','optionGroups','variants','weightGrams','specifications','editorDraftRevision','sellerReturnsPolicy','sellerWarrantyPolicy'],
- 'bulk:update':['rows'],
+ 'bulk:update':['rows'],'bulk:preview':['rows'],
  'seller-import:preview':['rows','storeId'],'seller-import:create':['rows','storeId'],
  'draft:save':['revision','form'],'draft:discard':['revision'],
- 'product:stock':['id','stock'],'product:archive':['id'],'product:publish':['id'],
+ 'product:stock':['id','stock'],'product:archive':['id'],'product:publish':['id'],'product:quality':['id'],'product:duplicate':['id'],'product:schedule':['id','publishAt'],'product:unschedule':['id'],
  'media:upload':['filename','base64'],'media:archive':['hash','archived']
 };
 export function checkSellerCatalogInput(body){
@@ -109,8 +109,10 @@ export async function sellerCatalogRead(c,sellerId){
  WHERE seller_store_id=$1 ORDER BY created_at DESC,hash`,[sellerId]);
  const mediaQuota={fileLimit:sellerMediaLibraryLimit.files,byteLimit:sellerMediaLibraryLimit.bytes,filesUsed:assets.length,
   bytesUsed:assets.reduce((sum,m)=>sum+m.bytes,0)};
+ const {rows:scheduled}=await c.query('SELECT product_id,publish_at,state,error FROM shop.seller_scheduled_publications WHERE seller_id=$1',[sellerId]);
+ const schedules=new Map(scheduled.map(({product_id,publish_at,state,error})=>[product_id,{publishAt:publish_at,state,error}]));
  const media=assets.map(m=>({...m,path:'media/'+m.hash+'.png',previewUrl:'/api/v1/seller/catalog/media?hash='+m.hash}));
- return {store,products:products.map(p=>sanitizeProductPhotos(p,canView)),categories,brands,categoryBrands,media,mediaQuota,hasMore};
+ return {store,products:products.map(p=>({...sanitizeProductPhotos(p,canView),...(schedules.has(p.id)?{schedule:schedules.get(p.id)}:{})})),categories,brands,categoryBrands,media,mediaQuota,hasMore};
 }
 export async function sellerMediaPreview(c,sellerId,hash){
  if(typeof hash!=='string'||!sha.test(hash))throw fail(404,'not_found');

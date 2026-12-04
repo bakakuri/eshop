@@ -13,17 +13,20 @@ export function checkSellerBulk(data){
  }
  return data.rows;
 }
-export async function sellerBulkApply(c,sellerId,actor,data){
+export async function sellerBulkApply(c,sellerId,actor,data,{preview=false}={}){
  const rows=[...checkSellerBulk(data)].sort((a,b)=>a.id.localeCompare(b.id));
+ const review=[];
  for(const row of rows){
   const {rows:[item]}=await c.query(`SELECT p.payload,d.is_demo,i.reserved,i.on_hand,
    EXISTS (SELECT 1 FROM shop.variants v WHERE v.product_id=p.id AND v.enabled) AS variants
    FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id
-   JOIN shop.product_inventory i ON i.product_id=p.id WHERE d.seller_id=$1 AND p.id=$2 FOR UPDATE OF i`,[sellerId,row.id]);
+   JOIN shop.product_inventory i ON i.product_id=p.id WHERE d.seller_id=$1 AND p.id=$2 ${preview?'':'FOR UPDATE OF p,i'}`,[sellerId,row.id]);
   if(!item)throw fail(404,'not_found');
   const before=item.payload,beforeOld=before.oldPrice??before.price;
   if(item.is_demo||before.demo===true||item.variants||(Array.isArray(before.optionGroups)&&before.optionGroups.length)||!['active','draft'].includes(before.status))throw fail(409,'seller_bulk_not_supported');
   if(before.price!==row.expectedPrice||beforeOld!==row.expectedOldPrice||item.on_hand!==row.expectedStock)throw fail(409,'seller_bulk_changed');
+  if(row.stock!==undefined&&row.stock<item.reserved)throw fail(409,'stock_reserved');
+  if(preview){review.push({...row,title:before.title,currency:before.currency});continue;}
   const next={};
   if(row.stock!==undefined){
    if(row.stock<item.reserved)throw fail(409,'stock_reserved');
@@ -34,5 +37,5 @@ export async function sellerBulkApply(c,sellerId,actor,data){
   await c.query('UPDATE shop.catalog_products SET payload=payload||$2::jsonb WHERE id=$1',[row.id,JSON.stringify(next)]);
   await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,'seller.product.bulk',row.id]);
  }
- return rows.map(({id})=>id);
+ return preview?review:rows.map(({id})=>id);
 }

@@ -72,6 +72,11 @@
   const remark=t.content.querySelector('.phase-remark');
   if(remark)remark.textContent='აქ ჩანს შეკვეთები, გაგზავნის მონაცემები და დადასტურებული მიღებები.';
   const visible=receivedOrders.filter(o=>api.state.orderTab==='all'||o.milestone===api.state.orderTab);
+  for(const card of t.content.querySelectorAll('.order-card[data-act^="order-open:"]')){
+   const id=card.dataset.act.slice('order-open:'.length);
+   if(api.state.orders.some(order=>order.id===id))card.insertAdjacentHTML('afterend',
+    '<button type="button" class="se-pickup-button se-order-pdf-legacy" data-local-order-pdf="'+escape(id)+'">PDF შეჯამება</button>');
+  }
   if(!visible.length)return t.innerHTML;
   const stack=t.content.querySelector('.orders-stack');if(!stack)return t.innerHTML;
   const rows=visible.map(o=>{
@@ -86,10 +91,11 @@
    const sh=o.shipment,link=api.purchaseTrackingLink(sh?.trackingUrl);
    const shipment=sh&&(sh.carrier||sh.tracking||link)?'<div class="se-order-tracking"><strong>გზავნილის თვალყურის დევნება</strong>'+
     (sh.carrier?'<p>'+escape(sh.carrier)+'</p>':'')+(sh.tracking?'<p>გზავნილის ნომერი: <b>'+escape(sh.tracking)+'</b></p>':'')+link+'</div>':'';
+   const download='<button type="button" class="se-pickup-button" data-purchase-pdf="'+escape(o.threadId)+'">PDF შეჯამება</button>';
    const orderStatus=o.milestone==='delivered'?'მიღება დადასტურებულია':'გაგზავნილია';
    return '<article><img alt="" loading="lazy" decoding="async" src="'+escape(source)+'"><div><h3>'+escape(o.title||'პროდუქტი')+'</h3>'+
     '<p>'+orderStatus+(Number.isSafeInteger(o.quantity)&&o.quantity>0?' · რაოდენობა: '+o.quantity:'')+(when?' · '+escape(when):'')+'</p>'+lines+shipment+
-    '<a href="#/purchase-chat?id='+encodeURIComponent(o.threadId)+'">შეძენის მიმოწერა</a></div></article>';
+    '<a href="#/purchase-chat?id='+encodeURIComponent(o.threadId)+'">შეძენის მიმოწერა</a>'+download+'</div></article>';
   }).join('');
   if(!api.state.orders.some(o=>api.state.orderTab==='all'||o.status===api.state.orderTab))stack.querySelector('.phase-empty')?.remove();
   stack.insertAdjacentHTML('beforebegin','<section class="se-chat-order-records" aria-labelledby="se-chat-received"><h2 id="se-chat-received">ჩატიდან გაფორმებული შეკვეთები</h2>'+rows+'</section>');
