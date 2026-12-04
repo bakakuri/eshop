@@ -52,6 +52,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -75,6 +76,18 @@ try{
  async function req(path,actor=null,body,crossOrigin=false,status=200,host=allow[0]){
   const r=await fetch('http://'+host+path,{method:body===undefined?'GET':'POST',headers:{'x-vercel-forwarded-for':'192.0.2.77',...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(body===undefined?{}:{'content-type':'application/json',origin:crossOrigin?'https://other.example.invalid':'https://'+host})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   const payload=r.status===204?null:await r.json();assert.equal(r.status,status,path+' '+JSON.stringify(payload));return payload;
+ }
+ // Hosted business routes use the session, protect founder-only views, and reject cross-origin mutations.
+ for(const path of ['/api/v1/admin/business-logistics','/api/v1/admin/business-reporting','/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/account/business-finance']){
+  await strictReq(path,null,undefined,false,401);
+ }
+ for(const path of ['/api/v1/admin/business-logistics','/api/v1/admin/business-reporting','/api/v1/account/business-rewards?view=admin','/api/v1/account/business-finance?view=founder']){
+  await strictReq(path,buyer,undefined,false,403);
+  await strictReq(path,founder);
+ }
+ for(const path of ['/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/account/business-finance?view=buyer'])await strictReq(path,buyer);
+ for(const path of ['/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/admin/business-logistics']){
+  assert.equal((await strictReq(path,buyer,{action:'invalid'},true,403)).error,'same_origin_required');
  }
  // The public deployment gate exercises the real login HTTP path, including the cookie consumed by /me.
  const httpAuth='http://'+allow[0]+'/api/v1/auth/';

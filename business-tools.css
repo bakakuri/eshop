@@ -1,0 +1,25 @@
+/* Business screens only. Keep the storefront and the current order chat unchanged. */
+.phone>.screen.se-business-page{max-width:900px;margin-inline:auto;padding-inline:clamp(11px,3.8vw,22px);color:#351852;--se-business-ink:#351852;--se-business-border:#e9d8f4;--se-business-muted:#6a527b}
+.se-business-hero{padding:16px;border:1px solid #864bb1;border-radius:20px;margin-block:8px 14px;color:#fff;background:radial-gradient(ellipse at 92% 10%,#a55bd5 0%,transparent 52%),linear-gradient(140deg,#49216e,#793aab);box-shadow:0 10px 24px #572c742b}
+.se-business-hero h2,.se-business-hero p{margin:5px 0}
+.se-business-hero h2{color:#fff;font-size:clamp(1.05rem,5vw,1.55rem)}
+.se-business-hero p{color:#fbf0ff;line-height:1.45}
+.se-business-hero>span{display:inline-block;padding:3px 8px;border-radius:18px;background:#ffe69a;color:#482760;font-size:.74rem;font-weight:800}
+.se-business-section{margin:12px 0}
+.se-business-section>h2,.se-business-card>h2{font-size:1.02rem;margin:0 0 8px}
+.se-business-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:8px;min-width:0}
+.se-business-card{min-width:0;max-width:100%;padding:11px 12px;border:1px solid var(--se-business-border,#e9d8f4);border-radius:16px;background:#fff;box-shadow:0 6px 14px #5020750a;overflow-wrap:anywhere}
+.se-business-link{display:grid;grid-template-columns:38px minmax(0,1fr) 12px;gap:8px;align-items:center;text-decoration:none;color:#351852;min-height:67px}
+.se-business-link strong,.se-business-link small{display:block}
+.se-business-link small,.se-business-note{color:var(--se-business-muted,#6a527b);font-size:.77rem;line-height:1.4;margin-top:3px}
+.se-business-link i{font-style:normal;font-size:1.3rem;color:#7035a1}
+.se-business-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#efdefe,#fff0bb);color:#642897;font-weight:850;font-size:1.1rem}
+.se-business-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-block:6px}
+.se-business-page :is(button,input,select,textarea,.btn){min-height:44px}
+.se-business-page :is(input,textarea,select){max-width:100%;min-width:0;font-size:16px}
+.se-business-page :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid #762cb0;outline-offset:2px}
+.se-business-table{min-width:0;max-width:100%;overflow-x:auto}
+.se-business-table table{min-width:100%;border-collapse:collapse;text-align:start}
+.se-business-table :is(td,th){padding:6px 8px;text-align:start;border-bottom:1px solid #e9d8f4}
+.se-business-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:6px}
+.se-business-kpis>*{min-width:0;padding:7px;border-radius:9px;background:#f8effd}

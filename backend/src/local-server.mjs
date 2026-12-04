@@ -1,3 +1,8 @@
+import {businessLogistics} from '../cloud/business-logistics.mjs';
+import {businessB2B} from '../cloud/business-b2b.mjs';
+import {businessRewards} from '../cloud/business-rewards.mjs';
+import {businessFinance} from '../cloud/business-finance.mjs';
+import {businessReporting} from '../cloud/business-reporting.mjs';
 import {safeFailureEvent} from '../cloud/safe-failure-events.mjs';
 import {sellerHours,sellerOperations,sellerReplies} from '../cloud/seller-operations.mjs';
 import {mediaObjectAdapter,mediaObjectColumns,readMediaObject} from '../cloud/private-media-objects.mjs';
@@ -525,6 +530,26 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     await recordCatalogView(pool,req.headers,await readJson(req,512));
     res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
     return res.end();
+   }
+   // Hosted business tools use the verified account, never an identity from the request body.
+   if(publicCloud&&['/api/v1/admin/business-logistics','/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/account/business-finance','/api/v1/admin/business-reporting'].includes(path)){
+    const readOnly=path.endsWith('/business-finance')||path.endsWith('/business-reporting');
+    if(req.method!=='GET'&&(req.method!=='POST'||readOnly))return json(res,405,{error:'method_not_allowed'},{Allow:readOnly?'GET':'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);
+    if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const founderOnly=path.startsWith('/api/v1/admin/');
+    if(founderOnly&&!user.founder)return json(res,403,{error:'founder_required'},privateResponse);
+    if(founderOnly&&!ownerPool)return json(res,503,{error:'business_unavailable'},privateResponse);
+    const body=req.method==='POST'?await readJson(req,4096):null;
+    let data;
+    if(path.endsWith('/business-logistics'))data=await businessLogistics(ownerPool,user,body);
+    else if(path.endsWith('/business-b2b'))data=await businessB2B(pool,user,body);
+    else if(path.endsWith('/business-rewards'))data=await businessRewards(pool,user,allowedRequestQuery(url.searchParams,req.query,['view']),body);
+    else if(path.endsWith('/business-finance'))data=await businessFinance(pool,user,allowedRequestQuery(url.searchParams,req.query,['view','days','before','cursor']));
+    else data=await businessReporting(ownerPool,user,allowedRequestQuery(url.searchParams,req.query,['days']));
+    return json(res,200,data,privateResponse);
    }
    if(publicCloud&&!publicRouteAllowed(path,req.method))return json(res,403,{error:'not_open_during_public_testing'});
    if(path.startsWith('/api/v1/auth/')){
