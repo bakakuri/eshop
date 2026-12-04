@@ -41,6 +41,7 @@ test('PostgreSQL finance query preserves account scope, agreement sums, statuses
    CREATE TABLE shop.purchase_chat_commerce(thread_id uuid PRIMARY KEY, quote jsonb,cancellation jsonb,return_request jsonb);
    CREATE TABLE shop.purchase_chat_messages(thread_id uuid,created_at timestamptz,milestone text);
    CREATE TABLE shop.purchase_chat_line_returns(thread_id uuid,status text);
+   CREATE TABLE shop.purchase_chat_proposals(thread_id uuid PRIMARY KEY,quote jsonb,items jsonb,buyer_confirmed_at timestamptz);
    CREATE ROLE finance_test;
    ALTER TABLE shop.purchase_chat_threads ENABLE ROW LEVEL SECURITY;
    CREATE POLICY participants ON shop.purchase_chat_threads FOR SELECT TO finance_test USING
@@ -59,6 +60,8 @@ test('PostgreSQL finance query preserves account scope, agreement sums, statuses
   await add(14,buyer,'paid','GEL',9,{currency:'GEL',total:'oops',subtotal:9,shippingFee:0});
   await db.query("INSERT INTO shop.purchase_chat_messages VALUES($1,now(),'paid')",[id]);
   await db.query("INSERT INTO shop.purchase_chat_line_returns VALUES($1,'approved')",[id]);
+  await db.query("INSERT INTO shop.purchase_chat_proposals SELECT thread_id,quote,$2::jsonb,now() FROM shop.purchase_chat_commerce WHERE thread_id=$1",
+   [id,JSON.stringify([{title:'კლავიატურა',quantity:1,price:9.75,currency:'GEL'}])]);
   await db.query("UPDATE shop.purchase_chat_commerce SET return_request='{\"status\":\"pending\",\"reason\":\"PRIVATE NOTE\"}' WHERE thread_id=$1",[id]);
   await db.exec("SET ROLE finance_test");
   const pool={connect:async()=>({query:db.query.bind(db),release(){}})};
@@ -68,6 +71,10 @@ test('PostgreSQL finance query preserves account scope, agreement sums, statuses
   const order=own.rows.find(x=>x.id===id);
   assert.equal(order.totalMinor,'975'); assert.ok(order.confirmedAt); assert.equal(order.wholeReturn,'pending');
   assert.deepEqual(order.partialReturns,{approved:1});
+  assert.equal(order.invoiceDraftAvailable,true);
+  const draft=(await businessFinance(pool,buyer,q({draft:id}))).document;
+  assert.equal(draft.totalMinor,'975'); assert.equal(draft.items[0].unitMinor,'975');
+  await assert.rejects(businessFinance(pool,otherBuyer,q({draft:id})),{status:404});
   assert.equal(JSON.stringify(own).includes('PRIVATE NOTE'),false);
   assert.equal((await businessFinance(pool,buyer,q({view:'seller'}))).rows.length,0);
   assert.equal((await businessFinance(pool,store,q({view:'seller'}))).rows.length,3);

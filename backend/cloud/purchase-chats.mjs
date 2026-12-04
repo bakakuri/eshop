@@ -399,11 +399,14 @@ export async function purchaseChats(pool,actor,query,body=null){
   const text=(x,max)=>typeof x==='string'&&x.trim()&&[...x.trim()].length<=max&&!/[\u0000-\u0009\u000b-\u001f\u007f]/.test(x);
   let sql,params,window;
   if(action==='offer_terms'){
-   if(!hasOnly(body,['id','action','shippingFee','terms','replyDueAt','offerExpiresAt'])||!nMoney(body.shippingFee)||!body.terms||Array.isArray(body.terms)||typeof body.terms!=='object'||
+   if(!hasOnly(body,['id','action','shippingFee','terms','replyDueAt','offerExpiresAt','couponCode'])||(Object.hasOwn(body,'couponCode')&&(typeof body.couponCode!=='string'||!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(body.couponCode)))||!nMoney(body.shippingFee)||!body.terms||Array.isArray(body.terms)||typeof body.terms!=='object'||
      !hasOnly(body.terms,['city','country','method','conditions','etaEarliest','etaLatest','paymentTerms','dispatchBy'])||
      Object.values(body.terms).some(x=>typeof x!=='string'||x.length>500))throw fail(400,'purchase_chat_invalid_request');
-   sql='SELECT shop.purchase_chat_offer_terms($1,$2,$3::jsonb,$4::jsonb) AS outcome';
+   // Adding a code is a positive, seller-only decision for this quote, never a buyer-side deduction.
+   sql=body.couponCode===undefined?'SELECT shop.purchase_chat_offer_terms($1,$2,$3::jsonb,$4::jsonb) AS outcome':
+    'SELECT shop.purchase_chat_offer_reward_terms($1,$2,$3::jsonb,$4::jsonb,$5) AS outcome';
    params=[id,randomUUID(),{shippingFee:body.shippingFee},body.terms];
+   if(body.couponCode!==undefined)params.push(body.couponCode);
    window=[shippingWindow(body.replyDueAt),shippingWindow(body.offerExpiresAt)];
   }else if(action==='confirm_terms'){
    if(!hasOnly(body,['id','action','revision'])||!uuid(revision))throw fail(400,'purchase_chat_invalid_request');
@@ -424,6 +427,7 @@ export async function purchaseChats(pool,actor,query,body=null){
   return actorTxn(pool,actor,async c=>{
    if(window?.some(Boolean))await c.query("SELECT set_config('eshop.shipping_reply_due',coalesce($1,''),true),set_config('eshop.shipping_offer_expiry',coalesce($2,''),true)",window);
    const {rows:[result]}=await c.query(sql,params).catch(error=>{
+    if(error.code==='23514'&&error.message==='purchase_coupon_unavailable')throw fail(409,error.message);
     if(error.code==='23514'&&['purchase_window_invalid','purchase_offer_expired'].includes(error.message))throw fail(error.message==='purchase_offer_expired'?409:400,error.message);
     throw error;
    });

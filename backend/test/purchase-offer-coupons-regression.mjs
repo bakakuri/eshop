@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+export async function assertOfferCoupons({root,req,chats,buyer,seller,outsider,founder,storeId}){
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const p='qa-coupon-terms',code='QACOUPON15';
+ await root.query("INSERT INTO shop.categories(id,root_id,title,position) VALUES($1,$1,'Coupon fixture',42)",[p]);
+ await root.query('INSERT INTO shop.catalog_products(id,payload) VALUES ($1,$2)',[p,{id:p,title:'Coupon fixture',brand:'Fixture brand',price:12.15,stock:5,status:'active',category:p,currency:'GEL',image:'brand-bags.png'}]);
+ await root.query('INSERT INTO shop.product_details(product_id,root_id,category_id,sku,is_demo,seller_id) VALUES($1,$1,$1,$1,false,$2)',[p,storeId]);
+ await root.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,$2)',[p,5]);
+ const rewards='/api/v1/account/business-rewards';
+ await req(rewards,founder,{action:'coupon_create',code,name:'Disposable order discount',percent:15,minimumMinor:100,endsAt:new Date(Date.now()+864000000).toISOString()});
+ const id=(await req(chats,buyer,{action:'open',productId:p,quantity:1,termsVersion:2})).thread.id;
+ const date=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
+ const base={action:'offer_terms',id,shippingFee:4.25,terms:{city:'თბილისი',country:'GE',method:'courier',conditions:'',etaEarliest:date,etaLatest:date,paymentTerms:'შეთანხმებით'}};
+ await req(chats,outsider,{...base,couponCode:code},false,404);
+ await req(chats,buyer,{...base,couponCode:code},false,403);
+ assert.equal((await req(chats,seller,{...base,couponCode:'MISSING'},false,409)).error,'purchase_coupon_unavailable');
+ assert.equal((await root.query('SELECT count(*)::int AS n FROM shop.purchase_chat_proposals WHERE thread_id=$1',[id])).rows[0].n,0);
+ const standard=(await req(chats,seller,base)).thread.proposal;
+ assert.equal(standard.quote.total,16.4);assert.equal(standard.quote.couponCode,undefined);
+ const offer=(await req(chats,seller,{...base,couponCode:code})).thread.proposal;
+ assert.deepEqual(offer.quote,{subtotal:12.15,shippingFee:4.25,total:14.58,currency:'GEL',couponCode:code,couponPercent:15,couponDiscount:1.82});
+ assert.equal((await req(chats,buyer,{action:'confirm_terms',id,revision:standard.revision},false,409)).error,'purchase_agreement_stale');
+ await req(rewards,founder,{action:'coupon_set_enabled',code,enabled:false});
+ assert.equal((await req(chats,buyer,{action:'confirm_terms',id,revision:offer.revision},false,409)).error,'purchase_coupon_unavailable');
+ assert.equal((await root.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1',[p])).rows[0].reserved,0);
+ await req(rewards,founder,{action:'coupon_set_enabled',code,enabled:true});
+ const request={action:'confirm_terms',id,revision:offer.revision};
+ const result=(await req(chats,buyer,request)).thread;
+ assert.equal(result.milestone,'awaiting_payment');assert.deepEqual(result.quote,offer.quote);
+ assert.equal((await root.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1',[p])).rows[0].reserved,1);
+ await req(rewards,founder,{action:'coupon_set_enabled',code,enabled:false});
+ assert.deepEqual((await req(chats,buyer,request)).thread.quote,offer.quote);
+ const invoice='/api/v1/account/business-finance?view=buyer&draft='+id;
+ const {document}=await req(invoice,buyer);
+ assert.equal(document.taxInvoice,false);assert.equal(document.totalMinor,'1458');assert.equal(document.couponDiscountMinor,'182');
+ await req(invoice,outsider,undefined,false,404);
+
+ assert.equal((await root.query('SELECT reserved FROM shop.product_inventory WHERE product_id=$1',[p])).rows[0].reserved,1);
+ console.log('PASS seller-funded coupon: no unauthorized application; exact eligible immutable quote, round down to cents, expiry/pause protection, no double reservation.');
+}

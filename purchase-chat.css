@@ -201,3 +201,8 @@
 }
 .se-order-payment-note{display:block;color:#f1ddfb;font-size:.73rem;margin-top:8px}
 .se-order-hero>.se-chat-button{margin-top:8px;background:#ffe69a;color:#482760;border-color:#ffe69a}
+
+.se-order-logistics .se-courier-export{display:grid;justify-items:start;gap:3px;margin:6px 0;padding:7px;border-radius:10px;background:#fff9e7}
+.se-order-logistics .se-courier-export small{line-height:1.35;color:#654d77;font-size:.73rem}
+
+.se-chat-room .se-chat-order-form .se-coupon-opt-in{grid-template-columns:22px minmax(0,1fr);align-items:center;gap:7px;min-height:44px}

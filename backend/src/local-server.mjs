@@ -547,7 +547,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(path.endsWith('/business-logistics'))data=await businessLogistics(ownerPool,user,body);
     else if(path.endsWith('/business-b2b'))data=await businessB2B(pool,user,body);
     else if(path.endsWith('/business-rewards'))data=await businessRewards(pool,user,allowedRequestQuery(url.searchParams,req.query,['view']),body);
-    else if(path.endsWith('/business-finance'))data=await businessFinance(pool,user,allowedRequestQuery(url.searchParams,req.query,['view','days','before','cursor']));
+    else if(path.endsWith('/business-finance'))data=await businessFinance(pool,user,allowedRequestQuery(url.searchParams,req.query,['view','days','before','cursor','draft']));
     else data=await businessReporting(ownerPool,user,allowedRequestQuery(url.searchParams,req.query,['days']));
     return json(res,200,data,privateResponse);
    }

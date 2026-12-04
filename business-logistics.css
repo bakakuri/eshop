@@ -23,3 +23,4 @@
 .se-logistics-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
 .se-logistics-stats>p{padding:7px;border-radius:9px;background:#f4e9ff}
 @media(min-width:650px){.se-logistics-page form{grid-template-columns:repeat(2,minmax(0,1fr))}.se-logistics-page form>h3{grid-column:1/-1}}
+.se-logistics-page .se-logistics-drift{padding:9px;border-radius:9px;background:#fff3cb;color:#623b10}

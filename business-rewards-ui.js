@@ -29,7 +29,7 @@
   const list=(api.state.items||[]).filter(p=>p?.currency==='GEL'&&p.id&&p.title&&Number(p.stock)>0).slice(0,100);
   return '<div class="se-business-grid">'+card('ლოიალობის ქულები','<p class="se-business-kpis"><strong>'+s(d.points)+'</strong> ქულა</p>'+
    '<p>ერთ ჩაბარებულ შეკვეთაზე ირიცხება ერთი ქულა. გაუქმებულ და დასაბრუნებელ შეკვეთებს არ ვითვლით. ქულა ნაღდი ფული არ არის და ამ ეტაპზე ფასს არ ცვლის.</p>')+
-   card('კუპონის შემოწმება','<p>საბაზო ფასის წინასწარი დათვლა, ვარიანტისა და მიწოდების გარეშე. კუპონი შეთანხმებულ შეკვეთას არ ცვლის.</p>'+
+   card('კუპონის შემოწმება','<p>საბაზო ფასის წინასწარი დათვლა, ვარიანტისა და მიწოდების გარეშე. ფასდაკლება აისახება მხოლოდ მაშინ, თუ კუპონს გამყიდველი შეთავაზებაში დაამატებს და შენ პირობებს დაადასტურებ.</p>'+
     (list.length?form('coupon_preview',field('კუპონის კოდი','code','required minlength="3" maxlength="32" autocomplete="off" autocapitalize="characters"')+
      '<label>პროდუქტი<select name="productId" required><option value="">აირჩიე პროდუქტი</option>'+list.map(p=>'<option value="'+s(p.id)+'">'+s(p.title)+'</option>').join('')+'</select></label>'+
      field('რაოდენობა','quantity','required type="number" min="1" max="99" step="1" value="1"'),'შემოწმება'):'<p>ლარში ხელმისაწვდომი პროდუქტები ჯერ არ ჩანს.</p>'))+
@@ -39,7 +39,7 @@
   const list=d.coupons?.length?'<ul>'+d.coupons.map(c=>'<li><strong>'+s(c.code)+'</strong> · '+s(c.name)+' · '+s(c.percent)+'%'+
    '<small> · მინ. '+s(money(c.minimumMinor))+' · '+s(date(c.endsAt))+' · '+(c.active?'აქტიურია':'არააქტიურია')+'</small>'+
    (Date.parse(c.endsAt)>Date.now()?' '+button(c.enabled?'შეჩერება':'ჩართვა','coupon_set_enabled','data-code="'+s(c.code)+'" data-enabled="'+(!c.enabled)+'"'):'')+'</li>').join('')+'</ul>':'<p>კუპონი ჯერ არ არის შექმნილი.</p>';
-  return '<div class="se-business-grid">'+card('კუპონის შექმნა','<p>კოდი გამოიყენება წინასწარი დათვლისთვის და არა შეკვეთის თანხის ავტომატური შეცვლისთვის.</p>'+
+  return '<div class="se-business-grid">'+card('კუპონის შექმნა','<p>კოდი შეკვეთის თანხას ავტომატურად არ ცვლის. თითო შეთავაზებაზე მის გამოყენებას და დაფინანსებას გამყიდველი ცალკე ადასტურებს.</p>'+
    form('coupon_create',field('სახელი','name','required maxlength="100"')+field('კოდი','code','required maxlength="32" minlength="3" autocomplete="off" autocapitalize="characters"')+
     field('ფასდაკლება (%)','percent','required type="number" min="1" max="75" step="1"')+field('მინიმალური ნივთების ფასი (₾)','minimum','required inputmode="decimal" value="0"')+
     field('მოქმედებს თარიღამდე (მოწყობილობის დრო)','endsAt','required type="datetime-local"'),'კუპონის შექმნა'))+

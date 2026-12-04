@@ -20,6 +20,7 @@ import {assertShippingLifecycle} from './purchase-shipping-lifecycle-regression.
 import {assertPurchasePickup} from './purchase-pickup-regression.mjs';
 import {assertOrderNotifications} from './order-notifications-regression.mjs';
 import {assertGroupedPurchase} from './group-purchase-regression.mjs';
+import {assertOfferCoupons} from './purchase-offer-coupons-regression.mjs';
 import {assertProductGuides} from './product-guides-release.mjs';
 import {assertAdminCatalogActions} from './admin-catalog-regression.mjs';
 import {localAuth} from '../src/local-auth.mjs';
@@ -52,7 +53,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -977,6 +978,7 @@ try{
  console.log('PASS category readiness: founder stages hidden listing, no public leak and direct enable blocked; only confirmed ready root is published.');
  }
  await assertGroupedPurchase({root,req,strictReq,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id,orderRoute:ship,mediaHash:imageHash,baseUrl:'http://'+allow[0]});
+ await assertOfferCoupons({root,req:strictReq,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id});
  {
  const mailbox='application-queue-fixture@example.invalid';
  await publicAuth.register({email:mailbox,name:'Application Queue Fixture',password});

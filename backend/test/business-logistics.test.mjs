@@ -28,3 +28,15 @@ test('maps duplicate/stale records and missing migration to appropriate service 
   await assert.rejects(businessLogistics({query:async()=>{throw Object.assign(Error(),{code});}},founder,sample),{status,message});
  }
 });
+test('warehouse plans accept exact variant IDs and explicit optimistic quantity', async()=>{
+ const plan={action:'allocate',storeId,warehouseId:id,productId:'test-product',variantId:'9223372036854775807',quantity:0,expectedQuantity:3};
+ assert.deepEqual(normalizeBusinessLogistics(plan),{...plan,search:''});
+ for(const patch of [{expectedQuantity:undefined},{quantity:-1},{variantId:12},{variantId:'9223372036854775808'},{variantId:'01'},{productId:'bad/product'}])
+  assert.throws(()=>normalizeBusinessLogistics({...plan,...patch}),{status:400,message:'logistics_invalid'});
+ const pool={query:async(sql,params)=>{
+  assert.match(sql,/founder_warehouse_inventory/);
+  assert.deepEqual(params,[id,{action:'inventory',storeId,search:'test product'}]);
+  return {rows:[{result:{storeId,products:[]}}]};
+ }};
+ assert.deepEqual(await businessLogistics(pool,founder,{action:'inventory',storeId,search:' test  product '}),{storeId,products:[]});
+});

@@ -12,6 +12,27 @@
   purchase_code_invalid:'კოდი არასწორია.',purchase_code_unavailable:'კოდი აღარ მოქმედებს ან ცდების ლიმიტი ამოიწურა.',
   purchase_code_already_active:'უკვე გაქვს მოქმედი კოდი. ახლისთვის დაელოდე ვადის ამოწურვას.'};
  let ctx=null;
+ const csvCell=value=>{
+  let v=String(value??'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim();
+  if(/^[=+@-]/.test(v))v="'"+v;
+  return '"'+v.replace(/"/g,'""')+'"';
+ };
+ function manifestRows(c){
+  const d=c?.data;
+  if(!validId(c?.id)||!d?.canManageParcels||!Array.isArray(d.parcels))return [];
+  return d.parcels.slice(0,20).filter(p=>validId(p?.id)&&typeof p.carrier==='string'&&p.carrier&&typeof p.tracking==='string'&&p.tracking)
+   .map(p=>[c.id,p.id,p.label,p.carrier,p.tracking,labels[p.state]||'—',d.acceptedAddress||'']);
+ }
+ function downloadManifest(c){
+  if(ctx!==c||c.actor!==api.state.localUserId||c.busy)return false;
+  const rows=manifestRows(c);if(!rows.length)return false;
+  const headers=['შეკვეთის ID','ამანათის ID','აღწერა','გადამზიდავი','გზავნილის ნომერი','სტატუსი','შეთანხმებული მისამართი'];
+  const content='\ufeff'+[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+  const href=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');
+  link.href=href;link.download='easyshop-courier-'+c.id+'.csv';document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(href),2000);
+  return true;
+ }
  const button=(label,action,id,state)=>'<button type="button" class="se-pickup-button" data-ship-action="'+s(action)+'"'+(id?' data-id="'+s(id)+'"':'')+(state?' data-state="'+s(state)+'"':'')+'>'+s(label)+'</button>';
  const input=(key,label,max,attrs='')=>'<label>'+s(label)+'<input type="text" name="'+key+'" maxlength="'+max+'" required '+attrs+'></label>';
  const form=(action,body,label)=>'<form data-ship-form="'+action+'">'+body+'<button class="se-pickup-button" type="submit">'+s(label)+'</button></form>';
@@ -34,6 +55,8 @@
    (d.canDecideAddress&&address?button('მისამართის დადასტურება','accept_address',address.id)+button('უარყოფა','reject_address',address.id):'')+
    (d.parcels?.length?'<h3>ამანათები</h3><ul>'+d.parcels.map(x=>'<li>'+s(x.label)+' · '+s(x.carrier)+' · '+s(x.tracking)+' · '+s(labels[x.state]||'')+
      (d.canManageParcels&&next[x.state]?button('ეტაპი: '+labels[next[x.state]],'advance_parcel',x.id,next[x.state]):'')+'</li>').join('')+'</ul>':'')+
+   (manifestRows(c).length?'<div class="se-courier-export">'+button('ამანათების CSV ჩამოტვირთვა','download_manifest')+
+    '<small>ფაილში წერია ამანათის მონაცემები და შეთანხმებული მისამართი. კურიერს არაფერი ეგზავნება ავტომატურად.</small></div>':'')+
    (d.canManageParcels?form('add_parcel',input('label','ამანათის აღწერა',120)+input('carrier','გადამზიდავი',80)+input('tracking','გზავნილის ნომერი',100),'ამანათის დამატება'):'')+
    (d.handoverAt?'<p>ადგილზე გატანა დადასტურებულია · '+s(date(d.handoverAt))+'</p>':'')+
    (d.canIssueCode?button('გატანის ერთჯერადი კოდის მიღება','issue_code'):'')+
@@ -77,6 +100,7 @@
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-ship-action]');if(!ctx||!b||!ctx.section.contains(b))return;
   e.preventDefault();const {shipAction:action,id,state}=b.dataset;
+  if(action==='download_manifest'){downloadManifest(ctx);return;}
   void fetchPanel(ctx,action==='refresh'?null:{action,...(id?{id}:{}),...(state?{state}:{})});
  });
  document.addEventListener('submit',e=>{

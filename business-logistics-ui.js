@@ -7,7 +7,7 @@
  }, directory='/api/v1/admin/business-logistics', delivery='/api/v1/seller/delivery-rates';
  const alias=page=>page.replace(/^business-/,'admin-'), routeFor=page=>page.replace(/^admin-/,'business-');
  const currentPage=()=>alias(api.state.page);
- const errors={logistics_duplicate:'ამ მაღაზიას იგივე დასახელების ჩანაწერი უკვე აქვს.',logistics_stale:'ჩანაწერი შეიცვალა. განაახლე მონაცემები და ხელახლა სცადე.',logistics_limit:'ჩანაწერების ლიმიტი ამოიწურა.',logistics_invalid:'გადაამოწმე ველები.',delivery_invalid_rate:'გადაამოწმე ტარიფის ველები.',logistics_unavailable_store:'მაღაზია აღარ არის დამტკიცებული.',delivery_rate_limit:'ამ მაღაზიის ტარიფების ლიმიტი ამოიწურა.'};
+ const errors={allocation_stock_exceeded:'რაოდენობა აჭარბებს ამ დროისთვის თავისუფალ მარაგს. განაახლე მონაცემები ან შეამცირე განაწილება.',allocation_stale:'განაწილება შეიცვალა. ძებნით განაახლე პროდუქტი და ხელახლა სცადე.',allocation_product_unavailable:'პროდუქტი ან ვარიანტი მიუწვდომელია.',allocation_warehouse_unavailable:'საწყობი აღარ არის აქტიური. მხოლოდ არსებული განაწილების განულებაა შესაძლებელი.',allocation_variant_required:'ამ პროდუქტისთვის აირჩიე ვარიანტი.',logistics_duplicate:'ამ მაღაზიას იგივე დასახელების ჩანაწერი უკვე აქვს.',logistics_stale:'ჩანაწერი შეიცვალა. განაახლე მონაცემები და ხელახლა სცადე.',logistics_limit:'ჩანაწერების ლიმიტი ამოიწურა.',logistics_invalid:'გადაამოწმე ველები.',delivery_invalid_rate:'გადაამოწმე ტარიფის ველები.',logistics_unavailable_store:'მაღაზია აღარ არის დამტკიცებული.',delivery_rate_limit:'ამ მაღაზიის ტარიფების ლიმიტი ამოიწურა.'};
  const methods={courier:'კურიერი',post:'ფოსტა',express:'ექსპრესი'},currencies=['GEL','EUR','GBP','USD'];
  const auth=()=>api.state.localUserId&&api.state.publicFounder===true&&api.state.localRole==='admin';
  const inModule=()=>Object.hasOwn(routeTitles,currentPage());
@@ -58,6 +58,53 @@
    enabled(e.enabled)+'<button class="btn btn-purple" type="submit">ტარიფის შენახვა</button>'+
    (c.editRate?btn('გაუქმება','data-bl-cancel','rate'):'')+'</form></section>';
  }
+ async function stockCall(c,values){
+  if(c.stockBusy||!alive(c))return;
+  c.stockBusy=true;c.stockError='';c.stockInfo='';
+  const st=c.storeId;
+  try{
+   const r=await fetch(directory,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000),body:JSON.stringify({storeId:st,...values})});
+   const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');
+   if(!alive(c)||c.storeId!==st)return;
+   if(!Array.isArray(data.products)||data.storeId!==st)throw Error('request_failed');
+   c.stockData=data.products;
+   if(!c.stockData.some(p=>p.id===c.stockProduct)){c.stockProduct='';c.stockPlan=null;}
+   if(values.action==='allocate'){c.stockPlan=null;c.stockInfo='განაწილება განახლდა.';}
+  }catch(e){if(alive(c)&&c.storeId===st)c.stockError=errors[e.message]||'მარაგის მონაცემები ვერ ჩაიტვირთა. სცადე ხელახლა.';}
+  finally{c.stockBusy=false;if(alive(c)&&c.storeId===st&&currentPage()==='admin-warehouses')api.render();}
+ }
+ const variantTitle=v=>'ვარიანტი '+v.id+(Object.values(v.options||{}).length?' · '+Object.values(v.options||{}).join(' / '):'');
+ function allocationView(c,warehouses){
+  if(!warehouses.length)return '<section><h2>მარაგის განაწილება</h2><p>განაწილებამდე დაამატე საწყობი.</p></section>';
+  if(!c.stockData&&!c.stockBusy&&!c.stockError)queueMicrotask(()=>stockCall(c,{action:'inventory',search:c.stockQuery||''}));
+  const stock=c.stockData||[],p=stock.find(x=>x.id===c.stockProduct);
+  const a=p?.allocations||[],v=p?.variants||[];
+  const byWarehouse=(id)=>warehouses.find(w=>w.id===id);
+  const variants=v.filter(x=>x.enabled&&Number.isInteger(x.available));
+  const over=p&&(p.planned>p.available||v.some(x=>x.planned>(x.available??0))||a.some(x=>x.variantId&&(!v.some(y=>y.id===x.variantId&&y.enabled))||!byWarehouse(x.warehouseId)?.enabled));
+  const rows=a.map((r,i)=>{
+   const variant=v.find(x=>x.id===r.variantId),name=byWarehouse(r.warehouseId)?.name||'მიუწვდომელი საწყობი';
+   return '<li><div><strong>'+s(name)+'</strong><span>'+s(r.variantId?(variant?variantTitle(variant):'ვარიანტი '+r.variantId):'ძირითადი მარაგი')+' · '+s(r.quantity)+' ერთეული</span></div>'+btn('რედაქტირება','data-bl-plan',i)+'</li>';
+  }).join('');
+  const plan=c.stockPlan,active=warehouses.filter(x=>x.enabled),edit=plan&&p;
+  const form=p&&(active.length||edit)?'<form data-bl-form="allocation"><h3>'+(edit?'განაწილების შეცვლა':'საწყობზე განაწილება')+'</h3>'+
+   (edit?'<p>'+s(byWarehouse(plan.warehouseId)?.name||'საწყობი')+(plan.variantId?' · '+s(variantTitle(v.find(y=>y.id===plan.variantId)||{id:plan.variantId})):'')+'</p>':
+    '<label>საწყობი<select name="warehouseId">'+active.map(w=>option(w.id,w.name,false)).join('')+'</select></label>'+
+    '<label>მარაგის ტიპი<select name="variantId">'+(v.some(x=>x.enabled)?'':option('','ძირითადი მარაგი',false))+
+     variants.map(x=>option(x.id,variantTitle(x)+' · თავისუფალია '+s(x.available),false)).join('')+'</select></label>')+
+   input('quantity','რაოდენობა',edit?plan.quantity:'','type="number" min="0" max="100000000" step="1" required')+
+   '<small>0 ნიშნავს ჩანაწერის მოხსნას.</small><button class="btn btn-purple" type="submit"'+(c.stockBusy?' disabled':'')+'>განაწილების შენახვა</button>'+
+   (edit?btn('გაუქმება','data-bl-cancel','allocation'):'')+'</form>':'';
+  return '<section><h2>მარაგის განაწილება</h2><p>ეს მხოლოდ საწყობის გეგმაა. რაოდენობა მოწმდება თავისუფალ მარაგთან, მაგრამ შეკვეთას არ ჯავშნის და გაყიდვად მარაგს არ ცვლის.</p>'+
+   '<form data-bl-form="inventory">'+input('search','მოძებნე პროდუქტი სახელით ან SKU-თი',c.stockQuery||'','type="search" maxlength="100"')+
+   '<button class="btn btn-white" type="submit"'+(c.stockBusy?' disabled':'')+'>მოძებნა / განახლება</button></form>'+
+   '<p role="status">'+s(c.stockInfo||(!c.stockData&&!c.stockError?'იტვირთება…':''))+'</p>'+(c.stockError?'<p role="alert">'+s(c.stockError)+'</p>':'')+
+   (stock.length?'<label>პროდუქტი<select data-bl-stock-product aria-label="პროდუქტი">'+option('','აირჩიე პროდუქტი',!p)+stock.map(x=>option(x.id,x.title+(x.sku?' · '+x.sku:''),x.id===p?.id)).join('')+'</select></label>':
+    c.stockData?'<p>პროდუქტი ვერ მოიძებნა.</p>':'')+
+   (p?'<div class="se-logistics-stats"><p><strong>'+s(p.available)+'</strong> თავისუფალია</p><p><strong>'+s(p.planned)+'</strong> განაწილებულია</p></div>'+
+    (over?'<p role="status" class="se-logistics-drift">გეგმა გადასახედია: მარაგი, ვარიანტი ან საწყობი შეიცვალა. შეამცირე ან მოხსენი შესაბამისი ჩანაწერი.</p>':'')+
+    (rows?'<ul>'+rows+'</ul>':'<p>განაწილების ჩანაწერი ჯერ არ არის.</p>')+form:'')+'</section>';
+ }
  function recordsView(c,kind){
   const warehouse=kind==='warehouse',list=c.data.records.filter(r=>r.storeId===c.storeId&&r.kind===kind);
   const rec=c.edit?.kind===kind&&c.edit.storeId===c.storeId?c.edit:{};
@@ -80,7 +127,7 @@
   const c=session();
   if(!c.data){if(!c.pending&&!c.error)queueMicrotask(()=>call(c));return shell(routeTitles[page],'<section>'+status(c)+(c.error?btn('ხელახლა ცდა','data-bl-refresh'):'')+'</section>');}
   const choice=c.data.stores.length?'<label>მაღაზია<select data-bl-store aria-label="მაღაზია"'+(c.pending?' disabled':'')+'>'+c.data.stores.map(st=>option(st.id,st.name,st.id===c.storeId)).join('')+'</select></label>':'<p>დამტკიცებული მაღაზია ჯერ არ არის.</p>';
-  const content=!c.storeId?'':page==='admin-warehouses'?recordsView(c,'warehouse'):page==='admin-couriers'?recordsView(c,'courier'):page==='admin-delivery-rates'?rateView(c):
+  const content=!c.storeId?'':page==='admin-warehouses'?recordsView(c,'warehouse')+allocationView(c,c.data.records.filter(r=>r.storeId===c.storeId&&r.kind==='warehouse')):page==='admin-couriers'?recordsView(c,'courier'):page==='admin-delivery-rates'?rateView(c):
    '<section><h2>მაღაზიის ლოგისტიკა</h2><p>ტარიფები გამოჩნდება პროდუქტის გვერდზე. გატანა, გზავნილის სტატუსი და მისამართის ცვლილება ისევ შეკვეთის მიმოწერაში იმართება.</p><div class="se-logistics-stats">'+['warehouse','courier'].map(kind=>{
     const rows=c.data.records.filter(r=>r.storeId===c.storeId&&r.kind===kind);
     return '<p><strong>'+rows.filter(r=>r.enabled).length+'</strong> '+(kind==='warehouse'?'აქტიური საწყობი':'აქტიური გადამზიდავი')+'</p>';
@@ -89,17 +136,24 @@
  }
  for(const page of Object.keys(routeTitles)){api.views[page]=()=>view(page);api.views[routeFor(page)]=()=>view(page);}
  document.addEventListener('change',ev=>{
-  if(!inModule()||!auth()||!ev.target.matches('[data-bl-store]'))return;
-  const c=session();if(c.pending||!c.data.stores.some(x=>x.id===ev.target.value))return;
-  Object.assign(c,{storeId:ev.target.value,rateData:null,error:'',notice:'',edit:null,editRate:null});api.render();
+  if(!inModule()||!auth())return;
+  if(ev.target.matches('[data-bl-stock-product]')){
+   const c=session();c.stockProduct=ev.target.value;c.stockPlan=null;c.stockError='';api.render();return;
+  }
+  if(!ev.target.matches('[data-bl-store]'))return;
+  const c=session();if(c.pending||c.stockBusy||!c.data.stores.some(x=>x.id===ev.target.value))return;
+  Object.assign(c,{storeId:ev.target.value,rateData:null,error:'',notice:'',edit:null,editRate:null,stockData:null,stockQuery:'',stockProduct:'',stockPlan:null,stockInfo:'',stockError:''});api.render();
  });
  document.addEventListener('click',ev=>{
-  const b=ev.target.closest?.('[data-bl-edit],[data-bl-rate-edit],[data-bl-cancel],[data-bl-refresh]');
+  const b=ev.target.closest?.('[data-bl-edit],[data-bl-rate-edit],[data-bl-plan],[data-bl-cancel],[data-bl-refresh]');
   if(!b||!inModule()||!auth())return;
   const c=session();if(c.pending)return;
   c.error='';c.notice='';
   if(b.hasAttribute('data-bl-refresh')){const rate=b.dataset.blRefresh==='rate';void call(c,{rates:rate});return;}
-  if(b.hasAttribute('data-bl-cancel')){if(b.dataset.blCancel==='rate')c.editRate=null;else c.edit=null;api.render();return;}
+  if(b.hasAttribute('data-bl-cancel')){if(b.dataset.blCancel==='rate')c.editRate=null;else if(b.dataset.blCancel==='allocation')c.stockPlan=null;else c.edit=null;api.render();return;}
+  if(b.hasAttribute('data-bl-plan')){
+   c.stockPlan=c.stockData?.find(x=>x.id===c.stockProduct)?.allocations[Number(b.dataset.blPlan)]||null;api.render();return;
+  }
   if(b.hasAttribute('data-bl-edit'))c.edit=c.data.records.find(x=>x.id===b.dataset.blEdit&&x.storeId===c.storeId)||null;
   else c.editRate=c.rateData?.rates[Number(b.dataset.blRateEdit)]||null;
   api.render();document.querySelector('[data-bl-form] input')?.focus();
@@ -110,6 +164,16 @@
   ev.preventDefault();const c=session();if(c.pending||!c.storeId||!form.reportValidity())return;
   const d=new FormData(form),value=k=>String(d.get(k)||'').trim();
   const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+  if(kind==='inventory'){c.stockQuery=value('search');void stockCall(c,{action:'inventory',search:c.stockQuery});return;}
+  if(kind==='allocation'){
+   const p=c.stockData?.find(x=>x.id===c.stockProduct),plan=c.stockPlan;
+   const warehouseId=plan?.warehouseId||value('warehouseId'),variantId=plan?plan.variantId:value('variantId')||null;
+   const quantity=Number(value('quantity')),old=p?.allocations.find(x=>x.warehouseId===warehouseId&&x.variantId===variantId);
+   if(p&&warehouseId&&Number.isInteger(quantity)&&quantity>=0&&quantity<=100000000){
+    void stockCall(c,{action:'allocate',warehouseId,productId:p.id,variantId,quantity,expectedQuantity:old?.quantity||0,search:c.stockQuery||''});
+   }else if(submit)submit.disabled=false;
+   return;
+  }
   if(kind==='rate'){
    const fee=value('fee'),minDays=Number(value('minDays')),maxDays=Number(value('maxDays'));
    if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(fee)||minDays>maxDays){c.error='შეამოწმე საფასური და დღეების შუალედი.';api.render();return;}
