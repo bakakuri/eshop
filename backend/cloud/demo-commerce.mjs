@@ -74,11 +74,14 @@ function normalizeAction(body){
  if(!uuid(id))throw invalid();
  const role=body.role;
  if(role!==undefined&&!roles.includes(role))throw invalid();
- if(['pay','cancel'].includes(action)&&hasOnly(body,['action','id']))return {action,id,data:{}};
+ if(['pay','cancel','settle_seller','confirm_receipt'].includes(action)&&hasOnly(body,['action','id']))return {action,id,data:{}};
  if(action==='message'&&hasOnly(body,['action','id','text','role'])&&safeText(body.text,1000))return {action,id,data:{text:body.text.trim(),role}};
  if(action==='fulfill'&&hasOnly(body,['action','id','status','tracking','role'])&&['preparing','shipped','delivered'].includes(body.status)&&
    (body.tracking==null||body.tracking===''||typeof body.tracking==='string'&&/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/.test(body.tracking)))
   return {action,id,data:{status:body.status,tracking:body.tracking||'',role}};
+ if(action==='adjudicate_dispute'&&hasOnly(body,['action','id','reason','decision'])&&
+   ['continue','full_refund'].includes(body.decision)&&safeText(body.reason,500)&&body.reason.trim().length>=3)
+  return {action,id,data:{reason:body.reason.trim(),decision:body.decision}};
  if(['dispute','resolve_dispute'].includes(action)&&hasOnly(body,['action','id','reason'])&&safeText(body.reason,500))
   return {action,id,data:{reason:body.reason.trim()}};
  if(action==='return_quote'||action==='return_lines'){
@@ -98,7 +101,7 @@ function normalizeAction(body){
   return {action,id,data:{id:body.returnId,decision:body.decision,reason:body.reason.trim()}};
  throw invalid();
 }
-const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_lines($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
+const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_settlement($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
 const unwrap=r=>{
  if(r?.error)throw fail(Object.hasOwn(errors,r.error)?errors[r.error]:409,'demo_commerce_'+r.error);
  if(!r||r.mode!=='demo')throw fail(503,'demo_commerce_unavailable');

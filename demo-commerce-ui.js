@@ -9,10 +9,10 @@
  const payment={cancelled:'გაუქმებულია',pending:'ელოდება სატესტო გადახდას',processing:'ვამოწმებთ გადახდას',declined:'გადახდა ვერ შესრულდა',paid:'სატესტოდ გადახდილია',partially_refunded:'ნაწილობრივ დაბრუნებულია',refunded:'თანხა დაბრუნებულია',expired:'გადახდის ვადა ამოიწურა'};
  const fulfillment={pending:'დადასტურებას ელოდება',unfulfilled:'მომზადებას ელოდება',awaiting_payment:'გადახდას ელოდება',new:'ახალი შეკვეთა',confirmed:'შეკვეთა მიღებულია',preparing:'მზადდება',shipped:'გაიგზავნა',delivered:'ჩაბარებულია',cancelled:'გაუქმებულია'};
  const events={created:'შეკვეთა შეიქმნა',payment_pending:'გადახდა იწყება',payment_processing:'ვამოწმებთ გადახდას',payment_paid:'სატესტო გადახდა დადასტურდა',payment_declined:'გადახდა ვერ შესრულდა',payment_expired:'გადახდის ვადა ამოიწურა',payment_cancelled:'სატესტო გადახდა გაუქმდა',fulfillment_preparing:'შეკვეთა მზადდება',fulfillment_shipped:'შეკვეთა გაიგზავნა',fulfillment_delivered:'შეკვეთა ჩაბარდა',return_approved:'დაბრუნება დადასტურდა',return_rejected:'დაბრუნებაზე უარი ითქვა',pending:'ელოდება სატესტო გადახდას',processing:'ვამოწმებთ გადახდას',paid:'სატესტოდ გადახდილია',declined:'გადახდა ვერ შესრულდა',expired:'გადახდის ვადა ამოიწურა',return_requested:'დაბრუნება მოითხოვეს',refund_approved:'დაბრუნება დადასტურდა',refund_rejected:'დაბრუნებაზე უარი ითქვა',refunded:'სატესტო თანხა დაბრუნდა',partially_refunded:'სატესტო თანხა ნაწილობრივ დაბრუნდა',preparing:'შეკვეთა მზადდება',shipped:'შეკვეთა გაიგზავნა',delivered:'შეკვეთა ჩაბარდა'};
- Object.assign(events,{dispute_opened:'დავა გაიხსნა',dispute_resolved:'დავა გადაწყდა'});
+ Object.assign(events,{dispute_opened:'დავა გაიხსნა',dispute_resolved:'დავა გადაწყდა',receipt_confirmed:'მყიდველმა მიღება დაადასტურა',seller_settlement_recorded:'გამყიდველის სატესტო ჩარიცხვა დაფიქსირდა'});
  const returns={requested:'განხილვაშია',pending:'განხილვაშია',approved:'დადასტურდა',rejected:'უარყოფილია'};
  const errors={unauthorized:'გასაგრძელებლად შედი საკუთარ ანგარიშში.',forbidden:'ამ შეკვეთაზე ამ მოქმედების უფლება არ გაქვს.',not_found:'შეკვეთა ვერ მოიძებნა.',conflict:'ამ ეტაპზე ეს მოქმედება შეუძლებელია. განაახლე შეკვეთა.',invalid:'შეყვანილი მონაცემები გადაამოწმე.',stock:'სატესტო მარაგი აღარ არის საკმარისი.',limit:'სატესტო ჩანაწერების ლიმიტი ამოიწურა.',tracking_required:'კურიერისთვის მიუთითე სატესტო ტრეკინგის კოდი.',return_pending:'ამ შეკვეთაზე ერთ დაბრუნებას უკვე განვიხილავთ.',try_again_later:'დაელოდე და სცადე ხელახლა.'};
- Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთს დასაბრუნებელი თანხა არ აქვს.'});
+ Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთს დასაბრუნებელი თანხა არ აქვს.',settlement_not_ready:'ჩარიცხვა ჯერ ვერ დაფიქსირდება. გადაამოწმე ჩაბარება, დავა და დაბრუნებები.'});
  const lookup=(dictionary,key,fallback)=>Object.hasOwn(dictionary,key)?dictionary[key]:fallback;
  const failText=error=>lookup(errors,String(error||'').replace(/^demo_commerce_/,''),'ვერ შესრულდა. სცადე ხელახლა.');
  const uuid=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
@@ -100,12 +100,14 @@
   if(!api.state.localUserId)return shell(title,intro()+section('შედი ანგარიშში','<p>სატესტო შეკვეთები პირადია.</p><a class="btn btn-purple" href="#/login">შესვლა</a>'),back);
   return '';
  }
- const filters={all:'ყველა',paid:'გადახდილი',awaiting:'მოლოდინში',problem:'ვერ შესრულდა',returns:'დაბრუნებები',disputes:'ღია დავები'};
+ const filters={all:'ყველა',paid:'გადახდილი',awaiting:'მოლოდინში',problem:'ვერ შესრულდა',returns:'დაბრუნებები',disputes:'ღია დავები',settlement_ready:'გასაცემად მზადაა',settlement_hold:'ანგარიშსწორება შეჩერებულია'};
  function isMatch(o,x){
   if(x==='paid')return ['paid','partially_refunded'].includes(o.paymentStatus);
   if(x==='problem')return ['declined','expired','cancelled'].includes(o.paymentStatus);
   if(x==='awaiting')return ['pending','processing'].includes(o.paymentStatus);
   if(x==='disputes')return o.disputeStatus==='open';
+  if(x==='settlement_ready')return o.settlementStatus==='ready';
+  if(x==='settlement_hold')return ['dispute_hold','return_hold','post_payout_dispute'].includes(o.settlementStatus);
   if(x==='returns')return o.pendingReturn||arr(o.returns).length>0||['partially_refunded','refunded'].includes(o.paymentStatus);
   return true;
  }
@@ -122,7 +124,7 @@
   return '<li class="se-dco-document"><a href="'+dest+'" class="se-dco-order-link"><img class="se-dco-order-image" src="'+thumbnail(items[0]?.image)+'" alt="" loading="lazy" decoding="async">'+
    '<div><strong>'+safe(first||'სატესტო შეკვეთა')+'</strong><small>'+
    (items.length>1?num(items.length)+' პოზიცია · ':'')+safe(orderNo(o.id).slice(0,13))+'</small></div><b>'+money(o.totalMinor,o.currency)+'</b></a>'+
-   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+dateTag(o.createdAt)+'</div>'+
+   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+(role!=='buyer'&&o.settlementStatus==='ready'?badge('გასაცემად მზადაა','approved'):'')+dateTag(o.createdAt)+'</div>'+
    '<footer class="se-dco-card-footer"><span>DEMO</span><a href="'+dest+'">შეკვეთის დეტალები <span aria-hidden="true">→</span></a></footer></li>';
  }
  function list(role,integrated=false){
@@ -133,7 +135,7 @@
   const actualCount=arr(c.data).length;
   return shell(title,(integrated?orderModeTabs(false):'')+
    (role==='buyer'?'<header class="se-order-hub"><img src="/assets/icons/package-purple.png" alt=""><div><span>DEMO · რეალური თანხის გარეშე</span><h2>შენი სატესტო შესყიდვები</h2><p>გადახდა, მიწოდება და დაბრუნება ერთ გვერდზე.</p></div></header>':intro())+
-   '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).map(([v,label])=>
+   '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).filter(([v])=>role!=='buyer'||!v.startsWith('settlement_')).map(([v,label])=>
     '<option value="'+v+'"'+(c.filter===v?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
    btn('განახლება','white','refresh')+'</div>'+status(c)+listFinance(c.finance,role)+
    (!c.data&&!c.error?'<p role="status">იტვირთება…</p>': c.error&&!c.data?'':
@@ -253,14 +255,36 @@
  }
  function dispute(o,role){
   const entry=o.dispute;
-  const form=(kind,label)=>'<form data-dco-form="'+kind+'"><label>მიზეზი<textarea name="reason" minlength="3" maxlength="500" required></textarea></label>'+
+  const form=(kind,label)=>'<form data-dco-form="'+kind+'">'+
+   (kind==='adjudicate_dispute'?'<label>გადაწყვეტილება<select name="decision" required><option value="">აირჩიე</option><option value="continue">მოხსენი დავის შეჩერება</option><option value="full_refund">დააბრუნე სრული დარჩენილი თანხა</option></select></label><p>ნაწილობრივი დაბრუნება შეგიძლია დაამტკიცო დაბრუნებების სექციაში, შემდეგ კი დაასრულო დავა აქ.</p>':'')+
+   '<label>მიზეზი<textarea name="reason" minlength="3" maxlength="500" required></textarea></label>'+
    btn(label,'purple')+'<p data-dco-status-line role="status"></p></form>';
   return section('შეკვეთის დავა',entry?
    '<p>'+badge(entry.status==='open'?'განხილვაშია':'გადაწყვეტილია',entry.status==='open'?'pending':'approved')+'</p>'+
    '<p>'+safe(entry.reason)+'</p>'+(entry.resolution?'<p><strong>ადმინის პასუხი:</strong> '+safe(entry.resolution)+'</p>':'')+
-   (entry.status==='open'&&role==='admin'?form('resolve_dispute','დავის გადაწყვეტა'):''):
+   (entry.decision?'<p>'+safe(entry.decision==='full_refund'?'გადაწყვეტილება: თანხის სრული დაბრუნება':'გადაწყვეტილება: დავის შეჩერება მოიხსნა')+'</p>':'')+
+   (entry.status==='open'&&role==='admin'?form('adjudicate_dispute','დავის გადაწყვეტის შენახვა'):''):
    '<p>თუ გადახდის ან მიწოდების პრობლემა გაქვს, გაუგზავნე ადმინს განსახილველად. დავა თავისით თანხას არ აბრუნებს.</p>'+
    (role==='buyer'&&o.paymentStatus!=='pending'?form('dispute','დავის გახსნა'):''));
+ }
+ const settlementLabels={unfunded:'გადახდა არ არის დადასტურებული',awaiting_delivery:'მიღების დადასტურებას ელოდება',
+   dispute_hold:'დავის გამო შეჩერებულია',return_hold:'დაბრუნების განხილვას ელოდება',ready:'გასაცემად მზადაა',
+   released:'სატესტო ჩარიცხვა დაფიქსირდა',refunded:'თანხა მყიდველს დაუბრუნდა',nothing_due:'გასაცემი თანხა არ არის',
+   adjustment_due:'დაბრუნების შემდეგ ბალანსი გამოსასწორებელია',post_payout_dispute:'დავა ჩარიცხვის დაფიქსირების შემდეგ გაიხსნა'};
+ function settlement(o,role){
+  const x=o.settlement;
+  if(!x)return '';
+  const form=(action,label)=>'<form data-dco-form="'+action+'">'+btn(label,'purple')+'<p data-dco-status-line role="status"></p></form>';
+  if(role==='buyer')return x.canConfirmReceipt?section('მიღების დადასტურება',
+    '<p>თუ შეკვეთა უკვე მიიღე, დაადასტურე მიღება.</p>'+form('confirm_receipt','ნივთი მივიღე')):'';
+  if(!settlementLabels[x.status])return '';
+  return section('გამყიდველთან ანგარიშსწორება','<p>სიმულაციაა. რეალური თანხა არ ირიცხება.</p><p>'+
+   badge(settlementLabels[x.status],x.status==='ready'?'approved':['dispute_hold','return_hold'].includes(x.status)?'pending':'')+'</p>'+
+   '<dl class="se-dco-costs">'+cleanRow('გამყიდველის წილი',money(x.sellerMinor,o.currency))+
+   (x.releasedMinor?cleanRow('სატესტოდ ჩარიცხული',money(x.releasedMinor,o.currency)):'')+
+   (x.adjustmentMinor?cleanRow('კორექტირების თანხა',money(x.adjustmentMinor,o.currency)):'')+'</dl>'+
+   (x.releasedAt?'<p>'+dateTag(x.releasedAt)+'</p>':'')+
+   (role==='admin'&&x.status==='ready'?form('settle_seller','სატესტო ჩარიცხვის დაფიქსირება'):''));
  }
  function financial(o,role){
   if(role!=='admin'&&role!=='seller')return '';
@@ -282,7 +306,7 @@
   const actual=['buyer','seller','admin','founder'].includes(o?.role)?(o.role==='founder'?'admin':o.role):'';
   return shell(title,intro()+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
    btn('განახლება','white','refresh')+'</div>'+status(c)+
-   (o?'<div class="se-dco-detail-grid"><div>'+receipt(o,actual)+delivery(o,actual)+financial(o,actual)+'</div><div>'+chat(o,actual)+aftercare(o,actual,c)+dispute(o,actual)+'</div></div>':
+   (o?'<div class="se-dco-detail-grid"><div>'+receipt(o,actual)+delivery(o,actual)+settlement(o,actual)+financial(o,actual)+'</div><div>'+chat(o,actual)+aftercare(o,actual,c)+dispute(o,actual)+'</div></div>':
     c.error?'':'<p role="status">იტვირთება…</p>'),back);
  }
  function hear(c,form,body){
@@ -299,7 +323,7 @@
      c.returnQuote=result;c.returnSignature=JSON.stringify(body.lines);api.render();return;
     }
     if(body.action==='return_lines'){c.returnQuote=null;c.returnDraft=null;c.returnReason='';}
-    c.data=result;c.error='';c.notice={message:'შეტყობინება გაიგზავნა.',fulfill:'მიწოდების სტატუსი განახლდა.',return_lines:'მოთხოვნა გაიგზავნა.',refund:'გადაწყვეტილება შენახულია.',pay:result.paymentStatus==='processing'?'გადახდა ჯერ მოწმდება.':'გადახდის სტატუსი განახლდა.',cancel:'სატესტო დაჯავშნა გაუქმდა.',dispute:'დავა გაიხსნა.',resolve_dispute:'დავის გადაწყვეტილება შენახულია.'}[body.action];
+    c.data=result;c.error='';c.notice={message:'შეტყობინება გაიგზავნა.',fulfill:'მიწოდების სტატუსი განახლდა.',return_lines:'მოთხოვნა გაიგზავნა.',refund:'გადაწყვეტილება შენახულია.',pay:result.paymentStatus==='processing'?'გადახდა ჯერ მოწმდება.':'გადახდის სტატუსი განახლდა.',cancel:'სატესტო დაჯავშნა გაუქმდა.',dispute:'დავა გაიხსნა.',resolve_dispute:'დავის გადაწყვეტილება შენახულია.',adjudicate_dispute:'დავის გადაწყვეტილება შენახულია.',confirm_receipt:'მიღება დადასტურდა.',settle_seller:'სატესტო ჩარიცხვა დაფიქსირდა.'}[body.action];
     if(body.action==='message')form.reset();
     api.render();
    }catch(e){
@@ -342,9 +366,9 @@
    }else{body.action='return_quote';}
   }else if(action==='refund'){
    body.returnId=f.dataset.dcoReturn;body.decision=get('decision');body.reason=get('reason');
-  }else if(['dispute','resolve_dispute'].includes(action)){body.reason=get('reason');}
-  else if(!['pay','cancel'].includes(action))return;
-  if(['return_lines','refund','dispute','resolve_dispute'].includes(body.action)&&body.reason.length<3){
+  }else if(['dispute','resolve_dispute','adjudicate_dispute'].includes(action)){body.reason=get('reason');if(action==='adjudicate_dispute')body.decision=get('decision');}
+  else if(!['pay','cancel','settle_seller','confirm_receipt'].includes(action))return;
+  if(['return_lines','refund','dispute','resolve_dispute','adjudicate_dispute'].includes(body.action)&&body.reason.length<3){
    f.querySelector('[data-dco-status-line]').textContent='მიზეზი დაწერე მინიმუმ სამი სიმბოლოთი.';return;
   }
   void hear(c,f,body);

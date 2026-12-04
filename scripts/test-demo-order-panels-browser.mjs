@@ -6,7 +6,7 @@ const css=await readFile(new URL('../public/demo-commerce.css',import.meta.url),
 const origin='https://demo-panels.test';
 const id='50000000-0000-4000-8000-000000000000',ret='50000000-0000-4000-8000-100000000000',now=new Date().toISOString(),token='a'.repeat(32);
 let viewer='buyer';
-const order={id,items:[{id:'one',title:'ტესტი · ფეხსაცმელი',sku:'UNIT1',quantity:2,unitMinor:500,selected:[{label:'ზომა',value:'18'}]}],currency:'GEL',subtotalMinor:1000,shippingMinor:300,totalMinor:1300,discountMinor:0,delivery:'courier',city:'თბილისი',paymentStatus:'processing',fulfillmentStatus:'unfulfilled',createdAt:now,events:[{kind:'payment_processing',at:now,role:'system'}],returns:[],ledger:[],points:0,refundedMinor:0,returnLineEligibility:{canRequest:true,available:[{line:0,quantity:2}]}};
+const order={id,items:[{id:'one',title:'ტესტი · ფეხსაცმელი',sku:'UNIT1',quantity:2,unitMinor:500,selected:[{label:'ზომა',value:'18'}]}],currency:'GEL',subtotalMinor:1000,shippingMinor:300,totalMinor:1300,discountMinor:0,delivery:'courier',city:'თბილისი',paymentStatus:'processing',fulfillmentStatus:'unfulfilled',createdAt:now,events:[{kind:'payment_processing',at:now,role:'system'}],returns:[],ledger:[],settlement:{status:'awaiting_delivery',sellerMinor:950},points:0,refundedMinor:0,returnLineEligibility:{canRequest:true,available:[{line:0,quantity:2}]}};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try {
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -39,9 +39,11 @@ try {
    order.returns=[{id:ret,amountMinor:500,reason:b.reason,status:'pending',lines:[{line:0,title:'ტესტი · ფეხსაცმელი',quantity:1,amountMinor:500}]}];
    order.returnLineEligibility.canRequest=false;
   }else if(b.action==='dispute'){
-   a.equal(viewer,'buyer');order.dispute={status:'open',reason:b.reason};
-  }else if(b.action==='resolve_dispute'){
-   a.equal(viewer,'admin');order.dispute.status='resolved';order.dispute.resolution=b.reason;
+   a.equal(viewer,'buyer');order.dispute={status:'open',reason:b.reason};order.settlement.status='dispute_hold';
+  }else if(b.action==='adjudicate_dispute'){
+   a.equal(viewer,'admin');a.equal(b.decision,'continue');order.dispute.status='resolved';order.dispute.resolution=b.reason;order.dispute.decision=b.decision;order.settlement.status='ready';
+  }else if(b.action==='settle_seller'){
+   a.equal(viewer,'admin');order.settlement={status:'released',sellerMinor:475,releasedMinor:475,releasedAt:now};
   }else if(b.action==='refund'){
    a.equal(b.returnId,ret);a.equal(b.decision,'approved');order.returns[0].status='approved';order.refundedMinor=500;order.paymentStatus='partially_refunded';order.ledger=[{kind:'refund',delta:-500,at:now}];
   }
@@ -85,13 +87,18 @@ try {
  await page.getByText('მიწოდების პრობლემა',{exact:true}).waitFor();
  viewer='admin';await page.goto(origin+'/#/demo-admin-orders');
  await page.getByRole('link',{name:/ტესტი · ფეხსაცმელი/}).click();
+ await page.getByText('დავის გამო შეჩერებულია',{exact:true}).waitFor();
+ a.equal(await page.getByRole('button',{name:'სატესტო ჩარიცხვის დაფიქსირება'}).count(),0);
  await page.getByLabel('გადაწყვეტილების მიზეზი').fill('დადასტურებული სატესტო დაბრუნება');
  await page.getByRole('button',{name:'გადაწყვეტილების შენახვა'}).click();
  await page.getByText('ნაწილობრივ დაბრუნებულია',{exact:true}).waitFor();
  await page.getByRole('heading',{name:'სატესტო ფინანსები'}).waitFor();
- await page.locator('[data-dco-form=resolve_dispute]').getByLabel('მიზეზი',{exact:true}).fill('დავა მოგვარებულია');
- await page.getByRole('button',{name:'დავის გადაწყვეტა'}).click();
+ await page.locator('[data-dco-form=adjudicate_dispute] select').selectOption('continue');
+ await page.locator('[data-dco-form=adjudicate_dispute]').getByLabel('მიზეზი',{exact:true}).fill('დავა მოგვარებულია');
+ await page.getByRole('button',{name:'დავის გადაწყვეტის შენახვა'}).click();
  await page.getByText(/დავა მოგვარებულია/).waitFor();
+ await page.getByRole('button',{name:'სატესტო ჩარიცხვის დაფიქსირება'}).click();
+ await page.getByText('სატესტო ჩარიცხვა დაფიქსირდა',{exact:true}).waitFor();
  a.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  a.deepEqual(err,[]);
  console.log('PASS mocked 360px demo buyer payment reconciliation, encoded chat and return; seller progression; founder refund, dispute resolution and finance');
