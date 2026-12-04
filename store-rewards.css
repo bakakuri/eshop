@@ -1,0 +1,16 @@
+.se-store-rewards-page .se-business-grid{gap:12px}
+.se-store-rewards-page .se-business-kpis{margin:.65rem 0}
+.se-store-rewards-page .se-business-kpis dt{color:#694680;font-size:.81rem}
+.se-store-rewards-page .se-business-kpis dd{margin:.15rem 0 0;color:#52277b;font-size:1.15rem;font-weight:800}
+.se-store-rewards-card h3{margin:.8rem 0 .4rem;font-size:.9rem}
+.se-store-rewards-card form,.se-store-rewards-picker{display:grid;gap:8px}
+.se-store-rewards-card label{display:grid;gap:4px;font-size:.85rem;font-weight:700}
+.se-store-rewards-card :is(input,textarea),.se-store-rewards-picker select{box-sizing:border-box;width:100%;border:1px solid #d6bfe6;border-radius:10px;padding:.62rem;background:#fff;color:#351852}
+.se-store-rewards-picker,.se-store-rewards-notice{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:#fff1bf;color:#553367}
+.se-store-rewards-list{list-style:none;padding:0;margin:0}
+.se-store-rewards-list li{padding:.55rem 0}
+.se-store-rewards-list li+li{border-top:1px solid #e9d8f4}
+.se-store-rewards-list p,.se-store-rewards-message{margin:.25rem 0}
+.se-store-rewards-message:empty{display:none}
+.se-store-rewards-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px}
+.se-store-rewards-tag{border-radius:1rem;padding:3px 8px;background:#efe1fa;color:#59347d;font-size:.75rem}

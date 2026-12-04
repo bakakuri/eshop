@@ -8,9 +8,9 @@ const features={
  support:{routes:['support','help-center','admin-helpdesk'],scripts:[],styles:[]},
  promotions:{routes:['collection','admin-promotions'],scripts:[],styles:[]},
  chatExtras:{routes:['purchase-chat','purchase-chats'],scripts:[],styles:[]},
- business:{routes:['business-tools','business-logistics','business-warehouses','business-couriers','business-delivery-rates','business-b2b','business-rewards','admin-business-rewards','business-finance','seller-business-finance','admin-business-finance','business-reporting'],scripts:[],styles:[]}
+ business:{routes:['business-tools','business-logistics','business-warehouses','business-couriers','business-delivery-rates','business-b2b','business-rewards','admin-business-rewards','business-finance','seller-business-finance','admin-business-finance','business-reporting','store-rewards','seller-store-rewards','demo-payment'],scripts:[],styles:[]}
 };
-const businessFiles=['business-tools-ui.js','business-tools.css','business-logistics-ui.js','business-logistics.css','business-b2b-ui.js','business-rewards-ui.js','business-finance-ui.js','business-reporting-ui.js'];
+const businessFiles=['business-tools-ui.js','business-tools.css','business-logistics-ui.js','business-logistics.css','business-b2b-ui.js','business-rewards-ui.js','business-finance-ui.js','business-reporting-ui.js','store-rewards-ui.js','store-rewards.css','demo-payment-ui.js'];
 const lazyFiles=new Map([
  ...businessFiles.map(file=>[file,'business']),
  ['support-desk.js','support'],['support-desk.css','support'],

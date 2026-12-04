@@ -27,13 +27,12 @@
   (c.revokedAt?' · გაუქმებულია':admin?' '+button('გაუქმება','credit_revoke','data-id="'+s(c.id)+'"'):'')+'</li>').join('')+'</ul>':'<p>კრედიტის ჩანაწერი ჯერ არ არის.</p>';
  function member(d){
   const list=(api.state.items||[]).filter(p=>p?.currency==='GEL'&&p.id&&p.title&&Number(p.stock)>0).slice(0,100);
-  return '<div class="se-business-grid">'+card('ლოიალობის ქულები','<p class="se-business-kpis"><strong>'+s(d.points)+'</strong> ქულა</p>'+
-   '<p>ერთ ჩაბარებულ შეკვეთაზე ირიცხება ერთი ქულა. გაუქმებულ და დასაბრუნებელ შეკვეთებს არ ვითვლით. ქულა ნაღდი ფული არ არის და ამ ეტაპზე ფასს არ ცვლის.</p>')+
+  return '<div class="se-business-grid">'+card('მაღაზიის ქულები და კრედიტი','<p>ახალი 1%-იანი პროგრამის ბალანსი მოიძიე კონკრეტული მაღაზიის მიხედვით.</p><a class="btn btn-white" href="#/store-rewards">ჩემი ქულები და კრედიტი</a>')+
    card('კუპონის შემოწმება','<p>საბაზო ფასის წინასწარი დათვლა, ვარიანტისა და მიწოდების გარეშე. ფასდაკლება აისახება მხოლოდ მაშინ, თუ კუპონს გამყიდველი შეთავაზებაში დაამატებს და შენ პირობებს დაადასტურებ.</p>'+
     (list.length?form('coupon_preview',field('კუპონის კოდი','code','required minlength="3" maxlength="32" autocomplete="off" autocapitalize="characters"')+
      '<label>პროდუქტი<select name="productId" required><option value="">აირჩიე პროდუქტი</option>'+list.map(p=>'<option value="'+s(p.id)+'">'+s(p.title)+'</option>').join('')+'</select></label>'+
      field('რაოდენობა','quantity','required type="number" min="1" max="99" step="1" value="1"'),'შემოწმება'):'<p>ლარში ხელმისაწვდომი პროდუქტები ჯერ არ ჩანს.</p>'))+
-   card('სასაჩუქრე კრედიტი','<p class="se-business-kpis"><strong>'+s(money(d.creditMinor))+'</strong></p><p>'+fixedNotice+'</p>'+creditList(d.credits,false))+'</div>';
+   card('ადრინდელი სარეკლამო კრედიტი','<p class="se-business-kpis"><strong>'+s(money(d.creditMinor))+'</strong></p><p>'+fixedNotice+'</p>'+creditList(d.credits,false))+'</div>';
  }
  function management(d){
   const list=d.coupons?.length?'<ul>'+d.coupons.map(c=>'<li><strong>'+s(c.code)+'</strong> · '+s(c.name)+' · '+s(c.percent)+'%'+

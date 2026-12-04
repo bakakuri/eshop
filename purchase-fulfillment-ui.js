@@ -167,6 +167,7 @@
    '', 'ნივთები', ...items.slice(0,100).map(x=>lineText(x,c)), '',
    field('ნივთების ფასი',money(quote?.subtotal,c)),field('მიწოდება',money(quote?.shippingFee,c)),
    quote?.couponCode&&Number(quote.couponDiscount)>0?field('ფასდაკლება ('+quote.couponCode+')','−'+money(quote.couponDiscount,c)):'',
+   Number(quote?.storeCreditDiscount)>0?field('მაღაზიის კრედიტი','−'+money(quote.storeCreditDiscount,c)):'',
    field('ჯამი',money(quote?.total??(regular?t.price:null),c)),quote||regular?'':'საბოლოო თანხა არ არის მითითებული.',
    field('მიწოდების ქალაქი',terms?.city),field('მიწოდების მეთოდი',terms?.method),field('პირობები',terms?.conditions),
    field('გადახდის პირობა',terms?.paymentTerms),field('სავარაუდო ვადა',[terms?.etaEarliest,terms?.etaLatest].filter(x=>x!=null).join(' – ')),

@@ -26,6 +26,7 @@
   purchase_chat_invalid_message:'შეტყობინება არ უნდა იყოს ცარიელი ან დასაშვებზე გრძელი.',
   purchase_agreement_pending:'ჯერ მყიდველმა უნდა დაადასტუროს პირობები.',
   purchase_window_invalid:'აირჩიე მომავალი დრო, მაქსიმუმ 30 დღით. პასუხის ვადა შეთავაზების ვადას არ უნდა აღემატებოდეს.',
+  purchase_store_credit_unavailable:'ამ მაღაზიის ხელმისაწვდომი კრედიტი საკმარისი არ არის ან შეკვეთა არ შეესაბამება პირობებს. სთხოვე გამყიდველს ახალი შეთავაზება.',
   purchase_coupon_unavailable:'კუპონი აღარ მოქმედებს ან შეკვეთას არ შეესაბამება. სთხოვე გამყიდველს ახალი შეთავაზება.',
   purchase_offer_expired:'ამ შეთავაზებას ვადა გაუვიდა. სთხოვე გამყიდველს ახალი შეთავაზება.',
   purchase_agreement_stale:'პირობები შეიცვალა. გადაამოწმე ახალი შეთავაზება.',
@@ -279,6 +280,7 @@
    (link?'<div><dt>გზავნილის თვალყურის დევნება</dt><dd>'+link+'</dd></div>':'');
  }
  const deliveryNames={courier:'კურიერი',post:'ფოსტა',express:'ექსპრესი',pickup:'ადგილზე გატანა'};
+ const storeCreditRow=q=>Number(q?.storeCreditDiscount)>0?dataRow('მაღაზიის კრედიტი','−'+money(q.storeCreditDiscount,q.currency)):'';
  const couponRow=q=>q?.couponCode&&Number(q.couponDiscount)>0?dataRow('ფასდაკლება ('+q.couponCode+')','−'+money(q.couponDiscount,q.currency)):'';
  function orderRecord(t){
   if(!t.quote||t.proposal?.buyerConfirmedAt){
@@ -291,7 +293,7 @@
   return '<details open class="se-chat-record se-chat-agreement-pinned"><summary><strong>შეკვეთის შეთანხმება · '+s(money(q.total,q.currency))+'</strong></summary>'+
    '<p>ფასი და რაოდენობა ინახება შეთანხმების დროს და კატალოგის ცვლილებით არ იცვლება.</p><dl>'+
    (t.items?dataRow('პოზიციების რაოდენობა',t.items.length):dataRow('ნივთი',p.title)+dataRow('ვარიანტი',variants))+dataRow('რაოდენობა',p.quantity)+
-   dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდების ღირებულება',money(q.shippingFee,q.currency))+couponRow(q)+dataRow('ჯამი',money(q.total,q.currency))+
+   dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდების ღირებულება',money(q.shippingFee,q.currency))+couponRow(q)+storeCreditRow(q)+dataRow('ჯამი',money(q.total,q.currency))+
    dataRow('მიწოდების ადგილი',[a.city,a.country].filter(Boolean).join(', '))+dataRow('მიწოდების მეთოდი',deliveryNames[a.method])+dataRow('პირობები',a.conditions)+
    dataRow('შეთანხმებული მიწოდება',[safeDateOnly(a.etaEarliest),a.etaLatest===a.etaEarliest?'':safeDateOnly(a.etaLatest)].filter(Boolean).join(' – '))+
    dataRow('გადახდა',paid?'ხელით დადასტურებულია':'დადასტურების მოლოდინში')+
@@ -305,7 +307,7 @@
   return '<section class="se-chat-record se-chat-order-tools"><h3 id="se-order-terms-title" tabindex="-1">შეკვეთის საბოლოო პირობები</h3><ul>'+lines.map(row=>
    '<li>'+s(row.title||'პროდუქტი')+' · '+s(row.quantity)+' × '+s(money(row.price,row.currency))+
    (selectionRows(row.selected).length?' · '+s(selectionRows(row.selected).map(x=>x.join(': ')).join(', ')):'')+'</li>').join('')+'</ul><dl>'+
-   dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდება',money(q.shippingFee,q.currency))+couponRow(q)+dataRow('სულ',money(q.total,q.currency))+
+   dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდება',money(q.shippingFee,q.currency))+couponRow(q)+storeCreditRow(q)+dataRow('სულ',money(q.total,q.currency))+
    dataRow('მიწოდების ადგილი',[a.city,a.country].filter(Boolean).join(', '))+dataRow('მეთოდი',deliveryNames[a.method])+dataRow('პირობები',a.conditions)+
    dataRow('მიწოდების ვადა',[safeDateOnly(a.etaEarliest),a.etaLatest===a.etaEarliest?'':safeDateOnly(a.etaLatest)].filter(Boolean).join(' – '))+
    dataRow('გაგზავნის ბოლო დღე',safeDateOnly(a.dispatchBy))+
@@ -375,7 +377,8 @@
   if(kind==='terms'&&c.data?.thread?.product?.currency==='GEL'){
    fields+=field('couponCode','კუპონის კოდი (სურვილისამებრ)','text','maxlength="32" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{2,31}"')+
     '<label class="se-coupon-opt-in"><input name="sellerCouponOptIn" type="checkbox" value="yes"'+(d.sellerCouponOptIn==='yes'?' checked':'')+'> ამ შეთავაზებაზე ფასდაკლებას მაღაზია ფარავს</label>'+
-    '<small>მყიდველი დაინახავს ფასდაკლებასა და საბოლოო ჯამს დადასტურებამდე. საიტი თანხას არ ამუშავებს.</small>';
+    field('storeCredit','მაღაზიის კრედიტი ₾ (არჩევითი)','number','min="0" max="1000000" step="0.01"')+
+    '<small>აირჩიე ან კუპონი, ან ამ მაღაზიაში არსებული მყიდველის კრედიტი. კრედიტი ჩამოიჭრება მხოლოდ მყიდველის დადასტურების შემდეგ. საიტი რეალურ თანხას არ ამუშავებს.</small>';
   }
   if(kind==='terms')fields+=window.ShopEasyGrowth?.quoteHints?.(c.data.thread)||'';
   if(kind==='line-return'){
@@ -419,7 +422,7 @@
  }
  function openOrderForm(c,kind){
   if(!alive(c)||c.send||!allowedOrderAction(c.data?.thread||{},kind))return;
-  c.orderForm=kind;c.orderDraft=kind==='terms'?{shippingFee:c.data.thread.proposal?.quote?.shippingFee??'0',couponCode:c.data.thread.proposal?.quote?.couponCode||'',...c.data.thread.proposal?.terms}:kind==='quote'?{shippingFee:'0'}:kind==='line-return'?{quantity:'1'}:{};
+  c.orderForm=kind;c.orderDraft=kind==='terms'?{shippingFee:c.data.thread.proposal?.quote?.shippingFee??'0',couponCode:c.data.thread.proposal?.quote?.couponCode||'',storeCredit:c.data.thread.proposal?.quote?.storeCreditDiscount||'',...c.data.thread.proposal?.terms}:kind==='quote'?{shippingFee:'0'}:kind==='line-return'?{quantity:'1'}:{};
   c.orderNonce=typeof crypto.randomUUID==='function'?crypto.randomUUID():'';c.milestoneError='';sync(c);
   const field=document.querySelector('#seChatOrderForm :is(input,textarea,select)');
   field?.scrollIntoView({block:'nearest'});
@@ -779,7 +782,12 @@
      if(couponCode&&(d.get('sellerCouponOptIn')!=='yes'||!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(couponCode))){
       c.milestoneError='შეამოწმე კუპონის კოდი და დაადასტურე, რომ ფასდაკლებას მაღაზია ფარავს.';sync(c);return;
      }
-     body={action:'offer_terms',shippingFee,terms,...(couponCode?{couponCode}:{})};
+     const storeCredit=String(d.get('storeCredit')||'').trim();
+     const storeCreditMinor=Math.round(Number(storeCredit)*100);
+     if(storeCredit&&(!/^\d+(?:\.\d{1,2})?$/.test(storeCredit)||storeCreditMinor>100000000||(storeCreditMinor>0&&couponCode))){
+      c.milestoneError='მიუთითე სწორი კრედიტი ლარებში. კუპონსა და კრედიტს ერთად ვერ გამოიყენებ.';sync(c);return;
+     }
+     body={action:'offer_terms',shippingFee,terms,...(couponCode?{couponCode}:{}),...(storeCreditMinor>0?{storeCreditMinor}:{})};
      for(const key of ['replyDueAt','offerExpiresAt'])if(d.get(key))body[key]=new Date(d.get(key)).toISOString();confirmText='გავუგზავნოთ პირობები მყიდველს დასადასტურებლად?';
     }else if(Object.keys(terms).length)body.agreement=terms;
    }else if(kind==='line-return'){

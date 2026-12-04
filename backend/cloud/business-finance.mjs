@@ -95,10 +95,10 @@ const minor=value=>{
 const short=(value,size)=>typeof value==='string'?value.trim().slice(0,size):'';
 export function invoiceDraftFromAgreement(row){
  if(!row||!UUID.test(row.id)||!row.agreed_at||!Number.isFinite(Date.parse(row.agreed_at)))return null;
- const {currency,subtotal,shippingFee,total,couponDiscount}=row.quote||{};
+ const {currency,subtotal,shippingFee,total,couponDiscount,storeCreditDiscount}=row.quote||{};
  if(!currencyValid(currency)||!Array.isArray(row.items)||row.items.length<1||row.items.length>10)return null;
- const [sub,ship,sum,discount]=[subtotal,shippingFee,total,couponDiscount??0].map(minor);
- if([sub,ship,sum,discount].includes(null)||discount>sub||sub+ship-discount!==sum)return null;
+ const [sub,ship,sum,discount,credit]=[subtotal,shippingFee,total,couponDiscount??0,storeCreditDiscount??0].map(minor);
+ if([sub,ship,sum,discount,credit].includes(null)||discount+credit>sub||sub+ship-discount-credit!==sum)return null;
  let lineSum=0n;
  const items=[];
  for(const raw of row.items){
@@ -114,7 +114,7 @@ export function invoiceDraftFromAgreement(row){
  return {kind:'non_fiscal_invoice_draft',taxInvoice:false,moneyMovedBySite:false,orderId:row.id,
   agreedAt:new Date(row.agreed_at).toISOString(),manuallyConfirmedPayment:row.payment_confirmed===true,
   currency,items,subtotalMinor:String(sub),deliveryMinor:String(ship),totalMinor:String(sum),
-  ...(discount>0n?{couponDiscountMinor:String(discount)}:{})};
+  ...(discount>0n?{couponDiscountMinor:String(discount)}:{}),...(credit>0n?{storeCreditDiscountMinor:String(credit)}:{})};
 }
 
 export async function businessFinance(pool,user,query){

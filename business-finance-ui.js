@@ -102,7 +102,7 @@
    (d.manuallyConfirmedPayment?'ხელით დადასტურებულია':'ხელით არ არის დადასტურებული')+'</dd></div></dl>'+
    '<div class="wrap"><table aria-label="შეთანხმებული ნივთები"><thead><tr><th scope="col">ნივთი</th><th scope="col">რაოდენობა</th>'+
    '<th scope="col">ერთეულის ფასი</th><th scope="col">ჯამი</th></tr></thead><tbody>'+items+'</tbody><tfoot>'+
-   total('ნივთების ფასი',d.subtotalMinor)+total('მიწოდება',d.deliveryMinor)+(d.couponDiscountMinor?total('კუპონის ფასდაკლება',d.couponDiscountMinor,true):'')+total('შეთანხმებული ჯამი',d.totalMinor)+'</tfoot></table></div>'+
+   total('ნივთების ფასი',d.subtotalMinor)+total('მიწოდება',d.deliveryMinor)+(d.couponDiscountMinor?total('კუპონის ფასდაკლება',d.couponDiscountMinor,true):'')+(d.storeCreditDiscountMinor?total('მაღაზიის კრედიტი',d.storeCreditDiscountMinor,true):'')+total('შეთანხმებული ჯამი',d.totalMinor)+'</tfoot></table></div>'+
    '<footer>თანხები ასახავს შეთანხმების მომენტს. ეს დოკუმენტი არ ადასტურებს თანხის მიღებას ან დაბრუნებას.'+
    '<p class="print-tip">PDF-ის შესანახად ბრაუზერში აირჩიე ბეჭდვა → PDF-ად შენახვა.</p></footer></main></body></html>';
  }

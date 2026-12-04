@@ -29,6 +29,13 @@ test('draft uses agreed line prices and totals with exact coupon arithmetic; no 
  const z=agreement();z.items[1].currency='USD';assert.equal(invoiceDraftFromAgreement(z),null);
  const a=agreement();a.quote.total=23.15;delete a.quote.couponDiscount;assert.equal(invoiceDraftFromAgreement(a).totalMinor,'2315');
 });
+test('store credit is presented separately and verified against the immutable total',()=>{
+ const a=agreement();delete a.quote.couponDiscount;delete a.quote.couponCode;
+ a.quote.storeCreditDiscount=3.25;a.quote.total=19.9;
+ const d=invoiceDraftFromAgreement(a);
+ assert.equal(d.storeCreditDiscountMinor,'325');assert.equal(d.couponDiscountMinor,undefined);
+ a.quote.total=20.00;assert.equal(invoiceDraftFromAgreement(a),null);
+});
 test('draft SQL follows actor scope and fails closed if no confirmed record was returned',async()=>{
  const log=[];let returned=agreement();
  const pool={connect:async()=>({release(){log.push('release')},query:async(sql,params)=>{

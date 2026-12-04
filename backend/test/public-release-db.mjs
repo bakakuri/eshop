@@ -21,6 +21,7 @@ import {assertPurchasePickup} from './purchase-pickup-regression.mjs';
 import {assertOrderNotifications} from './order-notifications-regression.mjs';
 import {assertGroupedPurchase} from './group-purchase-regression.mjs';
 import {assertOfferCoupons} from './purchase-offer-coupons-regression.mjs';
+import {assertPurchaseStoreCredit} from './purchase-store-credit-regression.mjs';
 import {assertProductGuides} from './product-guides-release.mjs';
 import {assertAdminCatalogActions} from './admin-catalog-regression.mjs';
 import {localAuth} from '../src/local-auth.mjs';
@@ -53,7 +54,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -90,6 +91,23 @@ try{
  for(const path of ['/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/admin/business-logistics']){
   assert.equal((await strictReq(path,buyer,{action:'invalid'},true,403)).error,'same_origin_required');
  }
+ // Simulated GEL payments use a separate per-account ledger and leave purchases untouched.
+ const demoPay='/api/v1/account/demo-payment',newStoreRewards='/api/v1/account/store-rewards';
+ for(const route of [demoPay,newStoreRewards])await strictReq(route,null,undefined,false,401);
+ const scenarioId=randomUUID(),demoBody={action:'create',id:scenarioId,amountMinor:2500,outcome:'approve'};
+ const beforeBusinessFixture=(await root.query("SELECT (SELECT count(*)::int FROM shop.purchase_chat_threads) AS orders,(SELECT count(*)::int FROM shop.store_reward_ledger) AS credits")).rows[0];
+ await strictReq(demoPay,buyer,{...demoBody,cardNumber:'fake'},false,400);
+ await strictReq(demoPay,buyer,demoBody,true,403);
+ assert.equal((await strictReq(demoPay,buyer,demoBody)).state,'pending');
+ await strictReq(demoPay,other,{action:'pay',id:scenarioId},false,404);
+ await strictReq(demoPay,buyer,{action:'refund',id:scenarioId},false,409);
+ assert.equal((await strictReq(demoPay,buyer,{action:'pay',id:scenarioId})).state,'paid');
+ assert.equal((await strictReq(demoPay,buyer,{action:'refund',id:scenarioId})).state,'refunded');
+ assert.equal((await strictReq(demoPay,buyer,{action:'refund',id:scenarioId})).state,'refunded');
+ assert.equal((await strictReq(demoPay,other)).scenarios.length,0);
+ assert.deepEqual((await strictReq(demoPay,buyer)).scenarios[0].events.map(x=>x.kind),['created','paid','refunded']);
+ assert.deepEqual((await root.query("SELECT (SELECT count(*)::int FROM shop.purchase_chat_threads) AS orders,(SELECT count(*)::int FROM shop.store_reward_ledger) AS credits")).rows[0],beforeBusinessFixture);
+ assert.ok(Array.isArray((await strictReq(newStoreRewards,buyer)).stores));
  // The public deployment gate exercises the real login HTTP path, including the cookie consumed by /me.
  const httpAuth='http://'+allow[0]+'/api/v1/auth/';
  const releaseLogin=await fetch(httpAuth+'login',{method:'POST',
@@ -979,6 +997,7 @@ try{
  }
  await assertGroupedPurchase({root,req,strictReq,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id,orderRoute:ship,mediaHash:imageHash,baseUrl:'http://'+allow[0]});
  await assertOfferCoupons({root,req:strictReq,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id});
+ await assertPurchaseStoreCredit({root,req:strictReq,chats,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,storeId:fresh.id});
  {
  const mailbox='application-queue-fixture@example.invalid';
  await publicAuth.register({email:mailbox,name:'Application Queue Fixture',password});

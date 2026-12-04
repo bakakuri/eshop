@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+
+export async function assertPurchaseStoreCredit({root,req,chats,buyer,seller,outsider,storeId}){
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const p='qa-store-credit-terms';
+ await root.query("INSERT INTO shop.categories(id,root_id,title,position) VALUES($1,$1,'Credits fixture',42)",[p]);
+ await root.query('INSERT INTO shop.catalog_products(id,payload) VALUES ($1,$2)',[p,{id:p,title:'Credit fixture',brand:'Fixture brand',price:12.15,stock:5,status:'active',category:p,currency:'GEL',image:'brand-bags.png'}]);
+ await root.query('INSERT INTO shop.product_details(product_id,root_id,category_id,sku,is_demo,seller_id) VALUES($1,$1,$1,$1,false,$2)',[p,storeId]);
+ await root.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,5)',[p]);
+ await root.query("INSERT INTO shop.store_reward_ledger(store_id,buyer_id,kind,amount_minor,actor_id,reason) VALUES($1,$2,'credit_grant',800,$3,'Disposable credit fixture')",[storeId,buyer.user.id,seller.user.id]);
+ const ids=await Promise.all([1,2].map(async quantity=>(await req(chats,buyer,{action:'open',productId:p,quantity,termsVersion:2})).thread.id));
+ const date=new Date(Date.now()+86400000*2).toISOString().slice(0,10);
+ const base={action:'offer_terms',id:ids[0],shippingFee:4.25,storeCreditMinor:600,terms:{city:'თბილისი',country:'GE',method:'courier',conditions:'',etaEarliest:date,etaLatest:date,paymentTerms:'შეთანხმებით'}};
+ await req(chats,outsider,base,false,404);
+ await req(chats,buyer,base,false,403);
+ await req(chats,seller,{...base,couponCode:'TEST'},false,400);
+ assert.equal((await req(chats,seller,{...base,storeCreditMinor:801},false,409)).error,'purchase_store_credit_unavailable');
+ const [first,second]=await Promise.all(ids.map(async id=>(await req(chats,seller,{...base,id})).thread.proposal));
+ assert.deepEqual(first.quote,{currency:'GEL',subtotal:12.15,shippingFee:4.25,total:10.4,storeCreditDiscount:6,storeCreditMinor:600});
+ const confirm=(i,status=200)=>req(chats,buyer,{action:'confirm_terms',id:ids[i],revision:[first,second][i].revision},false,status);
+ const current=async()=>Number((await root.query('SELECT shop.store_reward_credit_balance($1,$2) AS n',[storeId,buyer.user.id])).rows[0].n);
+ assert.equal(await current(),800,'An offer alone never spends buyer credit');
+ await root.query('UPDATE shop.product_inventory SET on_hand=0 WHERE product_id=$1',[p]);
+ assert.equal((await confirm(0,409)).error,'purchase_chat_stock_limit');
+ assert.equal(await current(),800,'A stock failure rolls back the debit');
+ await root.query('UPDATE shop.product_inventory SET on_hand=5 WHERE product_id=$1',[p]);
+ const race=await Promise.allSettled([confirm(0),confirm(1)]);
+ const i=race.findIndex(r=>r.status==='fulfilled'),j=i===0?1:0;
+ assert.ok(i>=0&&race[j].status==='rejected'&&race[j].reason.message.includes('purchase_store_credit_unavailable'));
+ const quote=[first,second][i].quote;
+ assert.deepEqual(race[i].value.thread.quote,quote);
+ assert.deepEqual((await confirm(i)).thread.quote,quote);
+ assert.equal(await current(),200);
+ const draft=(await req('/api/v1/account/business-finance?view=buyer&draft='+ids[i],buyer)).document;
+ assert.equal(draft.totalMinor,String(Math.round(quote.total*100)));
+ assert.equal(draft.storeCreditDiscountMinor,'600');
+ const cancel={action:'cancel',id:ids[i],reason:'Disposable store credit cancellation'};
+ await req(chats,buyer,cancel);
+ await req(chats,buyer,cancel);
+ assert.equal(await current(),800);
+ assert.deepEqual((await confirm(j)).thread.quote,[first,second][j].quote);
+ assert.equal(await current(),200);
+ console.log('PASS store credit: store-funded quote, buyer consent, concurrent balance protection, immutable invoice and idempotent cancellation restoration.');
+}

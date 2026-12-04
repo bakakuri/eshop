@@ -3,6 +3,8 @@ import {businessB2B} from '../cloud/business-b2b.mjs';
 import {businessRewards} from '../cloud/business-rewards.mjs';
 import {businessFinance} from '../cloud/business-finance.mjs';
 import {businessReporting} from '../cloud/business-reporting.mjs';
+import {storeRewards} from '../cloud/store-rewards.mjs';
+import {demoPayment} from '../cloud/demo-payment.mjs';
 import {safeFailureEvent} from '../cloud/safe-failure-events.mjs';
 import {sellerHours,sellerOperations,sellerReplies} from '../cloud/seller-operations.mjs';
 import {mediaObjectAdapter,mediaObjectColumns,readMediaObject} from '../cloud/private-media-objects.mjs';
@@ -532,7 +534,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     return res.end();
    }
    // Hosted business tools use the verified account, never an identity from the request body.
-   if(publicCloud&&['/api/v1/admin/business-logistics','/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/account/business-finance','/api/v1/admin/business-reporting'].includes(path)){
+   if(publicCloud&&['/api/v1/admin/business-logistics','/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/account/business-finance','/api/v1/admin/business-reporting','/api/v1/account/store-rewards','/api/v1/account/demo-payment'].includes(path)){
     const readOnly=path.endsWith('/business-finance')||path.endsWith('/business-reporting');
     if(req.method!=='GET'&&(req.method!=='POST'||readOnly))return json(res,405,{error:'method_not_allowed'},{Allow:readOnly?'GET':'GET, POST',...privateResponse});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
@@ -543,11 +545,14 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(founderOnly&&!user.founder)return json(res,403,{error:'founder_required'},privateResponse);
     if(founderOnly&&!ownerPool)return json(res,503,{error:'business_unavailable'},privateResponse);
     const body=req.method==='POST'?await readJson(req,4096):null;
+    if(req.method==='POST'&&(!body||typeof body!=='object'||Array.isArray(body)))return json(res,400,{error:'business_invalid_request'},privateResponse);
     let data;
     if(path.endsWith('/business-logistics'))data=await businessLogistics(ownerPool,user,body);
     else if(path.endsWith('/business-b2b'))data=await businessB2B(pool,user,body);
     else if(path.endsWith('/business-rewards'))data=await businessRewards(pool,user,allowedRequestQuery(url.searchParams,req.query,['view']),body);
     else if(path.endsWith('/business-finance'))data=await businessFinance(pool,user,allowedRequestQuery(url.searchParams,req.query,['view','days','before','cursor','draft']));
+    else if(path.endsWith('/store-rewards'))data=await storeRewards(pool,user,allowedRequestQuery(url.searchParams,req.query,['view','storeId']),body);
+    else if(path.endsWith('/demo-payment'))data=await demoPayment(pool,user,body);
     else data=await businessReporting(ownerPool,user,allowedRequestQuery(url.searchParams,req.query,['days']));
     return json(res,200,data,privateResponse);
    }
