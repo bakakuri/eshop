@@ -10,6 +10,7 @@
   community_public_text_only:'არ ჩაწერო ტელეფონი, ელფოსტა, ბმული ან შეკვეთის პირადი მონაცემები.',
   community_question_duplicate:'ეს კითხვა უკვე გაგზავნილია.',
   community_question_limit:'დღიური ლიმიტი ამოიწურა.',
+  try_again_later:'რამდენიმე კითხვა სწრაფად გაიგზავნა. რამდენიმე წუთში სცადე.',
   community_follow_limit:'ერთდროულად მაქსიმუმ 150 მაღაზიის გამოწერა შეგიძლია.',
   community_unauthorized:'ჯერ შედი ანგარიშში.',
   community_forbidden:'ამ მოქმედების უფლება არ გაქვს.'

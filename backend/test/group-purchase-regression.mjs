@@ -89,6 +89,12 @@ export async function assertGroupedPurchase({root,req,strictReq=req,chats,buyer,
  // Replaying the same transition must not replace the number or link participants already saw.
  await milestone(seller,'shipped',200,{shipment:{carrier:shipment.carrier,tracking:'GROUP-2'}});
  assert.equal((await req(chats+'?id='+id,buyer)).thread.shipment.trackingUrl,trackingUrl);
+ const parcelId=randomUUID();
+ await root.query("INSERT INTO shop.purchase_shipping_parcels(thread_id,id,label,carrier,tracking,state) VALUES($1,$2,'Carton A','Fixture','TEST-CARTON','in_transit')",[id,parcelId]);
+ const after=(actor,body,code=200)=>req('/api/v1/account/purchase-aftercare?userId='+actor.user.id+'&thread='+id,actor,body,false,code);
+ const deliveryAttempt={kind:'delivery',slot:parcelId,step:'failed',note:'Parcel access blocked'};
+ await after(seller,{...deliveryAttempt,slot:'order'},409);
+ assert.ok((await after(seller,deliveryAttempt)).progress.some(r=>r.kind==='delivery'&&r.slot===parcelId&&r.state==='failed'));
  await milestone(seller,'delivered',403);
  const delivered=await milestone(buyer,'delivered');
  assert.deepEqual(delivered.messages.filter(m=>m.milestone).map(m=>m.milestone),['awaiting_payment','paid','preparing','shipped','delivered']);
@@ -97,6 +103,10 @@ export async function assertGroupedPurchase({root,req,strictReq=req,chats,buyer,
  assert.equal(order.shipment.trackingUrl,trackingUrl);assert.equal(order.quantity,3);assert.ok(!(await req(orderRoute,seller)).chatOrders.some(o=>o.id===id));
  await req(chats,buyer,{action:'return',id,reason:'Disposable return'});
  assert.equal((await req(chats,founder,{action:'resolve',id,request:'return',decision:'approved'})).thread.returnRequest.status,'approved');
+ const full={kind:'return',slot:'full',step:'sending',note:'Please return the complete package at pickup'};
+ await after(founder,full);
+ await after(seller,{...full,step:'received',note:''});
+ assert.ok((await after(founder,{...full,step:'completed',note:'Checked received package'})).progress.some(r=>r.kind==='return'&&r.slot==='full'&&r.state==='completed'));
  assert.deepEqual(await products(),[[3,0],[3,0]],'manual returns do not restock or refund');
 
  const fresh=(await open(buyer)).thread;assert.notEqual(fresh.id,id);

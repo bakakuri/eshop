@@ -19,7 +19,7 @@ const date=v=>v&&!Number.isNaN(Date.parse(v))?new Intl.DateTimeFormat('ka-GE',{d
 const score=n=>Number.isFinite(Number(n))?safe(Number(n).toLocaleString('ka-GE')):'';
 const link=(pid,title)=>idOk(pid)?'<a href="#/detail?id='+encodeURIComponent(pid)+'">'+safe(title)+'</a>':safe(title);
 let epoch=0,stamp='',scope='',data=null,loading=false,error='',focusTimer=0,busy=false,workspace=null;
-let selectedRestock='';
+let selectedRestock='', photoFilter=false, photoResults=null, photoLoading=false, photoError=false;
 let reviewDraft={text:'',rating:'',file:null};
 let inbox={unread:0,waiting:[],notices:[]},moderation=[],inboxFetched=0,inboxRev=0,inboxRequest=null,inboxError='';
 function productId(){const [route,q]=location.hash.replace(/^#\/?/,'').split('?',2);const id=new URLSearchParams(q||'').get('id')||(route==='reviews'?app.state.product:null);return idOk(id)?id:'';}
@@ -62,7 +62,7 @@ const noticeKey=n=>idOk(n.productId)?n.productId+(variantOk(n.variantId)?':'+n.v
 const noticeName=n=>link(n.productId,n.title)+(n.variantLabel?' <span class="se-eng-variant-label">'+safe(n.variantLabel)+'</span>':'');
 function reviewSection(d){
  const waiting={pending:'შეფასება შემოწმების მოლოდინშია.',approved:'შენი შეფასება გამოქვეყნებულია.',rejected:'შეფასება არ გამოქვეყნდა.'};
- const items=(d.reviews||[]).map(r=>'<article class="se-eng-entry"><header><b>★ '+score(r.rating)+' / 5</b><span>დადასტურებული მყიდველი</span></header><p>'+safe(r.text)+'</p>'+picture(r,'მყიდველის მიერ დამატებული პროდუქტის ფოტო')+'<time datetime="'+safe(r.createdAt)+'">'+safe(date(r.createdAt))+'</time></article>').join('');
+ const items=(photoFilter?(photoResults||[]):(d.reviews||[])).map(r=>'<article class="se-eng-entry"><header><b>★ '+score(r.rating)+' / 5</b><span>დადასტურებული მყიდველი</span></header><p>'+safe(r.text)+'</p>'+picture(r,'მყიდველის მიერ დამატებული პროდუქტის ფოტო')+'<time datetime="'+safe(r.createdAt)+'">'+safe(date(r.createdAt))+'</time></article>').join('');
  const form=d.myReview?'<p role="status">'+safe(waiting[d.myReview]||'')+'</p>':
   d.canReview?'<form id="se-eng-review"><h3>შეაფასე მიღებული პროდუქტი</h3>'+
   '<label for="se-eng-rating">შეფასება</label><select name="rating" id="se-eng-rating" required><option value="">აირჩიე 1–5</option>'+
@@ -74,7 +74,9 @@ function reviewSection(d){
   '<button class="se-eng-button is-primary" type="submit">შეფასების გაგზავნა</button></form>':
   '<p class="se-eng-help">შეფასება შეუძლია მყიდველს, რომელმაც პროდუქტის მიღება დაადასტურა.</p>';
  const aggregate=Number(d.total)>0?'<p><b>★ '+score(d.rating)+' / 5</b> · '+score(d.total)+' შეფასება</p>':'<p>დადასტურებული შეფასებები ჯერ არ არის.</p>';
- return '<h2>დადასტურებული შეფასებები</h2>'+aggregate+items+form;
+ return '<h2>დადასტურებული შეფასებები</h2>'+aggregate+
+  (Number(d.total)>0?'<label><input id="se-eng-photo-only" type="checkbox"'+(photoFilter?' checked':'')+'> მხოლოდ ფოტოიანი შეფასებები</label>':'')+
+  (photoFilter?(photoLoading?'<p role="status">ფოტოიანი შეფასებები იტვირთება…</p>':photoError?'<p role="alert">ფოტოიანი შეფასებები ვერ ჩაიტვირთა. გამორთე და ხელახლა ჩართე ფილტრი.</p>':!items?'<p>ფოტოიანი შეფასება ჯერ არ არის.</p>':''):'')+items+form;
 }
 function inboxContent(){
  const notices=inbox.notices.filter(noticeKey).map(n=>'<article class="se-eng-entry"><h3>'+noticeName(n)+(n.read?'':' <span class="se-eng-new">ახალი</span>')+'</h3><p>'+
@@ -108,7 +110,7 @@ function draw(){
   const anchor=main.querySelector(scope==='inbox'?'.se-account-actions':'.ref-related-head');
   if(anchor&&scope==='inbox')anchor.after(panel);else if(anchor)anchor.before(panel);else main.append(panel);
  }
- const kb=scope+'|'+epoch+'|'+(scope==='inbox'?[inboxRev,!!inboxRequest].join(':'):'product')+'|'+(data?.myReview||'')+'|'+(data?.subscription||'')+'|'+loading+'|'+error+'|'+inboxError;
+ const kb=scope+'|'+epoch+'|'+(scope==='inbox'?[inboxRev,!!inboxRequest].join(':'):'product')+'|'+(data?.myReview||'')+'|'+(data?.subscription||'')+'|'+loading+'|'+error+'|'+inboxError+'|'+photoFilter+'|'+photoLoading+'|'+photoError;
  if(panel===workspace&&stamp===kb){updateButtons();return;}
  stamp=kb;workspace=panel;
  const err=scope==='inbox'?inboxError:error;
@@ -147,7 +149,7 @@ function route(){
  const next=target();
  if(next!==scope){
   scope=next;workspace=null;stamp='';epoch++;data=null;loading=false;error='';busy=false;selectedRestock='';
-  reviewDraft={text:'',rating:'',file:null};
+  reviewDraft={text:'',rating:'',file:null};photoFilter=false;photoResults=null;photoLoading=false;photoError=false;
   if(scope.startsWith('product:'))void loadProduct();
   else if(scope==='inbox')void loadInbox(true);
  }
@@ -182,7 +184,17 @@ async function imageData(file){
  }catch{throw Error('invalid_review_photo');}finally{img?.close();}
 }
 document.addEventListener('input',e=>{if(e.target.id==='se-eng-text')reviewDraft.text=e.target.value;});
+async function filterPhotoReviews(on){
+ photoFilter=on;
+ if(!on||photoLoading||photoResults){draw();return;}
+ const e=epoch;photoLoading=true;photoError=false;draw();
+ try{const x=await request({view:'photo-reviews',productId:scope.slice(8)});if(epoch===e)photoResults=x.reviews||[];}
+ catch{if(epoch===e)photoError=true;}
+ finally{if(epoch===e){photoLoading=false;draw();}}
+}
 document.addEventListener('change',e=>{
+ if(e.target.id==='se-eng-photo-only'){void filterPhotoReviews(e.target.checked);document.getElementById('se-eng-photo-only')?.focus();return;}
+
  if(e.target.id==='se-eng-variant'){
   selectedRestock=variantOk(e.target.value)?e.target.value:'';
   const state=e.target.closest('.se-eng-variant')?.querySelector('.se-eng-variant-state');

@@ -28,6 +28,9 @@ async function setup(founder){
     ],impacts:[]});
    }
    const v=u.searchParams.get('view');
+   if(v==='storage')return json({rows:[{provider:'db-total',bytes:98000,limit:100000,remaining:2000,warning:true}]});
+   if(v==='homepage-preview')return json({items:[{id:'one',title:'Private preview <b>',description:'შეთავაზება',enabled:false,theme:'hero-tech',cta:'დეტალები',image:'blank.png'},{id:'two',title:'Second card',enabled:true,theme:'hero-sale'}]});
+   if(v==='diagnostics')return json(u.searchParams.get('term')?{event:{area:'upload',classification:'stale',day:'2026-12-04'}}:{trends:[{day:'2026-12-04',area:'upload',classification:'stale',count:3}]});
    if(v==='batch'){assert.equal(u.searchParams.get('entity'),'product');assert.equal(u.searchParams.get('term'),'fixture');return json({items:[{id:'fixture-one',title:'ძველი 1'}]});}
    if(v==='duplicates')return json({rows:[{type:'code',value:'0123',total:2,items:[{id:'one',title:'ტელეფონი'},{id:'two',title:'ტელეფონი S'}]}],total:1,next:null});
    if(v==='health')return json({rows:[{type:'empty',kind:'category',id:'empty-example',title:'ცარიელი მაგალითი',value:''}],total:1,next:null,stats:{images:0,empty:1,brands:0}});
@@ -66,11 +69,21 @@ try{
  await page.getByRole('button',{name:'დაადასტურე შენახვა'}).click();
  await page.getByText('შენახულია 2 ჩანაწერი.',{exact:true}).waitFor();
  assert.deepEqual(posts[1],{...posts[0],action:'apply',confirm:true,token});
+ await page.getByText('საცავის გამოყენებამ 80%-ს გადააჭარბა.',{exact:false}).waitFor();
+ await page.getByRole('button',{name:'მობილური გადახედვა'}).click();
+ await page.getByRole('heading',{name:'Private preview <b>'}).waitFor();
+ await page.getByRole('button',{name:'შემდეგი'}).click();
+ await page.getByRole('heading',{name:'Second card'}).waitFor();
+ assert.equal(posts.length,2,'mobile preview must not write');
+ await page.getByRole('button',{name:'შეცდომები'}).click();
+ await page.getByRole('textbox',{name:'შეცდომის 12-სიმბოლოიანი კოდი'}).fill('A0B1C2D3E4F5');
+ await page.getByRole('button',{name:'შემოწმება',exact:true}).click();
+ await page.getByText('ატვირთვა · მოძველებული მონაცემები · 2026-12-04',{exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.close();
  const staff=await setup(false);
  await staff.getByRole('heading',{name:'წვდომა შეზღუდულია'}).waitFor();
  assert.equal(await staff.locator('[data-founder-catalog-ops]').count(),0);
  assert.deepEqual(errors,[]);
- console.log('360px founder catalog tools: four tabs, immutable preview, confirmation, escaped text, nonfounder denial.');
+ console.log('360px founder catalog tools: immutable preview, confirmation, escaped text, storage warning, mobile preview, trace lookup, nonfounder denial.');
 }finally{await browser.close();}

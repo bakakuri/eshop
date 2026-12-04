@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+
+export async function assertShippingLifecycle({req,root,pool,chats,buyer,seller,founder,thread}){
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const id=randomUUID();
+ await root.query(`INSERT INTO shop.purchase_chat_threads(id,buyer_id,seller_id,founder_id,store_id,item_key,quantity,product_id,snapshot)
+  SELECT $1::uuid,buyer_id,seller_id,founder_id,store_id,replace(($1::uuid)::text,'-','')||replace(($1::uuid)::text,'-',''),quantity,product_id,snapshot || '{"termsVersion":2}'
+  FROM shop.purchase_chat_threads WHERE id=$2`,[id,thread.id]);
+ const path=(who,target=id)=>'/api/v1/account/purchase-shipping-lifecycle?userId='+who.user.id+'&thread='+target;
+ const sh=(who,body,status=200,target=id)=>req(path(who,target),who,body,false,status);
+ const on=(who,body,status=200)=>req(chats,who,{id,...body},false,status);
+ const date=m=>new Date(Date.now()+m*60_000).toISOString();
+ const eta=date(5*24*60).slice(0,10);
+ const form={action:'offer_terms',shippingFee:0,terms:{city:'თბილისი',country:'GE',method:'courier',etaEarliest:eta,etaLatest:eta,paymentTerms:'delivery'}};
+ await req(path(buyer),null,undefined,false,401);
+ await req(path(buyer),seller,undefined,false,409);
+ await req(path(seller),seller,{action:'remind'},true,403);
+ await sh(founder,undefined,404);
+ await assert.rejects(pool.query('SELECT * FROM shop.purchase_shipping_address_changes'),{code:'42501'});
+ assert.ok((await sh(buyer)).sellerDueAt);
+ assert.equal((await sh(buyer)).canRemindSeller,false);
+ await root.query("UPDATE shop.purchase_chat_threads SET created_at=now()-interval '25 hours' WHERE id=$1",[id]);
+ assert.equal((await sh(buyer)).canRemindSeller,true);
+ assert.ok((await sh(buyer,{action:'remind_seller'})).sellerRemindedAt);
+ assert.ok((await sh(seller)).sellerRemindedAt);
+ assert.ok((await req(chats+'?id='+id,seller)).messages.some(m=>m.text.startsWith('შეხსენება: მყიდველი')));
+ await sh(buyer,{action:'remind_seller'},403);
+ await on(seller,{...form,replyDueAt:date(-5)},400);
+ const one=(await on(seller,{...form,replyDueAt:date(30),offerExpiresAt:date(60)})).thread;
+ assert.ok(one.proposal.replyDueAt);assert.ok(one.proposal.offerExpiresAt);
+ assert.equal((await sh(seller)).canRemind,false);
+ await root.query("UPDATE shop.purchase_chat_proposals SET reply_due_at=now()-interval '2 minutes' WHERE thread_id=$1",[id]);
+ assert.equal((await sh(seller)).canRemind,true);
+ assert.ok((await sh(seller,{action:'remind'})).remindedAt);
+ assert.ok((await sh(buyer)).remindedAt);
+ assert.ok((await req(chats+'?id='+id,buyer)).messages.some(m=>m.text.startsWith('შეხსენება: გამყიდველი')));
+ await sh(seller,{action:'remind'},403);
+ await root.query("UPDATE shop.purchase_chat_proposals SET offer_expires_at=now()-interval '1 minute' WHERE thread_id=$1",[id]);
+ assert.equal((await on(buyer,{action:'confirm_terms',revision:one.proposal.revision},409)).error,'purchase_offer_expired');
+ assert.equal((await req(chats+'?id='+id,buyer)).thread.milestone,'requested');
+ const two=(await on(seller,form)).thread;
+ assert.equal(two.proposal.offerExpiresAt,null);
+ assert.equal((await on(buyer,{action:'confirm_terms',revision:two.proposal.revision})).thread.milestone,'awaiting_payment');
+ const pending=(await sh(buyer,{action:'request_address',address:'Fixture only'})).addressChange;
+ await sh(buyer,{action:'accept_address',id:pending.id},403);
+ await sh(seller,{action:'accept_address',id:randomUUID()},409);
+ assert.equal((await sh(seller,{action:'accept_address',id:pending.id})).acceptedAddress,'Fixture only');
+ await on(seller,{action:'milestone',status:'paid'});
+ const add=(tracking)=>({action:'add_parcel',label:'Fixture carton',carrier:'Test carrier',tracking});
+ await sh(buyer,add('TRACK-1'),403);
+ const first=(await sh(seller,add('TRACK-1'))).parcels[0];
+ await sh(seller,add('TRACK-1'),409);
+ const all=(await sh(seller,add('TRACK-2'))).parcels;
+ assert.equal(all.length,2);
+ await sh(seller,{action:'advance_parcel',id:first.id,state:'delivered'},409);
+ await sh(seller,{action:'advance_parcel',id:first.id,state:'dispatched'});
+ const shown=await sh(buyer);assert.equal(shown.parcels.find(p=>p.id===first.id).state,'dispatched');
+ assert.equal(shown.parcels.find(p=>p.tracking==='TRACK-2').state,'planned');
+ await sh(buyer,{action:'request_address',address:'Too late'},403);
+ // Earlier pickup regression established confirmed seller/buyer slot through the old API.
+ await root.query(`UPDATE shop.purchase_pickup_slots SET starts_at=now()-interval '1 minute',ends_at=now()+interval '20 minutes'
+  WHERE id=(SELECT slot_id FROM shop.purchase_pickup_bookings WHERE thread_id=$1)`,[thread.id]);
+ const hand=(who,body,status=200)=>sh(who,body,status,thread.id);
+ await hand(founder,{action:'issue_code'},404);
+ await hand(seller,{action:'issue_code'},403);
+ const paidBefore=(await req(chats+'?id='+thread.id,buyer)).thread.milestone;
+ const firstCode=await hand(buyer,{action:'issue_code'});
+ assert.match(firstCode.code,/^[0-9A-F]{10}$/);
+ assert.equal((await hand(seller)).code,undefined);
+ await hand(buyer,{action:'issue_code'},409);
+ const bad=firstCode.code==='0000000000'?'1111111111':'0000000000';
+ for(let i=0;i<5;i++)assert.equal((await hand(seller,{action:'verify_code',code:bad},409)).error,'purchase_code_invalid');
+ assert.equal((await hand(seller,{action:'verify_code',code:firstCode.code},409)).error,'purchase_code_unavailable');
+ await root.query("UPDATE shop.purchase_shipping_handover SET expires_at=now()-interval '1 minute' WHERE thread_id=$1",[thread.id]);
+ const secondCode=await hand(buyer,{action:'issue_code'});
+ assert.ok((await hand(seller,{action:'verify_code',code:secondCode.code})).handoverAt);
+ await hand(seller,{action:'verify_code',code:secondCode.code},403);
+ assert.equal((await req(chats+'?id='+thread.id,buyer)).thread.milestone,paidBefore);
+ console.log('PASS shipping lifecycle: independent windows, private revision reminders and address acceptance, parcel tracking, one-time pickup handover');
+}

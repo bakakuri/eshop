@@ -14,16 +14,10 @@
   }catch { /* Storage may be disabled by the browser. */ }
  }
  // Public authentication uses a server session cookie, not Web Storage.
- // Look for the prior ShopEasy worker, but never register a new one.
- try {
-  const sw=navigator.serviceWorker;
-  if(!sw?.getRegistration)return;
-  sw.getRegistration('/').then(reg=>{
-   const url=new URL('/sw.js',location.origin).href;
-   if(reg?.scope===new URL('/',location.origin).href&&
-      (reg.installing||reg.waiting||reg.active)?.scriptURL===url)return reg.update();
-  }).catch(()=>{});
- }catch { /* Service workers may be disabled by the browser. */ }
+ // The worker is optional. It claims the storefront without reloading open pages.
+ window.addEventListener('load',()=>{
+  try{navigator.serviceWorker?.register('/sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});}catch{}
+ },{once:true});
 })();
 
 // The storefront and its authentication stay eager. The management workspace

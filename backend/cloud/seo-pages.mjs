@@ -25,6 +25,7 @@ const urls=`${liveCategories}, locations AS (
 export const sitemapPageSize=10000;
 const rows=async(pool,query,args=[])=> (await pool.query(query,args)).rows;
 export const seoCatalog={
+ async history(pool,kind,id){return (await rows(pool,'SELECT shop.public_seo_history($1,$2) AS id',[kind,id]))[0]?.id??null;},
  async product(pool,id){
   const [product]=await rows(pool,`${liveCategories}
    SELECT p.id,p.title,p.brand,p.currency,p.price,p.payload->>'description' AS description,
@@ -146,7 +147,7 @@ function route(url,query){
  if(kind==='sitemap-child'){const n=one('__page');return /^[1-9]\d{0,5}$/.test(n||'')?{kind,page:Number(n)}:null;}
  return ['robots','sitemap','directory'].includes(kind)?{kind}:null;
 }
-const indexHeaders={'Cache-Control':'public, max-age=0, s-maxage=60','Content-Type':'text/html; charset=utf-8'};
+const indexHeaders={'X-EasyShop-Offline-Public':'1','Cache-Control':'public, max-age=0, s-maxage=60','Content-Type':'text/html; charset=utf-8'};
 const noindexHeaders={'Cache-Control':'no-store','Content-Type':'text/html; charset=utf-8','X-Robots-Tag':'noindex, nofollow'};
 const sitemapHeaders={'Cache-Control':'public, max-age=0, s-maxage=300','Content-Type':'application/xml; charset=utf-8','X-Robots-Tag':'noindex, nofollow'};
 const other404=()=>documentPage({title:'გვერდი ვერ მოიძებნა',desc:'ეს გვერდი აღარ არის ხელმისაწვდომი.',body:'<h1>გვერდი ვერ მოიძებნა</h1><p>ეს გვერდი მიუწვდომელია.</p><a class="cta" href="/#/categories" rel="nofollow">კატეგორიების ნახვა მაღაზიაში</a>'});
@@ -181,7 +182,17 @@ export function createSeoHandler({getPool,env=process.env,repository=seoCatalog}
    }
    if(current.kind==='directory')return send(200,indexHeaders,directoryPage(await repository.directory(pool),base));
    const data=await repository[current.kind](pool,current.key);
-   if(!data)return send(404,noindexHeaders,other404());
+   if(!data){
+    const target=await repository.history?.(pool,current.kind,current.key);
+    if(target&&keyRx.test(target)){
+     if(current.kind==='category'&&target!==current.key)return send(308,{...noindexHeaders,Location:categoryPath(target)});
+     if(current.kind==='product'){
+      const related=await repository.category(pool,target);
+      if(related)return send(410,noindexHeaders,documentPage({title:'პროდუქტი აღარ იყიდება',desc:'იხილე მსგავსი პროდუქტები.',body:'<h1>პროდუქტი აღარ იყიდება</h1><p>იხილე მსგავსი პროდუქტები კატეგორიაში:</p>'+catLink(related)+'<ul>'+related.products.slice(0,8).map(p=>'<li><a href="/products/'+htmlEscape(p.id)+'">'+htmlEscape(p.title)+'</a></li>').join('')+'</ul>'}));
+     }
+    }
+    return send(404,noindexHeaders,other404());
+   }
    return send(200,indexHeaders,current.kind==='product'?productPage(data,base):categoryPage(data,base));
   }catch{
    const body=documentPage({title:'გვერდი დროებით მიუწვდომელია',desc:'სცადე მოგვიანებით.',body:'<h1>გვერდი დროებით მიუწვდომელია</h1><p>სცადე მოგვიანებით.</p>'});

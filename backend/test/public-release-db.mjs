@@ -1,3 +1,6 @@
+import {applyCatalogDiscoveryMigrations,assertWishlistCollections,assertCatalogPickup} from './catalog-discovery-db.mjs';
+import {assertFounderCatalogSafety} from './founder-catalog-safety-regression.mjs';
+import {assertMarketplaceGrowth} from './marketplace-growth-regression.mjs';
 import {assertSellerListingTools} from './seller-listing-tools-regression.mjs';
 import {assertSellerRevisions} from './seller-live-revision-regression.mjs';
 import {assertFounderCatalogOps} from './founder-catalog-ops-regression.mjs';
@@ -13,6 +16,7 @@ import {readFile} from 'node:fs/promises';
 import {createLocalServer} from '../src/local-server.mjs';
 import {assertSellerImport} from './seller-import-db.mjs';
 import {assertChatRetention} from './chat-retention-regression.mjs';
+import {assertShippingLifecycle} from './purchase-shipping-lifecycle-regression.mjs';
 import {assertPurchasePickup} from './purchase-pickup-regression.mjs';
 import {assertOrderNotifications} from './order-notifications-regression.mjs';
 import {assertGroupedPurchase} from './group-purchase-regression.mjs';
@@ -42,7 +46,12 @@ try{
  await root.query(await readFile(new URL('../cloud/046_purchase_chat_tracking.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/047_founder_application_queue.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/048_variant_restock.sql',import.meta.url),'utf8'));
- for(const name of ['049_founder_search_periods', '051_product_guides', '053_purchase_terms_partial_returns', '054_purchase_order_complaints', '055_pickup_slots', '057_seller_publication_schedule', '059_founder_catalog_media_audit', '061_seller_order_pause', '064_storefront_community', '065_measured_store_dispatch', '066_founder_purchase_funnel', '067_founder_change_journal', '068_seller_live_revisions', '070_founder_campaign_calendar', '071_founder_public_collections']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['049_founder_search_periods', '051_product_guides', '053_purchase_terms_partial_returns', '054_purchase_order_complaints', '055_pickup_slots', '057_seller_publication_schedule', '059_founder_catalog_media_audit', '061_seller_order_pause', '064_storefront_community', '065_measured_store_dispatch', '066_founder_purchase_funnel', '067_founder_change_journal', '068_seller_live_revisions', '070_founder_campaign_calendar', '071_founder_public_collections', '077_purchase_shipping_lifecycle', '083_purchase_aftercare', '084_purchase_complaint_queue']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ await applyCatalogDiscoveryMigrations(root);
+
+ for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -132,6 +141,7 @@ try{
  await root.query("DELETE FROM shop.category_brands WHERE category_id='qa-root' AND brand_id=$1",[data.brandId]); // Legacy fixture stays editable.
  assert.equal((await root.query('SELECT is_demo FROM shop.product_details WHERE product_id=$1',[id])).rows[0].is_demo,false);
  assert.equal((await req('/data.json')).products[0].id,id);
+ await assertWishlistCollections({req,root,publicPool,buyer,other,product:id,category:'qa-root'});
  await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position) VALUES('qa-empty',NULL,'qa-empty','QA empty','brand-bags.png',1)");
  const popularity=async cid=>(await req('/data.json')).categories.find(c=>c.id===cid).popularity;
  assert.equal(await popularity('qa-root'),0);
@@ -293,6 +303,7 @@ try{
  await req(chats,buyer,openChat,true,403);
  await req(chats,buyer,openChat,false,409); // Shop-owned product has no seller participant.
  await root.query('UPDATE shop.product_details SET seller_id=$2 WHERE product_id=$1',[id,fresh.id]);
+ await assertCatalogPickup({req,root,publicPool,product:id,store:fresh.id});
  await root.query("UPDATE shop.catalog_products SET payload=payload||jsonb_build_object('image',$2::text,'images',ARRAY[$2::text]) WHERE id=$1",[id,'media/'+imageHash+'.png']);
  // The store belonging to buyer is approved; this role overlap must yield two participants, not two copies of the actor.
  const inquiry=(await req(chats,buyer,openChat)).thread;
@@ -487,14 +498,22 @@ try{
  const pending=moderation.reviews.find(r=>r.productId===id);
  assert.ok(pending?.hasPhoto);
  const photoPath=engagement+'?view=photo&id='+pending.id;
+ const onlyPhotos=engagement+'?view=photo-reviews&productId='+encodeURIComponent(id);
+ assert.deepEqual((await req(onlyPhotos)).reviews,[]);
  await req(photoPath,null,undefined,false,404);
  await req(engagement,founder,{action:'moderate',reviewId:pending.id,decision:'approve'});
  const publishedReview=(await req(statusUrl)).reviews[0];
+ assert.deepEqual((await req(onlyPhotos)).reviews,[publishedReview]);
+ await req(onlyPhotos+'&productId=another',null,undefined,false,400);
  assert.deepEqual(Object.keys(publishedReview).sort(),['createdAt','hasPhoto','id','rating','text']);
  assert.equal(publishedReview.text,review.text);
  const publishedPhoto=await fetch('http://'+allow[0]+photoPath);
  assert.equal(publishedPhoto.status,200);assert.equal(publishedPhoto.headers.get('content-type'),'image/png');
  assert.equal(PNG.sync.read(Buffer.from(await publishedPhoto.arrayBuffer())).width,24);
+ await root.query('UPDATE shop.storefront_reviews SET photo=NULL WHERE id=$1',[pending.id]);
+ assert.equal((await req(statusUrl)).reviews[0].hasPhoto,false);
+ assert.deepEqual((await req(onlyPhotos)).reviews,[]);
+
  await root.query('UPDATE shop.product_inventory SET on_hand=0 WHERE product_id=$1',[id]);
  await req(engagement,null,{action:'subscribe',productId:id},false,401);
  await req(engagement,other,{action:'subscribe',productId:id});
@@ -988,12 +1007,39 @@ try{
  await assertSellerListingTools({root,req,sellerCatalog,buyer,other,publicPool,owners,listing,leaf:'qa-move-brand',media:ownImage});
  await assertPurchasePickup({req,root,pool:publicPool,chats,buyer:other,seller:buyer,founder,outsider:await publicAuth.login({email:catalog.user.email,password}),unapproved:await publicAuth.login({email:'application-queue-fixture@example.invalid',password}),thread:sellerFlow});
  await assertFounderCatalogOps({root,req,founder,buyer,publicPool});
+ await assertFounderCatalogSafety({root,req,founder,buyer,publicPool});
  await root.query('TRUNCATE shop.public_auth_rate_limits');
  await assertPrivateMediaObjects({root,req,founder,buyer,other,baseUrl:'http://'+allow[0]});
  await assertSellerRevisions({root,req,sellerCatalog,buyer,other,publicPool,listing,leaf:'qa-move-brand',photo:moreImages[5],foreign:otherImage.path,assetGet:imgGet});
  await assertFounderGrowthInsights({root,req,founder,buyer:other,seller:buyer,owners,publicPool,chats,storeId:fresh.id});
  await assertStorefrontCommunity({root,req,founder,buyer:other,seller:buyer,publicPool,store:fresh.id});
  await assertFounderPromotions({root,req,founder,buyer,publicPool,storeId:fresh.id});
+ await assertShippingLifecycle({root,req,pool:publicPool,chats,buyer:other,seller:buyer,founder,thread:sellerFlow});
+ {
+ const endpoint='/api/v1/seller/operations';
+ await req(endpoint,null,undefined,false,401);
+ const desk=who=>req(endpoint+'?userId='+who.user.id,who);
+ const put=(who,value,expected=200)=>req(endpoint,who,{userId:who.user.id,...value},false,expected);
+ assert.ok((await desk(buyer)).workspace.products.length>0);
+ const staffEmail='pack-staff-fixture@example.invalid';
+ await ordinary.register({email:staffEmail,name:'Packing role QA',password});
+ const routedStaff=await publicAuth.login({email:staffEmail,password});
+ await put(buyer,{action:'add_staff',id:routedStaff.user.id});
+ assert.equal((await desk(routedStaff)).workspace,null);
+ assert.ok((await desk(routedStaff)).manifest.orders.some(x=>x.id===sellerFlow.id));
+ await put(routedStaff,{action:'set_stock_settings',id,threshold:3,barcode:'TEST-2'},403);
+ await put(routedStaff,{action:'mark_packed',id:sellerFlow.id,packed:true});
+ assert.equal((await desk(routedStaff)).manifest.orders.find(x=>x.id===sellerFlow.id).packed,true);
+ assert.equal((await root.query("SELECT milestone FROM shop.purchase_chat_threads WHERE id=$1",[sellerFlow.id])).rows[0].milestone,'paid');
+ await put(buyer,{action:'remove_staff',id:routedStaff.user.id});
+ assert.deepEqual((await desk(routedStaff)).manifest.orders,[]);
+ console.log('PASS seller workspace scope, internal packing and staff revocation in the integrated release.');
+ }
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const growthOutsiderEmail='marketplace-growth-outsider@example.invalid';
+ await ordinary.register({email:growthOutsiderEmail,name:'Growth fixture outsider',password});
+ const growthOutsider=await publicAuth.login({email:growthOutsiderEmail,password});
+ await assertMarketplaceGrowth({root,req,founder,buyer:other,seller:buyer,outsider:growthOutsider,publicPool,store:fresh.id,baseUrl:'http://'+allow[0]});
  console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));

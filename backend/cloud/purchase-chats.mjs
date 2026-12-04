@@ -1,3 +1,4 @@
+import {shippingWindow} from './purchase-shipping-lifecycle.mjs';
 import {mediaObjectColumns,readMediaObject} from './private-media-objects.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -121,12 +122,12 @@ const rateSql=`INSERT INTO shop.public_auth_rate_limits(bucket,window_start,atte
  VALUES($1,to_timestamp(floor(extract(epoch from statement_timestamp())/60)*60),1)
  ON CONFLICT(bucket,window_start) DO UPDATE SET attempts=shop.public_auth_rate_limits.attempts+1
  WHERE shop.public_auth_rate_limits.attempts<$2 RETURNING attempts`;
-async function rate(pool,actor,verb){
+export async function rate(pool,actor,verb){
  const limit={read:40,open:8,message:20}[verb];
  const bucket=createHash('sha256').update('eshop-purchase-chat-rate:v1:'+verb+':'+actor).digest('hex');
  if(!(await pool.query(rateSql,[bucket,limit])).rowCount)throw fail(429,'try_again_later');
 }
-async function actorTxn(pool,actor,fn){
+export async function actorTxn(pool,actor,fn){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -165,7 +166,7 @@ function threadObject(row,actor){
   ...(exact?{
    orderTools:true,proposal,partialReturns,complaint,
    canOfferTerms:!buyer&&actor===row.seller_id&&!row.closed&&!cancelled&&!cancelPending&&milestone==='requested',
-   canConfirmTerms:buyer&&!row.closed&&!cancelled&&!cancelPending&&milestone==='requested'&&Boolean(proposal?.revision)&&!proposal.buyerConfirmedAt,
+   canConfirmTerms:buyer&&!row.closed&&!cancelled&&!cancelPending&&milestone==='requested'&&Boolean(proposal?.revision)&&!proposal.buyerConfirmedAt&&(!proposal.offerExpiresAt||Date.parse(proposal.offerExpiresAt)>Date.now()),
    canCreatePartialReturn:buyer&&milestone==='delivered'&&Array.isArray(items)&&!cancelled&&!['pending','approved'].includes(row.return_request?.status),
    canReviewPartialReturn:staff&&milestone==='delivered',
    canCreateComplaint:buyer&&!complaint&&['paid','preparing','shipped','delivered'].includes(milestone),
@@ -176,7 +177,7 @@ function threadObject(row,actor){
 }
 async function detail(c,actor,id,before=null){
  const {rows:[row]}=await c.query('SELECT t.*,'+replySql+' AS can_reply,'+closedSql+' AS closed,'+commerceCols+', (SELECT a.delivery FROM shop.purchase_chat_agreements a WHERE a.thread_id=t.id) AS agreement, true AS order_tools, '+
- "(SELECT jsonb_build_object('revision',x.revision,'quote',x.quote,'terms',x.terms,'items',x.items,'sellerConfirmedAt',x.seller_confirmed_at,'buyerConfirmedAt',x.buyer_confirmed_at) FROM shop.purchase_chat_proposals x WHERE x.thread_id=t.id) AS proposal, "+
+ "(SELECT jsonb_build_object('revision',x.revision,'quote',x.quote,'terms',x.terms,'items',x.items,'sellerConfirmedAt',x.seller_confirmed_at,'buyerConfirmedAt',x.buyer_confirmed_at,'replyDueAt',x.reply_due_at,'offerExpiresAt',x.offer_expires_at,'warranty',shop.purchase_aftercare_warranty(t.id,x.revision)) FROM shop.purchase_chat_proposals x WHERE x.thread_id=t.id) AS proposal, "+
  "(SELECT jsonb_agg(jsonb_build_object('id',r.id,'line',r.line_no,'quantity',r.quantity,'reason',r.reason,'status',r.status) ORDER BY r.requested_at,r.id) FROM shop.purchase_chat_line_returns r WHERE r.thread_id=t.id) AS partial_returns, "+
  'shop.purchase_chat_get_complaint(t.id) AS complaint FROM shop.purchase_chat_threads t'+commerceJoin+' WHERE t.id=$1',[id]);
  if(!row)throw fail(404,'purchase_chat_not_found');
@@ -231,7 +232,7 @@ function normalizedGroupItems(items){
  });
 }
 
-async function inquiryLine(c,{productId,quantity,options}){
+export async function inquiryLine(c,{productId,quantity,options}){
  const selection=normalizeInquiryOptions(options??[]);
  const {rows:[row]}=await c.query(`SELECT p.payload,d.sku,category.title AS category_label,d.seller_id AS store_id,s.owner_id AS seller_id,(i.on_hand-i.reserved) AS available_stock
  FROM shop.catalog_products p JOIN shop.product_details d ON d.product_id=p.id
@@ -303,6 +304,16 @@ async function open(c,actor,body){
  INSERT INTO shop.purchase_chat_threads(buyer_id,seller_id,founder_id,store_id,item_key,quantity,id,product_id,snapshot)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(buyer_id,seller_id,founder_id,store_id,item_key,quantity) DO NOTHING RETURNING id`,
  [...members,nextKey,quantity,id,productId,JSON.stringify(snapshot)]);
+ if(created&&body.campaign===row.store_id){
+  // Attribution must never delay or fail a completed purchase flow, nor count
+  // a reopened chat. No account or thread is persisted in the analytics table.
+  await c.query('SAVEPOINT easyshop_growth_campaign');
+  try{
+   await c.query("SELECT set_config('eshop.storefront_actor',$1,true)",[actor]);
+   await c.query("SELECT shop.marketplace_growth('track_chat',$1::jsonb)",[JSON.stringify({product:productId,campaign:body.campaign,thread:created.id})]);
+  }catch{await c.query('ROLLBACK TO SAVEPOINT easyshop_growth_campaign');}
+  finally{await c.query('RELEASE SAVEPOINT easyshop_growth_campaign');}
+ }
  const result=created??await family();
  if(!result||result.terminal)throw fail(409,'purchase_chat_seller_unavailable');
  return detail(c,actor,result.id);
@@ -357,7 +368,7 @@ export async function purchaseChats(pool,actor,query,body=null){
   return actorTxn(pool,actor,c=>id?detail(c,actor,id,before):summary?unreadCount(c,actor):list(c,actor,marker,q?.trim()||'',complaintsOnly));
  }
  if(body.action==='open'){
-  if(!hasOnly(body,['action','productId','options','quantity','termsVersion'])||(body.termsVersion!==undefined&&body.termsVersion!==2)||!slug(body.productId)||
+  if(!hasOnly(body,['action','productId','options','quantity','termsVersion','campaign'])||(body.campaign!==undefined&&!uuid(body.campaign))||(body.termsVersion!==undefined&&body.termsVersion!==2)||!slug(body.productId)||
     !Number.isInteger(body.quantity)||body.quantity<1||body.quantity>1000000)throw fail(400,'purchase_chat_invalid_request');
   await rate(pool,actor,'open');
   return actorTxn(pool,actor,c=>open(c,actor,body));
@@ -386,13 +397,14 @@ export async function purchaseChats(pool,actor,query,body=null){
   const resolution=typeof body.resolution==='string'?body.resolution.replace(/\r\n?/g,'\n'):body.resolution;
   if(!uuid(id))throw fail(400,'purchase_chat_invalid_request');
   const text=(x,max)=>typeof x==='string'&&x.trim()&&[...x.trim()].length<=max&&!/[\u0000-\u0009\u000b-\u001f\u007f]/.test(x);
-  let sql,params;
+  let sql,params,window;
   if(action==='offer_terms'){
-   if(!hasOnly(body,['id','action','shippingFee','terms'])||!nMoney(body.shippingFee)||!body.terms||Array.isArray(body.terms)||typeof body.terms!=='object'||
+   if(!hasOnly(body,['id','action','shippingFee','terms','replyDueAt','offerExpiresAt'])||!nMoney(body.shippingFee)||!body.terms||Array.isArray(body.terms)||typeof body.terms!=='object'||
      !hasOnly(body.terms,['city','country','method','conditions','etaEarliest','etaLatest','paymentTerms','dispatchBy'])||
      Object.values(body.terms).some(x=>typeof x!=='string'||x.length>500))throw fail(400,'purchase_chat_invalid_request');
    sql='SELECT shop.purchase_chat_offer_terms($1,$2,$3::jsonb,$4::jsonb) AS outcome';
    params=[id,randomUUID(),{shippingFee:body.shippingFee},body.terms];
+   window=[shippingWindow(body.replyDueAt),shippingWindow(body.offerExpiresAt)];
   }else if(action==='confirm_terms'){
    if(!hasOnly(body,['id','action','revision'])||!uuid(revision))throw fail(400,'purchase_chat_invalid_request');
    sql='SELECT shop.purchase_chat_confirm_terms($1,$2) AS outcome';params=[id,revision];
@@ -410,7 +422,11 @@ export async function purchaseChats(pool,actor,query,body=null){
   }
   await rate(pool,actor,'message');
   return actorTxn(pool,actor,async c=>{
-   const {rows:[result]}=await c.query(sql,params);
+   if(window?.some(Boolean))await c.query("SELECT set_config('eshop.shipping_reply_due',coalesce($1,''),true),set_config('eshop.shipping_offer_expiry',coalesce($2,''),true)",window);
+   const {rows:[result]}=await c.query(sql,params).catch(error=>{
+    if(error.code==='23514'&&['purchase_window_invalid','purchase_offer_expired'].includes(error.message))throw fail(error.message==='purchase_offer_expired'?409:400,error.message);
+    throw error;
+   });
    if(result.outcome==='ok')return detail(c,actor,id);
    const failures={not_found:[404,'purchase_chat_not_found'],invalid:[400,'purchase_chat_invalid_request'],forbidden:[403,'purchase_chat_milestone_forbidden'],
     invalid_step:[409,'purchase_chat_invalid_milestone'],stale:[409,'purchase_agreement_stale'],quantity:[409,'purchase_partial_quantity'],stock_unavailable:[409,'purchase_chat_stock_limit']};

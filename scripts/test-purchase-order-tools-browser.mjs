@@ -41,6 +41,13 @@ try {
     if(u.searchParams.get('complaints')==='1'&&user.founder)return route.fulfill({json:{threads:[thread()]}});
     return route.fulfill({json:{threads:[]}});
    }
+   if(path==='/api/v1/account/purchase-aftercare'){
+    const mode=u.searchParams.get('mode');
+    if(mode==='reorder')return route.fulfill({json:{lines:[{title:product.title,productId:product.id,quantity:1,priorUnitPrice:12.15,priorCurrency:'GEL',currentUnitPrice:13.95,currentCurrency:'GEL',status:'available',options:[]}]}});
+    if(mode==='complaints')return route.fulfill({json:{items:[{threadId,title:'Fixture review queue',status:'reviewing',overdue:true}],hasMore:false}});
+    return route.fulfill({json:{stage,progress:stage==='delivered'?[{kind:'warranty_terms',slot:revision,note:'Fixture confirmed warranty'}]:[],
+      returns:[],parcels:[],proposal:proposal?.revision,agreed:stage!=='requested',buyer:user.id===buyer,seller:user.id===actor,staff:user.id===founder}});
+   }
    if(path==='/api/v1/account/purchase-chats/media')return route.fulfill({contentType:'image/png',body:await readFile(new URL('../assets/img/brand-bags.png',import.meta.url))});
    if(path.startsWith('/api/'))return route.fulfill({status:404,json:{error:'fixture_only'}});
    const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+'/'))return route.abort();
@@ -62,6 +69,10 @@ try {
  await page.getByText('დაადასტურა:',{exact:false}).first().waitFor();
  assert.equal(capture[1].revision,revision);
  stage='delivered';await page.reload();
+ await page.getByRole('heading',{name:'შეკვეთის შემდგომი მომსახურება'}).waitFor();
+ await page.getByText('Fixture confirmed warranty',{exact:true}).waitFor();
+ await page.locator('[data-ea-preview]').click();
+ await page.getByText(/ძველი ერთეულის ფასი: 12.15 GEL.*13.95/).waitFor();
  await button('ზოგი ნივთის დაბრუნება').click();
  await form.locator('[name="line"]').selectOption('1');await form.locator('[name="reason"]').fill('შეფუთვა');
  await form.getByRole('button',{name:'დადასტურება',exact:true}).click();
@@ -76,6 +87,8 @@ try {
  assert.match(capture[3].photo,/^iVBOR/);
  user={id:founder,founder:true,role:'customer',name:'Fixture founder',email:'founder@example.invalid'};
  await page.goto(host+'/#/purchase-chats?complaints=1');await page.reload();
+ await page.getByRole('heading',{name:'საჩივრების მართვა'}).waitFor();
+ await page.getByText('შიდა ვადა გასულია',{exact:true}).waitFor();
  await page.getByRole('link',{name:/Fixture terms item/}).click();
  await button('საჩივარზე პასუხი').click();
  await form.locator('[name="resolution"]').fill('განხილულია');

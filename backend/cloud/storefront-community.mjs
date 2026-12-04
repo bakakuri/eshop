@@ -1,3 +1,4 @@
+import {signedInWriteGuard} from './public-auth-guard.mjs';
 const slug=/^[a-z0-9][a-z0-9_-]{0,159}$/;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -24,6 +25,7 @@ export async function storefrontCommunity(pool,user,q,body=null){
   if(value!==null&&(value.length>800||/[\u0000-\u001f\u007f<>]/.test(value)||/@|https?:|www\.|(?:\d[ \-().]*){7,}/i.test(value)))throw fail(400,'community_public_text_only');
  }
  if((body||action==='feed'||action==='moderation')&&!user?.id)throw fail(401,'community_unauthorized');
+ if(action==='ask')await signedInWriteGuard(pool,'question',user.id);
  const c=await pool.connect();
  try{
   await c.query('BEGIN');

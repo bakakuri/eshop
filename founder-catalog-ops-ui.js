@@ -11,7 +11,7 @@
  const number=v=>Number(v||0).toLocaleString('ka-GE');
  const size=v=>v<1048576?(v/1024).toLocaleString('ka-GE',{maximumFractionDigits:1})+' KiB':(v/1048576).toLocaleString('ka-GE',{maximumFractionDigits:1})+' MiB';
  const button=(key,value,label,selected=false)=>'<button type="button" class="btn '+(selected?'btn-purple':'btn-white')+'" data-catalog-'+key+'="'+s(value)+'"'+(['view','filter'].includes(key)?' aria-pressed="'+selected+'"':'')+'>'+s(label)+'</button>';
- function nav(st){return '<nav class="se-ops-buttons" aria-label="კატალოგის ხელსაწყოები">'+Object.entries(titles).map(([v,n])=>button('view',v,n,v===st.view)).join('')+'</nav>';}
+ function nav(st){return '<nav class="se-ops-buttons" aria-label="კატალოგის ხელსაწყოები">'+Object.entries({...titles,...safety}).map(([v,n])=>button('view',v,n,v===st.view)).join('')+'</nav>';}
  const note=(v)=>'<p class="se-ops-note" role="status">'+s(v||'')+'</p>';
  function showReport(node,st){
   const f={media:{all:'ყველა ფოტო',unused:'მიბმის გარეშე'},duplicates:{all:'ყველა სიგნალი',name:'სახელი',code:'კოდი',image:'ფოტო'},health:{all:'ყველა შემოწმება',image:'ფოტოები',empty:'ცარიელი კატეგორიები',brand:'ბრენდები'}}[st.view];
@@ -42,9 +42,69 @@
    (preview?changed:'<form data-catalog-batch><label>ჩანაწერის ტიპი <select name="entity"><option value="product"'+(st.entity==='product'?' selected':'')+'>პროდუქტი</option><option value="category"'+(st.entity==='category'?' selected':'')+'>კატეგორია</option></select></label><label>თითო ხაზზე: ID | ახალი დასახელება<textarea required maxlength="5900" name="rows" rows="7" placeholder="პროდუქტის-ID | ახალი სახელი">'+s(st.input)+'</textarea></label><button type="submit" class="btn btn-purple">ცვლილებების გადახედვა</button></form>'+finder);
   if(st.busy)node.querySelectorAll('button:not([data-catalog-view]),input,textarea,select').forEach(el=>{el.disabled=true;});
  }
- const show=(node,st)=>st.view==='batch'?showBatch(node,st):showReport(node,st);
+ const safety={diagnostics:'შეცდომები',storage:'საცავის ლიმიტები','media-plan':'ფოტოს ჩანაცვლების გეგმა','homepage-preview':'მობილური გადახედვა','publication-review':'განცხადებების შემოწმება',rollback:'ცვლილების დაბრუნება'};
+ const area={upload:'ატვირთვა',order:'შეკვეთა',service:'სერვისი',stale:'მოძველებული მონაცემები',limited:'ლიმიტი',conflict:'კონფლიქტი'};
+ function showSafety(node,st){
+  const r=st.result||{};
+  const row=content=>'<article class="se-ops-row">'+content+'</article>';
+  const list=(items,render)=>(items?.length?items.map(render).join(''):'<p>ჩანაწერი არ არის.</p>');
+  const form=(label,placeholder,length)=>'<form class="se-ops-search" data-catalog-safety-form><label>'+label+'<input name="term" maxlength="'+length+'" placeholder="'+placeholder+'" value="'+s(st.term||'')+'"></label><button class="btn btn-white" type="submit">შემოწმება</button></form>';
+  let content='';
+  if(st.view==='diagnostics')content=form('შეცდომის 12-სიმბოლოიანი კოდი','მაგ. A0B1C2D3E4F5',12)+
+   (st.term?(r.event?row(s(area[r.event.area])+' · '+s(area[r.event.classification])+' · '+s(r.event.day)):'<p>კოდი ვერ მოიძებნა.</p>'):
+    '<p>ბოლო 14 დღე (UTC). მხოლოდ კატეგორია და რაოდენობა, პირადი მონაცემების გარეშე.</p>'+list(r.trends,x=>row(s(x.day)+' · '+s(area[x.area])+' · '+s(area[x.classification])+' · <strong>'+number(x.count)+'</strong>')));
+  if(st.view==='storage')content='<p>ობიექტების გაზომვა მხოლოდ საიტზე აღრიცხულ ფაილებს მოიცავს. სამუშაო ზღვარი პროვაიდერის კვოტა არ არის.</p>'+list(r.rows,x=>row('<strong>'+s(x.provider)+'</strong><p>გაზომილია '+s(size(x.bytes))+'</p>'+(x.limit?'<p>'+(x.limitSource==='operating'?'სამუშაო ზღვრამდე დარჩა ':'სავარაუდოდ დარჩა ')+s(size(x.remaining))+' / '+s(size(x.limit))+'</p>':'<p>კვოტა მითითებული არ არის.</p>')+(x.warning?'<p role="alert">საცავის შევსება 80%-ს გადასცდა.</p>':'')));
+  if(st.view==='media-plan')content=form('ძველი და ახალი ფაილის კოდები, გამოტოვებით','ძველი კოდი ახალი კოდი',130)+(r.readOnly?
+   '<p>გეგმა მხოლოდ სანახავია. არსებული ფოტოები არ შეცვლილა.</p>'+(r.scopeMismatch?'<p role="alert">გადაამოწმე მაღაზიის კუთვნილება და წვდომები.</p>':'')+(r.truncated?'<p>სია შეზღუდულია; გამოიყენე დამატებითი შემოწმება.</p>':'')+
+   list(r.items,x=>row(s(types[x.kind]||x.kind)+' · <code>'+s(x.id)+'</code> · '+s(x.field)))+
+   (r.privateUses.length?'<p>პირადი მიბმები (არ შეცვალო): '+r.privateUses.map(x=>s(types[x.kind]||x.kind)+' '+number(x.count)).join(' · ')+'</p>':''):'');
+  if(st.view==='homepage-preview'){
+   const banners=r.items||[],i=Math.min(st.slide||0,Math.max(0,banners.length-1)),x=banners[i],image=x&&/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/.test(x.image)?'/assets/img/'+x.image:'';
+   content='<p>მთავარი გვერდის მობილური გადახედვა. გამორთული ბანერებიც ჩანს. აქედან არაფერი ქვეყნდება.</p>'+
+    (x?'<section class="se-ops-phone"><div class="se-ops-phone-head">ShopEasy <small>მთავარი</small></div><article class="se-ops-preview-banner '+s(x.theme)+'">'+
+     (image?'<img src="'+s(image)+'" alt="">':'')+'<p>'+s(x.eyebrow)+' '+s(x.badge)+'</p><h3>'+s(x.title)+'</h3><p>'+s(x.description)+'</p><span>'+s(x.cta)+'</span></article><p>'+number(i+1)+' / '+number(banners.length)+' · '+(x.enabled?'ჩართულია':'გამორთულია')+'</p>'+
+      '<div class="se-ops-buttons">'+(i?button('slide',i-1,'წინა'):'')+(i+1<banners.length?button('slide',i+1,'შემდეგი'):'')+'</div></section>':'<p>ბანერი არ არის.</p>');
+  }
+  if(st.view==='publication-review')content='<p>საეჭვო ტექსტით მონიშნული განცხადებები საჯაროდ არ ჩანს. დამტკიცების შემდეგ გამყიდველმა იგივე ვერსია ხელახლა უნდა გამოაქვეყნოს.</p>'+
+   list(r.items,x=>row('<strong>'+s(x.title)+'</strong><p><code>'+s(x.id)+'</code> · '+s(x.category)+'</p><details><summary>აღწერა</summary><p>'+s(x.description||'აღწერა არ არის.')+'</p></details><div class="se-ops-buttons">'+
+    (st.review?.id===x.id?'<p>დაადასტურე გადაწყვეტილება: '+(st.review.decision==='approved'?'დამტკიცება':'უარყოფა')+'</p>'+button('review-confirm',1,'დადასტურება')+button('safety-clear',1,'გაუქმება'):
+     button('review',x.id,'დამტკიცების არჩევა')+button('reject',x.id,'უარყოფის არჩევა'))+'</div>'));
+  if(st.view==='rollback'){
+   const fields={title:'დასახელება',name:'სახელი',description:'აღწერა',eyebrow:'ზედა ტექსტი',badge:'ნიშანი',cta:'ღილაკის ტექსტი'};
+   content='<p>ბოლო 30 დღის ცვლილებები. ბრუნდება მხოლოდ ტექსტი, არა ფასები, მარაგი, შეკვეთები, განრიგი ან ბანერის გამოქვეყნების სტატუსი.</p>'+
+    (r.id?row('<strong>'+s(types[r.kind])+' <code>'+s(r.target)+'</code></strong>'+
+     Object.keys(r.restore||{}).map(k=>'<p><b>'+s(fields[k]||k)+'</b>: '+s(r.current?.[k]??'არ არის')+' → '+s(r.restore[k]??'არ არის')+'</p>').join('')+
+      (r.eligible?button('restore',r.id,'დაბრუნების დადასტურება'):'<p>მიმდინარე ვერსია განსხვავდება. დაბრუნება დაბლოკილია.</p>')+' '+button('safety-clear',1,'სიაზე დაბრუნება')):
+     list(r.items,x=>row(s(types[x.kind]||x.kind)+' · <code>'+s(x.target)+'</code> · '+s(x.changedAt?.slice(0,10))+' '+button('rollback',x.id,'შედარება'))));
+  }
+  node.innerHTML=nav(st)+'<h2>'+s(safety[st.view])+'</h2>'+note(st.status)+(st.busy?'':content)+button('reload',1,'განახლება');
+ }
+ let warningActor=null,warningAt=0,warningBusy=false,storageWarning=false;
+ function storageNotice(admin,active){
+  const current=admin.querySelector('[data-se-storage-notice]');
+  if(!active){current?.remove();return;}
+  if(current)return;
+  const msg=document.createElement('p');msg.dataset.seStorageNotice='1';msg.className='se-ops-storage-warning';msg.setAttribute('role','status');
+  msg.textContent='საცავის გამოყენებამ 80%-ს გადააჭარბა. იხილე „საცავის ლიმიტები“.';
+  admin.prepend(msg);
+ }
+ async function checkStorage(){
+  const admin=host.querySelector('main.se-admin');
+  if(!admin||!founder()||document.visibilityState==='hidden')return;
+  const account=actor();
+  storageNotice(admin,warningActor===account&&storageWarning);
+  if(warningBusy||warningActor===account&&Date.now()-warningAt<120000)return;
+  warningBusy=true;
+  try{
+   const r=await request({actor:account,view:'storage',filter:'all',offset:0});
+   if(!founder()||account!==actor())return;
+   warningActor=account;warningAt=Date.now();storageWarning=r.rows.some(x=>x.warning);
+   const live=host.querySelector('main.se-admin');if(live)storageNotice(live,storageWarning);
+  }catch{warningActor=account;warningAt=Date.now();storageWarning=false;}finally{warningBusy=false;}
+ }
+ const show=(node,st)=>Object.hasOwn(safety,st.view)?showSafety(node,st):st.view==='batch'?showBatch(node,st):showReport(node,st);
  async function request(st,body){
-  const query={userId:st.actor,...(!body?{view:st.view,filter:st.filter,offset:st.offset,...(st.view==='batch'?{entity:st.entity,term:st.term||''}:{})}:{})};
+  const query={userId:st.actor,...(!body||Object.hasOwn(safety,st.view)?{view:st.view,filter:st.filter,offset:st.offset,...(st.view==='batch'?{entity:st.entity,term:st.term||''}:st.term?{term:st.term}:{})}:{})};
   const r=await fetch('/api/v1/admin/catalog-ops?'+new URLSearchParams(query),{
    credentials:'same-origin',cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
   });
@@ -54,7 +114,7 @@
   const next={actor:actor(),view,filter,offset,input:'',entity:'product'};states.set(node,next);return next;
  }
  async function load(node,st){
-  if(st.view==='batch')return show(node,st);
+  if(st.view==='batch'||st.view==='media-plan'&&!st.term)return show(node,st);
   st.busy=true;st.status='იტვირთება…';show(node,st);
   try{st.result=await request(st);st.status='';}catch(error){st.status=messages[error.message]||'ანგარიში ვერ ჩაიტვირთა. სცადე ხელახლა.';}
   st.busy=false;if(active(node,st))show(node,st);
@@ -64,16 +124,35 @@
    if(!founder()){if(states.has(node)){states.delete(node);node.replaceChildren();}}
    else if(states.get(node)?.actor!==actor())void load(node,stateFor(node));
   }
+  void checkStorage();
  }
  new MutationObserver(mount).observe(host,{childList:true,subtree:true});mount();
+ setInterval(checkStorage,120000);
+ document.addEventListener('visibilitychange',checkStorage);
  host.addEventListener('click',async e=>{
-  const target=e.target.closest?.('[data-catalog-view],[data-catalog-filter],[data-catalog-offset],[data-catalog-reload],[data-catalog-apply],[data-catalog-cancel],[data-catalog-add]'),node=target?.closest(root),st=node&&states.get(node);
+  const target=e.target.closest?.('[data-catalog-view],[data-catalog-filter],[data-catalog-offset],[data-catalog-reload],[data-catalog-apply],[data-catalog-cancel],[data-catalog-add],[data-catalog-slide],[data-catalog-review],[data-catalog-reject],[data-catalog-review-confirm],[data-catalog-safety-clear],[data-catalog-rollback],[data-catalog-restore]'),node=target?.closest(root),st=node&&states.get(node);
   if(!st||!active(node,st))return;
   const a=target.dataset;
-  if(a.catalogView&&titles[a.catalogView])return void load(node,stateFor(node,a.catalogView));
+  if(a.catalogView&&(Object.hasOwn(titles,a.catalogView)||Object.hasOwn(safety,a.catalogView)))return void load(node,stateFor(node,a.catalogView));
   if(a.catalogFilter)return void load(node,stateFor(node,st.view,a.catalogFilter));
+  if(a.catalogReload&&Object.hasOwn(safety,st.view))return void load(node,st);
   if(a.catalogOffset||a.catalogReload)return void load(node,stateFor(node,st.view,st.filter,a.catalogOffset===undefined?st.offset:Number(a.catalogOffset)));
   if(st.busy)return;
+  if(a.catalogSlide!==undefined){st.slide=Number(a.catalogSlide);show(node,st);return;}
+  if(a.catalogRollback){st.term=a.catalogRollback;return void load(node,st);}
+  if(a.catalogSafetyClear){st.review=null;st.term='';return void load(node,st);}
+  if(a.catalogReview||a.catalogReject){
+   const item=st.result?.items?.find(x=>x.id===(a.catalogReview||a.catalogReject));
+   if(item){st.review={id:item.id,fingerprint:item.fingerprint,decision:a.catalogReview?'approved':'rejected'};show(node,st);}return;
+  }
+  if(a.catalogRestore||a.catalogReviewConfirm){
+   if(a.catalogRestore&&!st.result?.eligible||a.catalogReviewConfirm&&!st.review)return;
+   const update=a.catalogRestore?{id:a.catalogRestore,expected:st.result.current}:st.review;
+   st.busy=true;st.status='ინახება…';show(node,st);
+   try{await request(st,update);st.review=null;st.term='';st.result=await request(st);st.status='შენახულია.';}
+   catch(error){st.status=messages[error.message]||'შენახვა ვერ დადასტურდა.';}
+   finally{st.busy=false;if(active(node,st))show(node,st);}return;
+  }
   if(a.catalogAdd){
    const f=node.querySelector('[data-catalog-batch]'),row=st.candidates?.find(x=>x.id===a.catalogAdd);
    if(!f||!row)return;
@@ -99,6 +178,10 @@
   st.entity=field.value;st.candidates=null;node.querySelector('.se-ops-candidates')?.remove();
  });
  host.addEventListener('submit',async e=>{
+  const safetyForm=e.target.closest?.('[data-catalog-safety-form]'),sn=safetyForm?.closest(root),ss=sn&&states.get(sn);
+  if(ss&&active(sn,ss)){
+   e.preventDefault();ss.term=safetyForm.elements.term.value.trim();ss.result=null;return void load(sn,ss);
+  }
   const search=e.target.closest?.('[data-catalog-search]'),searchNode=search?.closest(root),searchState=searchNode&&states.get(searchNode);
   if(searchState&&active(searchNode,searchState)){
    e.preventDefault();if(searchState.busy)return;

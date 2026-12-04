@@ -1,3 +1,5 @@
+import {safeFailureEvent} from '../cloud/safe-failure-events.mjs';
+import {sellerHours,sellerOperations,sellerReplies} from '../cloud/seller-operations.mjs';
 import {mediaObjectAdapter,mediaObjectColumns,readMediaObject} from '../cloud/private-media-objects.mjs';
 import {founderCatalogOps} from '../cloud/founder-catalog-ops.mjs';
 import {founderCategoryReadiness} from '../cloud/category-readiness.mjs';
@@ -11,11 +13,15 @@ import {taxonomyRequests} from '../cloud/taxonomy-requests.mjs';
 import {sellerOffers,sellerOffersAdmin} from '../cloud/seller-offers.mjs';
 import {checkSellerCatalogInput,founderSellerMediaPreview,publicSellerMediaCondition,sellerCatalogRate} from '../cloud/seller-catalog.mjs';
 import {purchasePickup} from '../cloud/purchase-pickup.mjs';
+import {purchaseShippingLifecycle} from '../cloud/purchase-shipping-lifecycle.mjs';
+import {purchaseAftercare} from '../cloud/purchase-aftercare.mjs';
 import {purchaseChats,purchaseChatMedia,deliveredPurchaseChats} from '../cloud/purchase-chats.mjs';
 import {purchaseWorklists} from '../cloud/purchase-worklists.mjs';
 import {engagementQuery,storefrontEngagement} from '../cloud/storefront-engagement.mjs';
+import {applyGrowthTitles,marketplaceGrowth} from '../cloud/marketplace-growth.mjs';
 import {storefrontProductGuides,founderProductGuides} from '../cloud/product-guides.mjs';
 import {storefrontCommunity} from '../cloud/storefront-community.mjs';
+import {wishlistCollections,catalogPickup} from '../cloud/wishlist-collections.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -50,7 +56,8 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js', 'storefront-search.css', 'storefront-search.js', 'catalog-upgrades.css', 'seller-trust.css', 'storefront-signals.css', 'catalog-upgrades.js', 'city-delivery-ui.js', 'seller-trust-ui.js', 'storefront-signals.js', 'purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
+const allowed=new Set(['purchase-aftercare-ui.js','purchase-aftercare.css','storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js','storefront-search.css','storefront-search.js','catalog-upgrades.css','seller-trust.css','storefront-signals.css','catalog-upgrades.js','city-delivery-ui.js','seller-trust-ui.js','storefront-signals.js','purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js','seller-operations-ui.js','seller-operations.css']);
+for(const file of ['marketplace-growth-ui.js','marketplace-growth.css','offline-catalog.js','offline-catalog.html'])allowed.add(file);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 const privateResponse={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','Vary':'Cookie'};
@@ -89,6 +96,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
   const host=req.headers.host||'';
   if(cloud?!hosts.includes(host):!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'host_not_allowed'});
   const origin=(cloud?'https://':'http://')+host;
+  let traceArea;
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
    if(publicCloud&&path==='/api/v1/collections'){
@@ -193,6 +201,32 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      (body?await service.change(user.id,scope,body):await service.get(user.id,scope,url.searchParams));
     return json(res,200,result,privateResponse);
    }
+   if(publicCloud&&path==='/api/v1/account/wishlist-collections'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);
+    if(!user)return json(res,401,{error:'wishlist_unauthorized'},privateResponse);
+    const expected=allowedRequestQuery(url.searchParams,req.query,['userId']).get('userId');
+    if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    const body=req.method==='POST'?await readJson(req,1024):null;
+    return json(res,200,await wishlistCollections(pool,user,body),privateResponse);
+   }
+   if(publicCloud&&path==='/api/v1/storefront/growth'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['view','product','status','after']);
+    const body=req.method==='POST'?await readJson(req,2048):null;
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    if(body?.action==='track_open')await guard('growth-open',req.headers);
+    const user=body?.action==='track_open'||q.get('view')==='showcases'||q.get('view')==='threshold'?null:await auth.me(token);
+    const result=await marketplaceGrowth(pool,user,q,body);
+    if(q.get('view')==='export'){
+     res.writeHead(200,{...privateResponse,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="easyshop-catalog.csv"','X-Content-Type-Options':'nosniff',...(result.next?{'X-EasyShop-Next-Cursor':result.next}:{})});
+     return res.end(result.content);
+    }
+    return json(res,200,result,privateResponse);
+   }
    if(publicCloud&&path==='/api/v1/storefront/community'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
@@ -254,6 +288,23 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(expected!==user.id)return json(res,409,{error:'account_changed'});
     return json(res,200,await accountPage(pool,user.id,accountPageName,body,{countOnly:req.method==='GET'&&url.searchParams.get('count')==='1'}),privateResponse);
    }
+   if(publicCloud&&['/api/v1/seller/operations','/api/v1/seller/reply-templates','/api/v1/storefront/seller-hours'].includes(path)){
+    const ops=path==='/api/v1/seller/operations';
+    if(req.method!=='GET'&&(!ops||req.method!=='POST'))return json(res,405,{error:'method_not_allowed'},{Allow:ops?'GET, POST':'GET',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    if(!ownerPool)return json(res,503,{error:'seller_ops_unavailable'},privateResponse);
+    if(path==='/api/v1/storefront/seller-hours'){
+     const key=allowedRequestQuery(url.searchParams,req.query,['storeId']).get('storeId');
+     return json(res,200,await sellerHours(ownerPool,key),privateResponse);
+    }
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const body=req.method==='POST'?await readJson(req,22000):null;
+    const expected=body?.userId??allowedRequestQuery(url.searchParams,req.query,['userId']).get('userId');
+    if(expected!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    if(ops&&body)await sellerCatalogRate(pool,'operations:'+user.id,'write');
+    return json(res,200,ops?await sellerOperations(ownerPool,user.id,body):await sellerReplies(ownerPool,user.id),privateResponse);
+   }
    if(publicCloud&&['/api/v1/seller/catalog','/api/v1/seller/catalog/media','/api/v1/admin/seller-media'].includes(path)){
     const isCatalog=path==='/api/v1/seller/catalog',founderPreview=path==='/api/v1/admin/seller-media';
     if(req.method!=='GET'&&(!isCatalog||req.method!=='POST'))return json(res,405,{error:'method_not_allowed'},{Allow:isCatalog?'GET, POST':'GET'});
@@ -265,6 +316,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const body=req.method==='POST'?checkSellerCatalogInput(await readJson(req,4*1024*1024)):null;
     const expected=isCatalog?allowedRequestQuery(url.searchParams,req.query,['userId']).get('userId'):null;
     if(expected!==null&&expected!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    if(body?.entity==='media'&&body?.action==='upload')traceArea='upload';
     await sellerCatalogRate(pool,user.id,body?(body.entity==='seller-import'?(body.action==='preview'?'importPreview':'importCreate'):['draft','revision'].includes(body.entity)?'draft':body.entity==='media'&&body.action==='upload'?'upload':'write'):(isCatalog?'read':'preview'));
     if(!isCatalog){
      const hash=url.searchParams.get('hash');
@@ -400,6 +452,15 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(expected&&expected!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
     return json(res,200,await purchaseWorklists(pool,user.id),privateResponse);
    }
+   if(publicCloud&&path==='/api/v1/account/purchase-shipping-lifecycle'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['thread','userId']);
+    if(q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    return json(res,200,await purchaseShippingLifecycle(pool,user.id,q.get('thread'),req.method==='POST'?await readJson(req,4096):null),privateResponse);
+   }
    if(publicCloud&&path==='/api/v1/account/purchase-pickup'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
@@ -408,6 +469,16 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const q=allowedRequestQuery(url.searchParams,req.query,['thread','userId']);
     if(q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
     return json(res,200,await purchasePickup(pool,user.id,q.get('thread'),req.method==='POST'?await readJson(req,4096):null),privateResponse);
+   }
+   if(publicCloud&&path==='/api/v1/account/purchase-aftercare'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['thread','userId','mode','filter','page']);
+    if(q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    return json(res,200,await purchaseAftercare(pool,user.id,{id:q.get('thread'),mode:q.get('mode')||'thread',
+      filter:q.get('filter')||'all',page:Number(q.get('page')||0)},req.method==='POST'?await readJson(req,4096):null),privateResponse);
    }
    if(publicCloud&&path==='/api/v1/account/purchase-chats/media'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
@@ -428,6 +499,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const query={id:q.get('id'),before:q.get('before'),summary:q.get('summary')==='1',cursor:q.get('cursor'),q:q.get('q'),complaintsOnly:q.get('complaints')==='1'};
     // The production transport requires confirmed terms for newly opened chats, even on an old client.
     if(requireOrderTerms&&body&&['open','open_group'].includes(body.action)&&body.termsVersion===undefined)body.termsVersion=2;
+    if(body)traceArea='order';
     return json(res,200,await purchaseChats(pool,user.id,query,body),privateResponse);
    }
    if(publicCloud&&path==='/api/v1/admin/growth-insights'){
@@ -491,6 +563,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    if(publicCloud)traceArea='order';
     return json(res,200,await (path.endsWith('/quote')?orders.quote(user.id,body):path.endsWith('/cancel')?orders.cancel(user.id,body):orders.place(user.id,body)));
    }
    if(path==='/api/v1/marketplace/stores'&&req.method==='GET')return json(res,200,await marketplace.stores());
@@ -581,7 +654,9 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const args=after===null?[]:[after];
     const {rows}=await pool.query("SELECT (jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) || jsonb_build_object('createdAt',p.created_at)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+(after===null?'':' AND p.id>$1')+' ORDER BY p.id'+(paged?' LIMIT 51':''),args);
     const pageRows=paged?rows.slice(0,50):rows;
-    const products=await liveProducts(pool,pageRows.map(r=>r.payload));
+    const live=await liveProducts(pool,pageRows.map(r=>r.payload));
+    const withPickup=publicCloud?await catalogPickup(pool,live).catch(error=>{if(error.code==='42883')return live;throw error;}):live;
+    const products=publicCloud?await applyGrowthTitles(pool,withPickup):withPickup;
     const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;
     const pagination=paged?{nextCatalogAfter:pageCursor}:{};
     if(after!==null)return json(res,200,{localBackend:true,products,...pagination});
@@ -603,7 +678,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    if(name==='index.html')body=Buffer.from(body.toString('utf8').replace('<head>','<head><script>window.ShopEasyLocalBackend=true;</script>'));
    res.writeHead(200,{'Content-Type':type,'Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});
    res.end(req.method==='HEAD'?undefined:body);
-  }catch(e){if(e.code==='P0001'&&e.message==='seller_orders_paused'&&!res.headersSent)return json(res,409,{error:'seller_orders_paused'},privateResponse);if(!e.status)console.error('Local API error:',e.code||e.name);if(!res.headersSent)json(res,e.status||503,{error:e.status?e.message:'service_unavailable'});else res.end();}
+  }catch(e){if(e.code==='P0001'&&e.message==='seller_orders_paused'&&!res.headersSent)return json(res,409,{error:'seller_orders_paused'},privateResponse);if(!e.status)console.error('Local API error:',e.code||e.name);if(!res.headersSent){const trace=traceArea?await safeFailureEvent(pool,traceArea,e):null;json(res,e.status||503,{error:e.status?e.message:'service_unavailable',...(trace?{trace}: {})},traceArea?privateResponse:undefined);}else res.end();}
  });
  const live=cloud?{revoke(){}}:attachCommunicationSocket(server,pool,auth);return server;
 }

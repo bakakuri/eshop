@@ -88,3 +88,6 @@
 @media (prefers-reduced-motion:reduce){
   .phone .ref-home .se-home-photo-controls [data-home-photo-action=pause]{visibility:hidden}
 }
+.se-catalog-quick{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.se-catalog-quick button[aria-pressed=true]{background:#e2d3ff;border-color:#8054bb;color:#301851}
+.se-catalog-global-form .se-category-button{margin-top:8px}

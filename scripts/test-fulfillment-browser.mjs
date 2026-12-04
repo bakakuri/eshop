@@ -29,7 +29,7 @@ let activeActor=user, booking=null, published=false;
 const seller={...user,id:storeId,name:'Seller'};
 const deliveredRoom={...thread,milestone:'delivered',
  proposal:{sellerConfirmedAt:'2026-12-03',buyerConfirmedAt:'2026-12-03',terms:{city:'თბილისი',method:'კურიერი',conditions:'მოწმდება მისამართი'},quote:thread.quote,items}};
-let pathMode='pickup';
+let pathMode='pickup',addressChange=null;
 try{
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  page.setDefaultTimeout(10_000);page.on('pageerror',error=>errors.push(error.message));
@@ -41,6 +41,17 @@ try{
    if(path==='/api/v1/auth/me')return route.fulfill({json:{user:activeActor}});
    if(path==='/api/v1/marketplace/stores')return route.fulfill({json:{stores:[]}});
    if(path==='/api/v1/seller/status')return route.fulfill({json:{store:{id:storeId,name:'Seller showroom',status:'approved'}}});
+   if(path==='/api/v1/account/purchase-shipping-lifecycle'){
+    assert.equal(u.searchParams.get('userId'),activeActor.id);assert.equal(u.searchParams.get('thread'),threadId);
+    if(req.method()==='POST'){
+     const posted=req.postDataJSON();
+     if(posted.action==='request_address')addressChange={id:slot.id,address:posted.address,state:'pending'};
+     if(posted.action==='accept_address'){assert.equal(posted.id,slot.id);addressChange.state='accepted';}
+    }
+    return route.fulfill({json:{canRequestAddress:activeActor===user&&!addressChange,canDecideAddress:activeActor===seller&&addressChange?.state==='pending',
+     addressChange,acceptedAddress:addressChange?.state==='accepted'?addressChange.address:null,
+     parcels:[{id:slot.id,label:'პირველი ამანათი',carrier:'Fixture',tracking:'QA-TRACK',state:'planned'}]}});
+   }
    if(path==='/api/v1/account/purchase-pickup'){
     assert.equal(u.searchParams.get('userId'),activeActor.id);
     const action=req.method()==='POST'?req.postDataJSON().action:null,chat=u.searchParams.has('thread');
@@ -82,11 +93,18 @@ try{
  await page.goto(host+'/#/purchase-chat?id='+threadId);
  await page.reload();
  const pickup=page.locator('[data-pickup-panel]');
+ const shipping=page.locator('[data-shipping-lifecycle]');
+ await shipping.getByText('QA-TRACK',{exact:false}).waitFor();
+ await shipping.getByLabel('ახალი მისამართი მხოლოდ ამ შეკვეთისთვის').fill('ახალი ქუჩა 1');
+ await shipping.getByRole('button',{name:'მისამართის შეცვლის მოთხოვნა'}).click();
+ await shipping.getByText('განხილვაშია',{exact:false}).waitFor();
  await pickup.getByLabel('გატანის დრო').selectOption(slot.id);
  await pickup.getByRole('button',{name:'დროის მოთხოვნა'}).click();
  await pickup.getByText('ელოდება დადასტურებას').waitFor();
  activeActor=seller;
  await page.reload();
+ await shipping.getByRole('button',{name:'მისამართის დადასტურება'}).click();
+ await shipping.getByText('მიწოდების შეთანხმებული მისამართი: ახალი ქუჩა 1').waitFor();
  await pickup.getByRole('button',{name:'გატანის დადასტურება'}).click();
  await pickup.getByText('დადასტურებულია').waitFor();
  activeActor=user;pathMode='pdf';

@@ -112,6 +112,14 @@ export async function storefrontEngagement(pool,user,query,body=null){
   });
  }
  const view=query.get('view');
+ if(view==='photo-reviews'){
+  if(!querySet(query,['view','productId'])||!slug(query.get('productId')))throw fail(400,'engagement_invalid');
+  return transaction(pool,actor,async c=>{
+   const reviews=await setResult(c,'SELECT shop.catalog_photo_reviews($1) AS value',[query.get('productId')]);
+   if(!reviews)throw fail(404,'engagement_unavailable');
+   return {reviews};
+  });
+ }
  if(view==='photo'){
   if(!querySet(query,['view','id'])||!uuid(query.get('id')))throw fail(400,'engagement_invalid');
   return transaction(pool,actor,async c=>{

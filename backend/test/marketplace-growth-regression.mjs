@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {spreadsheetCell} from '../cloud/marketplace-growth.mjs';
+export async function assertMarketplaceGrowth({root,req,founder,buyer,seller,outsider,publicPool,store,baseUrl}){
+ const endpoint='/api/v1/storefront/growth', product='qa-community-item', otherProduct='qa-community-metrics';
+ await root.query('INSERT INTO shop.product_inventory(product_id,on_hand) VALUES($1,20) ON CONFLICT DO NOTHING',[otherProduct]);
+ const view=(mode,id)=>endpoint+'?view='+mode+(id?'&product='+id:'');
+ const post=(actor,data,status=200)=>req(endpoint,actor,data,false,status);
+ const config={action:'settings',product,negotiate:true,wholesale:true,titleEn:'=2+2',tierQty:3,tierMinor:600};
+ const negotiate={action:'submit',product,kind:'negotiate',quantity:2,offerMinor:700};
+ await post(buyer,negotiate,403);await post(null,negotiate,401);
+ await post(buyer,config,404);await post(seller,{...config,product:otherProduct},404);
+ await post(seller,{...config,tierMinor:null},400);
+ await post(seller,config);
+ assert.deepEqual(await req(view('product',product)),{negotiate:true,wholesale:true,tierQty:3,tierMinor:600,titleEn:'=2+2',currency:'GEL',canAsk:false,inquiries:[]});
+ assert.deepEqual((await publicPool.query('SELECT * FROM shop.growth_public_titles($1)',[[product]])).rows,[{id:product,title:'=2+2'}]);
+ const cart=(await root.query("SELECT price,stock FROM shop.catalog_products WHERE id=$1",[product])).rows[0];
+ await req(endpoint,buyer,negotiate,true,403);
+ await post(seller,negotiate,403);
+ const priced=await post(buyer,negotiate), wholesale=await post(buyer,{...negotiate,kind:'wholesale',offerMinor:null});
+ await post(buyer,negotiate,409);
+ await post(outsider,{action:'decide',id:priced.id,decision:'consider'},403);
+ await post(seller,{action:'decide',id:priced.id,decision:'consider'});
+ await post(seller,{action:'decide',id:wholesale.id,decision:'decline'});
+ assert.deepEqual(new Set((await req(view('product',product),buyer)).inquiries.map(i=>i.kind+':'+i.status)),new Set(['negotiate:consider','wholesale:decline']));
+ assert.deepEqual((await req(view('product',product),outsider)).inquiries,[]);
+ assert.deepEqual((await root.query("SELECT price,stock FROM shop.catalog_products WHERE id=$1",[product])).rows[0],cart);
+ await post(seller,{action:'threshold_set',city:'თბილისი',currency:'GEL',minimumMinor:8000});
+ assert.deepEqual((await req(view('threshold',product))).thresholds,[{city:'თბილისი',currency:'GEL',minimumMinor:8000}]);
+ assert.deepEqual((await req(view('threshold',otherProduct))).thresholds,[]);
+ await post(seller,{action:'threshold_set',city:'თბილისი',currency:'GEL',minimumMinor:0});
+ assert.deepEqual((await req(view('threshold',product))).thresholds,[]);
+ await post(seller,{action:'showcase',theme:'ელექტრონიკის კვირეული',enabled:true});
+ await post(seller,{action:'sponsor',store,sponsored:true},403);
+ await post(founder,{action:'sponsor',store,sponsored:true});
+ assert.ok((await req(view('showcases'))).showcases.some(s=>s.id===store&&s.sponsored===true));
+ const tracking={action:'track_open',campaign:store,product};
+ await post(null,tracking);await post(null,{...tracking,product:otherProduct});
+ await post(null,{...tracking,userId:buyer.user.id},400);
+ const open={action:'open',productId:product,options:[],quantity:3,campaign:store,termsVersion:2};
+ const chat=(await req('/api/v1/account/purchase-chats',buyer,open)).thread;
+ assert.equal(chat.product.price,7.5); // tier pricing cannot change the purchase snapshot
+ assert.equal((await req('/api/v1/account/purchase-chats',buyer,open)).thread.id,chat.id);
+ await req(view('founder'),seller,undefined,false,403);
+ const stats=(await req(view('founder'),founder)).showcases.find(s=>s.id===store);
+ assert.deepEqual([stats.opens,stats.chats],[1,1]);
+ assert.equal(spreadsheetCell('  ＝1+1'),'"\'  ＝1+1"');
+ const exportUrl=baseUrl+endpoint+'?view=export&status=active';
+ const exported=await fetch(exportUrl,{headers:{cookie:'eshop_local_session='+seller.token}});
+ assert.equal(exported.status,200);assert.match(exported.headers.get('content-type'),/^text\/csv/);
+ const exportedText=await exported.text();assert.ok(exportedText.includes('"\'=2+2"'));assert.ok(!exportedText.includes(otherProduct));
+ assert.equal((await fetch(exportUrl,{headers:{cookie:'eshop_local_session='+outsider.token}})).status,403);
+ for(const table of ['growth_product_settings','growth_inquiries','growth_showcases','growth_campaign_daily','growth_free_delivery'])
+  await assert.rejects(publicPool.query('SELECT * FROM shop.'+table),{code:'42501'});
+ console.log('PASS marketplace growth: server-side isolation, quote safety, enabled campaigns, attribution dedupe, spreadsheet safety, public titles and thresholds.');
+}

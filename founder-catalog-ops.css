@@ -7,3 +7,10 @@
 .se-founder-catalog-ops form textarea,.se-founder-catalog-ops form select{padding:9px;border:1px solid #bba8ce;border-radius:10px;background:white;color:#2a1549;width:100%;font:inherit}
 .se-ops-search input{padding:9px;border:1px solid #bba8ce;border-radius:10px;background:white;color:#2a1549;width:100%;font:inherit}
 .se-ops-candidates{display:grid;gap:8px;list-style:none;padding:0;margin:0}.se-ops-candidates li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid #e3d6f0;border-radius:12px;overflow-wrap:anywhere}.se-ops-candidates span{min-width:0}.se-ops-candidates code{word-break:break-all}
+.se-ops-phone{box-sizing:border-box;width:min(100%,390px);margin:1rem auto;padding:.85rem;border:2px solid #6d3cb5;border-radius:1.75rem;background:#fff8e4;color:#231137}
+.se-ops-phone-head{display:flex;align-items:center;justify-content:space-between;font-size:1.3rem;font-weight:800;padding:.6rem}
+.se-ops-preview-banner{overflow:hidden;min-height:180px;padding:1rem;border-radius:1.25rem;background:#f8df98;color:#231137}
+.se-ops-preview-banner.hero-tech,.se-ops-preview-banner.hero-sport{background:#e2d4fb}
+.se-ops-preview-banner img{display:block;width:100%;height:130px;object-fit:contain}
+.se-ops-storage-warning{padding:.75rem;border-radius:1rem;background:#fff2ba;color:#382500;font-weight:700}
+.se-ops-row code{overflow-wrap:anywhere}

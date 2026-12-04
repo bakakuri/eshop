@@ -1,0 +1,18 @@
+.eg-panel{margin:1rem 0;padding:1rem;border-radius:20px;background:#fff;color:#2d1f3a;border:1px solid #e6daf7}
+.eg-panel :where(h2,p,ul){margin:.4rem 0 .65rem}
+.eg-panel h2{font-size:1.04rem}
+.eg-panel small{color:#584765}
+.eg-panel article,.eg-panel details{padding:.6rem 0;border-bottom:1px solid #ebdef6}
+.eg-panel summary{cursor:pointer;min-height:44px;display:list-item;padding:.45rem 0}
+.eg-panel form{display:grid;gap:.45rem;min-width:0;margin:.65rem 0}
+.eg-panel label{display:grid;gap:.2rem;font-size:.92em;overflow-wrap:anywhere}
+.eg-panel label.eg-check{display:flex;align-items:center;min-height:44px}
+.eg-panel :where(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:44px;padding:.45em .65em;border:1px solid #a692bd;border-radius:10px;font:inherit;color:#2d1f3a;background:#fff}
+.eg-actions{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;margin:.65rem 0}
+.eg-panel :where(button,a),.eg-actions :where(button,a){min-height:44px}
+.eg-panel a,.eg-actions a{display:inline-flex;align-items:center;color:#552485;font-weight:600;overflow-wrap:anywhere}
+.eg-panel :focus-visible,.eg-actions :focus-visible{outline:2px solid #552485;outline-offset:2px}
+.eg-showcases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem}
+.eg-showcases article{padding:.5rem;background:#f8f2ff;border-radius:12px}
+.eg-showcases article a{display:flex}
+.eg-sponsored{display:inline-block;font-size:.76em;background:#fbe2a9;color:#422605;padding:.15em .4em;border-radius:.5em}

@@ -60,6 +60,21 @@ test('direct JS-free product/category, clean canonicals, hash bridge and true 40
  });
 });
 
+test('renamed aliases redirect only to internal canonicals; archived pages are non-indexable and list related live stock',async()=>{
+ const history=async(_pool,kind,id)=>({category:{old:'lighting',evil:'https://example.invalid/'},product:{archived:'lighting'}}[kind]?.[id]||null);
+ await transport(handler({VERCEL_ENV:'production'},{...repository,history}),async read=>{
+  const redirect=await read('/categories/old?ref=old');
+  assert.equal(redirect.status,308);assert.equal(redirect.headers.location,'/categories/lighting');
+  assert.equal((await read('/categories/evil')).status,404);
+  assert.equal((await read('/categories/hidden-branch')).status,404);
+  const old=await read('/products/archived');
+  assert.equal(old.status,410);assert.equal(old.headers['x-robots-tag'],'noindex, nofollow');
+  assert.match(old.body,/პროდუქტი აღარ იყიდება/);assert.match(old.body,/href="\/products\/light"/);
+  assert.ok(!old.body.includes('rel="canonical"'));assert.equal((await read('/products/never-public')).status,404);
+  assert.ok(!(await read('/sitemap.xml')).body.includes('/products/archived'));
+ });
+});
+
 test('previews and production aliases never query catalog or expose indexable content',async()=>{
  for(const [env,requestHost] of [[{VERCEL_ENV:'preview'},host],[{VERCEL_ENV:'production'},'unlisted.vercel.app'],[{VERCEL_ENV:'development'},host]]){
   const blocked=createSeoHandler({env,getPool:()=>assert.fail('noncanonical must not query')});

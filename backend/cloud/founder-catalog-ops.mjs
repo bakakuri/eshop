@@ -1,3 +1,4 @@
+import {founderCatalogSafety,safetyViews} from './founder-catalog-safety.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {stat} from 'node:fs/promises';
 
@@ -202,17 +203,19 @@ async function batch(c,actor,body,edits){
 export async function founderCatalogOps(pool,actor,q=new URLSearchParams(),body=null,{exists=defaultExists}={}){
  if(!uuid(actor))throw fail(403,'founder_required');
  const view=q.get('view')||'media',filter=q.get('filter')||'all',rawOffset=q.get('offset')||'0';
- if(!['media','duplicates','health','batch'].includes(view)||!/^(?:0|[1-9][0-9]{0,4})$/.test(rawOffset)||
-    !({media:['all','unused'],duplicates:['all','name','code','image'],health:['all','image','empty','brand'],batch:['all']}[view].includes(filter)))throw fail(400,'catalog_ops_invalid_query');
- const offset=Number(rawOffset),edits=body?cleanBatch(body):null,writing=body?.action==='apply';
+ const safety=safetyViews.includes(view);
+ if(!['media','duplicates','health','batch',...safetyViews].includes(view)||!/^(?:0|[1-9][0-9]{0,4})$/.test(rawOffset)||
+    !(safety?filter==='all':{media:['all','unused'],duplicates:['all','name','code','image'],health:['all','image','empty','brand'],batch:['all']}[view].includes(filter)))throw fail(400,'catalog_ops_invalid_query');
+ const offset=Number(rawOffset),edits=body&&!safety?cleanBatch(body):null,writing=!!(safety?body:body?.action==='apply');
  const c=await pool.connect();
  try{
-  await c.query(writing?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  await c.query(writing?'BEGIN ISOLATION LEVEL SERIALIZABLE':view==='rollback'?'BEGIN ISOLATION LEVEL REPEATABLE READ':'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   if(writing)await c.query('SELECT pg_advisory_xact_lock(406000)');
   const {rowCount}=await c.query("SELECT id FROM shop.local_users WHERE id=$1 AND role='admin' AND is_founder AND NOT blocked"+(writing?' FOR SHARE':''),[actor]);
   if(!rowCount)throw fail(403,'founder_required');
   let result;
-  if(body)result=await batch(c,actor,body,edits);
+  if(safety)result=await founderCatalogSafety(c,actor,view,q,body);
+  else if(body)result=await batch(c,actor,body,edits);
   else if(view==='batch')result=await editableItems(c,q);
   else if(view==='media')result=await mediaAudit(c,actor,offset,filter);
   else if(view==='health')result=await catalogHealth(c,offset,filter,exists);

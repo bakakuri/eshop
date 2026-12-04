@@ -21,3 +21,18 @@
 .se-extra-section ul{padding-inline-start:1.2rem}
 .se-extra-author{overflow-wrap:anywhere;padding:8px;border:1px solid #e8dbf3;border-radius:9px}
 .se-extra-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.se-extra-condition{display:inline-block;width:fit-content;color:#45255d;background:#eee3f7;border-radius:20px;padding:3px 9px;font-size:.73rem;font-weight:700}
+.se-extra-recent{margin:12px 0;padding:12px;background:#fff9fe;border:1px solid #eadcf3;border-radius:14px}
+.se-extra-recent header,.se-extra-collection header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.se-extra-recent h2,.se-extra-wishlist h2,.se-extra-collection h3{margin:0;color:#45255d;font-size:1rem}
+.se-extra-recent p,.se-extra-wishlist p{font-size:.82rem;margin:.5rem 0}
+.se-extra-recent-list{display:flex;gap:8px;overflow-x:auto;padding:3px;scroll-snap-type:x proximity}
+.se-extra-recent-list a{flex:0 0 115px;scroll-snap-align:start;display:grid;min-width:0;color:#45255d;background:#fff;border-radius:12px;padding:6px;gap:5px;font-size:.8rem;overflow-wrap:anywhere}
+.se-extra-recent-list img{width:100%;height:68px;object-fit:contain}
+.se-extra-wishlist form{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}
+.se-extra-wishlist form :is(input,select){min-height:44px;max-width:100%;border:1px solid #c5a6d8;border-radius:9px;padding:6px 8px}
+.se-extra-wishlist label{display:grid;gap:4px}
+.se-extra-collection{border-top:1px solid #ebdff3;padding-top:8px;margin-top:8px}
+.se-extra-collection li{padding-block:3px}
+.se-extra-collection li button{margin-inline-start:.5rem}
+.se-extra-page label.se-extra-diff{display:flex;align-items:center;gap:9px;margin:12px 0}

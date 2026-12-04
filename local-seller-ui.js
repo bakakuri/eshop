@@ -58,7 +58,7 @@
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
   if(!single)return shell('მაღაზიები',(window.ShopEasyPublicStore?btn('მაღაზიის რეგისტრაცია','route:store-application'):'')+section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
-  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(window.ShopEasyPublicStore?(window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+(window.ShopEasyCommunity?.store(publicData.store.id)||''):'')+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
+  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(window.ShopEasyPublicStore?(window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+(window.ShopEasyCommunity?.store(publicData.store.id)||'')+(window.ShopEasySellerOperations?.hours(publicData.store.id)||''):'')+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
  }
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
@@ -123,7 +123,7 @@
   invalid_seller_policy:'დაბრუნების ან გარანტიის ტექსტი არასწორია.',
   try_again_later:'ახლა ვერ შესრულდა. ცოტა ხანში სცადე ხელახლა.'
  };
- const catalogMessage=code=>Object.hasOwn(catalogErrors,code)?catalogErrors[code]:'ცვლილება ვერ შესრულდა. შეამოწმე მონაცემები და სცადე ხელახლა.';
+ const catalogMessage=raw=>{const [code,trace]=String(raw||'').split('|');return (Object.hasOwn(catalogErrors,code)?catalogErrors[code]:'ცვლილება ვერ შესრულდა. შეამოწმე მონაცემები და სცადე ხელახლა.')+(trace&&/^[A-F0-9]{12}$/.test(trace)?' · კოდი: '+trace:'');};
  let sellerBulk=null;
  let catalog=null,catalogActor=null,catalogRequest=null,catalogError='',catalogEdit=null,catalogNotice='',catalogTime=0,catalogFile=null,catalogReading=false;
  let sellerFeedback={},partialTimer=null,partialRequest=null;
@@ -262,13 +262,19 @@
   if(/home|tools|garden|furniture|სახლ|ბაღ|ავეჯ|ინსტრუმენტ/.test(path))return [['მასალა','მაგ. ფოლადი'],['ზომები','მაგ. 40 × 25 × 15 სმ'],['ფერი','მაგ. თეთრი']];
   return [['მოდელი','სურვილისამებრ'],['მასალა','სურვილისამებრ'],['ზომები','სურვილისამებრ']];
  }
+ function specKey(key){
+  const k=key.trim().toLocaleLowerCase();
+  if(['condition','მდგომარეობა'].includes(k))return 'მდგომარეობა';
+  if(['box contents','in the box','package contents','კომპლექტაცია','რა მოყვება','ყუთის შიგთავსი'].includes(k))return 'ყუთის შიგთავსი';
+  return k;
+ }
  function specRead(lines,key){
-  const target=key.toLocaleLowerCase();
+  const target=specKey(key);
   return lines.split('\n').map(l=>{const i=l.indexOf(':');return i<1?[]:[l.slice(0,i).trim(),l.slice(i+1).trim()];})
-   .find(([k])=>k?.toLocaleLowerCase()===target)?.[1]||'';
+   .find(([k])=>k&&specKey(k)===target)?.[1]||'';
  }
  function specWrite(lines,key,value){
-  const target=key.toLocaleLowerCase(),parts=lines.split('\n'),at=parts.findIndex(l=>l.split(':',1)[0].trim().toLocaleLowerCase()===target&&l.includes(':'));
+  const target=specKey(key),parts=lines.split('\n'),at=parts.findIndex(l=>specKey(l.split(':',1)[0])===target&&l.includes(':'));
   if(at>=0){if(value.trim())parts[at]=key+': '+value;else parts.splice(at,1);}
   else if(value.trim()){if(parts.length===1&&!parts[0])parts.pop();parts.push(key+': '+value);}
   return parts.join('\n');
@@ -464,6 +470,11 @@
    '<div class="se-seller-fieldpair">'+sellerInput('stock','სრული მარაგი (ცალი)',x.stock,sellerCount+' required')+
    sellerInput('weightGrams','წონა (გრამი), სურვილისამებრ',x.weightGrams,'type="number" inputmode="numeric" min="1" max="10000000" step="1"')+'</div></section>'+
    '<section class="se-seller-editor-block"><h3>მახასიათებლები</h3>'+sellerSuggestedFields(x)+
+   (window.ShopEasyPublicStore?'<div class="se-seller-fieldpair"><label><span>მდგომარეობა (სურვილისამებრ)</span><select data-seller-spec="მდგომარეობა">'+
+    [['','არ არის მითითებული'],...['ახალი','გახსნილი შეფუთვა','განახლებული','მეორადი','ნაწილებისთვის'].map(x=>[x,x])]
+     .map(([value,label])=>'<option value="'+s(value)+'"'+((window.ShopEasyCatalogUpgrades?.condition(specRead(x.specText,'მდგომარეობა'))||'')===value?' selected':'')+'>'+s(label)+'</option>').join('')+
+    '</select></label><label><span>მოდელის ზუსტი ნომერი (სურვილისამებრ)</span><input maxlength="250" data-seller-spec="მოდელის ნომერი" value="'+s(specRead(x.specText,'მოდელის ნომერი'))+'"></label></div>'+
+    '<label><span>რა მოყვება ყუთში (სურვილისამებრ)</span><input maxlength="250" data-seller-spec="ყუთის შიგთავსი" value="'+s(specRead(x.specText,'ყუთის შიგთავსი'))+'" placeholder="მაგ. ტელეფონი; USB-C კაბელი"></label><small>ნივთები გამოყავი წერტილ-მძიმით (;). მიუთითე მხოლოდ რეალური კომპლექტაცია.</small>':'')+
    '<details class="se-seller-spec-details"'+(x.specOpen?' open':'')+'><summary>სხვა მახასიათებლები</summary><label><span>მახასიათებლების სია (სურვილისამებრ)</span><textarea name="specText" aria-describedby="seSellerSpecHelp" rows="3" maxlength="9600" placeholder="მაგ. მასალა: ბამბა">'+s(x.specText)+'</textarea><small id="seSellerSpecHelp">თითო ხაზზე ჩაწერე „მახასიათებელი: მნიშვნელობა“.</small></label></details></section>'+
    '<section class="se-seller-editor-block"><h3>დაბრუნება და გარანტია</h3><p>ჩაწერე მხოლოდ ამ პროდუქტის რეალური პირობები. ცარიელი ველები საჯაროდ არ გამოჩნდება.</p>'+[['sellerReturnsPolicy','დაბრუნების პირობები'],['sellerWarrantyPolicy','გარანტიის პირობები']].map(([key,title])=>'<label><span>'+s(title)+' (სურვილისამებრ)</span><textarea rows="3" maxlength="1000" name="'+key+'">'+s(x[key]||'')+'</textarea></label>').join('')+'</section>'+
    sellerGallery(x)+sellerMedia(x)+
@@ -509,7 +520,7 @@
  function sellerCatalogPanel(){
   const actor=api.state.localUserId;
   if((!catalog||catalogActor!==actor)&&!catalogRequest&&!catalogError)queueMicrotask(()=>readSellerCatalog());
-  const toolbar='<div class="se-seller-actions">'+btn('ჩემი მაღაზია','route:seller-dashboard')+btn('ყიდვის ჩატები','route:purchase-chats')+(!catalogEdit&&catalog?catalogButton('განახლება','reload','','soft'):'')+'</div>';
+  const toolbar='<div class="se-seller-actions">'+btn('ჩემი მაღაზია','route:seller-dashboard')+btn('ყიდვის ჩატები','route:purchase-chats')+(window.ShopEasyGrowth?btn('შეთავაზებები და მოთხოვნები','route:growth-seller'):'')+(!catalogEdit&&catalog?catalogButton('განახლება','reload','','soft'):'')+'</div>';
   if(!catalog||catalogActor!==actor)return toolbar+(catalogError?'<p role="alert">'+s(catalogMessage(catalogError))+'</p>'+catalogButton('ხელახლა ცდა','reload'):'<p role="status">პროდუქტები იტვირთება…</p>');
   return '<div class="se-seller-catalog">'+toolbar+(catalogError?'<p class="se-seller-warning" role="alert">'+s(catalogMessage(catalogError))+'</p>':'')+
    (catalogNotice?'<p class="se-seller-success" role="status">'+s(catalogNotice)+'</p>':'')+
@@ -531,7 +542,7 @@
     ...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
    const result=await r.json().catch(()=>({}));
    if(catalogRequest!==control||api.state.localUserId!==actor)return null;
-   if(!r.ok)throw Error(result.error||(r.status===401?'unauthorized':'request_failed'));
+   if(!r.ok)throw Error((result.error||(r.status===401?'unauthorized':'request_failed'))+(/^[A-F0-9]{12}$/.test(result.trace||'')?'|'+result.trace:''));
    if(!['products','categories','brands','media'].every(k=>Array.isArray(result[k])))throw Error('request_failed');
    catalog=result;catalogActor=actor;catalogTime=Date.now();catalogError='';return result;
   }catch(e){
@@ -612,7 +623,7 @@
   if(catalogPage())api.render();
   const result=await promise;
   if(actor!==api.state.localUserId)return;
-  if(result){if(typeof success==='function')success(result);else if(success)catalogNotice=success;}
+  if(result){if(typeof success==='function')success(result);else if(success)catalogNotice=entity==='product'&&action==='publish'&&result.products.some(x=>x.id===data.id&&x.status==='draft')?'განცხადება შემოწმებას ელოდება და საჯაროდ არ ჩანს.':success;}
   else if(feedback&&catalogPage())setSellerFeedback(feedback,catalogMessage(catalogError),'error');
   if(catalogPage())api.render();
   if(result&&['product','bulk'].includes(entity))api.reloadLocalCatalog?.().catch(()=>{});
@@ -909,6 +920,7 @@
    (window.ShopEasySellerPause?.panel()||'')+
    '<h2>სწრაფი მოქმედებები</h2><nav aria-label="მაღაზიის მართვა">'+
    tile('პროდუქტების მართვა','მონახაზები, ფასები და მარაგი','route:seller-products','package')+
+   tile('შეკვეთები და მარაგი','შეფუთვა, ვარიანტები და გუნდი','route:shop-operations','package')+
    tile('ყიდვის ჩატები','მყიდველებთან პირადი მიმოწერა','route:purchase-chats','mail')+
    tile('საჯარო მაღაზია','ნახე რასაც მყიდველები ხედავენ','local-seller-public:'+store.id,'grid')+
    tile('განახლება','შეამოწმე მაღაზიის ბოლო სტატუსი','local-seller-live-refresh','refresh')+'</nav>'+
@@ -953,7 +965,10 @@
   }
   if(sellerProductFields.includes(name)){
    catalogEdit[name]=target.value;
-   if(name==='specText')for(const el of target.form.querySelectorAll('[data-seller-spec]'))el.value=specRead(target.value,el.dataset.sellerSpec);
+   if(name==='specText')for(const el of target.form.querySelectorAll('[data-seller-spec]')){
+    const value=specRead(target.value,el.dataset.sellerSpec);
+    el.value=el.dataset.sellerSpec==='მდგომარეობა'?window.ShopEasyCatalogUpgrades?.condition(value)||'':value;
+   }
    return;
   }
   const group=/^group(Label|Values)(\d+)$/.exec(name);
