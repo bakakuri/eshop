@@ -256,46 +256,53 @@ function fillCard(){
  }
  const test=pick?testCards[pick]:null,summary=q||localPreview(d),quote=pending?demo.quote:c.demoQuote;
  const busy=c.busy||c.demoQuoting,locked=busy||pending,disable=locked?' disabled':'',selected=(a,b)=>a===b?' selected':'';
- const field=(title,value)=>'<label>'+title+'<input type="text" readonly autocomplete="off" value="'+value+'" placeholder="აირჩიე სატესტო ბარათი"></label>';
  const dialog=c.demoError?'<dialog class="se-pay-error" aria-labelledby="se-pay-error-title"><h2 id="se-pay-error-title">გადახდა ვერ შესრულდა</h2><p>'+
   safe(getDemoError(c.demoError))+'</p>'+action('დახურვა','close-demo-error',true)+'</dialog>':'';
  if(c.demoError)requestAnimationFrame(()=>{
   const el=root.querySelector('.se-pay-error');if(!demoLive(c)||!el||el.open)return;
   el.addEventListener('cancel',e=>{e.preventDefault();el.querySelector('button').click();},{once:true});el.showModal();
  });
- const form='<div class="se-pay-fields"><h3>1. მიწოდება და შეთავაზება</h3>'+
-  '<label>მიწოდების მეთოდი<select aria-label="მიწოდების მეთოდი" data-demo-option="delivery"'+disable+'>'+
+ const step=(index,title)=>'<h3 class="se-pay-step"><span aria-hidden="true">'+index+'</span>'+title+'</h3>';
+ const quoteButton=pending?'':'<button type="button" class="btn btn-white se-pay-quote" data-checkout-action="quote-demo"'+(busy||options.delivery==='courier'&&!options.city?' disabled':'')+'>'+(!quote?'გადაამოწმე საბოლოო თანხა':'ჯამის ხელახლა შემოწმება')+'</button>';
+ const delivery='<section class="se-pay-fields se-pay-section">'+step(1,'მიწოდება')+
+  '<div class="se-pay-fields-grid"><label>მიწოდების მეთოდი<select aria-label="მიწოდების მეთოდი" data-demo-option="delivery"'+disable+'>'+
    '<option value="pickup"'+selected(options.delivery,'pickup')+'>ადგილზე გატანა (ტესტი)</option>'+
    '<option value="courier"'+selected(options.delivery,'courier')+'>კურიერი (ტესტი)</option></select></label>'+
   (options.delivery==='courier'?'<label>სატესტო ქალაქი<select aria-label="სატესტო ქალაქი" data-demo-option="city"'+disable+'>'+
    '<option value=""'+selected(options.city,'')+'>აირჩიე ქალაქი</option>'+
-   Object.entries(cities).map(([v,n])=>'<option value="'+v+'"'+selected(options.city,v)+'>'+n+'</option>').join('')+'</select></label>':'')+
-  '<label>სატესტო კუპონი<select aria-label="სატესტო კუპონი" data-demo-option="coupon"'+disable+'>'+
+   Object.entries(cities).map(([v,n])=>'<option value="'+v+'"'+selected(options.city,v)+'>'+n+'</option>').join('')+'</select></label>':'')+'</div>'+
+  '<details class="se-pay-perks"'+(c.perksOpen??Boolean(options.coupon||options.useCredit)?' open':'')+'><summary>კუპონი და კრედიტი'+(options.coupon||options.useCredit?'<span>არჩეულია</span>':'')+'</summary>'+
+  '<div class="se-pay-fields-grid"><label>სატესტო კუპონი<select aria-label="სატესტო კუპონი" data-demo-option="coupon"'+disable+'>'+
   '<option value=""'+selected('',options.coupon||'')+'>კუპონის გარეშე</option><option value="DEMO5"'+selected('DEMO5',options.coupon)+'>DEMO5</option></select></label>'+
-  '<label class="se-pay-check"><input type="checkbox" data-demo-option="useCredit"'+disable+(options.useCredit?' checked':'')+'> სატესტო კრედიტის გამოყენება</label>'+
-  (!pending?'<button type="button" class="btn btn-white" data-checkout-action="quote-demo"'+(busy||options.delivery==='courier'&&!options.city?' disabled':'')+'>გადაამოწმე საბოლოო თანხა</button>':'')+
-  (!quote&&!busy?'<p>თანხის დასადასტურებლად ჯერ გადაამოწმე მიწოდება და შეთავაზებები.</p>':'')+
-  (c.demoQuoting?'<p role="status">ჯამი მოწმდება…</p>':'')+
-  (c.demoQuoteError?'<p role="alert">'+safe(getDemoError(c.demoQuoteError))+'</p>':'')+
-  '</div>';
- const card='<div class="se-pay-fields"><h3>2. სატესტო ბარათი</h3><label>სატესტო ბარათი<select aria-label="სატესტო ბარათი" data-checkout-card'+disable+
-   '><option value=""'+(!pick?' selected':'')+' disabled>აირჩიე შედეგი</option>'+
+  '<label class="se-pay-check"><input type="checkbox" data-demo-option="useCredit"'+disable+(options.useCredit?' checked':'')+'><span>სატესტო კრედიტის გამოყენება</span></label></div></details></section>';
+ const payment='<section class="se-pay-fields se-pay-section">'+step(2,'სატესტო ბარათი')+
+  '<div class="se-pay-bank-preview" data-card-state="'+(pick||'empty')+'"><div class="se-pay-bank-head"><span class="se-pay-chip" aria-hidden="true">▰</span><strong>EasyShop Test</strong><span>DEMO</span></div>'+
+  '<label class="se-pay-bank-number"><span>ბარათის ნომერი</span><input type="text" readonly autocomplete="off" tabindex="-1" aria-label="ბარათის ნომერი" value="'+(test?test.number:'')+'" placeholder="•••• •••• •••• ••••"></label>'+
+  '<small>'+(!test?'აირჩიე სცენარი ქვემოთ':test.label)+'</small></div>'+
+  '<label class="se-pay-picker">სცენარი<select aria-label="სატესტო ბარათი" data-checkout-card'+disable+
+   '><option value=""'+(!pick?' selected':'')+' disabled>აირჩიე სატესტო სცენარი</option>'+
    Object.entries(testCards).map(([v,t])=>'<option value="'+v+'"'+selected(pick,v)+'>'+t.label+'</option>').join('')+
-   '</select></label>'+field('ბარათზე მითითებული სახელი',test?'EASYSHOP TEST':'')+field('ბარათის ნომერი',test?.number||'')+
-   '<div class="se-pay-field-row">'+field('ვადა',test?'12 / 39':'')+field('უსაფრთხოების კოდი',test?'123':'')+'</div></div>'+
-   (pending?'<p class="se-pay-processing" role="status">ვამოწმებთ გადახდას. იგივე შეკვეთას შეგიძლია შეუმოწმო სტატუსი; ახალი გადახდა არ გაიგზავნება.</p>':'')+
+   '</select></label></section>';
+ const total='<section class="se-pay-fields se-pay-section se-pay-final">'+step(3,'შეჯამება და დადასტურება')+
+   (quote?demoTotals(quote):eligibleDemo(summary)?'<div class="se-co-total se-pay-estimate"><span>ნივთების წინასწარი ჯამი</span><strong>'+fmtDemo(summary.totalMinor)+'</strong></div>':'')+
+   (c.demoQuoting?'<p role="status">ჯამი მოწმდება…</p>':'')+
+   (c.demoQuoteError?'<p class="se-pay-processing" role="alert">'+safe(getDemoError(c.demoQuoteError))+'</p>':'')+
+   (pending?'<p class="se-pay-processing" role="status">ვამოწმებთ ამავე შეკვეთის სტატუსს. ახალი გადახდა არ იქმნება.</p>':'')+
+   '<div class="se-pay-actions">'+(!quote||c.demoQuoting||c.demoQuoteError?quoteButton:'')+
    '<button type="button" class="btn btn-purple se-pay-confirm" data-checkout-action="pay-demo"'+(!test||busy||!quote?' disabled':'')+'>'+
-   (c.busy?'დადასტურებას ველოდებით…':pending?'გადახდის სტატუსის შემოწმება':'სატესტო გადახდის დადასტურება')+'</button>';
- return shell('<section class="se-co-card se-pay-card"><span class="se-pay-demo">DEMO · რეალური თანხის გარეშე</span><h2>სატესტო ბარათის მონაცემები</h2>'+
-  '<p>აირჩიე წინასწარ შევსებული სატესტო ბარათი. ნამდვილი მონაცემების შეყვანა შეუძლებელია.</p>'+
-  splitSummary(d)+(summary?demoLines(summary.lines):'')+
-  (quote?demoTotals(quote):eligibleDemo(summary)?'<p>ნივთების წინასწარი ჯამი: <b>'+fmtDemo(summary.totalMinor)+'</b></p>':'')+
+   (c.busy?'დადასტურებას ველოდებით…':pending?'გადახდის სტატუსის შემოწმება':'სატესტო გადახდის დადასტურება')+'</button></div>'+
+   (!quote&&!busy?'<p class="se-pay-helper">ჯერ გადაამოწმე ჯამი, შემდეგ დაადასტურე სატესტო გადახდა.</p>':'')+'</section>';
+ const hasLines=Array.isArray(summary?.lines)&&summary.lines.length>0;
+ return shell('<section class="se-co-card se-pay-card"><header class="se-pay-mast"><span class="se-pay-demo">DEMO · რეალური თანხის გარეშე</span>'+
+  '<h2>შეკვეთის გაფორმება</h2><p>გამოიყენე მხოლოდ სატესტო ბარათი. ნამდვილ მონაცემებს არ ვითხოვთ.</p>'+
+  (hasLines?'<details class="se-pay-order-items"><summary>შენი ნივთები <span>'+summary.lines.length+' პოზიცია</span></summary>'+demoLines(summary.lines)+'</details>':'')+'</header>'+
+  splitSummary(d)+
   (!c.actor?action('შესვლა და გაგრძელება','login',true):
    c.error&&!pending?'<p role="alert">'+safe(errText(c.error))+'</p>'+action('ხელახლა შემოწმება','retry'):
    !q&&!pending?'<p role="status">შეკვეთა მოწმდება…</p>':
    !pending&&(!eligibleDemo(q)||(!q.orderable&&!q.demoOnly))?'<p role="alert">ამ არჩევანზე სატესტო გადახდა მიუწვდომელია.</p>':
-    form+card)+
-  '<a href="#/checkout">შეკვეთის გაფორმება გადახდის გარეშე</a></section>'+dialog);
+    '<div class="se-pay-workflow">'+delivery+payment+total+'</div>')+
+  '<a class="se-pay-secondary" href="#/checkout">შეკვეთის გაფორმება გადახდის გარეშე</a></section>'+dialog);
 }
 function demoLines(lines){
  if(!Array.isArray(lines))return '';
@@ -322,7 +329,14 @@ async function quoteDemo(c){
   if(result.mode!=='demo'||!quoteOk(result.quote))throw Error('request_failed');
   c.demoQuote=result.quote;
  }catch(e){if(demoLive(c))c.demoQuoteError=e.message||'request_failed';}
- finally{c.demoQuoting=false;if(demoLive(c))api.render();}
+ finally{c.demoQuoting=false;if(demoLive(c)){
+  api.render();
+  requestAnimationFrame(()=>{
+   if(!demoLive(c))return;
+   const selector=c.demoQuote?(c.card?'[data-checkout-action="pay-demo"]':'[data-checkout-card]'):'[data-checkout-action="quote-demo"]';
+   root.querySelector(selector)?.focus({preventScroll:true});
+  });
+ }}
 }
 async function payDemo(c){
  const old=draftPending(c.d)?c.d.demo:null,outcome=old?.outcome||c.card,q=old?.quote||c.demoQuote;
@@ -381,6 +395,11 @@ root.addEventListener('click',e=>{
   const el=button.closest('dialog');el?.close();el?.remove();root.querySelector('[data-checkout-card]')?.focus();
  }
 });
+root.addEventListener('toggle',e=>{
+ const c=context;
+ if(!c||!e.target.matches?.('.se-pay-perks')||!demoLive(c))return;
+ c.perksOpen=e.target.open;
+},true);
 root.addEventListener('change',e=>{
  const c=context,el=e.target;
  if(!el.matches?.('[data-checkout-card],[data-demo-option]')||!demoLive(c)||c.busy||c.demoQuoting||draftPending(c.d))return;

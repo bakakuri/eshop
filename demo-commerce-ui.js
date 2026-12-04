@@ -109,21 +109,30 @@
   if(x==='returns')return o.pendingReturn||arr(o.returns).length>0||['partially_refunded','refunded'].includes(o.paymentStatus);
   return true;
  }
+ const orderModeTabs=legacy=>'<nav class="se-order-mode" aria-label="შეკვეთების ტიპი">'+
+  '<a href="#/orders"'+(!legacy?' aria-current="page"':'')+'><img alt="" src="/assets/icons/package-purple.png">სატესტო შესყიდვები</a>'+
+  '<a href="#/orders?view=legacy"'+(legacy?' aria-current="page"':'')+'><img alt="" src="/assets/icons/mail-purple.png">წინა შეკვეთები</a></nav>';
+ const productId=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(x);
+ const reviewHref=x=>productId(x)?'#/detail?id='+encodeURIComponent(x)+'&demoReview=1':'';
+ const thumbnail=x=>typeof x==='string'&&/^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.png$/i.test(x)?'/assets/img/'+safe(x):'/assets/img/brand-bags.png';
  function listRow(o,role){
   const dest=detailLink(o.id,role);
   if(!dest)return '';
   const items=arr(o.items),first=items[0]?.title||o.firstItemTitle;
-  return '<li class="se-dco-document"><a href="'+dest+'" class="se-dco-order-link"><div><strong>'+safe(first||'სატესტო შეკვეთა')+'</strong>'+
-   '<small>'+safe(orderNo(o.id))+'</small></div><b>'+money(o.totalMinor,o.currency)+'</b></a>'+
-   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+dateTag(o.createdAt)+'</div></li>';
+  return '<li class="se-dco-document"><a href="'+dest+'" class="se-dco-order-link"><img class="se-dco-order-image" src="'+thumbnail(items[0]?.image)+'" alt="" loading="lazy" decoding="async">'+
+   '<div><strong>'+safe(first||'სატესტო შეკვეთა')+'</strong><small>'+
+   (items.length>1?num(items.length)+' პოზიცია · ':'')+safe(orderNo(o.id).slice(0,13))+'</small></div><b>'+money(o.totalMinor,o.currency)+'</b></a>'+
+   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+dateTag(o.createdAt)+'</div>'+
+   '<footer class="se-dco-card-footer"><span>DEMO</span><a href="'+dest+'">შეკვეთის დეტალები <span aria-hidden="true">→</span></a></footer></li>';
  }
- function list(role){
-  const back=role==='buyer'?'orders':role==='seller'?'seller-dashboard':'admin-dashboard',title=titles[role];
+ function list(role,integrated=false){
+  const back=role==='buyer'?(integrated?'profile':'orders'):role==='seller'?'seller-dashboard':'admin-dashboard',title=integrated?'ჩემი შეკვეთები':titles[role];
   const gate=busyOrGuest(title,back);if(gate)return gate;
   const c=ensure('',role);
   const rows=arr(c.data).filter(x=>isMatch(x,c.filter));
   const actualCount=arr(c.data).length;
-  return shell(title,intro()+
+  return shell(title,(integrated?orderModeTabs(false):'')+
+   (role==='buyer'?'<header class="se-order-hub"><img src="/assets/icons/package-purple.png" alt=""><div><span>DEMO · რეალური თანხის გარეშე</span><h2>შენი სატესტო შესყიდვები</h2><p>გადახდა, მიწოდება და დაბრუნება ერთ გვერდზე.</p></div></header>':intro())+
    '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).map(([v,label])=>
     '<option value="'+v+'"'+(c.filter===v?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
    btn('განახლება','white','refresh')+'</div>'+status(c)+listFinance(c.finance,role)+
@@ -132,6 +141,19 @@
     section(actualCount?'ამ ფილტრით შეკვეთები არ არის':'ჯერ სატესტო შეკვეთა არ არის',
      role==='buyer'&&!actualCount?'<p>პროდუქტის გვერდიდან შეძლებ სატესტო შეძენის გავლას.</p><a class="btn btn-white" href="#/home">პროდუქტების ნახვა</a>':'<p>აქ მხოლოდ სატესტო შეკვეთები გამოჩნდება.</p>'))+
    (c.cursor&&!c.loading?btn('მეტი შეკვეთის ნახვა','white','more'):''),back);
+ }
+ const legacyOrders=api.views.orders;
+ function buyerOrders(){
+  if(args().get('view')!=='legacy'||!legacyOrders||!api.state.localUserId)return list('buyer',true);
+  const t=document.createElement('template');t.innerHTML=legacyOrders();
+  const base=t.content.querySelector('main');
+  if(!base)return list('buyer',true);
+  base.querySelector('.appbar')?.remove();
+  base.querySelector('.phase-title')?.remove();
+  base.querySelector('a[href="#/demo-orders"]')?.remove();
+  base.classList.add('se-order-legacy');
+  base.insertAdjacentHTML('afterbegin',api.referenceCompactHeading('ჩემი შეკვეთები','profile')+orderModeTabs(true));
+  return t.innerHTML;
  }
  function listFinance(f,role){
   if(!f||role==='buyer')return '';
@@ -142,10 +164,17 @@
  }
  const cleanRow=(label,value)=>'<dt>'+safe(label)+'</dt><dd>'+value+'</dd>';
  function receipt(o,role){
-  const rows=arr(o.items).map(i=>{
+  const reviewOrder=role==='buyer'&&['paid','partially_refunded'].includes(o.paymentStatus);
+  const fullLines=new Map();
+  for(const refund of arr(o.returns))if(refund?.status==='approved')for(const line of arr(refund.lines))
+   if(Number.isInteger(line.line))fullLines.set(line.line,(fullLines.get(line.line)||0)+integer(line.quantity));
+  const rows=arr(o.items).map((i,index)=>{
    const selected=arr(i.selected).map(x=>[x?.label,x?.value||x?.valueId].filter(Boolean).join(': ')).filter(Boolean);
-   return '<li><div><strong>'+safe(i.title||'ნივთი')+'</strong><small>'+
-    [i.sku,...selected].filter(Boolean).map(safe).join(' · ')+'</small></div><span>'+num(i.quantity)+' ც. · '+money(i.unitMinor,o.currency)+'</span></li>';
+   const target=reviewOrder&&integer(i.quantity)>(fullLines.get(index)||0)?reviewHref(i.id):'';
+   return '<li><img class="se-dco-line-image" src="'+thumbnail(i.image)+'" alt="" loading="lazy" decoding="async"><div><strong>'+safe(i.title||'ნივთი')+'</strong><small>'+
+    [i.sku,...selected].filter(Boolean).map(safe).join(' · ')+'</small>'+
+    (target?'<a class="se-dco-review-link" href="'+target+'"><span aria-hidden="true">★</span> სატესტო შეფასება</a>':'')+
+    '</div><span>'+num(i.quantity)+' ც. · '+money(i.unitMinor,o.currency)+'</span></li>';
   }).join('');
   const anyReturn=integer(o.refundedMinor);
   const processing=role==='buyer'&&o.paymentStatus==='processing',pending=role==='buyer'&&o.paymentStatus==='pending';
@@ -245,7 +274,7 @@
    (!ledger.length&&!hasStats?'<p>ფინანსური ჩანაწერები ჯერ არ არის.</p>':''));
  }
  function detail(){
-  const {id,role:raw}=context(),role=roleOrBuyer(raw),back=routes[role],title='სატესტო შეკვეთა';
+  const {id,role:raw}=context(),role=roleOrBuyer(raw),back=role==='buyer'?'orders':routes[role],title='სატესტო შეკვეთა';
   const gate=busyOrGuest(title,back);if(gate)return gate;
   if(!uuid(id))return shell(title,intro()+section('შეკვეთა ვერ მოიძებნა','<a class="btn btn-white" href="#/'+back+'">სატესტო შეკვეთებში დაბრუნება</a>'),back);
   const c=ensure(id,role),o=c.data;
@@ -344,4 +373,5 @@
  window.addEventListener('eshop-account-changed',stop);
  for(const [role,id] of Object.entries(routes))api.views[id]=()=>list(role);
  api.views['demo-order']=detail;
+ api.views.orders=buyerOrders;
 })();

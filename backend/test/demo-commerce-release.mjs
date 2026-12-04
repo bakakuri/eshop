@@ -22,6 +22,13 @@ export async function assertDemoCommerce({root,req,buyer,seller,outsider,founder
  await inbox(null,401);
  await queue(outsider,403);
  await req(notice,seller,{action:'read',eventId:'1'},true,403);
+ const reviewPath='/api/v1/account/demo-product-reviews';
+ const reviewFor=(actor,status=200)=>req(reviewPath+'?productId='+encodeURIComponent(productId),actor,undefined,false,status);
+ const reviewBody={action:'save',productId,rating:5,comment:'Disposable demo review'};
+ await reviewFor(null,401);
+ assert.equal((await reviewFor(buyer)).eligible,false);
+ await req(reviewPath,buyer,reviewBody,true,403);
+ await req(reviewPath,buyer,reviewBody,false,403);
  const q=(await post(buyer,{action:'quote',...selection})).quote;
  assert.deepEqual([q.currency,q.shippingMinor,q.discountMinor,q.creditMinor],['GEL',500,Math.floor(q.subtotalMinor*.05),300]);
  assert.equal(q.totalMinor,q.subtotalMinor+q.shippingMinor-q.discountMinor-q.creditMinor);
@@ -45,6 +52,12 @@ export async function assertDemoCommerce({root,req,buyer,seller,outsider,founder
  const paid=await Promise.all([post(buyer,pay),post(buyer,pay)]);
  assert.ok(paid.every(x=>x.order.paymentStatus==='paid'));
  assert.equal(paid[1].order.events.filter(x=>x.kind==='payment_paid').length,1);
+ assert.equal((await reviewFor(buyer)).eligible,true);
+ assert.equal((await reviewFor(outsider)).eligible,false);
+ assert.equal((await req(reviewPath,buyer,reviewBody)).review.comment,reviewBody.comment);
+ assert.equal((await req(reviewPath,buyer,{...reviewBody,rating:4,comment:''})).review.rating,4);
+ assert.equal((await reviewFor(seller)).review,null);
+ await req(reviewPath,outsider,reviewBody,false,403);
  assert.equal((await list(seller,'seller')).orders.find(x=>x.id===id).role,'seller');
  assert.equal((await list(founder,'admin')).orders.find(x=>x.id===id).role,'admin');
  const received=(await inbox(seller)).notices.find(x=>x.orderId===id&&x.kind==='payment_paid');
@@ -114,6 +127,9 @@ export async function assertDemoCommerce({root,req,buyer,seller,outsider,founder
  const done=(await post(founder,{...refund,returnId:remaining.id})).order;
  assert.equal(done.paymentStatus,'refunded');assert.equal(done.points,0);
  assert.equal(done.refundedMinor,q.totalMinor);
+ assert.equal((await reviewFor(buyer)).eligible,false);
+ assert.equal((await reviewFor(buyer)).review.rating,4);
+ await req(reviewPath,buyer,reviewBody,false,403);
  assert.ok(!(await queue(founder)).queue.some(x=>x.orderId===id));
  const pickup={...selection,delivery:'pickup',city:'',useCredit:false,coupon:''};
  const pq=(await post(buyer,{action:'quote',...pickup})).quote;

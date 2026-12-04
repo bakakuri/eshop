@@ -23,7 +23,8 @@ const categories=[{id:'fashion',root_id:'fashion',parent_id:null,title:'ტა�
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];const opens=[];const checkoutToken='a'.repeat(64),checkouts=[],demoCalls=[],scenarios=new Map();let simulateNetworkFailure=true;
 try{
- const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const width=Number(process.env.CART_VIEWPORT||360);
+ const page=await browser.newPage({viewport:{width,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  page.setDefaultTimeout(10_000);page.on('pageerror',error=>errors.push(error.message));
  await page.route(host+'/**',async route=>{
   try{
@@ -47,6 +48,10 @@ try{
     if(u.searchParams.has('summary'))return route.fulfill({json:{unread:0}});
     if(u.searchParams.has('id'))return route.fulfill({json:{thread,messages:[]}});
     return route.fulfill({json:{threads:[]}});
+   }
+   if(path==='/api/v1/account/demo-product-reviews'){
+    assert.equal(u.searchParams.get('productId'),product.id);
+    return route.fulfill({json:{mode:'demo',eligible:true,review:null}});
    }
    if(path==='/api/v1/account/demo-commerce'){
     const role=u.searchParams.get('role')||'buyer';
@@ -96,7 +101,16 @@ try{
  await page.getByText('კალათა ავტომატურად იყოფა მაღაზიისა და ვალუტის მიხედვით.',{exact:false}).waitFor();
  assert.equal(await split.count(),3);
  assert.equal(await group.count(),0);
- assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),4,'individual chat actions remain available');
+ assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),0,'old per-item chat buttons are not checkout calls to action');
+ const quick=page.locator('.se-cart-fast');
+ const bounds=await quick.boundingBox();
+ assert.ok(bounds.y>=0&&bounds.y+bounds.height<740,'checkout action visible above bottom navigation');
+ await page.getByRole('button',{name:'მონიშვნის მოხსნა'}).click();
+ assert.ok(await quick.getByRole('button').isDisabled());
+ await page.getByRole('button',{name:'ყველას მონიშვნა'}).click();
+ await quick.getByRole('button',{name:'შეკვეთების არჩევა'}).click();
+ assert.equal(await page.locator('#cart-checkout-options').evaluate(node=>node===document.activeElement),true);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
  await split.first().click();
  await page.locator('.se-pay-split-status').getByText('შეკვეთა 1 / 3').waitFor();
  await page.waitForURL('**/#/checkout-card');
@@ -143,6 +157,11 @@ try{
  await page.getByLabel('შეტყობინება',{exact:true}).fill('Disposable browser chat');
  await page.getByRole('button',{name:'გაგზავნა',exact:true}).click();
  await page.getByText('Disposable browser chat',{exact:true}).waitFor();
+ await page.locator('.se-dco-items li').filter({hasText:'Fixture item A'}).getByRole('link',{name:/სატესტო შეფასება/}).click();
+ await page.waitForURL('**/#/detail?id='+product.id+'&demoReview=1');
+ await page.getByRole('heading',{name:'სატესტო შეფასება და კომენტარი',exact:true}).waitFor();
+ await page.goBack();
+ await page.getByRole('heading',{name:'სატესტო შეკვეთა',exact:true}).waitFor();
  await page.goBack();
  await page.getByRole('button',{name:'მომდევნო შეკვეთის გაფორმება'}).click();
  await page.locator('.se-pay-split-status').getByText('შეკვეთა 2 / 3').waitFor();
@@ -169,10 +188,14 @@ try{
  assert.equal(await page.locator('.se-chat-group article, .se-chat-group section').count(),2);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
  await page.goto(host+'/#/orders');
+ await page.getByRole('heading',{name:'ჩემი შეკვეთები',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'შენი სატესტო შესყიდვები',exact:true}).waitFor();
+ await page.getByRole('link',{name:'წინა შეკვეთები',exact:true}).click();
+ await page.waitForURL('**/#/orders?view=legacy');
  await page.locator('.se-chat-order-lines').getByText(/Fixture item B.*pink/).waitFor();
  assert.equal(await page.locator('.se-chat-order-lines li').count(),2);
  await page.locator('.se-chat-order-records a').click();
  await page.locator('.se-chat-group').waitFor();
  assert.deepEqual(errors,[]);
- console.log('360px quote, read-only card, connection retry, decline modal, delayed confirmation, persisted order and chat, legacy grouped order PASS');
+ console.log(width+'px compact cart and split checkout, quote, read-only card, connection retry, decline modal, delayed confirmation, persisted order and chat, legacy grouped order PASS');
 }finally{await browser.close();}
