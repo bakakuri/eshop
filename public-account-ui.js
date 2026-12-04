@@ -69,10 +69,37 @@
    if(r.ok){const data=await r.json();if(version===epoch&&sequence===noticeSequence&&Number.isInteger(data.unreadCount)){unreadCount=data.unreadCount;paintNoticeCount();}}
   }catch{}finally{if(countRequest===request){countRequest=null;scheduleNotices();}}
  }
+ const noticeArt=(icon)=>'<img src="/assets/icons/'+icon+'-purple.png" alt="" width="24" height="24">';
  function renderNotice(n){
   const tracking=n.thread_id&&/^[a-f0-9-]{36}$/i.test(n.thread_id)&&purchaseKind[n.purchase_state];
   const open=tracking?'<a class="btn btn-white se-notice-open" data-se-notice-open="'+s(n.id)+'" href="#/purchase-chat?id='+s(n.thread_id)+'">ჩატის გახსნა</a>':'';
-  return '<article class="se-account-row">'+art('notifications')+'<div><h2>'+s(purchaseKind[n.purchase_state]||kind[n.kind]||'განახლება')+'</h2><p>'+s(new Date(n.created_at).toLocaleString('ka-GE'))+(!n.read_at?' · წაუკითხავი':'')+'</p><div>'+open+(!archive&&!n.read_at?button('წაკითხულად მონიშვნა','se-account-notice:read:'+n.id):'')+button(archive?'აღდგენა':'არქივში გადატანა','se-account-notice:'+(archive?'restore':'archive')+':'+n.id)+'</div></div></article>';
+  const fresh=!n.read_at&&!archive;
+  const icon=n.kind==='shipment'?'truck':tracking||n.kind==='order'?'package':n.kind==='message'||n.kind==='ticket'?'mail':'bell';
+  const timestamp=new Date(n.created_at);
+  const date=Number.isFinite(timestamp.getTime())?'<time datetime="'+timestamp.toISOString()+'">'+s(timestamp.toLocaleString('ka-GE'))+'</time>':'';
+  return '<article class="se-account-row se-notices-v2-row'+(fresh?' is-fresh':'')+'"><div class="se-notices-v2-type">'+noticeArt(icon)+'</div><div class="se-notices-v2-copy"><h3>'+
+   s(purchaseKind[n.purchase_state]||kind[n.kind]||'განახლება')+'</h3><div class="se-notices-v2-meta">'+date+(fresh?'<span class="se-notices-v2-new">ახალი</span>':'')+'</div><div class="se-notices-v2-row-actions">'+
+   open+(fresh?button('წაკითხულად მონიშვნა','se-account-notice:read:'+n.id):'')+button(archive?'აღდგენა':'არქივში გადატანა','se-account-notice:'+(archive?'restore':'archive')+':'+n.id)+'</div></div></article>';
+ }
+ function noticeQuick(icon,label,act){
+  return '<button class="se-notices-v2-quick-button" type="button" data-act="'+act+'">'+noticeArt(icon)+'<span>'+label+'</span><span class="se-notices-v2-arrow" aria-hidden="true">→</span></button>';
+ }
+ function noticePage(result,warning){
+  const founder=api.state.publicFounder===true&&api.state.localRole==='admin';
+  const owner=founder?'<section class="se-founder-notices se-notices-v2-owner" aria-labelledby="se-founder-notices-title"><h2 id="se-founder-notices-title">დამაარსებლის შეტყობინებები</h2><p>მაღაზიებისა და კატალოგის განაცხადები</p>'+
+   '<div class="se-notices-v2-owner-grid">'+(api.founderTaxonomyNotice?.()||'')+(api.founderStoreInbox?.()||'')+'</div></section>':'';
+  const quick='<div class="se-account-actions se-notices-v2-quick">'+noticeQuick('mail','ყიდვის ჩატები','route:purchase-chats')+noticeQuick('info','მხარდაჭერა','route:support')+'</div>';
+  if(!result)return owner+quick+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">შეტყობინებები იტვირთება…</p>');
+  const notices=result.notices.filter(n=>!!n.archived_at===archive);
+  const hasUnread=result.notices.some(n=>!n.archived_at&&!n.read_at);
+  const tab=(label,selected)=>'<button type="button" class="se-notices-v2-tab" aria-pressed="'+selected+'" data-act="'+(selected?'se-account-current':'se-account-toggle')+'">'+label+'</button>';
+  const list='<section class="se-notices-v2-list" aria-labelledby="se-notices-v2-inbox"><div class="se-notices-v2-list-head"><div><h2 id="se-notices-v2-inbox">ანგარიშის შეტყობინებები</h2>'+
+   '<p>'+(!archive&&Number.isInteger(result.unreadCount)&&result.unreadCount>0?result.unreadCount+' წაუკითხავი':'შეკვეთები და ანგარიშის განახლებები')+'</p></div>'+
+   '<button type="button" class="se-notices-v2-refresh" aria-label="შეტყობინებების განახლება" title="განახლება" data-act="se-account-refresh">'+noticeArt('refresh')+'</button></div>'+
+   '<div class="se-notices-v2-list-controls"><div role="group" aria-label="შეტყობინებების ხედი">'+tab('აქტიური',!archive)+tab('არქივი',archive)+'</div>'+
+   (!archive&&hasUnread?button('ყველას წაკითხვა','se-account-notice:read-all'):'')+'</div>'+warning+
+   (notices.map(renderNotice).join('')||empty('notifications',archive?'არქივი ცარიელია':'შეტყობინებები ჯერ არ არის',archive?'დაარქივებული შეტყობინებები აქ გამოჩნდება.':'ანგარიშის ახალი განახლებები აქ გამოჩნდება.'))+'</section>';
+  return owner+quick+list+'<section class="se-notices-v2-extras" aria-labelledby="se-notices-v2-extra"><h2 id="se-notices-v2-extra">სხვა შეტყობინებები</h2><div class="se-notices-v2-extra-grid"><div data-se-notice-search></div><div data-se-notice-signals></div><div data-se-notice-engagement></div></div></section>';
  }
  function scheduleStoreStatus(){
   clearTimeout(storeTimer);
@@ -86,6 +113,8 @@
  const art=g=>'<img alt="" src="/assets/icons/'+(icons[g]||'shield')+'-purple.png">';
  const empty=(k,heading,detail,action='')=>'<section class="se-panel-empty">'+art(k)+'<h2>'+s(heading)+'</h2><p>'+s(detail)+'</p>'+action+'</section>';
  function shell(label,k,body,admin=false){
+  if(k==='notifications'&&label===title.notifications)return '<main class="screen p4-screen has-nav se-account-page se-notices-v2"><div class="se-account-toolbar"><button class="se-notices-v2-back" type="button" data-act="route:profile">'+noticeArt('arrow-left')+'<span>პროფილი</span></button></div>'+
+   '<header class="se-account-intro se-notices-v2-hero"><div><p>ჩემი ანგარიში</p><h1>'+s(label)+'</h1><p class="se-notices-v2-subtitle">განახლებები ერთ სივრცეში</p></div><div class="se-notices-v2-hero-icon">'+noticeArt('bell')+'</div></header>'+body+'</main>';
   return '<main class="screen p4-screen has-nav se-account-page'+(admin?' p4-admin-screen':'')+'"><div class="se-account-toolbar">'+button(admin?'მართვის პანელი':'პროფილი',admin?'route:admin-dashboard':'route:profile')+'<span>ShopEasy</span></div><header class="se-account-intro">'+art(k)+'<div><p>'+(admin?'მართვის სივრცე':'ჩემი ანგარიში')+'</p><h1>'+s(label)+'</h1></div></header>'+body+'</main>';
  }
  const derived=()=>api.state.page==='notification-settings'?'notifications':api.state.page;
@@ -140,17 +169,13 @@
   if(!api.state.localUserId)return shell(title[k],k,empty(k,'შედი ანგარიშში','ეს ინფორმაცია მხოლოდ შენს ანგარიშში ჩანს.',button('შესვლა','route:login',true)));
   if(!records[k]&&!failures[k]&&!pending[k])queueMicrotask(()=>load(k));
   const result=records[k],warning=failures[k]?'<p class="se-panel-warning" role="status">'+s(failures[k])+'</p>':'';
-  const adminInbox=k==='notifications'&&api.state.publicFounder===true&&api.state.localRole==='admin';
-  const founderInbox=k==='notifications'?(adminInbox?'<section class="se-founder-notices" aria-labelledby="se-founder-notices-title"><h2 id="se-founder-notices-title">დამაარსებლის შეტყობინებები</h2>'+(api.founderTaxonomyNotice?.()||'')+(api.founderStoreInbox?.()||'')+'</section><h2 class="se-personal-notices-heading">ანგარიშის შეტყობინებები</h2>':'')+'<div class="se-account-actions">'+button('ყიდვის ჩატები','route:purchase-chats')+button('მხარდაჭერა','route:support')+'</div>':'';
-  if(!result)return shell(title[k],k,founderInbox+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>'));
-  const controls='<div class="se-account-actions">'+(k==='addresses'?button('ახალი მისამართი','se-account-new',true):button(archive?'აქტიურები':'არქივი','se-account-toggle',true)+(!archive&&result.notices.some(n=>!n.archived_at&&!n.read_at)?button('ყველას წაკითხვა','se-account-notice:read-all'):''))+button('განახლება','se-account-refresh')+'</div>';
-  if(k==='addresses'){
+  if(k==='notifications')return shell(title[k],k,noticePage(result,warning));
+  if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
+  const controls='<div class="se-account-actions">'+button('ახალი მისამართი','se-account-new',true)+button('განახლება','se-account-refresh')+'</div>';
    const form=edit?'<form id="se-address-form" class="se-address-form"><h2>'+(edit.id?'მისამართის რედაქტირება':'ახალი მისამართი')+'</h2>'+Object.entries(name).map(([field,label],i)=>'<label>'+s(label)+'<input class="phase-input" name="'+field+'" required maxlength="'+[100,200,100,20,2][i]+'" value="'+s(edit[field]||'')+'"></label>').join('')+'<button type="submit" class="btn btn-purple">შენახვა</button>'+button('გაუქმება','se-account-cancel')+'</form>':'';
    const list=result.addresses.map(a=>'<article class="se-account-row">'+art(k)+'<div><h2>'+s(a.recipient)+'</h2><p>'+s([a.street,a.postal_code,a.city,a.country].join(' · '))+'</p><div>'+button('რედაქტირება','se-account-edit:'+a.id)+button('არქივში გადატანა','se-account-archive:'+a.id)+'</div></div></article>').join('');
    return shell(title[k],k,controls+warning+form+(list||(!edit?empty(k,'მისამართი ჯერ არ გაქვს','დაამატე მისამართი და შემდეგ აქედანვე შეძლებ მის რედაქტირებას.'):'')));
-  }
-  const notices=result.notices.filter(n=>!!n.archived_at===archive);
-  return shell(title[k],k,founderInbox+controls+warning+(notices.map(renderNotice).join('')||empty(k,archive?'არქივი ცარიელია':adminInbox?'ანგარიშის პირადი შეტყობინებები არ არის':'შეტყობინებები ჯერ არ არის',archive?'დაარქივებული შეტყობინებები აქ გამოჩნდება.':'ანგარიშის ახალი განახლებები აქ გამოჩნდება.')));
+
  }
  for(const p of ['addresses','notifications','notification-settings'])api.views[p]=()=>render(p==='addresses'?'addresses':'notifications');
  for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>blocked(p,k,msg,label,act);
@@ -175,7 +200,8 @@
   if(a==='se-account-new')edit={};
   if(a==='se-account-edit')edit=records.addresses?.addresses.find(x=>x.id===b)||null;
   if(a==='se-account-cancel')edit=null;
-  if(a==='se-account-toggle')archive=!archive;
+  if(a==='se-account-current')return;
+  if(a==='se-account-toggle'){archive=!archive;api.render();document.querySelector('.se-notices-v2-tab[aria-pressed="true"]')?.focus({preventScroll:true});return;}
   if(a==='se-account-archive'){if(confirm('გადავიტანოთ მისამართი არქივში?'))load(k,{action:'archive',id:b});return;}
   if(a==='se-account-notice'){load(k,{action:b,id:c});return;}
   api.render();if(edit)document.querySelector('#se-address-form input')?.focus();

@@ -2018,11 +2018,13 @@
   }
 
   function referenceCart(){
+    const heading=referenceCompactHeading('კალათა');
     if(window.ShopEasyPublicStore&&state.catalogStatus!=='ready')
-      return '<main class="screen has-nav ref-screen ref-cart">'+referenceCompactHeading('კალათა')+
-        '<p class="ref-empty" role="status">'+(state.catalogStatus==='unavailable'?'კალათა ვერ ჩაიტვირთა. განაახლე გვერდი.':'კალათა იტვირთება…')+'</p></main>';
-    const cartTotals=new Map(),growthGroups=new Map();
-    for(const id of selectedIds()){
+      return '<main class="screen has-nav ref-screen ref-cart se-cart-redesign">'+heading+
+        '<div class="se-cart-state" role="status">'+icon('cart','purple')+
+        '<p>'+ (state.catalogStatus==='unavailable'?'კალათა ვერ ჩაიტვირთა. განაახლე გვერდი.':'კალათა იტვირთება…')+'</p></div></main>';
+    const cartTotals=new Map(),growthGroups=new Map(),chosen=selectedIds();
+    for(const id of chosen){
       const p=item(id),code=currencyCode(p.currency);
       cartTotals.set(code,(cartTotals.get(code)||0)+p.price*qty(id));
       if(p.sellerId&&window.ShopEasyGrowth){
@@ -2031,32 +2033,45 @@
       }
     }
     const ids=Object.keys(state.cart).filter(id=>qty(id)>0&&item(id));
-    return '<main class="screen has-nav ref-screen ref-cart">'+
-      referenceCompactHeading('კალათა')+
-      (window.ShopEasyGrowth?.reminder('cart',ids.length>0)||'')+
-      (ids.length?'<div class="ref-cart-list">'+ids.map(id=>{
-        const p=item(id),selected=state.cartSelected[id]!==false;
-        return '<article class="ref-cart-item">'+
-          '<button class="ref-cart-check '+(selected?'on':'')+'" type="button" data-act="select:'+safe(id)+'" aria-label="პროდუქტის მონიშვნა" aria-pressed="'+selected+'">'+(selected?'✓':'')+'</button>'+
-          '<span class="ref-cart-photo" data-act="product:'+id+'">'+photo(p.image,'','',p.title)+'</span>'+
-          '<div class="ref-cart-info"><b>'+safe(p.title)+'</b>'+(detailSupportsColors(p)&&state.selectedColors[p.id]?'<small class="ref-cart-variant">ფერი: '+safe(({purple:'იასამნისფერი',black:'შავი',pink:'ვარდისფერი'})[state.selectedColors[p.id]]||'')+'</small>':'')+'<span>'+pound(p.price,p.currency)+'</span>'+
-          '<div class="ref-cart-qty"><button data-act="dec:'+id+'" aria-label="შემცირება">−</button><strong>'+qty(id)+'</strong>'+
-          '<button data-act="inc:'+id+'" aria-label="გაზრდა">+</button></div>'+
-          (window.ShopEasyPublicStore?(p.sellerId?'<button type="button" class="se-cart-purchase" data-act="purchase-chat-cart" data-purchase-key="'+safe(id)+'">ყიდვაზე მიმოწერა</button>':'<small class="se-cart-purchase-note">დადასტურებული გამყიდველი ჯერ არ არის.</small>'):'')+'</div>'+
-          '<button class="ref-cart-remove" type="button" data-act="remove:'+id+'" aria-label="წაშლა">'+icon('trash')+'</button></article>';
-        }).join('')+'</div>'+
-       (window.ShopEasyPublicStore?'<div class="ref-order-summary"><h2>კალათის მიმოხილვა</h2>'+
-        '<div class="ref-order-total"><span>საორიენტაციო ჯამი</span><strong>'+([...cartTotals].map(([code,amount])=>pound(amount,code)).join(' · ')||pound(0))+'</strong></div>'+
-        purchaseCartGroupButton()+'</div>'+(window.ShopEasyGrowth?.thresholds([...growthGroups.values()])||''):
-        '<div class="ref-order-summary"><h2>შეკვეთის შეჯამება</h2>'+
-        '<p><span>ქვეჯამი</span><b>'+pound(subtotal())+'</b></p>'+
-        '<p><span>ფასდაკლება</span><b class="ref-save">−'+pound(sale())+'</b></p>'+
-        '<div class="ref-order-total"><span>სულ გადასახდელი</span><strong>'+pound(total()-shipping())+'</strong></div>'+
-        '<button class="ref-primary" type="button" data-act="route:checkout">შეკვეთის გაფორმება →</button></div>'):
-       '<div class="ref-empty">'+photo('shopping-bags.png')+'<h2>კალათა ცარიელია</h2>'+
-       '<p>შეარჩიე სასურველი პროდუქტი და დაამატე კალათაში.</p>'+
-       '<button class="ref-primary" type="button" data-act="route:home">პროდუქტებზე გადასვლა →</button></div>')+
-       '</main>';
+    const reminder=window.ShopEasyGrowth?.reminder('cart',ids.length>0)||'';
+    const itemCount=ids.reduce((sum,id)=>sum+qty(id),0);
+    return '<main class="screen has-nav ref-screen ref-cart se-cart-redesign">'+heading+
+      (ids.length?'<div class="se-cart-layout"><section class="se-cart-items" aria-labelledby="cart-items-title">'+
+        '<div class="se-cart-intro"><span class="se-cart-intro-icon" aria-hidden="true">'+icon('cart','purple')+'</span>'+
+        '<div><h2 id="cart-items-title">შენი ნივთები</h2><p>'+itemCount+' ერთეული · აირჩიე სასურველი ნივთები</p></div>'+
+        '<span class="se-cart-count" role="status" aria-label="'+chosen.length+' მონიშნულია '+ids.length+' პოზიციიდან">'+chosen.length+' / '+ids.length+'</span></div>'+
+        '<div class="ref-cart-list">'+ids.map(id=>{
+          const p=item(id),selected=state.cartSelected[id]!==false,n=qty(id),key=safe(id),title=safe(p.title);
+          const shade=detailSupportsColors(p)&&state.selectedColors[p.id]
+            ?({purple:'იასამნისფერი',black:'შავი',pink:'ვარდისფერი'})[state.selectedColors[p.id]]:'';
+          return '<article class="ref-cart-item'+(selected?' is-selected':'')+'">'+
+            '<button type="button" class="ref-cart-photo" data-act="product:'+key+'" aria-label="დეტალები: '+title+'">'+
+            photo(p.image,'','loading="lazy" decoding="async"','')+'</button>'+
+            '<div class="se-cart-line-copy"><h3>'+title+'</h3>'+
+            (shade?'<small class="ref-cart-variant">ფერი: '+safe(shade)+'</small>':'')+
+            '<div class="se-cart-line-price"><strong>'+pound(p.price,p.currency)+'</strong><span> / ერთეული</span></div></div>'+
+            '<div class="se-cart-line-tools">'+
+            '<button class="ref-cart-check '+(selected?'on':'')+'" type="button" data-act="select:'+key+'" aria-label="პროდუქტის მონიშვნა" aria-pressed="'+selected+'" title="პროდუქტის მონიშვნა"><span aria-hidden="true">'+(selected?'✓':'')+'</span></button>'+
+            '<button class="ref-cart-remove" type="button" data-act="remove:'+key+'" aria-label="წაშლა" title="წაშლა">'+icon('trash')+'</button></div>'+
+            '<div class="se-cart-line-actions"><div class="ref-cart-qty" role="group" aria-label="რაოდენობა: '+title+'"><button type="button" data-act="dec:'+key+'" aria-label="შემცირება">−</button><strong>'+n+'</strong>'+
+            '<button type="button" data-act="inc:'+key+'" aria-label="გაზრდა">+</button></div>'+
+            (window.ShopEasyPublicStore?(p.sellerId?'<button type="button" class="se-cart-purchase" data-act="purchase-chat-cart" data-purchase-key="'+key+'">'+icon('mail','purple')+'<span>ყიდვაზე მიმოწერა</span></button>':'<small class="se-cart-purchase-note">დადასტურებული გამყიდველი ჯერ არ არის.</small>'):'')+
+            '</div></article>';
+        }).join('')+'</div></section><aside class="se-cart-side" aria-label="კალათის შეჯამება">'+
+        (window.ShopEasyPublicStore?'<section class="ref-order-summary"><div class="se-cart-summary-heading"><span aria-hidden="true">'+icon('package','purple')+'</span><h2>კალათის მიმოხილვა</h2></div>'+
+          '<div class="ref-order-total"><span>საორიენტაციო ჯამი<br><small>'+chosen.length+' მონიშნული პოზიცია</small></span><strong aria-live="polite">'+([...cartTotals].map(([code,amount])=>pound(amount,code)).join(' · ')||pound(0))+'</strong></div>'+
+          purchaseCartGroupButton()+'</section>'+(window.ShopEasyGrowth?.thresholds([...growthGroups.values()])||''):
+          '<section class="ref-order-summary"><h2>შეკვეთის შეჯამება</h2>'+
+          '<p><span>ქვეჯამი</span><b>'+pound(subtotal())+'</b></p>'+
+          '<p><span>ფასდაკლება</span><b class="ref-save">−'+pound(sale())+'</b></p>'+
+          '<div class="ref-order-total"><span>სულ გადასახდელი</span><strong>'+pound(total()-shipping())+'</strong></div>'+
+          '<button class="ref-primary" type="button" data-act="route:checkout">შეკვეთის გაფორმება →</button></section>')+
+        (reminder?'<div class="se-cart-reminder"><span aria-hidden="true">'+icon('bell','purple')+'</span>'+reminder+'</div>':'')+
+        '</aside></div>':
+        '<section class="ref-empty se-cart-empty">'+photo('shopping-bags.png')+'<h2>კალათა ცარიელია</h2>'+
+        '<p>შეარჩიე სასურველი პროდუქტი და დაამატე კალათაში.</p>'+
+        '<button class="ref-primary" type="button" data-act="route:home">პროდუქტებზე გადასვლა →</button></section>')+
+      '</main>';
   }
   function referenceFavorites(){
     const products=[...state.wishes].map(item).filter(Boolean);

@@ -108,7 +108,8 @@ function draw(){
  if(!panel){panel=document.createElement('section');panel.dataset.engPanel='';panel.className='se-eng-panel';
   panel.setAttribute('aria-label',scope==='inbox'?'მარაგის შეტყობინებები':'დადასტურებული შეფასებები და მარაგი');
   const anchor=main.querySelector(scope==='inbox'?'.se-account-actions':'.ref-related-head');
-  if(anchor&&scope==='inbox')anchor.after(panel);else if(anchor)anchor.before(panel);else main.append(panel);
+  const noticeSlot=scope==='inbox'?main.querySelector('[data-se-notice-engagement]'):null;
+  if(noticeSlot)noticeSlot.append(panel);else if(anchor&&scope==='inbox')anchor.after(panel);else if(anchor)anchor.before(panel);else main.append(panel);
  }
  const kb=scope+'|'+epoch+'|'+(scope==='inbox'?[inboxRev,!!inboxRequest].join(':'):'product')+'|'+(data?.myReview||'')+'|'+(data?.subscription||'')+'|'+loading+'|'+error+'|'+inboxError+'|'+photoFilter+'|'+photoLoading+'|'+photoError;
  if(panel===workspace&&stamp===kb){updateButtons();return;}

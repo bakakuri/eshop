@@ -13,9 +13,10 @@
 .se-worklist .se-wl-group+.se-wl-group{border-top:1px solid #eee6f8;padding-top:9px;margin-top:9px}
 .se-worklist button,.se-worklist .se-wl-more{display:inline-flex;align-items:center;min-height:44px;color:#572497;font-weight:750;background:none;border:0;text-decoration:underline}
 .se-wl-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.se-purchase-unread-count[data-wl-split]{display:inline-flex;align-items:center;justify-content:center;max-width:100%;height:auto;min-height:20px;font-size:0!important;line-height:1.2;white-space:normal;text-align:center}
-.se-purchase-unread-count[data-wl-split]::after{content:attr(data-wl-split);font-size:.64rem;line-height:1.2;overflow-wrap:anywhere}
-.se-seller-dash-tile > .se-purchase-unread-count{grid-column:2/-1;justify-self:start;margin-inline-start:0;max-width:100%}
+.se-purchase-unread-count{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:16px;min-height:16px;padding:1px 4px;margin:0;border-radius:999px;background:#b42342;color:#fff;font-size:.62rem;font-weight:850;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap;overflow-wrap:normal}
+.se-profile-v2 .se-profile-tiles .se-profile-tile:has(>.se-purchase-unread-count){grid-template-columns:27px minmax(0,1fr) auto}
+.se-profile-tile:has(>.se-purchase-unread-count)>.se-profile-chevron{display:none}
+.se-seller-dash-tile > .se-purchase-unread-count{grid-column:2/-1;justify-self:start}
 .se-worklist-seller .se-wl-desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .se-worklist-seller .se-wl-group{min-width:0;padding:10px;margin:0;border:1px solid #eee6f8;border-radius:13px;background:#fff}
 .se-worklist-seller .se-wl-group p+ul{margin-top:7px}

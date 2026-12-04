@@ -120,7 +120,7 @@
    if(!adminPage&&!sellerPage&&!marketplaceRoutes.has(page)){
     // Preserve the founder's existing application/category badges on the
     // storefront without blocking any shopper view on management downloads.
-    if(accountReady()&&founder(state)&&page==='profile')start();
+    if(accountReady()&&founder(state)&&['profile','notifications','notification-settings'].includes(page))start();
     return;
    }
    if((adminPage||sellerPage)&&!accountReady())return markup('იტვირთება','<p role="status">ანგარიში მოწმდება…</p>');

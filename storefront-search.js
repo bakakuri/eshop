@@ -106,7 +106,8 @@ function render(){
   const reportSlot=page==='report'?main.querySelector('[data-admin-search-report]'):null;
   if(page==='report'&&main.classList.contains('se-dash')&&!reportSlot)return;
   const anchor=page==='results'?main.querySelector('.ref-results-actions'):page==='inbox'?main.querySelector('[data-signal-panel],[data-eng-panel],.se-account-actions'):page==='report'?main.querySelector('.se-admin-intro'):main.querySelector('.ref-search-page form');
-  if(reportSlot)reportSlot.append(area);else if(anchor)anchor.after(area);else main.append(area);
+  const noticeSlot=page==='inbox'?main.querySelector('[data-se-notice-search]'):null;
+  if(reportSlot)reportSlot.append(area);else if(noticeSlot)noticeSlot.append(area);else if(anchor)anchor.after(area);else main.append(area);
  }
  const content=page==='report'?analyticsSection():page==='inbox'?noticeList()+analyticsSection():'<h2>შენახული ძიებები</h2>'+createLine()+
   (savedList()||(info?'<p>შენახული ძიება ჯერ არ არის.</p>':'<p role="status">იტვირთება…</p>'));

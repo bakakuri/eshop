@@ -132,7 +132,7 @@ function draw(){
   area=document.createElement('section');area.className='se-signal-panel';area.dataset.signalPanel='';
   area.setAttribute('aria-label',mode==='inbox'?'ფასის და განცხადებების შეტყობინებები':'ფასის და განცხადების მართვა');
   if(mode==='favorites'){const grid=main.querySelector('.ref-product-grid');if(grid)grid.before(area);else main.append(area);}
-  else if(mode==='inbox'){const spot=main.querySelector('[data-eng-panel],.se-account-actions');if(spot)spot.after(area);else main.append(area);}
+  else if(mode==='inbox'){const slot=main.querySelector('[data-se-notice-signals]');const spot=main.querySelector('[data-eng-panel],.se-account-actions');if(slot)slot.append(area);else if(spot)spot.after(area);else main.append(area);}
   else {const spot=main.querySelector('.ref-related-head');if(spot)spot.before(area);else main.append(area);}
  }
  const html=body+extra;

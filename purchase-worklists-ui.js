@@ -14,7 +14,7 @@
  let actor=null,snapshot=null,active=null,last=0,timer=0,paintQueued=false,failed=false,refreshAgain=false;
  const route=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
  const slotKind=()=>route()==='orders'?'buyer':['seller-dashboard','seller-store'].includes(route())?'seller':'';
- const inbox='[data-act="route:purchase-chats"]',badgeSelector=inbox+' .se-purchase-unread-count';
+ const inbox='[data-act="route:purchase-chats"]';
  const needed=()=>!!slotKind()||!!root.querySelector(inbox)||['purchase-chat','purchase-chats'].includes(route());
  const reset=()=>{active?.abort();active=null;clearTimeout(timer);snapshot=null;last=0;failed=false;refreshAgain=false;openQueues.clear();actor=api.state.localUserId||null;};
  const openQueues=new Set();
@@ -65,14 +65,18 @@
   if(slot._wlMarkup!==markup&&(!slot.contains(document.activeElement)||document.activeElement?.matches('[data-wl-retry]'))){slot.innerHTML=markup;slot._wlMarkup=markup;}
  }
  function putBadge(){
-  const counts=actor===api.state.localUserId?snapshot?.unread:null;
-  const stage=totals(counts?.stageUpdates),replies=totals(counts?.replies),sum=stage+replies;
-  for(const badge of root.querySelectorAll(badgeSelector)){
-   const current=badge.textContent.trim();
-   if(!sum||current!==trim(sum)){delete badge.dataset.wlSplit;if(badge.dataset.wlOwnedLabel&&badge.getAttribute('aria-label')===badge.dataset.wlOwnedLabel)badge.setAttribute('aria-label',current+' წაუკითხავი მიმოწერა');delete badge.dataset.wlOwnedLabel;continue;}
-   const full='სტატუსის განახლება: '+stage+'; ახალი პასუხი: '+replies;
-   badge.dataset.wlSplit=[stage?'სტატუსი '+trim(stage):'',replies?'პასუხი '+trim(replies):''].filter(Boolean).join(' · ');
-   badge.dataset.wlOwnedLabel=full;badge.setAttribute('aria-label',full);
+  const replies=actor&&actor===api.state.localUserId?totals(snapshot?.unread?.replies):0;
+  for(const entry of root.querySelectorAll(inbox)){
+   let badge=entry.querySelector('.se-purchase-unread-count');
+   if(!replies){badge?.remove();continue;}
+   if(!badge){
+    badge=document.createElement('span');
+    badge.className='se-purchase-unread-count';
+    entry.append(badge);
+   }
+   const value=trim(replies),label=replies+' მიმოწერაში ახალი პასუხია';
+   if(badge.textContent!==value)badge.textContent=value;
+   if(badge.getAttribute('aria-label')!==label)badge.setAttribute('aria-label',label);
   }
  }
  function repaint(){if(paintQueued)return;paintQueued=true;queueMicrotask(()=>{paintQueued=false;putWorklist();putBadge();});}
@@ -104,6 +108,7 @@
  window.addEventListener('hashchange',()=>{repaint();void refresh(slotKind()==='seller');});
  window.addEventListener('eshop-account-changed',()=>{reset();repaint();void refresh();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh();else clearTimeout(timer);});
+ window.addEventListener('focus',()=>void refresh());
  api.purchaseWorklistChanged=()=>{void refresh(true);};
  void refresh();
 })();

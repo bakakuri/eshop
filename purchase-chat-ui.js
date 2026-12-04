@@ -54,30 +54,6 @@
   return '<img class="'+className+'" src="'+s(imageUrl)+'" alt="'+s(alt)+'" loading="lazy" decoding="async">';
  }
  let active=null,opening=false,remembered=null,openingAbort=null;
- let unread=0,badgeTimer=null,badgeReq=null,badgeFetched=-Infinity;
- function paintBadges(){
-  const enabled=!!api.state.localUserId&&unread>0;
-  for(const entry of document.querySelectorAll('[data-act="route:purchase-chats"]')){
-   let badge=entry.querySelector('.se-purchase-unread-count');
-   if(!enabled){badge?.remove();continue;}
-   if(!badge){badge=document.createElement('span');badge.className='se-purchase-unread-count';entry.append(badge);}
-   badge.textContent=unread>99?'99+':String(unread);badge.setAttribute('aria-label',unread+' წაუკითხავი მიმოწერა');
-  }
- }
- function updateBadge(value){if(Number.isSafeInteger(value)&&value>=0){unread=value;paintBadges();}}
- function queueBadge(){
-  clearTimeout(badgeTimer);
-  if(document.visibilityState==='visible'&&api.state.localUserId)badgeTimer=setTimeout(refreshBadge,45_000);
- }
- async function refreshBadge(){
-  const actor=api.state.localUserId;
-  if(!actor||document.visibilityState!=='visible'||badgeReq)return;
-  if(Date.now()-badgeFetched<4_000){queueBadge();return;}
-  badgeFetched=Date.now();const ctl=new AbortController();badgeReq=ctl;
-  const timeout=setTimeout(()=>ctl.abort(),10_000);
-  try{const data=await request({summary:true,signal:ctl.signal});if(badgeReq===ctl&&api.state.localUserId===actor)updateBadge(data.unread);}
-  catch{}finally{clearTimeout(timeout);if(badgeReq===ctl){badgeReq=null;queueBadge();}}
- }
  function chatRead(c){
   if(!alive(c)||c.route!=='purchase-chat'||c.reading||document.visibilityState!=='visible'||!c.data)return;
   const area=document.querySelector('[data-chat-id="'+s(c.id)+'"]');
@@ -86,8 +62,8 @@
   if(!/^\d{1,20}$/.test(String(newest))||c.lastSeen===String(newest))return;
   const control=new AbortController();c.reading=control;
   const timeout=setTimeout(()=>control.abort(),8000);
-  request({body:{action:'read',id:c.id,through:String(newest)},signal:control.signal}).then(data=>{
-   if(alive(c)){c.lastSeen=String(newest);updateBadge(data.unread);api.purchaseWorklistChanged?.();}
+  request({body:{action:'read',id:c.id,through:String(newest)},signal:control.signal}).then(()=>{
+   if(alive(c)){c.lastSeen=String(newest);api.purchaseWorklistChanged?.();}
   }).catch(()=>{}).finally(()=>{clearTimeout(timeout);if(c.reading===control)c.reading=null;});
  }
  const founderCanClose=t=>t?.canReply===true&&t.canClose!==false&&t.participants?.some(x=>x.mine&&x.roles?.includes('founder'));
@@ -96,7 +72,7 @@
   if(!alive(c)||c.send||!founderCanClose(c.data?.thread)||!confirm('დაიხუროს ეს მიმოწერა? ისტორია შეინახება, პასუხების გაგზავნა ვეღარ მოხდება.'))return;
   const previous=c.request;c.request=null;previous?.abort();
   const control=new AbortController();c.send=control;const timeout=setTimeout(()=>control.abort(),10000);
-  try{const data=await request({body:{action:'close',id:c.id},signal:control.signal});if(alive(c)&&data.thread?.id===c.id){c.data=data;c.error='';sync(c);void refreshBadge();}}
+  try{const data=await request({body:{action:'close',id:c.id},signal:control.signal});if(alive(c)&&data.thread?.id===c.id){c.data=data;c.error='';sync(c);api.purchaseWorklistChanged?.();}}
   catch(e){if(alive(c))api.toast(explain(e.message));}
   finally{clearTimeout(timeout);if(alive(c)&&c.send===control){c.send=null;later(c);}}
  }
@@ -827,15 +803,11 @@
   e.preventDefault();e.stopImmediatePropagation();if(active)send(active,e.target);
  },true);
  document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible')void refreshBadge();else {clearTimeout(badgeTimer);badgeReq?.abort();}
   if(!alive(active))return;
   if(document.visibilityState==='visible'){if(!active.error||!terminal.has(errorType(active.error)))load(active);}
   else clearTimeout(active.timer);
  });
  window.addEventListener('hashchange',()=>{if(!routeNames.has(page())||active?.key!==current()?.key)stop();});
  document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('[data-chat-id]'))chatRead(active);},true);
- window.addEventListener('focus',refreshBadge);
- const host=document.getElementById('app');if(host)new MutationObserver(paintBadges).observe(host,{childList:true});
- window.addEventListener('eshop-account-changed',()=>{stop();openingAbort?.abort();openingAbort=null;opening=false;clearTimeout(badgeTimer);badgeReq?.abort();badgeReq=null;badgeFetched=-Infinity;updateBadge(0);void refreshBadge();});
- void refreshBadge();
+ window.addEventListener('eshop-account-changed',()=>{stop();openingAbort?.abort();openingAbort=null;opening=false;});
 })();
