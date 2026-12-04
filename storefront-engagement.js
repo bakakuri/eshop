@@ -72,8 +72,8 @@ function reviewSection(d){
   '<small id="se-eng-filename">'+safe(reviewDraft.file?reviewDraft.file.name:'PNG, JPG ან WebP · მაქს. 12 მბ')+'</small>'+
   '<p>ფოტოსა და ტექსტში არ შეიტანო პირადი მონაცემები. შეფასება გამოქვეყნდება შემოწმების შემდეგ.</p>'+
   '<button class="se-eng-button is-primary" type="submit">შეფასების გაგზავნა</button></form>':
-  '<p class="se-eng-help">შეფასება შეუძლია მყიდველს, რომელმაც პროდუქტის მიღება დაადასტურა.</p>';
- const aggregate=Number(d.total)>0?'<p><b>★ '+score(d.rating)+' / 5</b> · '+score(d.total)+' შეფასება</p>':'<p>დადასტურებული შეფასებები ჯერ არ არის.</p>';
+  '';
+ const aggregate=Number(d.total)>0?'<p><b>★ '+score(d.rating)+' / 5</b> · '+score(d.total)+' შეფასება</p>':'<p>შეფასებები ჯერ არ არის.</p>';
  return '<h2>დადასტურებული შეფასებები</h2>'+aggregate+
   (Number(d.total)>0?'<label><input id="se-eng-photo-only" type="checkbox"'+(photoFilter?' checked':'')+'> მხოლოდ ფოტოიანი შეფასებები</label>':'')+
   (photoFilter?(photoLoading?'<p role="status">ფოტოიანი შეფასებები იტვირთება…</p>':photoError?'<p role="alert">ფოტოიანი შეფასებები ვერ ჩაიტვირთა. გამორთე და ხელახლა ჩართე ფილტრი.</p>':!items?'<p>ფოტოიანი შეფასება ჯერ არ არის.</p>':''):'')+items+form;
@@ -109,7 +109,8 @@ function draw(){
   panel.setAttribute('aria-label',scope==='inbox'?'მარაგის შეტყობინებები':'დადასტურებული შეფასებები და მარაგი');
   const anchor=main.querySelector(scope==='inbox'?'.se-account-actions':'.ref-related-head');
   const noticeSlot=scope==='inbox'?main.querySelector('[data-se-notice-engagement]'):null;
-  if(noticeSlot)noticeSlot.append(panel);else if(anchor&&scope==='inbox')anchor.after(panel);else if(anchor)anchor.before(panel);else main.append(panel);
+  const productSlot=scope.startsWith('product:')?main.querySelector('[data-se-detail-engagement]'):null;
+  if(productSlot)productSlot.append(panel);else if(noticeSlot)noticeSlot.append(panel);else if(anchor&&scope==='inbox')anchor.after(panel);else if(anchor)anchor.before(panel);else main.append(panel);
  }
  const kb=scope+'|'+epoch+'|'+(scope==='inbox'?[inboxRev,!!inboxRequest].join(':'):'product')+'|'+(data?.myReview||'')+'|'+(data?.subscription||'')+'|'+loading+'|'+error+'|'+inboxError+'|'+photoFilter+'|'+photoLoading+'|'+photoError;
  if(panel===workspace&&stamp===kb){updateButtons();return;}

@@ -244,3 +244,68 @@ body:has(.shop-gallery-dialog[open]) .se-detail-polished{overflow:hidden}
 .phone .se-detail-studio .shop-gallery-toggle[aria-pressed="true"]::before{
  width:0;height:0;border:6px solid transparent;border-inline-start:9px solid currentColor;border-inline-end:0;
 }
+
+/* Clean photo viewer: side controls stay on the edges, not over the product. */
+.phone .se-detail-polished .shop-gallery-dialog .shop-zoom-stage button{
+ inset:50% auto auto auto;transform:translateY(-50%);
+ width:44px;height:44px;border-radius:50%;
+ border:1px solid #fff9;background:rgba(255,255,255,.32);color:#4d2370;
+ box-shadow:0 2px 9px #28163419;backdrop-filter:blur(4px);
+}
+.phone .se-detail-polished .shop-gallery-dialog .shop-zoom-stage button.shop-zoom-prev{inset-inline-start:5px}
+.phone .se-detail-polished .shop-gallery-dialog .shop-zoom-stage button.shop-zoom-next{inset-inline-end:5px}
+.shop-zoom-stage button i{
+ display:block;width:10px;height:10px;border:solid currentColor;border-width:2px 2px 0 0;
+ transform:rotate(45deg);margin-inline-end:3px;
+}
+.shop-zoom-stage .shop-zoom-prev i{transform:rotate(-135deg);margin-inline:3px 0}
+.phone .se-detail-polished .shop-gallery-dialog .shop-zoom-stage button:hover{background:#fffe}
+.phone .se-detail-polished .shop-gallery-dialog .shop-zoom-image{padding-inline:clamp(47px,9vw,70px)}
+.phone .se-detail-polished .shop-gallery-dialog{border-color:#6f537c;background:#2c193d}
+.shop-zoom-stage{background:radial-gradient(ellipse at 48% 42%,#fff 10%,#faf6fd 56%,#e8ddf1 100%)}
+.shop-zoom-footer p{margin-block:3px 1px}
+
+.phone .se-detail-practical{
+ --studio-line:#ede4f1;--studio-deep:#291735;--studio-muted:#654f73;
+}
+.phone .se-detail-practical .shop-detail-media{
+ padding:0;border:0;border-radius:18px;background:transparent;box-shadow:none;
+}
+.phone .se-detail-practical .shop-detail-media .ref-detail-visual{
+ border:1px solid #ede3f2;background:radial-gradient(ellipse at 47% 42%,#fff,#f8f2fc 64%,#eee4f6);
+}
+.phone .se-detail-practical .shop-detail-media .ref-detail-visual::before{display:none}
+.phone .se-detail-practical .ref-detail-visual .ref-product-figure,
+.phone .se-detail-practical .ref-detail-visual:not(:has(.ref-gallery-next)) .ref-product-figure{inset:23px 34px 32px}
+.phone .se-detail-practical .ref-detail-thumbs{margin-top:5px;padding-block:2px}
+.phone .se-detail-practical .shop-detail-summary{border-radius:16px;box-shadow:0 2px 9px #48215a0a}
+.phone .se-detail-practical .shop-detail-summary .ref-detail-cost{
+ padding:9px 10px;margin:9px 0 5px;
+ background:#f6effb;color:#502574;border-radius:12px;
+}
+.phone .se-detail-practical .shop-detail-summary .ref-detail-cost>strong{color:#5d2290}
+.phone .se-detail-practical .shop-detail-summary .ref-detail-cost>del{color:#705682!important}
+.phone .se-detail-practical .shop-detail-sections{gap:9px;margin:9px 0}
+.se-detail-practical .se-detail-overview,.se-detail-practical .se-detail-more{
+ padding:12px;border-radius:16px;box-shadow:0 2px 10px #48215a0a;
+}
+.se-detail-practical .se-detail-info-heading{margin:0 0 6px}
+.se-detail-practical .se-detail-overview>p{margin:0;font-size:.86rem;line-height:1.55}
+.se-detail-practical .shop-detail-keyfacts{margin-top:10px}
+.se-detail-practical .shop-detail-keyfacts dl>div{border-radius:8px;padding:7px 8px}
+.se-detail-practical .se-detail-overview>.shop-detail-disclosure{
+ margin-top:9px;padding:0;border:0;border-top:1px solid #f1e8f4;border-radius:0;box-shadow:none;
+}
+.se-detail-practical :is(.se-detail-overview,.se-detail-more)>.shop-detail-disclosure summary{min-height:44px;gap:7px}
+.se-detail-practical .se-detail-more>h2{font-size:.94rem;margin-bottom:5px}
+.se-detail-practical .shop-detail-section-icon{width:26px;height:26px;border-radius:8px}
+.se-detail-practical .shop-detail-section-icon img{width:14px;height:14px}
+.se-detail-practical .shop-detail-disclosure-arrow{font-weight:600}
+.se-detail-practical [data-se-detail-engagement] .se-eng-panel{
+ padding:0;margin:0;border:0;box-shadow:none;background:transparent;
+}
+.se-detail-practical [data-se-detail-engagement] .se-eng-panel>h2{display:none}
+.se-detail-practical [data-se-detail-tools]:empty{display:none}
+.se-detail-practical [data-se-detail-tools]{min-width:0;grid-column:1/-1}
+.phone .se-detail-practical .ref-related-head{margin-top:12px}
+.phone .se-detail-practical .ref-related-products{padding-top:2px}

@@ -188,20 +188,22 @@ function expandedRank(query,catalog){
   const rows=row('ფასი',actualPrice)+row('ბრენდი',p=>factsValue(p.brand)||no)+row('გარანტია',warranty)+row('მდგომარეობა',p=>conditionFor(p)||no)+
    [...keys].slice(0,30).map(([key,title])=>row(title,p=>factsValue(chosenSpecs(p).find(([k])=>fold(k)===key)?.[1])||no)).join('');
 
-  return '<div class="se-extra-table" role="region" tabindex="0" aria-label="პროდუქტების შედარების ცხრილი"><table><caption class="se-extra-sr">პროდუქტების ფასების, გარანტიისა და მახასიათებლების შედარება</caption>'+
-   '<thead><tr><th scope="col">მახასიათებელი</th>'+items.map(p=>'<th scope="col"><a href="'+s(url(p))+'">'+api.photo(p.image||'shopping-bags.png')+'<span>'+s(p.title||p.name)+'</span></a>'+trigger(p)+'</th>').join('')+'</tr></thead>'+
-   '<tbody>'+(rows||'<tr><td colspan="'+(items.length+1)+'">მითითებულ მონაცემებს შორის განსხვავება არ ჩანს.</td></tr>')+'</tbody></table></div>';
+  return '<div class="se-extra-table se-compare-table" role="region" tabindex="0" aria-label="პროდუქტების შედარების ცხრილი"><table><caption class="se-extra-sr">პროდუქტების ფასების, გარანტიისა და მახასიათებლების შედარება</caption>'+
+   '<thead><tr><th scope="col">მახასიათებელი</th>'+items.map(p=>'<th scope="col"><a href="'+s(url(p))+'"><div class="se-compare-thumb">'+api.photo(p.image||'shopping-bags.png')+'</div><span>'+s(p.title||p.name)+'</span></a>'+trigger(p)+'</th>').join('')+'</tr></thead>'+
+   '<tbody>'+(rows||'<tr><td class="se-compare-no-diff" colspan="'+(items.length+1)+'">მითითებულ მონაცემებს შორის განსხვავება არ ჩანს.</td></tr>')+'</tbody></table></div>';
  }
  api.views.comparison=()=>{
-  const list=picked();
-  return '<main class="screen ref-screen has-nav se-extra-page">'+api.referenceCompactHeading('პროდუქტების შედარება','categories')+
-   '<p>აირჩიე 2 ან 3 კატალოგის ნივთი. უცნობი მონაცემები არ გამოითვლება.</p>'+
-   '<p role="status" data-se-compare-count>'+list.length+' / 3</p>'+
-   (list.length>1?'<label class="se-extra-diff"><input type="checkbox" data-se-compare-diff'+(diffOnly?' checked':'')+'> მხოლოდ განსხვავებები</label>':'')+
-   (list.length?matrix(list):'<p>ჯერ არ აგირჩევია პროდუქტი.</p>')+
-   (list.length<3?'<form id="se-extra-compare-form"><label>პროდუქტის დამატება<select name="product" required><option value="">აირჩიე პროდუქტი</option>'+
-    products().filter(p=>!list.includes(p)).map(p=>'<option value="'+s(p.id)+'">'+s(p.title||p.name)+'</option>').join('')+'</select></label><button type="submit" class="se-extra-action">დამატება</button></form>':'')+
-   '<a class="se-extra-link" href="#/categories">კატალოგში დაბრუნება</a></main>';
+  const list=picked(),available=products().filter(p=>!list.includes(p));
+  const add=available.length&&list.length<3?'<form id="se-extra-compare-form"><label>პროდუქტის დამატება<select name="product" required><option value="">აირჩიე პროდუქტი</option>'+
+    available.map(p=>'<option value="'+s(p.id)+'">'+s(p.title||p.name)+'</option>').join('')+'</select></label><button type="submit" class="se-extra-action"><span aria-hidden="true">+</span> დამატება</button></form>':'';
+  return '<main class="screen ref-screen has-nav se-extra-page se-compare-studio">'+api.referenceCompactHeading('პროდუქტების შედარება','categories')+
+   '<div class="se-compare-content"><section class="se-compare-hero" aria-label="შედარების სია"><div><p class="se-compare-kicker">არჩევანის გასამარტივებლად</p><h2>შეადარე გვერდიგვერდ</h2><p>ნახე ფასი და მახასიათებლები ერთ ცხრილში.</p></div>'+
+   '<div class="se-compare-meter"><div class="se-compare-dots" aria-hidden="true">'+[0,1,2].map(n=>'<i'+(n<list.length?' class="is-filled"':'')+'></i>').join('')+'</div><strong role="status" data-se-compare-count>'+list.length+' / 3</strong><small>არჩეულია</small></div></section>'+
+   (add?'<section class="se-compare-picker" aria-label="პროდუქტის არჩევა">'+add+'</section>':'')+
+   (list.length?'<section class="se-compare-results" aria-labelledby="se-compare-results-heading"><header><div><h2 id="se-compare-results-heading">შედარების ცხრილი</h2><p>'+ (list.length===1?'დაამატე კიდევ ერთი პროდუქტი შესადარებლად.':'ვიწრო ეკრანზე ცხრილი გვერდზე გადაფურცლე.')+'</p></div>'+
+    (list.length>1?'<label class="se-extra-diff"><input type="checkbox" data-se-compare-diff'+(diffOnly?' checked':'')+'> მხოლოდ განსხვავებები</label>':'')+'</header>'+matrix(list)+'</section>':
+    '<section class="se-compare-empty"><span aria-hidden="true">⇄</span><h2>სია ჯერ ცარიელია</h2><p>'+ (available.length?'დასაწყებად ზემოთ აირჩიე პროდუქტი. შედარება შეგიძლია მაქსიმუმ სამ ნივთზე.':'შესადარებელი პროდუქტები ჯერ არ არის.')+'</p></section>')+
+   '<a class="se-extra-link se-compare-back" href="#/categories"><span aria-hidden="true">←</span> კატალოგში დაბრუნება</a></div></main>';
  };
  function currentId(){return new URLSearchParams(location.hash.split('?')[1]||'').get('id');}
  function chartMarkup(chart){
@@ -215,12 +217,13 @@ function expandedRank(query,catalog){
   const main=host.querySelector('main');if(!main)return;
   const all=products(),list=picked();
   if(api.state.page==='detail'&&!main.querySelector('[data-se-detail-extras]')){
-   const p=all.find(x=>x.id===currentId()),anchor=main.querySelector('.shop-detail-summary');
+   const p=all.find(x=>x.id===currentId()),anchor=main.querySelector('[data-se-detail-tools]')||main.querySelector('.shop-detail-summary');
    if(p&&anchor){
     const c=chartFor(p,all),links=relatedTo(p,all);
-    anchor.insertAdjacentHTML('beforeend','<section data-se-detail-extras class="se-extra-detail">'+trigger(p)+openCompare+
+    anchor.insertAdjacentHTML('beforeend','<section data-se-detail-extras class="se-extra-detail">'+
+     '<nav class="se-detail-compare-row" aria-label="პროდუქტების შედარება">'+trigger(p)+openCompare+'</nav>'+
      (c?chartMarkup(c):'')+
-     (boxContents(p).length?'<section class="se-extra-section"><h2>რა მოყვება პროდუქტს</h2><p>მითითებულია გამყიდველის მიერ.</p><ul>'+boxContents(p).map(v=>'<li>'+s(v)+'</li>').join('')+'</ul></section>':'')+(links.length?'<section class="se-extra-section"><h2>მითითებული თავსებადი აქსესუარები</h2><ul>'+
+     (links.length?'<section class="se-extra-section"><h2>თავსებადი აქსესუარები</h2><ul>'+
       links.map(x=>'<li><a href="'+s(url(x))+'">'+s(x.title||x.name)+'</a></li>').join('')+'</ul></section>':'')+'</section>');
    }
   }
