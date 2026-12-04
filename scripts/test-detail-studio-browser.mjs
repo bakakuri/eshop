@@ -44,7 +44,8 @@ try {
   await specs.locator('summary').click();
   assert.equal(await specs.getByText('ES-KEY-332',{exact:true}).isVisible(),true);
   assert.equal(await specs.getByText('USB-C',{exact:true}).count(),0);
-  assert.equal(await detail.locator('[data-detail-panel=reviews]').getAttribute('open'),null);
+  await detail.locator('[data-act=detail-reviews]').click();
+  assert.equal(await page.locator('#se-product-reviews').evaluate(el=>el===document.activeElement),true);
   assert.equal(await detail.locator('[data-se-detail-engagement]').count(),1);
   await detail.locator('[data-act=detail-inc]').click();
   assert.equal(await detail.locator('.ref-stepper span').innerText(),'2');

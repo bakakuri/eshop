@@ -2030,8 +2030,10 @@
     const serviceRows=
       detailDisclosure(p.id,'delivery','მიწოდება და დაბრუნება','truck','<p>'+safe(deliveryNote)+'</p>'+liveQuote+
         (sellerPolicies.length?'<div class="se-seller-public-policy">'+sellerPolicies.map(([name,value])=>'<h3>'+safe(name)+'</h3><p>'+safe(value)+'</p>').join('')+'</div>':''))+
-      (questions?detailDisclosure(p.id,'questions','კითხე გამყიდველს','mail',questions):'')+
-      (!previewProduct&&window.ShopEasyPublicStore?detailDisclosure(p.id,'reviews','შეფასებები','star','<div data-se-detail-engagement></div>',resolved.stock<=0):'');
+      (questions?detailDisclosure(p.id,'questions','კითხე გამყიდველს','mail',questions):'');
+    const showReviews=!previewProduct&&window.ShopEasyPublicStore;
+    const productReviewCount=Math.floor(Number(p.reviews)),productReviewRating=Number(p.rating);
+    const productIsRated=productReviewCount>0&&productReviewRating>=1&&productReviewRating<=5;
     return '<main class="screen ref-screen ref-detail ref-detail-upgraded se-detail-polished se-detail-studio se-detail-practical">'+
       '<div class="ref-detail-toolbar">'+
       '<button type="button" data-act="back:results" class="ref-back-button" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+' <span>კატალოგი</span></button>'+
@@ -2056,6 +2058,8 @@
       '</div><div class="shop-detail-summary"><div class="ref-detail-title"><small class="se-detail-pills"><span>'+safe(label)+'</span>'+
       (p.brand?'<span>'+safe(p.brand)+'</span>':'')+'</small>'+
       '<h1>'+safe(displayTitle)+'</h1></div>'+
+      (showReviews?'<button type="button" class="se-detail-review-link" data-act="detail-reviews" aria-controls="se-product-reviews"><span aria-hidden="true">★</span>'+
+        (productIsRated?'<strong>'+productReviewRating.toFixed(1)+'</strong> <span>'+productReviewCount+' შეფასება</span>':'<span>შეფასებები და კომენტარები</span>')+'<span aria-hidden="true">↓</span></button>':'')+
       '<div class="ref-detail-cost"><strong>'+pound(resolved.price,p.currency)+'</strong>'+
       (discount?'<del>'+pound(resolved.oldPrice,p.currency)+'</del><span class="ref-price-save">−'+discount+'%</span>':'')+
       '<span class="ref-detail-stock" data-stock="'+(!Number.isFinite(resolved.stock)?'unknown':resolved.stock<=0?'empty':'available')+'">'+
@@ -2088,6 +2092,7 @@
       '</section><section class="se-detail-more" aria-labelledby="se-detail-more-title"><h2 id="se-detail-more-title">მიწოდება და გამოხმაურება</h2>'+
       (window.ShopEasyPublicStore?window.ShopEasySellerPause?.storefrontNotice(p.sellerId)||'':'')+
       serviceRows+'</section><div data-se-detail-tools></div></div>'+
+      (showReviews?'<section class="se-product-reviews" id="se-product-reviews" aria-label="შეფასებები და კომენტარები" tabindex="-1" data-se-detail-engagement></section>':'')+
       (!window.ShopEasyPublicStore?'<button type="button" class="ref-reviews-link" data-act="route:reviews"><span>მომხმარებლის შეფასებები</span><strong>→</strong></button>':'')+
       (related.length?'<div class="ref-related-head"><h2>შესაძლოა მოგეწონოს</h2><button type="button" data-act="browse-all">კატალოგი →</button></div>'+
       '<div class="ref-related-products">'+related.map((item,i)=>referenceProductCard(item,i)).join('')+'</div>':'<div class="ref-related-head" hidden></div>')+
@@ -2751,6 +2756,11 @@
     if(action==='ref-next'){showPromo(state.promoIndex+1);schedulePromo();return;}
     if(action==='ref-prev'){showPromo(state.promoIndex-1);schedulePromo();return;}
     if(action==='promo'){showPromo(arg);schedulePromo();return;}
+    if(action==='detail-reviews'){
+      const dest=document.getElementById('se-product-reviews');
+      if(dest){dest.focus({preventScroll:true});dest.scrollIntoView({block:'start',behavior:reduceStoreMotion()?'instant':'smooth'});}
+      return;
+    }
     if(action==='promo-pause'||action==='gallery-pause'){const promo=action==='promo-pause',key=promo?'promoPaused':'galleryPaused';state[key]=!state[key];el.textContent=state[key]?'▶':'Ⅱ';el.setAttribute('aria-pressed',String(state[key]));el.setAttribute('aria-label',state[key]?'ავტომატური მოძრაობის გაგრძელება':'ავტომატური მოძრაობის გაჩერება');const frame=el.closest(promo?'.ref-hero':'.ref-detail-visual');if(frame)frame.dataset.paused=String(state[key]);if(promo)schedulePromo();else scheduleDetail();return;}
     if(action==='more-products'){showNextHomeProducts();return;}
     if(action==='browse-all'){state.category='all';state.query='';state.discounted=false;state.order='default';go('results');return;}

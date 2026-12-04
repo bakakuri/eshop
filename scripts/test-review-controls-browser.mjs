@@ -45,9 +45,16 @@ try{
   assert.equal(await stars.locator('.se-card-review-stars > span').count(),5);
   assert.equal(await stars.locator('.se-card-review-stars > span').nth(3).evaluate(e=>e.style.getPropertyValue('--star-fill')),'40%');
   await card.getByRole('link',{name:product.title,exact:true}).click();
-  await page.locator('[data-detail-panel=reviews] > summary').click();
+  await page.locator('[data-act=detail-reviews]').click();
+  await page.getByRole('heading',{name:'შეფასებები და კომენტარები'}).waitFor();
   await page.getByText('A genuine purchase.',{exact:true}).waitFor();
   assert.equal(await page.locator('#se-eng-review').count(),role==='buyer'?1:0);
+  assert.equal(await page.locator('.se-review-comment .se-review-stars i').count(),5);
+  assert.equal(await page.locator('.se-review-score strong').innerText(),'4.0 / 5');
+  if(role==='buyer'){
+   await page.locator('.se-review-picker label').nth(3).click();
+   assert.equal(await page.locator('.se-review-picker input:checked').getAttribute('value'),'4');
+  }
   const buttons=page.locator('button[data-vote-choice]');
   if(role==='guest'){
    await page.locator('.se-review-vote-static').first().waitFor();

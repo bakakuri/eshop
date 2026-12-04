@@ -60,25 +60,44 @@ function variantAvailability(d){
 }
 const noticeKey=n=>idOk(n.productId)?n.productId+(variantOk(n.variantId)?':'+n.variantId:''):'';
 const noticeName=n=>link(n.productId,n.title)+(n.variantLabel?' <span class="se-eng-variant-label">'+safe(n.variantLabel)+'</span>':'');
+const displayStars=value=>{
+ const n=Number(value)||0;
+ return '<span class="se-review-stars" aria-hidden="true">'+Array.from({length:5},(_,i)=>
+  '<i style="--review-fill:'+Math.round(Math.max(0,Math.min(1,n-i))*100)+'%">★</i>').join('')+'</span>';
+};
+function reviewHeader(d){
+ const n=Number(d?.total),r=Number(d?.rating),rated=n>0&&r>=1&&r<=5;
+ return '<header class="se-review-header"><div class="se-review-heading"><span aria-hidden="true">★</span>'+
+  '<div><h2>შეფასებები და კომენტარები</h2><p>დადასტურებული მყიდველებისგან</p></div></div>'+
+  (d?'<div class="se-review-score" role="img" aria-label="'+
+   (rated?r.toFixed(1)+' 5-დან, '+score(n)+' შეფასება':'შეფასება ჯერ არ არის')+'">'+
+   (rated?'<strong>'+r.toFixed(1)+'<span> / 5</span></strong>':'')+displayStars(rated?r:0)+
+   (rated?'<small>'+score(n)+' შეფასება</small>':'')+'</div>':'')+'</header>';
+}
 function reviewSection(d){
  const pid=productId();
  const waiting={pending:'შეფასება შემოწმების მოლოდინშია.',approved:'შენი შეფასება გამოქვეყნებულია.',rejected:'შეფასება არ გამოქვეყნდა.'};
- const items=(photoFilter?(photoResults||[]):(d.reviews||[])).map(r=>'<article class="se-eng-entry"><header><b>★ '+score(r.rating)+' / 5</b><span>დადასტურებული მყიდველი</span></header><p>'+safe(r.text)+'</p>'+picture(r,'მყიდველის მიერ დამატებული პროდუქტის ფოტო')+'<time datetime="'+safe(r.createdAt)+'">'+safe(date(r.createdAt))+'</time>'+
-  (uuid(r.id)?'<div data-se-review-votes="'+safe(r.id)+'"></div><div data-review-complaint="'+safe(r.id)+'" data-review-product="'+safe(pid)+'"></div>':'')+'</article>').join('');
- const form=d.myReview?'<p role="status">'+safe(waiting[d.myReview]||'')+'</p>':
-  d.canReview?'<form id="se-eng-review"><h3>შეაფასე და დაწერე კომენტარი</h3>'+
-  '<label for="se-eng-rating">შეფასება</label><select name="rating" id="se-eng-rating" required><option value="">აირჩიე 1–5</option>'+
-  [5,4,3,2,1].map(n=>'<option value="'+n+'"'+(String(n)===reviewDraft.rating?' selected':'')+'>'+n+' ვარსკვლავი</option>').join('')+'</select>'+
-  '<label for="se-eng-text">კომენტარი</label><textarea name="text" id="se-eng-text" maxlength="1000" required rows="4" placeholder="როგორი იყო პროდუქტი?">'+safe(reviewDraft.text)+'</textarea>'+
-  '<label for="se-eng-file">პროდუქტის ფოტო (არასავალდებულო)</label><input id="se-eng-file" type="file" accept="image/png,image/jpeg,image/webp">'+
+ const source=photoFilter?(photoResults||[]):(d.reviews||[]);
+ const items=source.map(r=>'<article class="se-eng-entry se-review-comment"><header class="se-review-comment-head"><div class="se-review-byline"><b>დადასტურებული მყიდველი</b><time datetime="'+safe(r.createdAt)+'">'+safe(date(r.createdAt))+'</time></div>'+
+  '<span role="img" class="se-review-comment-score" aria-label="'+score(r.rating)+' 5-დან">'+displayStars(r.rating)+'</span></header>'+
+  '<p class="se-review-text">'+safe(r.text)+'</p>'+picture(r,'მყიდველის მიერ დამატებული პროდუქტის ფოტო')+
+  (uuid(r.id)?'<footer class="se-review-comment-footer"><div data-se-review-votes="'+safe(r.id)+'"></div><div data-review-complaint="'+safe(r.id)+'" data-review-product="'+safe(pid)+'"></div></footer>':'')+'</article>').join('');
+ const form=d.myReview?'<p class="se-review-own-status" role="status">'+safe(waiting[d.myReview]||'')+'</p>':
+  d.canReview?'<form id="se-eng-review" class="se-review-compose"><h3>შეაფასე და დაწერე კომენტარი</h3>'+
+  '<fieldset><legend>ვარსკვლავები</legend><div class="se-review-picker">'+[1,2,3,4,5].map(n=>
+   '<label><input type="radio" name="rating" value="'+n+'" required'+(String(n)===reviewDraft.rating?' checked':'')+'><span><b aria-hidden="true">★</b><small>'+n+'</small><span class="se-review-sr"> ვარსკვლავი 5-დან</span></span></label>').join('')+'</div></fieldset>'+
+  '<label for="se-eng-text">კომენტარი</label><textarea name="text" id="se-eng-text" maxlength="1000" required rows="3" placeholder="როგორი იყო პროდუქტი?">'+safe(reviewDraft.text)+'</textarea>'+
+  '<label for="se-eng-file">პროდუქტის ფოტო <small>(არასავალდებულო)</small></label><input id="se-eng-file" type="file" accept="image/png,image/jpeg,image/webp">'+
   '<small id="se-eng-filename">'+safe(reviewDraft.file?reviewDraft.file.name:'PNG, JPG ან WebP · მაქს. 12 მბ')+'</small>'+
-  '<p>ფოტოსა და ტექსტში არ შეიტანო პირადი მონაცემები. შეფასება გამოქვეყნდება შემოწმების შემდეგ.</p>'+
-  '<button class="se-eng-button is-primary" type="submit">შეფასებისა და კომენტარის გაგზავნა</button></form>':
-  '';
- const aggregate=Number(d.total)>0?'<p><b>★ '+score(d.rating)+' / 5</b> · '+score(d.total)+' შეფასება</p>':'<p>შეფასებები ჯერ არ არის.</p>';
- return '<h2>დადასტურებული შეფასებები</h2>'+aggregate+
-  (Number(d.total)>0?'<label><input id="se-eng-photo-only" type="checkbox"'+(photoFilter?' checked':'')+'> მხოლოდ ფოტოიანი შეფასებები</label>':'')+
-  (photoFilter?(photoLoading?'<p role="status">ფოტოიანი შეფასებები იტვირთება…</p>':photoError?'<p role="alert">ფოტოიანი შეფასებები ვერ ჩაიტვირთა. გამორთე და ხელახლა ჩართე ფილტრი.</p>':!items?'<p>ფოტოიანი შეფასება ჯერ არ არის.</p>':''):'')+items+form+(user()&&pid?'<div data-review-complaint-history="'+safe(pid)+'"></div>':'');
+  '<p>არ დაწერო პირადი მონაცემები. შეფასება გამოქვეყნდება შემოწმების შემდეგ.</p>'+
+  '<button class="se-eng-button is-primary" type="submit">შეფასებისა და კომენტარის გაგზავნა</button></form>':'';
+ let content=items;
+ if(photoFilter&&!items)content=photoLoading?'<p class="se-review-empty-note" role="status">ფოტოიანი შეფასებები იტვირთება…</p>':photoError?'<p class="se-review-empty-note" role="alert">ფოტოიანი შეფასებები ვერ ჩაიტვირთა. გამორთე და ხელახლა ჩართე ფილტრი.</p>':'<p class="se-review-empty-note">ფოტოიანი შეფასება ჯერ არ არის.</p>';
+ if(!photoFilter&&!items)content='<div class="se-review-empty"><b aria-hidden="true">☆</b><div><h3>შეფასებები ჯერ არ არის.</h3><p>მყიდველების შეფასებები და კომენტარები აქ გამოჩნდება გამოქვეყნების შემდეგ.</p></div></div>';
+ return '<div class="se-review-surface">'+reviewHeader(d)+form+
+  (Number(d.total)>0?'<div class="se-review-filter"><h3>მყიდველების კომენტარები</h3><label for="se-eng-photo-only"><input id="se-eng-photo-only" type="checkbox"'+(photoFilter?' checked':'')+'> მხოლოდ ფოტოიანი</label></div>':'')+
+  '<div class="se-review-comment-list">'+content+'</div>'+
+  (user()&&pid?'<div data-review-complaint-history="'+safe(pid)+'"></div>':'')+'</div>';
 }
 function inboxContent(){
  const notices=inbox.notices.filter(noticeKey).map(n=>'<article class="se-eng-entry"><h3>'+noticeName(n)+(n.read?'':' <span class="se-eng-new">ახალი</span>')+'</h3><p>'+
@@ -118,7 +137,7 @@ function draw(){
  if(panel===workspace&&stamp===kb){updateButtons();return;}
  stamp=kb;workspace=panel;
  const err=scope==='inbox'?inboxError:error;
- const content=scope==='inbox'?inboxContent():data?availability(data)+variantAvailability(data)+reviewSection(data):'<h2>დადასტურებული შეფასებები</h2>';
+ const content=scope==='inbox'?inboxContent():data?reviewSection(data)+availability(data)+variantAvailability(data):'<div class="se-review-surface">'+reviewHeader(null)+'</div>';
  panel.innerHTML=content+(err?'<p role="alert">'+safe(err)+'</p>'+button('retry','ხელახლა ცდა'):
   loading||(scope==='inbox'&&inboxRequest&&!inboxFetched)?'<p role="status">იტვირთება…</p>':'');
  updateButtons();
@@ -204,7 +223,7 @@ document.addEventListener('change',e=>{
   const state=e.target.closest('.se-eng-variant')?.querySelector('.se-eng-variant-state');
   if(state)state.innerHTML=variantRestockAction(data?.variantRestock?.find(v=>v.variantId===selectedRestock));
  }
- if(e.target.id==='se-eng-rating')reviewDraft.rating=e.target.value;
+ if(e.target.matches?.('#se-eng-review input[name=rating]'))reviewDraft.rating=e.target.value;
  if(e.target.id==='se-eng-file'){reviewDraft.file=e.target.files?.[0]||null;fileText();}
 });
 async function change(action,b,details={}){
