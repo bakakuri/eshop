@@ -44,6 +44,13 @@ try{
     return card.scrollWidth<=card.clientWidth+1&&bounds.right<=parent.getBoundingClientRect().right+1&&getComputedStyle(image).objectFit==='contain'&&getComputedStyle(media).backgroundImage.includes('linear-gradient')&&cta.getBoundingClientRect().right<=bounds.right;
    }));
   }
+  assert.ok(await a.getByRole('button',{name:'რჩეულებში დამატება'}).evaluate(el=>el.closest('.ref-product-image')!==null));
+  assert.ok(await a.getByRole('button',{name:'მიწოდების პირობები'}).evaluate(el=>el.closest('.ref-product-image')!==null));
+  assert.ok(await a.evaluate(el=>{
+    const buy=el.querySelector('.se-card-buy').getBoundingClientRect(),cart=el.querySelector('.ref-cart-add').getBoundingClientRect();
+    const arrows=el.querySelector('.se-home-photo-controls').getBoundingClientRect(),photo=el.querySelector('.ref-product-image').getBoundingClientRect();
+    return Math.abs(buy.top-cart.top)<1&&buy.right<cart.left&&arrows.top-photo.top<10;
+  }));
   await a.getByRole('button',{name:'შემდეგი ფოტო'}).click();
   await page.waitForFunction(()=>document.querySelector('.se-home-photo-count')?.textContent==='2 / 3');
   await a.getByRole('button',{name:'რჩეულებში დამატება'}).click();
@@ -63,6 +70,11 @@ try{
   await page.waitForURL(/#\/detail\?id=luxe-one/);
   await page.locator('.se-purchase-cta').waitFor();
   if(width===390){
+   await page.goto(host+'/#/browse-category?cat=electronics');
+   await a.waitFor();
+   await a.getByRole('button',{name:'მიწოდების პირობები'}).click();
+   await page.waitForURL(/section=delivery/);
+   await page.waitForFunction(()=>document.activeElement?.textContent==='მიწოდება და მომსახურება');
    await page.goto(host+'/#/browse-category?cat=electronics');
    await a.waitFor();
    await a.getByRole('button',{name:'იასამნისფერი'}).click();

@@ -108,8 +108,12 @@
   const items=data.map(s=>'<article><p><strong>'+e(s.theme)+'</strong>'+(s.sponsored?' <span class="eg-sponsored">სპონსორირებული</span>':'')+'</p>'+
     '<a href="#/marketplace-store?id='+e(s.id)+'">'+e(s.name)+'</a>'+
     (s.product?'<a href="#/detail?id='+encodeURIComponent(s.product)+'&amp;campaign='+e(s.id)+'">პროდუქტის ნახვა →</a>':'')+'</article>').join('');
-  return (items?area('თემატური მაღაზიები','<div class="eg-showcases">'+items+'</div>'):'')+
-    '<div class="eg-actions">'+langToggle()+'<a href="/categories">საჯარო კატალოგი</a> · <a href="/offline-catalog.html">ბოლო საჯარო გვერდები</a></div>';
+  return items?area('თემატური მაღაზიები','<div class="eg-showcases">'+items+'</div>'):'';
+ }
+ function catalogTools(){
+  return '<details class="se-feed-tools"><summary>კატალოგის პარამეტრები</summary><div class="eg-actions">'+langToggle()+
+   '<a href="/categories">საჯარო კატალოგი</a><a href="/offline-catalog.html">ბოლო საჯარო გვერდები</a>'+
+   '<a href="#/popular">პოპულარული პროდუქტები</a></div></details>';
  }
  function reminder(type,nonempty){
   if(type==='cart'){
@@ -244,5 +248,5 @@
   }
  },true);
  api.views['growth-seller']=seller;api.views['growth-founder']=founder;
- window.ShopEasyGrowth={product,showcase,reminder,thresholds,quoteHints,title,campaign,remember,clearReminder:()=>local.set('reminder-at',null)};
+ window.ShopEasyGrowth={product,showcase,catalogTools,reminder,thresholds,quoteHints,title,campaign,remember,clearReminder:()=>local.set('reminder-at',null)};
 })();

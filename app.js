@@ -68,8 +68,15 @@
   // Across the entire catalog, each 50-item page aims for 30 viewed-category
   // items and 20 discoveries (60/40). Once either pool is exhausted, use all
   // remaining distinct products rather than hiding or repeating inventory.
+  function enabledCatalogProducts(){
+    if(window.ShopEasyPublicStore&&state.catalogStatus!=='ready')return [];
+    const enabled=new Set(enabledRootCategories().map(([id])=>id));
+    return state.items.filter(p=>p&&p.id&&enabled.has(p.category)&&
+      (window.ShopEasyPublicStore?p.status==='active'&&p.demo!==true:p.status!=='draft'));
+  }
+  function isProductFeedPage(page){return page==='home'||page==='categories';}
   function personalizedFeed(){
-    const all=state.items.filter(p=>p&&p.id&&p.category&&p.status!=='draft'&&categories.some(cat=>cat[0]===p.category&&cat[3]!==false));
+    const all=enabledCatalogProducts();
     const affinity=Object.entries(state.categoryAffinity).filter(([,n])=>Number(n)>0)
       .sort((a,b)=>Number(b[1])-Number(a[1]));
     if(!affinity.length){
@@ -270,7 +277,7 @@
   function saveEntrySnapshot(entry,page,screen){
     if(!entry||!screen)return;
     const rails=[...screen.querySelectorAll(navigationRails)].map(x=>x.scrollLeft);
-    const homeVisibleCount=page==='home'?(Number(screen.querySelector('#refHomeProductGrid')?.dataset.loaded)||50):0;
+    const homeVisibleCount=isProductFeedPage(page)?(Number(screen.querySelector('#refHomeProductGrid')?.dataset.loaded)||50):0;
     navigationSnapshots.delete(entry.key);
     navigationSnapshots.set(entry.key,{page,top:screen.scrollTop,rails,homeVisibleCount,list:renderedListState});
     if(navigationSnapshots.size>100)navigationSnapshots.delete(navigationSnapshots.keys().next().value);
@@ -1631,7 +1638,8 @@
       '<button type="button" data-home-photo-action="next" aria-label="შემდეგი ფოტო">›</button>'+
       (home?'<button type="button" data-home-photo-action="pause" aria-label="ფოტოების ავტომატური მოძრაობის გაჩერება" aria-pressed="'+paused+'"><span aria-hidden="true">'+(paused?'▶':'Ⅱ')+'</span></button>':'')+
       '<span class="se-home-photo-status" role="status" aria-atomic="true"></span></div>':'';
-    const heart='<button class="ref-heart" type="button" data-act="wish:'+safe(p.id)+'" aria-pressed="'+state.wishes.has(p.id)+'" aria-label="'+(state.wishes.has(p.id)?'რჩეულებიდან წაშლა':'რჩეულებში დამატება')+'">'+icon('heart',state.wishes.has(p.id)?'purple':'dark')+'</button>';
+    const heart='<button class="ref-heart" type="button" data-act="wish:'+safe(p.id)+'" aria-pressed="'+state.wishes.has(p.id)+'" aria-label="'+(state.wishes.has(p.id)?'რჩეულებიდან წაშლა':'რჩეულებში დამატება')+'">'+icon('heart','white')+'</button>';
+    const shippingInfo=p.sellerId?'<button class="se-card-shipping" type="button" data-act="product-delivery:'+safe(orderKey)+'" aria-label="მიწოდების პირობები" title="მიწოდების პირობები">'+icon('truck','white')+'</button>':'';
     const reviews=Number(p.reviews),rating=Number(p.rating);
     const ratingLine=reviews>0&&rating>0&&rating<=5?'<span class="se-card-rating"><span aria-hidden="true">★</span> <b>'+rating.toFixed(1)+'</b> <small>'+Math.floor(reviews)+' შეფასება</small></span>':'';
     const stockText=Number.isFinite(stock)?(stock>0?'მარაგშია':'ამოწურულია'):'';
@@ -1646,14 +1654,16 @@
     return '<article class="ref-product se-luxe-card'+(home?' se-home-product':'')+(sale?' shop-discounted':'')+'"'+
       ' data-act="product:'+safe(p.id)+'"'+(multiple?' data-home-photo-card data-product-id="'+safe(p.id)+'" data-photo-index="'+index+'" data-photo-paused="'+paused+'"':'')+
       ' style="--ref-delay:'+(Math.min(n%50,8)*35)+'ms">'+
-      '<div class="ref-product-image">'+media+(sale?'<span class="se-card-sale">−'+sale+'%</span>':'')+gallery+'</div><div class="ref-product-meta">'+
-      '<div class="se-home-product-title"><h3 title="'+safe(title)+'">'+safe(title)+'</h3>'+heart+'</div>'+
+      '<div class="ref-product-image">'+media+(sale?'<span class="se-card-sale">−'+sale+'%</span>':'')+gallery+
+      '<div class="se-card-media-buttons">'+heart+shippingInfo+'</div></div><div class="ref-product-meta">'+
+      '<div class="se-home-product-title"><h3 title="'+safe(title)+'">'+safe(title)+'</h3></div>'+
       (condition?'<span class="se-extra-condition">'+safe(condition)+'</span>':'')+ratingLine+
       '<div class="ref-product-price"><div class="shop-price-pair"><span class="ref-new-price">'+pound(price,p.currency)+'</span>'+(sale?'<del>'+pound(oldPrice,p.currency)+'</del>':'')+'</div>'+
       (stockText?'<span class="se-card-stock'+(stock<=0?' is-empty':'')+'">'+stockText+'</span>':'')+'</div>'+
-      '<div class="se-card-bottom">'+colors+'<button type="button" class="ref-cart-add" data-act="add:'+safe(orderKey)+'" aria-label="კალათაში დამატება"'+(stock<=0?' disabled':'')+'>'+icon('cart','white')+'<span aria-hidden="true">+</span></button></div>'+
-      '<button class="se-card-buy" type="button" data-act="product:'+safe(orderKey)+'" aria-label="'+(stock>0?'შეიძინე ახლა':'დეტალები')+': '+safe(title)+'">'+icon('cart','purple')+' <span>'+(stock>0?'შეიძინე ახლა':'დეტალები')+'</span><span aria-hidden="true">→</span></button>'+
-      '</div></article>';
+      colors+'<div class="se-card-actions">'+
+      '<button class="se-card-buy" type="button" data-act="product:'+safe(orderKey)+'" aria-label="'+(stock>0?'შეიძინე ახლა':'დეტალები')+': '+safe(title)+'">'+icon('cart','purple')+'<span>'+(stock>0?'შეიძინე ახლა':'დეტალები')+'</span></button>'+
+      '<button type="button" class="ref-cart-add" data-act="add:'+safe(orderKey)+'"'+(stock<=0?' disabled':'')+'><span class="se-card-cart-icon" aria-hidden="true">'+icon('cart','white')+'</span><span class="se-card-cart-label">კალათაში დამატება</span></button>'+
+      '</div></div></article>';
   }
   let categoryPopularity=new Map();
   function loadCategoryPopularity(rows){
@@ -1697,24 +1707,28 @@
       storefrontCarousel('მთავარი გვერდის ბანერები')+
       (window.ShopEasyGrowth?.reminder('home',Object.keys(state.cart).some(k=>qty(k)>0))||'')+
       (window.ShopEasyGrowth?.showcase()||'')+
-      '<div class="ref-caption-row"><div><small>აღმოაჩინე კატეგორიები</small><h2>რას ეძებ?</h2></div>'+
-      '<button type="button" data-act="route:categories">ყველა <b>→</b></button></div>'+
+      '<div class="ref-caption-row se-feed-heading"><h2>კატეგორიები</h2>'+
+      '<button type="button" class="se-feed-link" data-act="route:categories">ყველა კატეგორია <b aria-hidden="true">→</b></button></div>'+
       (homeCategories.length?'<div class="ref-category-tiles ref-home-category-rail se-home-category-swipe" role="region" aria-label="მთავარი კატეგორიები — გვერდით გადასაფურცლი სია" tabindex="0">'+
       homeCategories.map(([id,label,img],i)=>
         '<button class="ref-category-tile" type="button" aria-label="'+safe(label)+'" data-act="category:'+safe(id)+'" style="--ref-delay:'+Math.min(i*45,280)+'ms">'+
         '<span class="ref-tile-photo" aria-hidden="true">'+categoryArtwork(img,'ref-category-art')+'</span><b>'+safe(label)+'</b></button>').join('')+'</div>':'')+
-      (homeFeedOrder.length?'<button type="button" class="ref-feature-strip" data-act="route:popular">'+
-      '<span>✦ პოპულარული არჩევანი</span><span>შერჩეული შენთვის <b>→</b></span></button>':'')+
-      '<div class="ref-caption-row ref-featured-heading"><div><small>'+(Object.values(state.categoryAffinity).some(n=>n>0)?'60% შენი ინტერესებით • 40% ახალი':'მარტივად შეარჩიე')+'</small><h2>შენთვის შერჩეული</h2></div>'+
-      '<button type="button" data-act="browse-all">ყველა <b>→</b></button></div>'+
-      '<div class="ref-product-grid" id="refHomeProductGrid" data-loaded="'+Math.min(state.homeVisibleCount,homeFeedOrder.length)+'">'+homeFeedMarkup()+'</div>'+
-      (personalizedFeed().length>state.homeVisibleCount?
-        '<div class="ref-feed-sentinel" id="refFeedSentinel" role="status"><small>ნაჩვენებია '+Math.min(state.homeVisibleCount,personalizedFeed().length)+' / '+personalizedFeed().length+'</small></div>':'')+
-      (cloud&&!homeFeedOrder.length?'<div class="ref-empty" role="status"><h2>'+(state.catalogStatus==='unavailable'?'კატალოგთან კავშირი ვერ დამყარდა':state.catalogStatus==='loading'?'კატალოგი იტვირთება…':'პროდუქცია ჯერ არ არის')+'</h2></div>':!cloud?'<p class="ref-demo">საჩვენებელი პროდუქტები • გადახდები დემო რეჟიმშია</p>':'')+'</main>';
+      productFeed('შენთვის შერჩეული','<button type="button" class="se-feed-link" data-act="browse-all">ყველა პროდუქტი <b aria-hidden="true">→</b></button>')+
+      (!cloud?'<p class="ref-demo">საჩვენებელი პროდუქტები • გადახდები დემო რეჟიმშია</p>':'')+'</main>';
+  }
+  function productFeed(title,more=''){
+    const loaded=Math.min(state.homeVisibleCount,homeFeedOrder.length);
+    return '<section class="se-catalog-feed" aria-labelledby="seProductFeedTitle">'+
+      '<div class="ref-caption-row se-feed-heading ref-featured-heading"><h2 id="seProductFeedTitle">'+safe(title)+'</h2>'+more+'</div>'+
+      '<div class="ref-product-grid" id="refHomeProductGrid" data-loaded="'+loaded+'">'+homeFeedMarkup()+'</div>'+
+      (loaded<homeFeedOrder.length?'<div class="ref-feed-sentinel" id="refFeedSentinel" role="status"><small>ნაჩვენებია '+loaded+' / '+homeFeedOrder.length+'</small></div>':'')+
+      (!homeFeedOrder.length?'<div class="se-feed-empty" role="status">'+
+      (state.catalogStatus==='unavailable'?'კატალოგთან კავშირი ვერ დამყარდა.':state.catalogStatus==='loading'?'პროდუქტები იტვირთება…':'პროდუქცია ჯერ არ არის.')+'</div>':'')+'</section>';
   }
   function referenceCategories(){
     if(state.catalogStatus==='ready')window.ShopEasyGrowth?.remember('categories');
     const display=enabledRootCategories();
+    homeFeedOrder=enabledCatalogProducts();
     const empty=state.catalogStatus==='unavailable'?'კატეგორიები ვერ ჩაიტვირთა. განაახლე გვერდი.':
       state.catalogStatus==='loading'?'კატეგორიები იტვირთება…':'კატეგორიები ჯერ არ არის დამატებული.';
     return '<main class="screen has-nav ref-screen ref-categories">'+
@@ -1726,7 +1740,8 @@
       (display.length?'<div class="ref-bigcategory-grid se-category-grid se-root-category-grid" role="group" aria-label="ყველა კატეგორია">'+display.map(([id,label,img],i)=>
        '<button type="button" class="ref-bigcategory" style="--ref-delay:'+Math.min(i*45,280)+'ms" data-act="category:'+safe(id)+'" aria-label="'+safe(label)+'">'+
        '<span class="ref-category-visual" aria-hidden="true">'+categoryArtwork(img,'ref-category-art')+'</span>'+
-       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div>':'<p class="ref-empty" role="status">'+empty+'</p>')+'</main>';
+       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div>':'<p class="ref-empty" role="status">'+empty+'</p>')+
+      productFeed('ყველა პროდუქტი')+'</main>';
   }
   function referenceSearch(){
     return '<main class="screen has-nav ref-screen ref-search-page">'+
@@ -1753,7 +1768,8 @@
       (products.length?'<div class="ref-product-grid">'+products.map((p,i)=>referenceProductCard(p,i)).join('')+'</div>':
         '<div class="ref-empty">'+photo('shopping-bags.png')+'<h2>პროდუქტი ვერ მოიძებნა</h2>'+
         '<p>სცადე სხვა საძიებო სიტყვა ან გახსენი ყველა პროდუქტი.</p>'+
-        '<button data-act="reset-filter" class="ref-primary" type="button">ყველა პროდუქტის ნახვა →</button></div>')+'</main>';
+        '<button data-act="reset-filter" class="ref-primary" type="button">ყველა პროდუქტის ნახვა →</button></div>')+
+      (window.ShopEasyPublicStore?(window.ShopEasyGrowth?.catalogTools()||''):'')+'</main>';
   }
 
   function hydrateDetailLink(id,query,key){
@@ -2154,13 +2170,13 @@
     if(homeCardMemory.size>1000)homeCardMemory.delete(homeCardMemory.keys().next().value);
   }
   function homePhotoBlocked(entry){
-    return (homePhotoMotion.matches||document.documentElement.classList.contains('se-a11y-motion'))||document.hidden||state.page!=='home'||!visibleHomePhotos.has(entry)||entry.paused||
+    return (homePhotoMotion.matches||document.documentElement.classList.contains('se-a11y-motion'))||document.hidden||!isProductFeedPage(state.page)||!visibleHomePhotos.has(entry)||entry.paused||
       entry.card.contains(document.activeElement)||homePhotoPointer?.entry===entry||
       (homePhotoHover.matches&&entry.card.matches(':hover'));
   }
   function scheduleHomePhotoClock(){
     if(homePhotoClock!==null){clearTimeout(homePhotoClock);homePhotoClock=null;}
-    if(document.hidden||(homePhotoMotion.matches||document.documentElement.classList.contains('se-a11y-motion'))||state.page!=='home'||![...visibleHomePhotos].some(e=>!e.paused))return;
+    if(document.hidden||(homePhotoMotion.matches||document.documentElement.classList.contains('se-a11y-motion'))||!isProductFeedPage(state.page)||![...visibleHomePhotos].some(e=>!e.paused))return;
     homePhotoClock=setTimeout(()=>{
       homePhotoClock=null;
       const now=performance.now();
@@ -2310,7 +2326,7 @@
     const cardWidth=(width-(cols-1)*(parseFloat(css.columnGap)||gap))/cols;
     let height=0;
     for(let i=0;i<items.length;i+=cols){
-      height+=(i?gap:0)+(cardWidth-12)*.88+150;
+      height+=(i?gap:0)+(cardWidth-14)/1.28+153;
     }
     node.style.minHeight=Math.ceil(height)+'px';
   }
@@ -2325,7 +2341,7 @@
   }
   function showNextHomeProducts(){
     clearTimeout(homeFeedTimer);homeFeedTimer=null;
-    if(state.page!=='home')return;
+    if(!isProductFeedPage(state.page))return;
     const from=Math.min(state.homeVisibleCount,homeFeedOrder.length),to=Math.min(homeFeedOrder.length,from+50);
     const grid=document.getElementById('refHomeProductGrid');if(!grid||from>=to)return;
     grid.insertAdjacentHTML('beforeend',feedBatch(from,to-from,!homeFeedObserver));
@@ -2337,7 +2353,7 @@
   }
   function observeHomeFeed(){
     disconnectHomeFeed();const grid=document.getElementById('refHomeProductGrid'),screen=grid?.closest('.screen');
-    if(state.page!=='home'||!grid||!screen){registerHomePhotos(document.querySelector('.phone > .screen'));return;}
+    if(!isProductFeedPage(state.page)||!grid||!screen){registerHomePhotos(document.querySelector('.phone > .screen'));return;}
     const chunks=[...grid.querySelectorAll('.shop-feed-batch')];
     if('IntersectionObserver' in window){
       homeFeedObserver=new IntersectionObserver(entries=>{
@@ -2409,6 +2425,18 @@
   }
   document.addEventListener('visibilitychange',scheduleFunnelProductOpen);
 
+  let productDeliveryFocusKey='';
+  function focusProductDelivery(page,entry){
+    if(page!=='detail'||new URLSearchParams(location.hash.split('?')[1]||'').get('section')!=='delivery'){
+      productDeliveryFocusKey='';return;
+    }
+    const header=$('.ref-delivery-info h2');
+    if(!header||entry.key===productDeliveryFocusKey)return;
+    productDeliveryFocusKey=entry.key;
+    header.tabIndex=-1;
+    header.focus({preventScroll:true});
+    header.scrollIntoView({block:'center',behavior:'instant'});
+  }
   let renderedPage='', renderVersion=0, activeTransition=null;
   function render(){const version=++renderVersion;const previousRendered=renderedPage;const currentEntry=navigationEntry();const routeChanged=renderedEntry?.key!==currentEntry.key;const currentScreen=document.querySelector('.phone > .screen');const savedScroll=currentScreen?currentScreen.scrollTop:0;const savedRails=routeChanged?[]:[...(currentScreen?.querySelectorAll(navigationRails)||[])].map(el=>el.scrollLeft);const focused=document.activeElement;const focusedId=(focused&&/^(INPUT|TEXTAREA)$/.test(focused.tagName))?focused.id:'';const focusAction=focused?.dataset?.act;const focusArticle=focused?.closest('article[data-act]')?.dataset.act;const [routeSegment,routeQuery]=location.hash.replace(/^#\/?/,'').split('?',2);
     let page=routeSegment||'home';if(page==='hom')page='home';
@@ -2420,13 +2448,13 @@
     if(!Object.hasOwn(views,page)&&!management?.claims(page))page='home';const returning=routeChanged?navigationSnapshots.get(currentEntry.key):null;
     if(routeChanged)saveEntrySnapshot(renderedEntry,previousRendered,currentScreen);
     if(returning?.page===page&&returning.list)Object.assign(state,returning.list);
-    if(routeChanged&&page==='home')state.homeVisibleCount=returning?.page==='home'?returning.homeVisibleCount:50;
+    if(routeChanged&&isProductFeedPage(page))state.homeVisibleCount=returning?.page===page?returning.homeVisibleCount:50;
     if(page==='detail'){
       const query=new URLSearchParams(location.hash.split('?')[1]||''),id=query.get('id')||localStorage.getItem('se_last_detail_product')||state.product;
       if(id&&state.items.some(p=>p.id===id)&&(state.product!==id||!state.detailHydrated)){restoreDetail(id);state.detailHydrated=true;}
       if(window.ShopEasyPublicStore&&id)hydrateDetailLink(id,query,currentEntry.key);
     }else if(state.detailSharedScope){state.detailSharedScope=null;state.detailSharedOptions=null;state.detailSharedInvalid=false;}if(state.page!==page&&p5IsPage(page))state.p5Query='';if(state.page!==page&&p10IsPage(page)){state.p10Tab='all';state.p10Search='';}if(state.page!==page&&p9IsPage(page)){state.p9Tab='all';state.p9Query='';}
-    state.page=page;let view;try{view=management?.view(page,state)??views[page]?.();if(typeof view!=='string')throw Error('View unavailable');}catch(error){console.error('ShopEasy view failed:',page,error?.name);view='<main class="screen phase-screen has-nav"><h1>გვერდი ვერ ჩაიტვირთა</h1><p role="alert">სცადე მოგვიანებით ან დაბრუნდი მთავარ გვერდზე.</p><button class="btn btn-purple" type="button" data-act="route:home">მთავარი გვერდი</button></main>';}const nextLayout=document.createElement('template');nextLayout.innerHTML=`<div class="phone">${referenceHeader()}${view}${footer(page)}${modal()}${p3Modal()}${p4Modal()}${p5Modal()}${p6Modal()}${p7Modal()}${p8Modal()}${p9Modal()}${p10Modal()}${window.ShopEasyStudio?.modal?.()||''}${window.ShopEasyCatalog?.modal?.()||''}${window.ShopEasyTree?.modal?.()||''}${window.ShopEasyBanners?.modal?.()||''}</div>`;const applyView=()=>{if(version!==renderVersion)return;const headerNode=document.querySelector('.phone > .ref-header');if(headerNode){const nextHeader=nextLayout.content.querySelector('.ref-header');if(nextHeader)nextHeader.replaceWith(headerNode);}$('#app').replaceChildren(nextLayout.content);renderedPage=page;renderedEntry=currentEntry;renderedListState=navigationListState(page);observeHomeFeed();const screen=document.querySelector('.phone > .screen');const heading=screen?.querySelector('h1')||screen?.querySelector('h2');document.title=heading?.textContent?.trim()?'ShopEasy — '+heading.textContent.trim():'ShopEasy';if(previousRendered&&routeChanged){const target=heading||screen;if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}}if(routeChanged&&returning?.page===page&&screen){screen.scrollTo({top:returning.top,behavior:'instant'});screen.querySelectorAll(navigationRails).forEach((el,index)=>el.scrollTo({left:returning.rails[index]||0,behavior:'instant'}));}if(!routeChanged&&currentScreen){const nextScreen=document.querySelector('.phone > .screen');if(nextScreen){nextScreen.classList.add('shop-content-update');nextScreen.scrollTo({top:savedScroll,behavior:'instant'});nextScreen.querySelectorAll(navigationRails).forEach((el,index)=>el.scrollTo({left:savedRails[index]||0,behavior:'instant'}));}if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true});}else if(focusAction){const candidates=[...document.querySelectorAll('[data-act]')];const nextFocus=candidates.find(el=>el.dataset.act===focusAction&&(!focusArticle||el.closest('article[data-act]')?.dataset.act===focusArticle));nextFocus?.focus({preventScroll:true});}}const hero=document.querySelector('.ref-hero');if(hero)hero.dataset.paused=String(!!state.promoPaused);const gallery=document.querySelector('.ref-detail-visual');if(gallery)gallery.dataset.paused=String(!!state.galleryPaused);schedulePromo();scheduleDetail();scheduleCategoryView();scheduleFunnelProductOpen();};const changePage=!!previousRendered&&routeChanged;if(activeTransition){activeTransition.skipTransition();activeTransition=null;}if(changePage&&document.startViewTransition&&!reduceStoreMotion()){try{const next=document.startViewTransition(applyView);activeTransition=next;next.ready.catch(()=>{});next.updateCallbackDone.catch(()=>{});next.finished.catch(()=>{}).finally(()=>{if(activeTransition===next)activeTransition=null;});}catch{applyView();}}else applyView();}
+    state.page=page;let view;try{view=management?.view(page,state)??views[page]?.();if(typeof view!=='string')throw Error('View unavailable');}catch(error){console.error('ShopEasy view failed:',page,error?.name);view='<main class="screen phase-screen has-nav"><h1>გვერდი ვერ ჩაიტვირთა</h1><p role="alert">სცადე მოგვიანებით ან დაბრუნდი მთავარ გვერდზე.</p><button class="btn btn-purple" type="button" data-act="route:home">მთავარი გვერდი</button></main>';}const nextLayout=document.createElement('template');nextLayout.innerHTML=`<div class="phone">${referenceHeader()}${view}${footer(page)}${modal()}${p3Modal()}${p4Modal()}${p5Modal()}${p6Modal()}${p7Modal()}${p8Modal()}${p9Modal()}${p10Modal()}${window.ShopEasyStudio?.modal?.()||''}${window.ShopEasyCatalog?.modal?.()||''}${window.ShopEasyTree?.modal?.()||''}${window.ShopEasyBanners?.modal?.()||''}</div>`;const applyView=()=>{if(version!==renderVersion)return;const headerNode=document.querySelector('.phone > .ref-header');if(headerNode){const nextHeader=nextLayout.content.querySelector('.ref-header');if(nextHeader)nextHeader.replaceWith(headerNode);}$('#app').replaceChildren(nextLayout.content);renderedPage=page;renderedEntry=currentEntry;renderedListState=navigationListState(page);observeHomeFeed();const screen=document.querySelector('.phone > .screen');const heading=screen?.querySelector('h1')||screen?.querySelector('h2');document.title=heading?.textContent?.trim()?'ShopEasy — '+heading.textContent.trim():'ShopEasy';if(previousRendered&&routeChanged){const target=heading||screen;if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}}if(routeChanged&&returning?.page===page&&screen){screen.scrollTo({top:returning.top,behavior:'instant'});screen.querySelectorAll(navigationRails).forEach((el,index)=>el.scrollTo({left:returning.rails[index]||0,behavior:'instant'}));}if(!routeChanged&&currentScreen){const nextScreen=document.querySelector('.phone > .screen');if(nextScreen){nextScreen.classList.add('shop-content-update');nextScreen.scrollTo({top:savedScroll,behavior:'instant'});nextScreen.querySelectorAll(navigationRails).forEach((el,index)=>el.scrollTo({left:savedRails[index]||0,behavior:'instant'}));}if(focusedId){const nextFocus=document.getElementById(focusedId);if(nextFocus)nextFocus.focus({preventScroll:true});}else if(focusAction){const candidates=[...document.querySelectorAll('[data-act]')];const nextFocus=candidates.find(el=>el.dataset.act===focusAction&&(!focusArticle||el.closest('article[data-act]')?.dataset.act===focusArticle));nextFocus?.focus({preventScroll:true});}}const hero=document.querySelector('.ref-hero');if(hero)hero.dataset.paused=String(!!state.promoPaused);const gallery=document.querySelector('.ref-detail-visual');if(gallery)gallery.dataset.paused=String(!!state.galleryPaused);schedulePromo();scheduleDetail();scheduleCategoryView();scheduleFunnelProductOpen();focusProductDelivery(page,currentEntry);};const changePage=!!previousRendered&&routeChanged;if(activeTransition){activeTransition.skipTransition();activeTransition=null;}if(changePage&&document.startViewTransition&&!reduceStoreMotion()){try{const next=document.startViewTransition(applyView);activeTransition=next;next.ready.catch(()=>{});next.updateCallbackDone.catch(()=>{});next.finished.catch(()=>{}).finally(()=>{if(activeTransition===next)activeTransition=null;});}catch{applyView();}}else applyView();}
   function cartPairs(p,id){return variantValues(id).length?variantValues(id):selectedOptions(p);}
   function cartCanAdd(id,n){const p=baseItem(id);return !!p&&Number.isInteger(n)&&n>0&&ShopVariants.remaining(p,cartPairs(p,id),state.cart)>=n;}
   function cartAdd(id,n){const p=baseItem(id);if(!p)return false;const key=variantKey(p,cartPairs(p,id));if(!cartCanAdd(key,n)){toast('არჩეული რაოდენობა მარაგს აღემატება');return false;}state.cart[key]=qty(key)+n;return true;}
@@ -2486,7 +2514,7 @@
     if(action.startsWith('p5-')){p5Handle(action,arg,arg2);return;}
     if(action==='back'){goBack(arg||'home');return;}
     if(action==='route'){state.p10Menu=false;state.p10Dialog='';if(arg==='detail'){state.gallery=item(state.product)?.image;}go(arg);return;}
-    if(action==='product'){const selected=baseItem(arg);if(!selected)return;noteCategory(selected.category,2);state.gallery=selected.image;const pairs=variantValues(arg);if(pairs.length){state.variantSelections[selected.id]=Object.fromEntries(pairs);try{localStorage.setItem('se_variant_selections_v4',JSON.stringify(state.variantSelections));}catch(_){}}restoreDetail(selected.id);go('detail?id='+encodeURIComponent(selected.id));return;}
+    if(action==='product'||action==='product-delivery'){const selected=baseItem(arg);if(!selected)return;noteCategory(selected.category,2);state.gallery=selected.image;const pairs=variantValues(arg);if(pairs.length){state.variantSelections[selected.id]=Object.fromEntries(pairs);try{localStorage.setItem('se_variant_selections_v4',JSON.stringify(state.variantSelections));}catch(_){}}restoreDetail(selected.id);go('detail?id='+encodeURIComponent(selected.id)+(action==='product-delivery'?'&section=delivery':''));return;}
     if(action==='category'&&arg==='electronics'){noteCategory(arg,2);state.category=arg;state.query='';if(window.ShopEasyTree?.setBrowse)window.ShopEasyTree.setBrowse(arg);else go('browse-category');return;}
     if(action==='category'){noteCategory(arg,2);state.category=arg;state.query='';state.discounted=false;if(window.ShopEasyTree?.setBrowse)window.ShopEasyTree.setBrowse(arg);else go('browse-category');return;}
     if(action==='query'){doSearch(arg);return;}
@@ -2501,7 +2529,7 @@
     if(action==='reset-filter'||action==='clear-search'){window.ShopEasyStudio?.clearGlobalDiscovery?.();state.category='all';state.query='';state.discounted=false;render();return;}
     if(action==='sort'){state.modal='sort';render();return;}
     if(action==='sortby'){state.order=arg;state.modal='';render();return;}
-    if(action==='wish'){state.wishes.has(arg)?state.wishes.delete(arg):state.wishes.add(arg);save();const on=state.wishes.has(arg);if(state.page==='favorites')render();else document.querySelectorAll('[data-act]').forEach(btn=>{if(btn.dataset.act==='wish:'+arg){btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-label',on?'რჩეულებიდან წაშლა':'რჩეულებში დამატება');btn.innerHTML=icon('heart',on?'purple':'dark');btn.animate([{transform:'scale(.9)'},{transform:'scale(1)'}],{duration:180});}});toast(on?'დაემატა რჩეულებს ❤️':'წაიშალა რჩეულებიდან');return;}
+    if(action==='wish'){state.wishes.has(arg)?state.wishes.delete(arg):state.wishes.add(arg);save();const on=state.wishes.has(arg);if(state.page==='favorites')render();else document.querySelectorAll('[data-act]').forEach(btn=>{if(btn.dataset.act==='wish:'+arg){btn.setAttribute('aria-pressed',String(on));btn.setAttribute('aria-label',on?'რჩეულებიდან წაშლა':'რჩეულებში დამატება');btn.innerHTML=icon('heart',btn.closest('.se-card-media-buttons')?'white':(on?'purple':'dark'));btn.animate([{transform:'scale(.9)'},{transform:'scale(1)'}],{duration:180});}});toast(on?'დაემატა რჩეულებს ❤️':'წაიშალა რჩეულებიდან');return;}
     if(action==='card-color'){
       const p=baseItem(arg),g=optionGroups(p).find(group=>groupKind(group)==='color'),value=g?.values[Number(arg2)];
       if(!p||!g||value===undefined||optionUnavailable(p,g,value))return;

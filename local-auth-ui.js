@@ -5,23 +5,45 @@
  const escape=api.safe;
  const publicMode=()=>window.ShopEasyPublicStore;
  const originalProfile=api.views.profile;
+ const profileIcon=(icon,shade='purple')=>'<img alt="" aria-hidden="true" src="/assets/icons/'+icon+'-'+shade+'.png">';
+ const profileTile=(icon,title,action,options={})=>'<button class="se-profile-tile" type="button" data-act="'+action+'"'+(options.operations?' data-sops-profile':'')+'><span class="se-profile-tile-icon">'+profileIcon(icon)+'</span><span class="se-profile-tile-copy"><b>'+title+'</b>'+
+  (options.compare?'<small data-se-compare-count></small>':'')+'</span><span class="se-profile-chevron" aria-hidden="true">›</span></button>';
+ const profileGroup=(id,title,body,extra='')=>'<section class="se-profile-group'+(extra?' '+extra:'')+'" aria-labelledby="se-profile-'+id+'"><h2 class="se-profile-section" id="se-profile-'+id+'">'+title+'</h2>'+body+'</section>';
  api.views.profile=()=>{
-  const html=originalProfile();if(!publicMode())return html;
-  const t=document.createElement('template');t.innerHTML=html;
-  const root=t.content.querySelector('.ref-profile'),hero=root?.querySelector('.ref-profile-hero'),links=root?.querySelector('.ref-profile-links');
-  if(!root||!hero||!links)return html;
-  root.classList.add('se-profile-compact');
-  for(const node of links.querySelectorAll('[data-act="route:admin-dashboard"]'))if(api.state.publicFounder)node.remove();
-  for(const node of links.querySelectorAll('[data-act="route:account-security"],[data-act="route:support"],[data-act="route:b2b-dashboard"],[data-act="route:seller-messages"],[data-act="route:seller-dashboard"],[data-act="route:marketplace"]'))node.remove();
-  if(api.state.publicFounder){
-   hero.insertAdjacentHTML('beforeend','<small class="se-founder-badge">დამაარსებელი</small>');
-   hero.insertAdjacentHTML('afterend','<section class="se-owner-entry"><button class="se-owner-link" type="button" data-act="owner-admin"><span class="se-profile-tile-icon"><img alt="" src="/assets/icons/grid-purple.png"></span><span><b>ადმინისტრაციის პანელი</b><small>კატალოგი, მაღაზიები და მომხმარებლები</small></span><i aria-hidden="true">→</i></button></section>');
-  }
-  if(account)links.insertAdjacentHTML('afterbegin','<button class="se-profile-tile" type="button" data-act="route:purchase-chats"><img alt="" src="/assets/icons/mail-purple.png"><b>ყიდვის ჩატები</b></button><button class="se-profile-tile" type="button" data-act="route:support"><img alt="" src="/assets/icons/info-purple.png"><b>მხარდაჭერა</b></button>');
-  links.insertAdjacentHTML('beforebegin','<h2 class="se-profile-section">ჩემი ანგარიში</h2>');
-  links.insertAdjacentHTML('afterend','<section class="se-profile-market"><h2 class="se-profile-section">მაღაზიები</h2><nav aria-label="მაღაზიები"><button class="se-profile-tile" data-act="route:store-application" type="button"><img alt="" src="/assets/icons/plus-purple.png"><b>მაღაზიის რეგისტრაცია</b></button><button class="se-profile-tile" data-act="route:marketplace" type="button"><img alt="" src="/assets/icons/package-purple.png"><b>პარტნიორი მაღაზიები</b></button><button class="se-profile-tile" data-act="route:seller-dashboard" type="button"><img alt="" src="/assets/icons/user-purple.png"><b>ჩემი მაღაზია</b></button></nav></section>');
-  if(account){const signout=root.querySelector('[data-act="logout"]');if(signout){root.append(signout);signout.textContent='ანგარიშიდან გამოსვლა';}}
-  return t.innerHTML;
+  if(!publicMode())return originalProfile();
+  const founder=!!account&&api.state.publicFounder===true&&api.state.localRole==='admin';
+  const staff=!!account&&!founder&&['admin','catalog_manager','order_manager'].includes(api.state.localRole);
+  const title=account?(account.name||'ჩემი პროფილი'):'სტუმრის ანგარიში';
+  const accountTiles=[
+   ...(account?[profileTile('mail','ყიდვის ჩატები','route:purchase-chats'),profileTile('gift','ჩემი შეკვეთები','route:orders'),profileTile('info','მხარდაჭერა','route:support')]:[profileTile('gift','ჩემი შეკვეთები','route:orders')]),
+   profileTile('heart','რჩეულები','route:favorites'),
+   profileTile('bell','შეტყობინებები','route:notifications'),
+   profileTile('pin','მისამართები','route:addresses'),
+   ...(account?[profileTile('user','პროფილის რედაქტირება','route:edit-profile')]:[]),
+   '<span class="se-profile-compare" data-se-compare-entry>'+profileTile('filter','შედარება','route:comparison',{compare:true})+'</span>'
+  ].join('');
+  const storeTiles=[
+   profileTile('package','პარტნიორი მაღაზიები','route:marketplace'),
+   profileTile('plus','მაღაზიის რეგისტრაცია','route:store-application'),
+   profileTile('heart','გამოწერილი მაღაზიები','route:following-stores'),
+   ...(account?[profileTile('user','ჩემი მაღაზია','route:seller-dashboard'),profileTile('grid','მაღაზიის ოპერაციები','route:shop-operations',{operations:true})]:[])
+  ].join('');
+  return '<main class="screen has-nav ref-screen ref-profile se-profile-compact se-profile-v2">'+
+   api.referenceCompactHeading('პროფილი')+
+   '<section class="ref-profile-hero se-profile-identity" aria-label="ჩემი პროფილი"><div class="se-profile-portrait">'+profileIcon('user')+'</div><div class="se-profile-identity-copy"><small>ჩემი პროფილი</small><h2>'+escape(title)+'</h2><p>'+
+   (account?escape(account.email||''):'შედი, რომ მართო შენი შეკვეთები და მაღაზიები.')+'</p>'+
+   (founder?'<small class="se-profile-role">დამაარსებელი</small>':staff?'<small class="se-profile-role">მართვის გუნდი</small>':'')+
+   '</div>'+
+   (account?'':'<button type="button" class="ref-primary se-profile-signin" data-act="route:login">შესვლა / რეგისტრაცია <span aria-hidden="true">→</span></button>')+'</section>'+
+   (founder||staff?profileGroup('management','მართვის სივრცე',
+    '<div class="se-owner-entry"><button class="se-owner-link" type="button" data-act="'+(founder?'owner-admin':'route:admin-dashboard')+'"><span class="se-profile-tile-icon">'+profileIcon('grid')+'</span><span><b>ადმინისტრაციის პანელი</b><small>კატალოგი, მაღაზიები და მომხმარებლები</small></span><i aria-hidden="true">→</i></button></div>'+
+    (founder?'<div class="se-profile-queues"></div><div class="se-profile-tiles se-profile-management-shortcuts">'+profileTile('info','პროდუქტის კითხვების მოდერაცია','route:product-question-moderation')+(window.ShopEasyGrowth?profileTile('grid','ვიტრინები და კამპანიები','route:growth-founder'):'')+'</div>':''),
+    'se-profile-management'):'')+
+   profileGroup('account','ჩემი ანგარიში','<div class="ref-profile-links se-profile-tiles">'+accountTiles+'</div>')+
+   profileGroup('shops','მაღაზიები','<div class="se-profile-tiles">'+storeTiles+'</div>','se-profile-market')+
+   (window.ShopEasyReadability?.preferences()||'')+
+   (account?'<div class="se-profile-session"><button class="se-profile-signout" type="button" data-act="logout"><span class="se-profile-tile-icon">'+profileIcon('arrow-right')+'</span><span>ანგარიშიდან გამოსვლა</span></button></div>':'')+
+   '</main>';
  };
  const previousEdit=api.views['edit-profile'];
  api.views['edit-profile']=()=>{

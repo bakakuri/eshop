@@ -143,7 +143,10 @@
  if(oldInboxProfile)api.views.profile=()=>{
   const html=oldInboxProfile();if(!founderInboxActive())return html;
   const t=document.createElement('template');t.innerHTML=html;
-  t.content.querySelector('.se-owner-entry')?.insertAdjacentHTML('afterend',api.founderStoreInbox()+(api.founderTaxonomyShortcut?.()||''));
+  const rows=api.founderStoreInbox()+(api.founderTaxonomyShortcut?.()||'');
+  const queues=t.content.querySelector('.se-profile-queues');
+  if(queues)queues.innerHTML=rows;
+  else t.content.querySelector('.se-owner-entry')?.insertAdjacentHTML('afterend',rows);
   return t.innerHTML;
  };
  const attachInboxPaint=()=>{

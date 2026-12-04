@@ -210,107 +210,7 @@ function expandedRank(query,catalog){
    '<div class="se-extra-table" role="region" aria-label="ზომების ცხრილი" tabindex="0"><table><thead><tr>'+head.map(h=>'<th scope="col">'+s(h)+'</th>').join('')+
    '</tr></thead><tbody>'+rows.map(r=>'<tr><th scope="row">'+s(r[0])+'</th>'+r.slice(1).map(v=>'<td>'+s(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
  }
- const recentKey='se_recently_viewed_v1',recentLimit=20;
- const idOk=value=>typeof value==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(value);
- let lastDetail='',volatileRecent=[],persistentRecent=true;
- const recentRead=()=>{
-  if(!persistentRecent)return volatileRecent;
-  try {const ids=JSON.parse(localStorage.getItem(recentKey)||'[]');return Array.isArray(ids)?[...new Set(ids.filter(idOk))].slice(0,recentLimit):[];}catch{return volatileRecent;}
- };
- function recentWrite(ids){
-  volatileRecent=ids;
-  try{if(ids.length)localStorage.setItem(recentKey,JSON.stringify(ids));else localStorage.removeItem(recentKey);}
-  catch{persistentRecent=false;}
- }
- function recentRefresh(main,all){
-  const pid=api.state.page==='detail'?currentId():'';
-  if(!pid)lastDetail='';
-  if(pid&&lastDetail!==pid&&all.some(row=>row.id===pid)){
-   lastDetail=pid;
-   recentWrite([pid,...recentRead().filter(id=>id!==pid)].slice(0,recentLimit));
-  }
-  if(!['home','favorites'].includes(api.state.page))return;
-  const ids=recentRead(),lookup=new Map(all.map(p=>[p.id,p])),rows=ids.map(id=>lookup.get(id)).filter(Boolean);
-  const old=main.querySelector('[data-se-recent]'),stamp=JSON.stringify(rows.map(p=>[p.id,p.title,p.image]));
-  if(!rows.length){old?.remove();return;}
-  if(old?.dataset.stamp===stamp)return;
-  const panel=document.createElement('section');panel.dataset.seRecent='';panel.dataset.stamp=stamp;panel.className='se-extra-recent';
-  panel.innerHTML='<header><h2>ბოლოს ნანახი</h2><button class="se-extra-action" type="button" data-se-recent-clear>გასუფთავება</button></header>'+
-   '<p>შენახულია მხოლოდ ამ ბრაუზერში.</p><div tabindex="0" role="region" aria-label="ბოლოს ნანახი პროდუქტები" class="se-extra-recent-list">'+
-   rows.map(p=>'<a href="'+s(url(p))+'">'+api.photo(p.image||'shopping-bags.png')+'<span>'+s(p.title||p.name)+'</span></a>').join('')+'</div>';
-  if(old)old.replaceWith(panel);
-  else (main.querySelector('.ref-featured-heading,.ref-product-grid,.ref-empty')||main.lastElementChild)?.before(panel);
- }
- window.addEventListener('storage',e=>{if(e.key===recentKey||e.key===null)refresh();});
  window.addEventListener('eshop-account-changed',()=>refresh());
-
- const collectionEndpoint='/api/v1/account/wishlist-collections';
- const actor=()=>api.state.localUserId||'';
- const collectionLabels={wishlist_limit:'სიის ლიმიტი შევსებულია.',wishlist_duplicate:'ამ სახელით სია უკვე არსებობს.',wishlist_not_found:'სია ან პროდუქტი აღარ არის ხელმისაწვდომი.',account_changed:'ანგარიში შეიცვალა. სცადე ხელახლა.'};
- const wishlistButtons=(action,caption,key='')=>'<button type="button" class="se-extra-action" data-se-wishlist-act="'+s(action)+'" data-se-wishlist-key="'+s(key)+'">'+s(caption)+'</button>';
- let collectionActor='',lists=null,collectionBusy=false,collectionError='',collectionEpoch=0,collectionStamp=0;
- function collectionScope(){if(collectionActor===actor())return;collectionActor=actor();lists=null;collectionBusy=false;collectionError='';collectionEpoch++;collectionStamp++;}
- async function collectionRequest(body=null){
-  collectionScope();
-  if(collectionBusy||!collectionActor)return;
-  const current=collectionActor,epoch=collectionEpoch;
-  collectionBusy=true;collectionError='';collectionStamp++;refresh();
-  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);
-  try{
-   const r=await fetch(collectionEndpoint+(body?'':'?'+new URLSearchParams({userId:current})),{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',signal:ctl.signal,
-    headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify({...body,userId:current}):undefined});
-   const result=await r.json();if(!r.ok)throw Error(result.error||'unavailable');
-   if(collectionEpoch===epoch&&actor()===current){lists=Array.isArray(result.collections)?result.collections:[];if(body)api.toast('რჩეულების სიები განახლდა');}
-  }catch(error){if(collectionEpoch===epoch&&actor()===current)collectionError=collectionLabels[error.message]||'რჩეულების სია ვერ ჩაიტვირთა. სცადე ხელახლა.';}
-  finally{clearTimeout(timer);if(collectionEpoch===epoch&&actor()===current){collectionBusy=false;collectionStamp++;refresh();}}
- }
- function collectionRefresh(main,all){
-  collectionScope();
-  const detail=api.state.page==='detail'&&all.some(p=>p.id===currentId()),favorite=api.state.page==='favorites';
-  if(!detail&&!favorite)return;
-  const target=detail?main.querySelector('[data-se-detail-extras]'):main.querySelector('.ref-empty,.ref-product-grid');
-  if(!target)return;
-  const before=main.querySelector('[data-se-private-wishlist]'),stamp=JSON.stringify([collectionActor,collectionStamp,detail?currentId():'favorites',favorite?all.length:0]);
-  if(before?.dataset.stamp===stamp)return;
-  if(collectionActor&&lists===null&&!collectionBusy&&!collectionError){queueMicrotask(()=>{if(actor()&&lists===null&&!collectionBusy&&!collectionError)void collectionRequest();});}
-  const link='<a class="se-extra-link" href="#/favorites">ჩემი რჩეულების სიები</a>';
-  const locked='<a class="se-extra-link" href="#/login">შედი პირადი სიებისთვის</a>';
-  const listSelect='<select name="collection" aria-label="რჩეულების სია" required><option value="">აირჩიე სია</option>'+
-   (lists||[]).map(row=>'<option value="'+s(row.id)+'">'+s(row.name)+'</option>').join('')+'</select>';
-  const lookup=new Map(all.map(p=>[p.id,p]));
-  const panel=document.createElement('section');panel.dataset.sePrivateWishlist='';panel.dataset.stamp=stamp;panel.className='se-extra-section se-extra-wishlist';
-  panel.innerHTML=(detail?'<h2>პირად სიაში შენახვა</h2>':'<h2>ჩემი პირადი სიები</h2><p>სიები მხოლოდ შენს ანგარიშში ჩანს. ჩვეულებრივი რჩეულები უცვლელია.</p>')+
-   (!collectionActor?locked:detail?(lists?.length?'<form data-se-wishlist-form="add" data-product="'+s(currentId())+'">'+listSelect+
-    '<button type="submit" class="se-extra-action">შენახვა</button></form>':'')+link:
-    '<form data-se-wishlist-form="create"><label>ახალი სიის სახელი <input name="name" required maxlength="60" placeholder="მაგ. საჩუქრები"></label>'+
-    '<button type="submit" class="se-extra-action">სიის შექმნა</button></form>'+
-    (lists||[]).map(row=>'<section class="se-extra-collection"><header><h3>'+s(row.name)+'</h3>'+wishlistButtons('delete','სიის წაშლა',row.id)+'</header>'+
-    '<details><summary>სახელის შეცვლა</summary><form data-se-wishlist-form="rename" data-id="'+s(row.id)+'"><label>სახელი <input name="name" required maxlength="60" value="'+s(row.name)+'"></label>'+
-    '<button type="submit" class="se-extra-action">შენახვა</button></form></details>'+
-    (row.productIds.length?'<ul>'+row.productIds.map(id=>{const p=lookup.get(id);return p?'<li><a href="'+s(url(p))+'">'+s(p.title||p.name)+'</a>'+
-     wishlistButtons('remove','ამოღება',row.id+':'+id)+'</li>':'';}).join('')+'</ul>':'<p>სია ცარიელია. ნივთის გვერდიდან შეგიძლია დამატება.</p>')+'</section>').join(''))+
-   (collectionError?'<p role="alert">'+s(collectionError)+'</p>'+wishlistButtons('retry','ხელახლა ცდა'):collectionBusy?'<p role="status">იტვირთება…</p>':'');
-  if(collectionBusy)for(const button of panel.querySelectorAll('button'))button.disabled=true;
-  if(before)before.replaceWith(panel);
-  else if(detail)target.append(panel);
-  else target.before(panel);
- }
- document.addEventListener('click',e=>{
-  if(e.target.closest?.('[data-se-recent-clear]')){recentWrite([]);refresh();api.toast('ბოლოს ნანახი პროდუქტების ისტორია გასუფთავდა');return;}
-  const b=e.target.closest?.('[data-se-wishlist-act]');if(!b)return;
-  const [id,product]=b.dataset.seWishlistKey.split(':');
-  if(b.dataset.seWishlistAct==='retry')void collectionRequest();
-  if(b.dataset.seWishlistAct==='delete'&&confirm('წაიშალოს ეს პირადი სია?'))void collectionRequest({action:'delete',id});
-  if(b.dataset.seWishlistAct==='remove')void collectionRequest({action:'remove',id,product});
- },true);
- document.addEventListener('submit',e=>{
-  const form=e.target;if(!form.dataset.seWishlistForm)return;e.preventDefault();e.stopImmediatePropagation();
-  if(!form.reportValidity())return;
-  const data=new FormData(form),action=form.dataset.seWishlistForm;
-  if(action==='add')void collectionRequest({action,id:data.get('collection'),product:form.dataset.product});
-  if(action==='create')void collectionRequest({action,name:data.get('name')});
-  if(action==='rename')void collectionRequest({action,id:form.dataset.id,name:data.get('name')});
- },true);
  function refresh(){
   const main=host.querySelector('main');if(!main)return;
   const all=products(),list=picked();
@@ -329,11 +229,10 @@ function expandedRank(query,catalog){
       links.map(x=>'<li><a href="'+s(url(x))+'">'+s(x.title||x.name)+'</a></li>').join('')+'</ul></section>':'')+'</section>');
    }
   }
-  if((api.state.page==='profile'||main.querySelector('.ref-product[data-act^="product:"]'))&&!main.querySelector('[data-se-compare-entry]')&&!main.querySelector('[data-se-detail-extras]')){
-   const anchor=main.querySelector('.ref-profile-links,.ref-product-grid');
-   if(anchor)anchor.insertAdjacentHTML('beforebegin','<div class="se-extra-compare-entry" data-se-compare-entry>'+openCompare+'<span data-se-compare-count></span></div>');
-  }
-  recentRefresh(main,all);collectionRefresh(main,all);
+  const existingCompare=main.querySelector('.se-feed-compare');
+  const compareAnchor=main.querySelector('.se-catalog-feed>.ref-product-grid,.ref-product-grid');
+  if(!list.length||!compareAnchor||main.querySelector('[data-se-detail-extras]'))existingCompare?.remove();
+  else if(!existingCompare)compareAnchor.insertAdjacentHTML('beforebegin','<div class="se-extra-compare-entry se-feed-compare" data-se-compare-entry>'+openCompare+'<span data-se-compare-count></span></div>');
   const editing=main.querySelector('#seSellerCatalogForm textarea[name="specText"], #localAdminForm textarea[name="specText"]');
   if(editing&&!main.querySelector('[data-se-author-help]')){
    editing.closest('label')?.insertAdjacentHTML('afterend','<details class="se-extra-author" data-se-author-help><summary>ზომები და ზუსტი თავსებადობა</summary>'+

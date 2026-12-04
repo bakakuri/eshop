@@ -8,9 +8,12 @@ const product={id:'fixture-widget',title:'ქართული პროდუ�
  image:'brand-bags.png',images:['brand-bags.png'],status:'active',stock:10,price:75,currency:'GEL',sellerId:'9e2562ea-e208-4c8d-8635-2d21df746186'};
 const user={id:'aaa4562e-e208-4c8d-8635-2d21df746196',name:'Buyer'}, config={negotiate:true,wholesale:true,tierQty:3,tierMinor:6500,titleEn:product.titleEn,currency:'GEL',canAsk:true};
 const posts=[], pageErrors=[], capturedCookies=[];
-let inquiries=[], cart={}, privateApiCount=0;
+let inquiries=[], cart={}, privateApiCount=0, fixtureNetworkDown=false;
 const mime={html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',png:'image/png',woff2:'font/woff2',webmanifest:'application/manifest+json'};
 const server=createServer(async(req,res)=>{
+ // Some Chromium builds emulate offline only in the page target, leaving
+ // the service worker's own fetches online. Drop the test connection too.
+ if(fixtureNetworkDown){req.socket.destroy();return;}
  const url=new URL(req.url,'http://127.0.0.1'),p=url.pathname,q=url.searchParams;
  const send=(code,type,data,headers={})=>{res.writeHead(code,{'Content-Type':type,...headers});res.end(data);};
  const json=(data,status=200)=>send(status,'application/json',JSON.stringify(data),{'Cache-Control':'no-store'});
@@ -54,8 +57,12 @@ try{
  await ctx.addCookies([{name:'fixtureSession',value:'never-cache',url:host}]);
  await page.goto(host+'/#/home');
  await page.getByText('სპონსორირებული',{exact:true}).waitFor();
+ assert.equal(await page.locator('[data-eg-lang]').count(),0);
+ await page.getByRole('button',{name:'ყველა პროდუქტი'}).click();
+ await page.getByText('კატალოგის პარამეტრები',{exact:true}).click();
  await page.getByRole('button',{name:'კატალოგის სათაურები: ქართული'}).click();
  await page.getByRole('heading',{name:product.titleEn,exact:true}).waitFor();
+ await page.goto(host+'/#/home');
  await page.getByRole('link',{name:'პროდუქტის ნახვა →'}).click();
  await page.getByText('ფასის მოლაპარაკება',{exact:true}).click();
  await page.getByLabel('შეთავაზებული ერთეულის ფასი (GEL)').fill('71,25');
@@ -81,7 +88,7 @@ try{
  assert.deepEqual(capturedCookies,[undefined,undefined]);
  const manifest=await (await page.request.get(host+'/manifest.webmanifest')).json();
  assert.equal(manifest.display,'standalone');assert.deepEqual(manifest.icons.map(x=>x.sizes),['192x192','512x512']);
- await ctx.setOffline(true);
+ fixtureNetworkDown=true;await ctx.setOffline(true);
  await page.goto(host+'/products/'+product.id);await page.getByText('კავშირის გარეშე',{exact:false}).waitFor();
  await page.goto(host+'/products/no-header');await page.getByText('ბოლო ნანახი საჯარო გვერდები').waitFor();
  await page.getByRole('link',{name:'Public fixture page'}).waitFor();
