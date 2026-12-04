@@ -3,6 +3,7 @@ import {sellerFinance} from './local-finance.mjs';
 import {randomUUID} from 'node:crypto';
 import {liveProducts} from './product-options.mjs';
 import {addPublicStockLevels} from '../cloud/public-stock-levels.mjs';
+import {catalogReviewRatings} from '../cloud/catalog-review-ratings.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const name=v=>{if(typeof v!=='string'||!v.trim()||v.trim().length>100)throw fail(400,'invalid_store_name');return v.trim();};
@@ -60,7 +61,7 @@ export function localMarketplace(pool,{publicCloud=false}={}){
    if(!s)throw fail(404,'store_not_found');
    const {rows}=await pool.query("SELECT jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)) AS payload FROM shop.product_details d JOIN shop.catalog_products p ON p.id=d.product_id JOIN shop.product_inventory i ON i.product_id=p.id WHERE d.seller_id=$1 AND p.status='active'"+(publicCloud?publicCatalogProduct:'')+' ORDER BY p.id',[id]);
    const products=await liveProducts(pool,rows.map(x=>x.payload));
-   return {store:s,products:publicCloud?await addPublicStockLevels(pool,products):products};
+   return {store:s,products:publicCloud?await addPublicStockLevels(pool,await catalogReviewRatings(pool,products)):products};
   }
  };
 }

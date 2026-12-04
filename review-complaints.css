@@ -1,0 +1,22 @@
+.se-review-complaint-form,.se-review-complaint-history,.se-review-complaint-queue{margin:8px 0;color:#43225e}
+.se-review-complaint-form summary,.se-review-complaint-history summary,.se-review-complaint-queue summary{cursor:pointer;min-height:36px;font-weight:750;font-size:.81rem;padding-block:8px}
+.se-review-complaint-form form,.se-review-complaint-queue form{display:grid;gap:7px;min-width:0;margin:3px 0 0;padding:9px;border-radius:12px;background:#faf5ff}
+.se-review-complaint-form label,.se-review-complaint-queue label{display:grid;gap:4px;font-size:.78rem;font-weight:750}
+.se-review-complaint-form :is(select,textarea),.se-review-complaint-queue textarea{box-sizing:border-box;width:100%;min-width:0;padding:7px;font:inherit;color:#34213d;background:#fff;border:1px solid #e8d9f3;border-radius:8px}
+.se-review-complaint-form p,.se-review-complaint-queue p{margin:0;font-size:.77rem;line-height:1.45;overflow-wrap:anywhere}
+.se-review-complaint-form button,.se-review-complaint-queue button{min-height:40px}
+.se-review-complaint-filed{display:flex;align-items:center;gap:5px;margin:6px 0;font-size:.74rem;flex-wrap:wrap}
+.se-review-complaint-status{align-self:start;padding:3px 7px;border-radius:999px;color:#523266;background:#eee3f7;font-size:.69rem;font-weight:800;max-width:100%;overflow-wrap:anywhere}
+.se-review-complaint-status[data-status=pending]{background:#fff0c1;color:#574119}
+.se-review-complaint-status[data-status=upheld]{background:#e5f6e8;color:#285439}
+.se-review-complaint-history ul{margin:3px 0;padding:0;list-style:none}
+.se-review-complaint-history li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;padding:7px 0;border-top:1px solid #f0e5f5;font-size:.75rem}
+.se-review-complaint-history li p{flex:1 0 100%;margin:1px 0;overflow-wrap:anywhere}
+.se-review-complaint-queue{padding:7px 10px;border:1px solid #eee3f6;border-radius:14px;background:#fff}
+.se-review-complaint-queue summary b{display:inline-flex;margin-inline-start:4px;justify-content:center;min-width:1.5em;padding:1px 4px;border-radius:15px;background:#f3e5ff}
+.se-review-complaint-queue article{display:grid;gap:8px;margin:6px 0;padding:9px;border:1px solid #ede4f4;border-radius:12px;min-width:0}
+.se-review-complaint-queue article header{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;align-items:start}
+.se-review-complaint-queue article header div{min-width:0;overflow-wrap:anywhere}
+.se-review-complaint-queue article header h3{margin:0;font-size:.85rem}
+.se-review-complaint-queue article header div span{font-size:.72rem;color:#664a79}
+.se-review-complaint-queue form>div{display:flex;gap:6px;flex-wrap:wrap}

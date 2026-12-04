@@ -1709,8 +1709,12 @@
       '<span class="se-home-photo-status" role="status" aria-atomic="true"></span></div>':'';
     const heart='<button class="ref-heart" type="button" data-act="wish:'+safe(p.id)+'" aria-pressed="'+state.wishes.has(p.id)+'" aria-label="'+(state.wishes.has(p.id)?'რჩეულებიდან წაშლა':'რჩეულებში დამატება')+'">'+icon('heart','white')+'</button>';
     const shippingInfo=p.sellerId?'<button class="se-card-shipping" type="button" data-act="product-delivery:'+safe(orderKey)+'" aria-label="მიწოდების პირობები" title="მიწოდების პირობები">'+icon('truck','white')+'</button>':'';
-    const reviews=Number(p.reviews),rating=Number(p.rating);
-    const ratingLine=reviews>0&&rating>0&&rating<=5?'<span class="se-card-rating"><span aria-hidden="true">★</span> <b>'+rating.toFixed(1)+'</b> <small>'+Math.floor(reviews)+' შეფასება</small></span>':'';
+    const count=Math.floor(Number(p.reviews)),average=Number(p.rating);
+    const rated=Number.isSafeInteger(count)&&count>0&&average>=1&&average<=5;
+    const ratingLabel=rated?'რეიტინგი '+average.toFixed(1)+' / 5 · '+count+' შეფასება':'შეფასება ჯერ არ არის';
+    const ratingLine='<div class="se-card-review-line" role="img" aria-label="'+ratingLabel+'" title="'+ratingLabel+'"><span class="se-card-review-stars" aria-hidden="true">'+
+      Array.from({length:5},(_,i)=>'<span style="--star-fill:'+(rated?Math.round(Math.max(0,Math.min(1,average-i))*100):0)+'%"><i>★</i></span>').join('')+'</span>'+
+      (rated?'<small aria-hidden="true">'+average.toFixed(1)+' ('+count+')</small>':'')+'</div>';
     const stockText=Number.isFinite(stock)?(stock>0?'მარაგშია':'ცარიელია'):'';
     const stockBand=stock<=0?0:stockLevel??'unknown';
     const stockHint=({0:'ცარიელია',1:'კრიტიკულად დაბალი მარაგი',2:'დაბალი მარაგი',3:'საშუალო მარაგი',4:'მაღალი მარაგი'})[stockBand]||'მარაგშია';
@@ -1727,8 +1731,8 @@
       ' style="--ref-delay:'+(Math.min(n%50,8)*35)+'ms">'+
       '<div class="ref-product-image">'+media+(sale?'<span class="se-card-sale">−'+sale+'%</span>':'')+gallery+
       '<div class="se-card-media-buttons">'+heart+shippingInfo+'</div></div><div class="ref-product-meta">'+
-      '<div class="se-home-product-title"><h3 title="'+safe(title)+'">'+safe(title)+'</h3></div>'+
-      (condition?'<span class="se-extra-condition">'+safe(condition)+'</span>':'')+ratingLine+
+      ratingLine+'<div class="se-home-product-title"><h3 title="'+safe(title)+'">'+safe(title)+'</h3></div>'+
+      (condition?'<span class="se-extra-condition">'+safe(condition)+'</span>':'')+
       '<div class="ref-product-price"><div class="shop-price-pair"><span class="ref-new-price">'+pound(price,p.currency)+'</span>'+(sale?'<del>'+pound(oldPrice,p.currency)+'</del>':'')+'</div>'+
       (stockText?'<span class="se-card-stock" data-stock-level="'+stockBand+'" title="'+stockHint+'"><span aria-hidden="true">'+stockText+'</span><span class="se-card-stock-sr">'+stockHint+'</span></span>':'')+'</div>'+
       colors+'<div class="se-card-actions">'+

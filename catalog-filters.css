@@ -385,3 +385,11 @@
 
 /* Separate the category artwork from the controls immediately below it. */
 .tree-browse>.tree-current-hero{margin-block:0 10px}
+
+/* Verified stars span the width of the card directly below the photo. */
+.se-card-review-line{display:flex;align-items:center;width:100%;min-width:0;gap:4px;padding-block:2px 0;color:#69447d}
+.se-card-review-stars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;flex:1;min-width:0}
+.se-card-review-stars>span{display:grid;justify-items:center;position:relative;font-size:clamp(11px,3.55vw,16px);line-height:1}
+.se-card-review-stars i{position:relative;color:#cbb6db;font-style:normal}
+.se-card-review-stars i::after{content:"★";position:absolute;inset:0 auto 0 0;width:var(--star-fill);overflow:hidden;color:#a95b04}
+.se-card-review-line small{flex:none;color:#603779;font-size:.59rem;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}

@@ -54,7 +54,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -517,6 +517,10 @@ try{
  assert.equal((await req(statusUrl+'&path=v1%2Fstorefront%2Fengagement&productId='+encodeURIComponent(id))).total,0);
  await req(statusUrl+'&productId=another-product',null,undefined,false,400);
 
+ // The earlier synthetic order deliberately used one account on both sides.
+ assert.equal((await req(statusUrl,buyer)).canReview,false);
+ const recordedSeller=(await root.query('SELECT seller_id FROM shop.purchase_chat_threads WHERE id=$1',[flow.id])).rows[0].seller_id;
+ await root.query('UPDATE shop.purchase_chat_threads SET seller_id=$2 WHERE id=$1',[flow.id,founder.user.id]);
  assert.equal((await req(statusUrl,buyer)).canReview,true);
  assert.equal((await req(statusUrl,other)).canReview,false);
  const review={action:'review',productId:id,rating:5,text:'Checked example'};
@@ -578,6 +582,7 @@ try{
  await req(engagement,other,{...mSubscribe,action:'unsubscribe'});
  await root.query('DELETE FROM shop.variants WHERE id=ANY($1::bigint[])',[[m,l]]);
  await root.query("DELETE FROM shop.option_groups WHERE product_id=$1 AND group_id='size'",[id]);
+ await root.query('UPDATE shop.purchase_chat_threads SET seller_id=$2 WHERE id=$1',[flow.id,recordedSeller]);
  }
  // Hosted seller writes, media privacy in RLS, and founder moderation (before role cleanup).
  const sellerCatalog='/api/v1/seller/catalog',sellerBase64=PNG.sync.write(png).toString('base64');

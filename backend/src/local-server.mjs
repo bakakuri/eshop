@@ -24,12 +24,13 @@ import {purchaseShippingLifecycle} from '../cloud/purchase-shipping-lifecycle.mj
 import {purchaseAftercare} from '../cloud/purchase-aftercare.mjs';
 import {purchaseChats,purchaseChatMedia,deliveredPurchaseChats} from '../cloud/purchase-chats.mjs';
 import {purchaseWorklists} from '../cloud/purchase-worklists.mjs';
-import {engagementQuery,storefrontEngagement} from '../cloud/storefront-engagement.mjs';
+import {engagementQuery,storefrontEngagement,reviewComplaints} from '../cloud/storefront-engagement.mjs';
 import {applyGrowthTitles,marketplaceGrowth} from '../cloud/marketplace-growth.mjs';
 import {storefrontProductGuides,founderProductGuides} from '../cloud/product-guides.mjs';
 import {storefrontCommunity} from '../cloud/storefront-community.mjs';
 import {wishlistCollections,catalogPickup} from '../cloud/wishlist-collections.mjs';
 import {addPublicStockLevels} from '../cloud/public-stock-levels.mjs';
+import {catalogReviewRatings} from '../cloud/catalog-review-ratings.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -64,7 +65,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['purchase-aftercare-ui.js','purchase-aftercare.css','storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js','storefront-search.css','storefront-search.js','catalog-upgrades.css','seller-trust.css','storefront-signals.css','catalog-upgrades.js','city-delivery-ui.js','seller-trust-ui.js','storefront-signals.js','purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js','seller-operations-ui.js','seller-operations.css']);
+const allowed=new Set(['review-votes-ui.js','review-votes.css','review-complaints-ui.js','review-complaints.css','purchase-aftercare-ui.js','purchase-aftercare.css','storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js','storefront-search.css','storefront-search.js','catalog-upgrades.css','seller-trust.css','storefront-signals.css','catalog-upgrades.js','city-delivery-ui.js','seller-trust-ui.js','storefront-signals.js','purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js','seller-operations-ui.js','seller-operations.css']);
 for(const file of ['marketplace-growth-ui.js','marketplace-growth.css','offline-catalog.js','offline-catalog.html'])allowed.add(file);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
@@ -435,6 +436,16 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const body=req.method==='POST'?await readJson(req,8192):null;
     return json(res,200,await storefrontSignals(pool,user,signalsQuery(url.searchParams,req.query),body),privateResponse);
    }
+   if(publicCloud&&path==='/api/v1/account/review-complaints'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=raw?await auth.me(raw):null;
+    if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['queue','productId']);
+    const body=req.method==='POST'?await readJson(req,8192):null;
+    return json(res,200,await reviewComplaints(pool,user,q,body),privateResponse);
+   }
    if(publicCloud&&path==='/api/v1/storefront/engagement'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
@@ -697,7 +708,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const productPage=productRows.then(async ({rows})=>{
      const pageRows=paged?rows.slice(0,50):rows;
      const live=await liveProducts(pool,pageRows.map(r=>r.payload));
-     const stockAware=publicCloud?await addPublicStockLevels(pool,live):live;
+     const stockAware=publicCloud?await addPublicStockLevels(pool,await catalogReviewRatings(pool,live)):live;
      const withPickup=publicCloud?await catalogPickup(pool,stockAware).catch(error=>{if(error.code==='42883')return stockAware;throw error;}):stockAware;
      const products=publicCloud?await applyGrowthTitles(pool,withPickup):withPickup;
      const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;

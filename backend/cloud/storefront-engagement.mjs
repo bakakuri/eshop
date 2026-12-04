@@ -6,7 +6,7 @@ const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}
 const slug=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(x);
 // PostgreSQL bigints travel as strings so identifiers retain full precision.
 const variantKey=x=>typeof x==='string'&&/^[1-9][0-9]{0,18}$/.test(x)&&BigInt(x)<=9223372036854775807n;
-const actions=new Set(['review','subscribe','unsubscribe','read','moderate']);
+const actions=new Set(['review','subscribe','unsubscribe','read','moderate','review-vote']);
 const statusMap={unauthorized:401,founder_required:403,unavailable:404,review_unavailable:404,delivery_required:403,
  review_exists:409,already_available:409,subscription_limit:409,invalid:400};
 const signature=Buffer.from('89504e470d0a1a0a','hex');
@@ -66,7 +66,7 @@ export function engagementQuery(search,transport){
 
 async function rate(pool,actor,action){
  const bucket=createHash('sha256').update('eshop-engagement-rate:v1:'+action+':'+actor).digest('hex');
- const limit=action==='review'?4:12;
+ const limit=action==='review'?4:action==='review-vote'?32:12;
  const result=await pool.query(`INSERT INTO shop.public_auth_rate_limits(bucket,window_start,attempts)
  VALUES($1,to_timestamp(floor(extract(epoch from statement_timestamp())/60)*60),1)
  ON CONFLICT(bucket,window_start) DO UPDATE SET attempts=shop.public_auth_rate_limits.attempts+1
@@ -80,6 +80,15 @@ export async function storefrontEngagement(pool,user,query,body=null){
  if(body!==null){
   if(!actor)throw fail(401,'engagement_unauthorized');
   if(!isBody(body)||!actions.has(body.action)||!querySet(query,[]))throw fail(400,'engagement_invalid');
+  if(body.action==='review-vote'){
+   if(!keys(body,['action','reviewId','direction'])||!uuid(body.reviewId)||!['up','down','clear'].includes(body.direction))throw fail(400,'engagement_invalid');
+   await rate(pool,actor,body.action);
+   return transaction(pool,actor,async c=>{
+    const vote=await setResult(c,'SELECT shop.storefront_review_vote($1,$2) AS value',[body.reviewId,body.direction]);
+    if(!vote||vote.error)status(vote?.error||'unavailable');
+    return {vote};
+   });
+  }
   if(body.action==='moderate'){
    if(!user?.founder)throw fail(403,'engagement_founder_required');
    if(!keys(body,['action','reviewId','decision'])||!uuid(body.reviewId)||!['approve','reject'].includes(body.decision))throw fail(400,'engagement_invalid');
@@ -112,6 +121,14 @@ export async function storefrontEngagement(pool,user,query,body=null){
   });
  }
  const view=query.get('view');
+ if(view==='review-votes'){
+  if(!querySet(query,['view','productId'])||!slug(query.get('productId')))throw fail(400,'engagement_invalid');
+  return transaction(pool,actor,async c=>{
+   const votes=await setResult(c,'SELECT shop.storefront_review_votes($1) AS value',[query.get('productId')]);
+   if(!Array.isArray(votes))throw fail(404,'engagement_unavailable');
+   return {votes};
+  });
+ }
  if(view==='photo-reviews'){
   if(!querySet(query,['view','productId'])||!slug(query.get('productId')))throw fail(400,'engagement_invalid');
   return transaction(pool,actor,async c=>{
@@ -151,4 +168,39 @@ export async function storefrontEngagement(pool,user,query,body=null){
   if(!result)throw fail(404,'engagement_unavailable');
   return {...result,variantRestock:await setResult(c,'SELECT shop.storefront_restock_variant_choices($1) AS value',[query.get('productId')])||[]};
  });
+}
+
+
+// Seller complaints and founder resolution share the scoped storefront actor.
+export async function reviewComplaints(pool,user,query,body=null){
+ const actor=uuid(user?.id)?user.id:null;
+ if(!actor)throw fail(401,'unauthorized');
+ let product=null,id=null,action,scope=null,reason=null;
+ if(body===null){
+  if(querySet(query,['queue'])&&query.get('queue')==='1'){
+   if(!user?.founder)throw fail(403,'founder_required');
+   action='queue';
+  }else if(querySet(query,['productId'])&&slug(query.get('productId'))){
+   action='store';product=query.get('productId');
+  }else throw fail(400,'invalid');
+ }else{
+  if(!querySet(query,[])||!isBody(body))throw fail(400,'invalid');
+  action=body.action;
+  reason=typeof body.reason==='string'?body.reason.trim():'';
+  if([...reason].length<8||[...reason].length>600||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(reason))throw fail(400,'invalid');
+  if(action==='submit'){
+   if(!keys(body,['action','productId','reviewId','scope','reason'])||!slug(body.productId)||!uuid(body.reviewId)||!['rating','comment','both'].includes(body.scope))throw fail(400,'invalid');
+   product=body.productId;id=body.reviewId;scope=body.scope;
+  }else if(action==='uphold'||action==='dismiss'){
+   if(!user?.founder)throw fail(403,'founder_required');
+   if(!keys(body,['action','complaintId','reason'])||!uuid(body.complaintId))throw fail(400,'invalid');
+   id=body.complaintId;
+  }else throw fail(400,'invalid');
+  await rate(pool,actor,'review-complaint-'+action);
+ }
+ const result=await transaction(pool,actor,c=>setResult(c,'SELECT shop.review_complaints($1,$2,$3,$4,$5) AS value',[product,id,action,scope,reason]));
+ const errors={invalid:400,unauthorized:401,founder_required:403,seller_required:403,review_unavailable:404,complaint_unavailable:404,complaint_exists:409};
+ if(result?.error)throw fail(errors[result.error]||503,result.error);
+ if(!result)throw fail(503,'unavailable');
+ return result;
 }

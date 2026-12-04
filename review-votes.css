@@ -1,0 +1,14 @@
+[data-se-review-votes] .se-review-vote-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+[data-se-review-votes] .se-review-vote{
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ min-width:46px;min-height:44px;padding:4px 8px;border:1px solid #e6d9ef;border-radius:11px;
+ background:#fff;color:#5a3870;font-family:inherit;font-weight:650;font-size:.78rem;line-height:1.2;
+}
+[data-se-review-votes] button.se-review-vote{cursor:pointer}
+[data-se-review-votes] .se-review-vote[aria-pressed=true]{background:#eee3fc;border-color:#8051ae;color:#4b1778;font-weight:800}
+[data-se-review-votes] .se-review-vote[data-vote-choice=down] svg{transform:rotate(180deg)}
+[data-se-review-votes] .se-review-vote:focus-visible{outline:2px solid #692996;outline-offset:2px}
+[data-se-review-votes][aria-busy=true] button.se-review-vote{cursor:progress}
+[data-se-review-votes] .se-review-vote-static{min-height:30px}
+[data-se-review-votes] .se-review-vote-status{margin:4px 0 0;color:#7a1749;font-size:.78rem}
+[data-se-review-votes] .se-review-vote-status:empty{margin:0}
