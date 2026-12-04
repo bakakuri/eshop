@@ -2069,7 +2069,7 @@
   }
   function referenceProfile(){
     const links=[
-      ...(state.loggedIn&&window.ShopEasyPublicStore?[['user','პროფილის რედაქტირება','route:edit-profile'],['grid','ბიზნესისა და შეკვეთების ინსტრუმენტები','route:business-tools']]:[]),
+      ...(state.loggedIn&&window.ShopEasyPublicStore?[['user','პროფილის რედაქტირება','route:edit-profile']]:[]),
       ['gift','ჩემი შეკვეთები','route:orders'],['heart','რჩეულები','route:favorites'],
       ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],['info','მხარდაჭერა','route:support'],['gift','გამყიდველთან მიმოწერა','route:seller-messages'],['grid','კორპორაციული ანგარიში','route:b2b-dashboard'],
       ['shield','უსაფრთხოება','route:account-security'],['grid',window.ShopEasyLocalBackend?'ადმინისტრაციის პანელი':'ადმინისტრატორის დემო','route:admin-dashboard'],['gift','გამყიდველის პანელი','route:seller-dashboard'],['grid','მაღაზიები','route:marketplace'],

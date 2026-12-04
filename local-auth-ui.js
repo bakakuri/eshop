@@ -19,7 +19,7 @@
    profileTile('heart','რჩეულები','route:favorites'),
    profileTile('bell','შეტყობინებები','route:notifications'),
    profileTile('pin','მისამართები','route:addresses'),
-   ...(account?[profileTile('user','პროფილის რედაქტირება','route:edit-profile')]:[]),
+   ...(account?[profileTile('user','პროფილის რედაქტირება','route:edit-profile'),profileTile('grid','ბიზნესისა და შეკვეთების ინსტრუმენტები','route:business-tools')]:[]),
    '<span class="se-profile-compare" data-se-compare-entry>'+profileTile('filter','შედარება','route:comparison',{compare:true})+'</span>'
   ].join('');
   const storeTiles=[
