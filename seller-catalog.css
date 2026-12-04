@@ -138,3 +138,69 @@
 .se-live-revision{position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;width:min(560px,calc(100vw - 20px));max-width:100%;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:#fff;color:#2c1a40;border:1px solid #d6c6e8;border-radius:20px;padding:16px;box-shadow:0 12px 42px #24163848}
 .se-live-revision::backdrop{background:#26144099}.se-live-revision header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.se-live-revision h2{margin:0;font-size:1.15rem}.se-live-revision label{display:grid;gap:6px;margin:10px 0}.se-live-revision textarea,.se-live-revision select{padding:9px;border:1px solid #9982b6;border-radius:8px;font:inherit;width:100%;max-width:100%}.se-live-revision button{min-height:44px}.se-live-revision [role=alert]{color:#8f183b}
 .se-live-revision-images{display:grid;gap:7px;list-style:none;padding:0}.se-live-revision-images li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #eadff3;padding:6px;border-radius:8px}.se-live-revision-images img{height:48px;width:48px;object-fit:contain}.se-live-revision-images span{overflow-wrap:anywhere;flex:1;min-width:80px}.se-live-revision-buttons{display:flex;flex-wrap:wrap;gap:8px}
+
+/* The approved seller's mobile home: daily work first, setup on demand. */
+.phone .se-seller-workspace-page>.se-account-toolbar{min-height:44px;margin:0 auto 8px;max-width:760px}
+.se-seller-workspace-page>.se-account-toolbar>.btn{min-height:44px;border-radius:12px;padding:4px 11px;background:#ffffffaf;box-shadow:none}
+.se-seller-dash.se-workspace{gap:12px;font-size:.88rem}
+.se-workspace .se-seller-hero{
+  min-height:88px;padding:12px 15px;border-radius:20px;border-color:#9763cd;
+  background:radial-gradient(ellipse at 98% 24%,#f2c65f55,transparent 58%),linear-gradient(125deg,#4c197c,#7734a7 64%,#8d55b6);
+  color:white;box-shadow:0 6px 21px #5c25872a;
+}
+.se-workspace .se-seller-hero p{color:#f4dfff;font-size:.72rem}
+.se-workspace .se-seller-hero h1{font-size:clamp(1.2rem,6vw,1.65rem);margin-block:2px 6px}
+.se-workspace .se-seller-hero img{width:58px;height:58px;filter:drop-shadow(0 3px 4px #28054d55)}
+.se-workspace .se-seller-approval{background:#ecf8e6;color:#184d26}
+.se-workspace-primary{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;
+  border:1px solid #edcd65;border-radius:14px;background:linear-gradient(100deg,#ffdf71,#ffeb9b);color:#322242;
+  font:800 .91rem/1.25 inherit;font-family:inherit;font-weight:850;font-size:.9rem;cursor:pointer;box-shadow:0 4px 12px #9f63051a;
+}
+.se-workspace-primary>span{font-size:1.35rem}
+.se-workspace-block{min-width:0}
+.se-workspace-block>h2{font-size:1rem;font-weight:850;margin:1px 0 7px;line-height:1.35;color:#351850}
+.se-workspace nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.se-workspace .se-seller-dash-tile{
+  min-height:60px;padding:8px 7px;grid-template-columns:30px minmax(0,1fr) 8px;gap:5px;border-radius:13px;
+  background:linear-gradient(140deg,#fff,#fbf6ff);box-shadow:none;cursor:pointer;
+}
+.se-workspace .se-workspace-icon{display:grid!important;place-items:center;width:30px;height:30px;border-radius:9px;background:#eedffd;flex:none}
+.se-workspace .se-workspace-icon img{width:19px;height:19px;object-fit:contain}
+.se-workspace .se-seller-dash-tile strong{font-size:.77rem;line-height:1.25}
+.se-workspace .se-seller-dash-tile small{font-size:.675rem}
+.se-workspace .se-worklist{margin:0;padding:10px 11px;border-radius:15px;box-shadow:none}
+.se-workspace .se-worklist h2{margin:0 0 5px}
+.se-workspace .se-wl-desk{grid-template-columns:minmax(0,1fr);gap:0}
+.se-workspace .se-wl-group{padding:0!important;margin:0!important;border:0;border-radius:0;background:transparent}
+.se-workspace .se-wl-group+.se-wl-group{border-top:1px solid #eee6f8}
+.se-workspace .se-wl-group summary,.se-workspace .se-workspace-fold>summary,.se-workspace [data-city-rates]>summary{
+  display:flex;align-items:center;gap:7px;min-height:44px;list-style:none;padding:5px 1px;cursor:pointer;font-size:.8rem;line-height:1.28;
+}
+.se-workspace summary::-webkit-details-marker{display:none}
+.se-workspace .se-wl-group summary strong,.se-workspace .se-workspace-fold summary strong{min-width:0;flex:1}
+.se-workspace summary i{font-style:normal;color:#7529a9;font-size:1.14rem}
+.se-workspace details[open]>summary>i{transform:rotate(90deg)}
+.se-workspace .se-wl-count{padding:3px 8px;border-radius:999px;background:#fff0bd;color:#503416;font-weight:850;flex:none}
+.se-workspace .se-wl-inside{padding:0 0 8px}
+.se-workspace .se-pause-panel{margin:0;padding:9px 11px;border-radius:15px;box-shadow:none}
+.se-workspace .se-pause-panel h2{font-size:.95rem;margin:0 0 3px}
+.se-workspace .se-pause-panel p{font-size:.75rem;margin:.25rem 0}
+.se-workspace .se-pause-panel .btn{min-height:44px;margin-top:3px;padding:5px 9px;border-radius:11px}
+.se-workspace .se-workspace-fold,.se-workspace [data-city-rates]{
+  margin:0 0 6px;padding:0 9px;border:1px solid #e6d6ef;border-radius:12px;background:#fff;box-shadow:none;
+}
+.se-workspace [data-city-rates]>summary{justify-content:space-between;font-weight:800}
+.se-workspace [data-city-rates]>summary::after{content:"›";color:#7529a9;font-size:1.14rem}
+.se-workspace [data-city-rates][open]>summary::after{transform:rotate(90deg)}
+.se-workspace .se-workspace-fold>p{margin:0 0 10px;font-size:.78rem;line-height:1.4;color:#5e4d72}
+.se-workspace .se-pickup-panel{padding:0 0 8px;margin:0;border:0;border-radius:0}
+.se-workspace .se-pickup-panel form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.se-workspace .se-pickup-panel form label:nth-child(-n+2),.se-workspace .se-pickup-panel form button{grid-column:1/-1}
+.se-workspace .se-pickup-panel form input,.se-workspace .se-pickup-panel form button{min-height:44px}
+.se-workspace .se-seller-offers{margin:0}
+.se-workspace .se-seller-offer-stage .se-seller-offer-card{min-height:130px}
+.se-workspace .se-seller-offer-copy h2{font-size:clamp(1rem,4vw,1.25rem)}
+.se-workspace .se-seller-offer-cta{min-height:44px}
+.se-workspace summary:focus-visible{outline:2px solid #6b29a8;outline-offset:1px;border-radius:8px}
+@media(min-width:650px){.se-workspace nav{grid-template-columns:repeat(4,minmax(0,1fr))}}

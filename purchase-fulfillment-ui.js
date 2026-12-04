@@ -35,10 +35,11 @@
   if(!ctx.data)return '<h2>'+title+'</h2><p role="status">'+(ctx.error?s(ctx.error):'იტვირთება…')+'</p>'+
    (ctx.error?button('ხელახლა ცდა','refresh'):'');
   const {slots=[],booking,canRequest,canDecide}=ctx.data;
-  if(ctx.owner)return '<h2>'+title+'</h2><p>დრო შეიყვანე შენი მოწყობილობის დროის სარტყელში. თითო დრო ერთ შეკვეთას ეკუთვნის.</p>'+
-   '<form data-pickup-form><label>ადგილის სახელი<input name="location" maxlength="160" required></label>'+
-   '<label>მისამართი<input name="address" maxlength="220" required></label>'+
-   '<label>დაწყება<input name="startsAt" type="datetime-local" required></label><label>დასრულება<input name="endsAt" type="datetime-local" required></label>'+
+  const value=name=>s(ctx.formValues?.[name]||'');
+  if(ctx.owner)return '<p>დრო შეიყვანე შენი მოწყობილობის დროის სარტყელში. თითო დრო ერთ შეკვეთას ეკუთვნის.</p>'+
+   '<form data-pickup-form><label>ადგილის სახელი<input name="location" value="'+value('location')+'" maxlength="160" required></label>'+
+   '<label>მისამართი<input name="address" value="'+value('address')+'" maxlength="220" required></label>'+
+   '<label>დაწყება<input name="startsAt" value="'+value('startsAt')+'" type="datetime-local" required></label><label>დასრულება<input name="endsAt" value="'+value('endsAt')+'" type="datetime-local" required></label>'+
    '<button class="se-pickup-button" type="submit">დროის გამოქვეყნება</button></form>'+
    '<ul>'+slots.map(x=>'<li>'+slotText(x)+(x.inUse?' · დაჯავშნილია':button('დროის მოხსნა','remove',x.id))+'</li>').join('')+'</ul>'+
    '<p role="status" data-pickup-feedback>'+s(ctx.error||ctx.note||'')+'</p>';
@@ -60,12 +61,15 @@
   if(!key)return;
   const owner=key.startsWith('seller:'),host=owner?document.querySelector('.se-seller-dash'):document.querySelector('[data-chat-id]');
   if(!host||(!owner&&host.dataset.chatId!==roomId()))return;
+  const pickup=owner?host.querySelector('[data-seller-fold="pickup"]'):null;
+  if(pickup&&!pickup.open)return;
+  const mount=pickup?.querySelector('[data-seller-pickup-slot]')||host;
   if(!panel){panel={key,owner,id:owner?null:roomId(),actor:actor(),abort:new AbortController(),version:0};
    void refresh(panel);}
   if(owner&&panel.forbidden)return;
   let section=document.querySelector('[data-pickup-panel]');
   if(!section){section=document.createElement('section');section.className='se-pickup-panel';section.dataset.pickupPanel='';section.dataset.version='-1';
-   if(owner)host.append(section);else host.before(section);}
+   if(owner)mount.append(section);else host.before(section);}
   if(section.dataset.version!==String(panel.version)){section.innerHTML=view(panel);section.dataset.version=String(panel.version);}
  }
  async function refresh(ctx,body){
@@ -74,6 +78,7 @@
   if(body)for(const el of section?.querySelectorAll('button,input,select')||[])el.disabled=true;
   try{const d=await call(ctx,body);if(ctx!==panel||ctx.key!==signature())return;
    ctx.data=d;ctx.error='';ctx.note=body?'შენახულია.':'';
+   if(body?.action==='publish')ctx.formValues={};
    if(body&&ctx.id)window.dispatchEvent(new Event('eshop-purchase-milestone-changed'));
   }catch(e){if(ctx!==panel||ctx.key!==signature())return;
    if(e.message==='forbidden'&&ctx.owner){ctx.forbidden=true;section?.remove();return;}
@@ -85,6 +90,13 @@
  }
  let queued=false;
  function queue(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;place();});}
+ document.addEventListener('toggle',event=>{if(event.target.matches?.('[data-seller-fold="pickup"]')&&event.target.open)queue();},true);
+ document.addEventListener('input',event=>{
+  const field=event.target;
+  if(panel?.owner&&panel.key===signature()&&field.form?.matches('[data-pickup-form]')&&['location','address','startsAt','endsAt'].includes(field.name)){
+   (panel.formValues??={})[field.name]=field.value;
+  }
+ });
  const root=document.querySelector(mountHost);
  if(root)new MutationObserver(queue).observe(root,{childList:true,subtree:true});
  window.addEventListener('hashchange',queue);window.addEventListener('eshop-account-changed',queue);
@@ -106,7 +118,11 @@
   event.preventDefault();const values=Object.fromEntries(new FormData(event.target));
   if(!panel.owner){void refresh(panel,{action:'request',slot:values.slot});return;}
   const start=new Date(values.startsAt),end=new Date(values.endsAt);
-  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime()))return;
+  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||start<=new Date()){
+   const status=event.target.closest('[data-pickup-panel]')?.querySelector('[data-pickup-feedback]');
+   if(status)status.textContent=errText.invalid_pickup_slot;
+   return;
+  }
   void refresh(panel,{action:'publish',location:values.location,address:values.address,startsAt:start.toISOString(),endsAt:end.toISOString()});
  });
  const encode=x=>new TextEncoder().encode(x);

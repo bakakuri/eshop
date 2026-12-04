@@ -74,5 +74,9 @@
   if(!x?.paused)return '';
   return '<p class="se-public-pause-note" role="status">მაღაზია დროებით არ იღებს ახალ შეკვეთებს. არსებული მიმოწერა შენარჩუნებულია.</p>';
  }
- window.ShopEasySellerPause=Object.freeze({panel,storefrontNotice});
+ function refresh(){
+  const id=api()?.state.localUserId;if(!id||states.get(id)?.busy)return;
+  states.delete(id);fetchSettings(id);
+ }
+ window.ShopEasySellerPause=Object.freeze({panel,storefrontNotice,refresh});
 })();

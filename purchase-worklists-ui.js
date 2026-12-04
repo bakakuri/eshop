@@ -13,10 +13,11 @@
  const totals=n=>Number.isSafeInteger(n)&&n>=0?n:0;
  let actor=null,snapshot=null,active=null,last=0,timer=0,paintQueued=false,failed=false,refreshAgain=false;
  const route=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
- const slotKind=()=>route()==='orders'?'buyer':route()==='seller-dashboard'?'seller':'';
+ const slotKind=()=>route()==='orders'?'buyer':['seller-dashboard','seller-store'].includes(route())?'seller':'';
  const inbox='[data-act="route:purchase-chats"]',badgeSelector=inbox+' .se-purchase-unread-count';
  const needed=()=>!!slotKind()||!!root.querySelector(inbox)||['purchase-chat','purchase-chats'].includes(route());
- const reset=()=>{active?.abort();active=null;clearTimeout(timer);snapshot=null;last=0;failed=false;refreshAgain=false;actor=api.state.localUserId||null;};
+ const reset=()=>{active?.abort();active=null;clearTimeout(timer);snapshot=null;last=0;failed=false;refreshAgain=false;openQueues.clear();actor=api.state.localUserId||null;};
+ const openQueues=new Set();
  const fmt=new Intl.DateTimeFormat('ka-GE',{dateStyle:'short',timeStyle:'short'});
  const trim=n=>n>99?'99+':String(n);
  function row(item,kind){
@@ -24,14 +25,17 @@
   const expiry=Date.parse(item.expiresAt), activeHold=item.holdState==='active'&&Number.isFinite(expiry)&&expiry>Date.now();
   return '<li><a href="#/purchase-chat?id='+encodeURIComponent(item.id)+'"><div><strong>'+api.safe(item.title||'პროდუქტი')+'</strong><small>'+(kind==='send'&&shipNext[item.stage]?shipNext[item.stage]:stages[item.stage])+(activeHold?' · დაჯავშნილია '+api.safe(fmt.format(expiry))+'-მდე':item.holdState==='expired'?' · ჯავშანს ვადა გაუვიდა':'')+'</small></div><i aria-hidden="true">›</i><span class="se-wl-sr">მიმოწერის გახსნა</span></a></li>';
  }
- function list(data,total,title,description,kind){
+ function list(data,total,title,description,kind,seller=false){
   const rows=(Array.isArray(data)?data:[]).map(item=>row(item,kind)).filter(Boolean);
   return (title?'<h3>'+title+' <span>'+totals(total)+'</span></h3><p>'+description+'</p>':'')+
-   (rows.length?'<ul>'+rows.join('')+'</ul>':'<p>'+(title?'ამ ჯგუფში არაფერია.':'აქტიური შენაძენი არ გაქვს.')+'</p>')+
+   (rows.length?'<ul>'+rows.join('')+'</ul>':'<p>'+(title||seller?'ამ ჯგუფში არაფერია.':'აქტიური შენაძენი არ გაქვს.')+'</p>')+
    (totals(total)>rows.length?'<a class="se-wl-more" href="#/purchase-chats">ყველა მიმოწერა</a>':'');
  }
+ function fold(kind,label,total,inside){
+  return '<details class="se-wl-group" data-work-queue="'+kind+'"'+(openQueues.has(kind)?' open':'')+'><summary><strong>'+label+'</strong><span class="se-wl-count">'+totals(total)+'</span><i aria-hidden="true">›</i></summary><div class="se-wl-inside">'+inside+'</div></details>';
+ }
  function stockList(stock){
-  if(!Array.isArray(stock?.low))return '<div class="se-wl-group"><h3>დაბალი მარაგი</h3><p>მარაგის მონაცემები ჯერ მიუწვდომელია.</p></div>';
+  if(!Array.isArray(stock?.low))return '<p>მარაგის მონაცემები ჯერ მიუწვდომელია.</p>';
   const total=totals(stock.total),threshold=totals(stock.threshold);
   const rows=stock.low.filter(x=>x&&Number.isSafeInteger(x.available)&&x.available>=0&&x.available<=threshold).map(x=>{
    const detail=[x.variantLabel,x.sku?'SKU: '+x.sku:''].filter(Boolean).join(' · ');
@@ -39,24 +43,23 @@
    return '<li class="se-wl-stock-row"><div><strong>'+api.safe(x.title||'პროდუქტი')+'</strong>'+
     (detail?'<small>'+api.safe(detail)+'</small>':'')+'</div><span class="se-wl-stock-count"'+(x.available===0?' data-empty="true"':'')+'>'+quantity+'</span></li>';
   });
-  return '<div class="se-wl-group se-wl-stock"><h3>დაბალი მარაგი <span>'+total+'</span></h3>'+
-   '<p>ხელმისაწვდომია მაქსიმუმ '+threshold+' ცალი. დაჯავშნილი ერთეულები გამოკლებულია.</p>'+
+  return fold('stock','დაბალი მარაგი',total,'<p>ხელმისაწვდომია მაქსიმუმ '+threshold+' ცალი. დაჯავშნილი ერთეულები გამოკლებულია.</p>'+
    (rows.length?'<ul>'+rows.join('')+'</ul>':'<p>დაბალი მარაგის მქონე აქტიური პროდუქტი არ არის.</p>')+
    (total>rows.length?'<p>ნაჩვენებია '+rows.length+' / '+total+'</p>':'')+
-   '<a class="se-wl-more" href="#/seller-products">პროდუქტებისა და მარაგის მართვა</a></div>';
+   '<a class="se-wl-more" href="#/seller-products">პროდუქტებისა და მარაგის მართვა</a>');
  }
  function putWorklist(){
   const kind=slotKind(), logged=actor&&actor===api.state.localUserId;
   let slot=root.querySelector('[data-purchase-worklist]');
-  const target=logged&&kind==='seller'?root.querySelector('.se-seller-dash > h2'):logged&&kind==='buyer'?root.querySelector('.se-chat-order-records, .orders-stack'):null;
+  const target=logged&&kind==='seller'?root.querySelector('[data-seller-worklist-slot]'):logged&&kind==='buyer'?root.querySelector('.se-chat-order-records, .orders-stack'):null;
   if(!target){slot?.remove();return;}
-  if(!slot){slot=document.createElement('section');slot.dataset.purchaseWorklist=kind;slot.className='se-worklist'+(kind==='seller'?' se-worklist-seller':'');slot.setAttribute('aria-labelledby','se-wl-heading');target.before(slot);}
-  const title=kind==='buyer'?'აქტიური შენაძენები':'გამყიდველის სამუშაო სია';
+  if(!slot){slot=document.createElement('section');slot.dataset.purchaseWorklist=kind;slot.className='se-worklist'+(kind==='seller'?' se-worklist-seller':'');slot.setAttribute('aria-labelledby','se-wl-heading');if(kind==='seller')target.append(slot);else target.before(slot);}
+  const title=kind==='buyer'?'აქტიური შენაძენები':'სამუშაო სია';
   let body='<p role="status">იტვირთება…</p>';
   if(!snapshot&&failed)body='<p role="status">სია ვერ ჩაიტვირთა. <button data-wl-retry type="button">ხელახლა ცდა</button></p>';
   else if(kind==='buyer'&&snapshot)body=list(snapshot.buyer.active,snapshot.buyer.total);
   else if(kind==='seller'&&snapshot)body='<div class="se-wl-desk">'+queues.map(([k,label,description])=>
-   '<div class="se-wl-group">'+list(snapshot.seller[k],snapshot.seller.totals?.[k],label,description,k)+'</div>').join('')+stockList(snapshot.stock)+'</div>';
+   fold(k,label,snapshot.seller.totals?.[k],'<p>'+description+'</p>'+list(snapshot.seller[k],snapshot.seller.totals?.[k],null,'',k,true))).join('')+stockList(snapshot.stock)+'</div>';
   if(snapshot&&failed)body='<p role="status">ბოლო განახლება ვერ ჩაიტვირთა. <button data-wl-retry type="button">ხელახლა ცდა</button></p>'+body;
   const markup='<h2 id="se-wl-heading">'+title+'</h2>'+body;
   if(slot._wlMarkup!==markup&&(!slot.contains(document.activeElement)||document.activeElement?.matches('[data-wl-retry]'))){slot.innerHTML=markup;slot._wlMarkup=markup;}
@@ -92,9 +95,13 @@
  }
  let appeared=false;
  new MutationObserver(()=>{repaint();const now=needed();if(now&&!appeared)void refresh();appeared=now;}).observe(root,{childList:true,subtree:true});
+ root.addEventListener('toggle',event=>{
+  const q=event.target.dataset?.workQueue;
+  if(q&&event.target.isConnected){if(event.target.open)openQueues.add(q);else openQueues.delete(q);}
+ },true);
  root.addEventListener('focusout',repaint);
  root.addEventListener('click',e=>{if(e.target.closest('[data-wl-retry]'))void refresh(true);});
- window.addEventListener('hashchange',()=>{repaint();void refresh(route()==='seller-dashboard');});
+ window.addEventListener('hashchange',()=>{repaint();void refresh(slotKind()==='seller');});
  window.addEventListener('eshop-account-changed',()=>{reset();repaint();void refresh();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh();else clearTimeout(timer);});
  api.purchaseWorklistChanged=()=>{void refresh(true);};
