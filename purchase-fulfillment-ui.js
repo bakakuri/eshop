@@ -69,7 +69,7 @@
   if(owner&&panel.forbidden)return;
   let section=document.querySelector('[data-pickup-panel]');
   if(!section){section=document.createElement('section');section.className='se-pickup-panel';section.dataset.pickupPanel='';section.dataset.version='-1';
-   if(owner)mount.append(section);else host.before(section);}
+   if(owner)mount.append(section);else if(document.querySelector('[data-order-logistics]'))document.querySelector('[data-order-logistics]').append(section);else host.before(section);}
   if(section.dataset.version!==String(panel.version)){section.innerHTML=view(panel);section.dataset.version=String(panel.version);}
  }
  async function refresh(ctx,body){

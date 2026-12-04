@@ -128,3 +128,76 @@
 .se-chat-record dd{overflow-wrap:anywhere}
 
 .se-chat-order-tools ul{padding-inline-start:1.35rem;margin:.5rem 0}.se-chat-order-tools li,.se-chat-request p{overflow-wrap:anywhere;white-space:pre-wrap}.se-chat-complaint-photo{display:block;width:min(100%,360px);height:auto;object-fit:contain;max-height:300px;border-radius:.65rem;margin:.5rem 0}.se-chat-order-actions a[aria-current=page]{font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+
+/* Purchase room: overview, line items, progress, delivery and conversation. */
+.phone>.screen.se-chat-room{
+ --order-ink:#32164c;--order-muted:#665077;--order-violet:#67239f;--order-line:#e8d9f1;
+ max-width:790px;padding-inline:clamp(11px,3.8vw,22px);padding-bottom:max(24px,env(safe-area-inset-bottom));scroll-padding-top:10px;
+}
+.se-chat-room .ref-simple-heading{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin-bottom:10px}
+.se-chat-room .ref-simple-heading h1{margin:0;color:var(--order-ink);font-size:clamp(1.13rem,5vw,1.56rem);line-height:1.28;text-align:center}
+.se-chat-room .ref-simple-heading .ref-back-button{min-height:44px;min-width:44px}
+.se-order-hero{
+ padding:14px;border:1px solid #8145aa;border-radius:20px;color:#fff;overflow-wrap:anywhere;box-shadow:0 10px 24px #572c742b;
+ background:radial-gradient(ellipse at 98% 0%,#9651c5 0%,transparent 55%),linear-gradient(145deg,#462067,#642b91 70%,#733caf);
+}
+.se-order-hero-top{display:grid;justify-items:start;gap:6px}
+.se-order-hero-top>strong{font-size:clamp(1.12rem,5.3vw,1.58rem);line-height:1.22;color:#fff}
+.se-order-hero-top>p{margin:0;color:#f8edff;font-size:.81rem;line-height:1.45}
+.se-order-privacy{padding:3px 8px;border-radius:30px;background:#ffe69a;color:#482760;font-size:.69rem;font-weight:850}
+.se-order-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0 0}
+.se-order-totals>div{min-width:0;padding:7px 8px;background:#fff2;border:1px solid #ffe4ff4d;border-radius:11px}
+.se-order-totals>div:nth-child(3){grid-column:1/-1;background:#ffe5a1;color:#41235a;display:flex;justify-content:space-between;align-items:baseline;gap:7px;flex-wrap:wrap}
+.se-order-totals dt{font-size:.72rem;line-height:1.25}
+.se-order-totals dd{margin:2px 0 0;font-weight:850;font-size:.88rem;line-height:1.25;font-variant-numeric:tabular-nums}
+.se-order-jumps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:10px 0 13px}
+.se-order-jumps>.se-chat-button{border-radius:11px;font-size:clamp(.65rem,2.95vw,.83rem);padding:4px 2px;min-width:0;color:#5e268d;background:#fffefa}
+.se-order-products>h2,.se-order-logistics>h2,.se-chat-room .se-chat-conversation h2{margin:0 0 7px;color:var(--order-ink);font-size:1.02rem;line-height:1.3}
+.se-order-products .se-chat-product{padding:11px;margin:0;border-radius:17px}
+.se-order-products .se-chat-product-main{gap:9px;align-items:center}
+.se-order-products .se-chat-product-main>.se-chat-thumbnail{width:63px;height:63px;padding:4px;background:linear-gradient(150deg,#ead8fa,#fff5d5);border-radius:13px}
+.se-order-products .se-chat-product h2{font-size:.9rem}
+.se-order-product-meta{display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:5px;color:var(--order-muted);font-size:.74rem;line-height:1.35}
+.se-order-product-meta strong{color:var(--order-violet);font-size:.94rem}
+.se-order-product-details{border-top:1px solid #efe5f5;margin-top:7px}
+.se-chat-room .se-chat-milestones,.se-order-logistics,.se-chat-room .se-chat-conversation{
+ padding:11px;margin:10px 0;min-width:0;border:1px solid var(--order-line);border-radius:17px;background:#fff;box-shadow:0 5px 16px #48235009;
+}
+.se-chat-room .se-chat-milestones>header{align-items:center}
+.se-chat-room .se-chat-milestones>header small{padding:4px 8px;border-radius:20px;background:#f2e6fb;color:#592779;font-size:.72rem;font-weight:800}
+.se-chat-room .se-order-timeline{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.se-chat-room .se-order-timeline>li{padding:6px;min-height:38px;line-height:1.25}
+.se-chat-room .se-order-timeline>li::before{display:none}
+.se-order-timeline>li>span{display:grid;place-items:center;flex:none;width:21px;height:21px;border-radius:50%;background:#f3eef7;color:#614777;font-size:.7rem;font-weight:850}
+.se-order-timeline>li[data-step=done]>span{background:#e2f5e9;color:#22654a}
+.se-order-timeline>li[aria-current=step]>span{background:#6c2fac;color:#fff}
+.se-chat-room .se-chat-order-actions:empty{display:none}
+.se-chat-room .se-chat-order-actions>.main{box-shadow:0 4px 9px #6522a525}
+.se-chat-room .se-chat-order-actions [data-act="purchase-chat-order-open:cancel"]{color:#8b3451;border-color:#efdae4}
+.se-chat-room .se-chat-order-form :is(input,textarea,select){font-size:16px}
+.se-chat-room .se-order-logistics [data-order-logistics]{display:grid;gap:7px}
+.se-chat-room .se-order-logistics .se-pickup-panel:not([hidden]){margin:0;padding:9px;border-radius:12px;background:#faf5fe;border-color:#e9ddf1}
+.se-chat-room .se-order-logistics .se-pickup-panel h2{font-size:.92rem;color:var(--order-ink)}
+.se-chat-room .se-order-logistics .se-pickup-panel p{margin:5px 0;font-size:.79rem}
+.se-order-logistics-empty{margin:0;color:var(--order-muted);font-size:.8rem}
+.se-order-logistics:has([data-order-logistics]>.se-pickup-panel:not([hidden])) .se-order-logistics-empty{display:none}
+.se-chat-room .esh-aftercare{padding:10px 11px;margin-block:8px}
+.se-chat-room .esh-aftercare h2{margin:0}
+.se-chat-room .se-chat-conversation>header{display:grid;gap:2px}
+.se-chat-room .se-chat-conversation .se-chat-roles{margin:0 0 7px}
+.se-chat-room .se-chat-conversation .se-chat-history-actions:not(:empty){display:flex;flex-wrap:wrap;gap:6px;margin:0 0 7px}
+.se-chat-room .se-chat-conversation .se-chat-history-actions>.se-chat-button{font-size:.73rem}
+.se-chat-room .se-chat-messages{min-height:88px;padding:8px;background:linear-gradient(145deg,#faf5ff,#f7effb)}
+.se-chat-room .se-chat-message{padding:7px 9px}
+.se-chat-room .se-chat-compose{gap:7px;margin-top:9px}
+.se-chat-room .se-chat-compose textarea{min-height:58px}
+.se-chat-room .se-chat-compose>.se-order-composer-actions{gap:8px}
+.se-chat-room .se-chat-compose>.se-order-composer-actions small{font-size:.72rem}
+.se-chat-room .se-chat-compose>.se-order-composer-actions button{min-width:86px}
+@media(min-width:650px){
+ .se-order-hero,.se-chat-room .se-chat-milestones,.se-order-logistics,.se-chat-room .se-chat-conversation{padding:16px}
+ .se-chat-room .se-order-timeline{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .se-chat-room .se-order-logistics [data-order-logistics]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+}
+.se-order-payment-note{display:block;color:#f1ddfb;font-size:.73rem;margin-top:8px}
+.se-order-hero>.se-chat-button{margin-top:8px;background:#ffe69a;color:#482760;border-color:#ffe69a}

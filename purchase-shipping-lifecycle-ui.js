@@ -68,10 +68,11 @@
   if(!host||host.dataset.chatId!==id||!validId(id)||!validId(who)){
    if(ctx){ctx.abort.abort();ctx.section.remove();ctx=null;}return;
   }
+  const place=section=>{const logistics=document.querySelector('[data-order-logistics]');if(logistics)logistics.prepend(section);else host.before(section);};
   if(ctx?.id!==id||ctx?.actor!==who){if(ctx){ctx.abort.abort();ctx.section.remove();}
    const section=document.createElement('section');section.className='se-pickup-panel';section.dataset.shippingLifecycle='';section.hidden=true;
-   ctx={id,actor:who,section,abort:new AbortController()};host.before(section);void fetchPanel(ctx);
-  }else if(!ctx.section.isConnected){host.before(ctx.section);paint(ctx);}
+   ctx={id,actor:who,section,abort:new AbortController()};place(section);void fetchPanel(ctx);
+  }else if(!ctx.section.isConnected){place(ctx.section);paint(ctx);}
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest?.('[data-ship-action]');if(!ctx||!b||!ctx.section.contains(b))return;
