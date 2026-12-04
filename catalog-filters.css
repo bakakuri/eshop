@@ -285,8 +285,8 @@
 }
 .phone .se-luxe-card .se-home-product-title {display:block;min-height:32px}
 .phone .se-luxe-card>.ref-product-meta h3,.phone>.screen .se-luxe-card>.ref-product-meta h3 {
-  font-size:clamp(11px,3.2vw,17px)!important;
-  margin:2px 0 0;letter-spacing:-.012em;
+  font-size:clamp(11px,3.05vw,16px)!important;font-weight:500;
+  margin:2px 0 0;letter-spacing:0;text-shadow:none;
 }
 .phone .se-luxe-card .ref-product-price {
   grid-template-columns:minmax(0,1fr);justify-items:start;
@@ -350,7 +350,7 @@
 .phone .se-luxe-card .ref-product-price{
  align-items:center;justify-items:stretch;grid-template-columns:minmax(0,1fr) auto;gap:3px;margin:2px 0;
 }
-.phone .se-luxe-card .ref-new-price{font-size:clamp(.81rem,4.35vw,1.48rem);overflow-wrap:anywhere}
+.phone .se-luxe-card .ref-new-price{font-size:clamp(.79rem,3.72vw,1.15rem);font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
 .phone .se-luxe-card .shop-price-pair{min-width:0;gap:1px 5px}
 .phone .se-luxe-card .se-card-stock{
  --pill-bg:#eee9f2;--pill-ink:#513f62;--pill-dot:#776586;

@@ -50,6 +50,12 @@ try {
  await results.getByRole('link',{name:'უსადენო ყურსასმენი',exact:true}).waitFor();
  assert.equal(await cards.count(),1);
  assert.equal(await cards.locator('[data-se-compare]').count(),0);
+ const type=await cards.first().evaluate(card=>{
+  const name=getComputedStyle(card.querySelector('h3')),price=getComputedStyle(card.querySelector('.ref-new-price'));
+  return {titleWeight:Number(name.fontWeight),priceWeight:Number(price.fontWeight),priceSize:parseFloat(price.fontSize)};
+ });
+ assert.deepEqual([type.titleWeight,type.priceWeight],[500,800]);
+ assert.ok(type.priceSize>=12&&type.priceSize<15,'mobile price is compact and legible');
  await cards.getByRole('button',{name:/^შეიძინე:/}).waitFor();
  await cards.getByRole('button',{name:'კალათაში',exact:true}).waitFor();
  assert.equal(await cards.locator('.ref-product-price > .se-card-stock').getAttribute('data-stock-level'),'4');
