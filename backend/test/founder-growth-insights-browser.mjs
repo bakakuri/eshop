@@ -30,10 +30,10 @@ try {
      if(!isFounder)return body({error:'forbidden'},403);
      return body(u.searchParams.get('view')==='funnel'?{open:8,cart:4,chat:2,confirmed:1,since:'2026-03-01T10:00:00Z'}:{entries:[row]});
     }
-    if(p==='/api/v1/admin')return body({products:[],categories:[],orders:[],brands:[],sellers:[],media:[],customers:[]});
-    if(p==='/api/v1/admin/store-applications/count')return body({pending:0});
-    if(p==='/api/v1/admin/taxonomy-requests')return body({requests:[],pending:0});
-    if(p==='/api/v1/admin/today')return body({applications:[],reports:[],stalled:[]});
+    if(p==='/api/v1/admin')return body({products:[{...product,reserved:0}],categories:[productCategory],orders:[],brands:[],sellers:[],media:[],users:[{id:actor}],customers:[]});
+    if(p==='/api/v1/admin/store-applications/count')return body({pending:2});
+    if(p==='/api/v1/admin/taxonomy-requests')return body({requests:[],pending:1});
+    if(p==='/api/v1/admin/today')return body({pendingApplications:2,pendingReports:3,stalledCount:0,stallHours:72,stalled:[]});
     if(p==='/api/v1/admin/catalog-history')return body({entries:[]});
     if(p.startsWith('/api/'))return body({error:'fixture_only'},404);
     if(!/^\/[A-Za-z0-9._/-]+$/.test(p)||p.includes('..'))return requestRoute.abort();
@@ -43,6 +43,16 @@ try {
   await page.goto(host+'/#/'+route);return page;
  };
  const founder=await open(true,'admin-dashboard');
+ const hub=founder.locator('main.se-dash');
+ await hub.getByRole('heading',{name:'განაცხადები და სწრაფი მოქმედებები'}).waitFor();
+ await hub.getByText('შეფერხებული შეკვეთა ვერ მოიძებნა.',{exact:true}).waitFor();
+ assert.equal(await hub.locator('.se-dash-metric').count(),4);
+ assert.equal(await hub.locator('.se-dash-today-link strong').allTextContents().then(x=>x.join(',')),'2,3');
+ assert.equal(await hub.locator('.se-dash-shortcuts [data-act="route:admin-requests?filter=pending"]').count(),1);
+ assert.equal(await hub.locator('[data-dash-report]').getAttribute('open'),null);
+ assert.ok(await hub.evaluate(x=>x.scrollWidth<=x.clientWidth+1&&x.querySelector('.se-dash-primary').getBoundingClientRect().top<x.querySelector('.se-dash-directory').getBoundingClientRect().top));
+ if(process.env.ESHOP_ADMIN_SCREENSHOT)await founder.screenshot({path:process.env.ESHOP_ADMIN_SCREENSHOT});
+ await hub.getByText('ანალიტიკა და მიწოდება',{exact:true}).click();
  const funnel=founder.locator('[data-founder-growth=funnel]');
  await funnel.getByRole('heading',{name:'გაყიდვების გზა'}).waitFor();
  await funnel.getByText('50% წინა საფეხურიდან',{exact:true}).first().waitFor();
@@ -50,6 +60,13 @@ try {
  await funnel.getByRole('combobox').selectOption('7');
  await founder.waitForFunction(()=>document.querySelector('[data-founder-growth=funnel] select')?.value==='7');
  assert.ok(requests.some(r=>r.days==='7')||await founder.waitForResponse(r=>r.url().includes('days=7')));
+ await founder.goto(host+'/#/admin-menu');
+ await founder.getByRole('heading',{name:'მართვის მენიუ',exact:true}).waitFor();
+ assert.equal(await founder.locator('main .se-admin-group').count(),3);
+ await founder.goto(host+'/#/admin-dashboard');
+ await founder.locator('.se-dash-shortcuts [data-act="local-admin-new-product"]').click();
+ await founder.waitForURL(/#\/admin-products$/);
+ await founder.locator('#localAdminForm').waitFor();
  await founder.goto(host+'/#/admin-audit');
  const journal=founder.locator('[data-founder-growth=journal]');
  await journal.getByText(/Test <name>/).waitFor();
@@ -65,6 +82,6 @@ try {
  if(!requests.some(r=>r.product?.productId===product.id))await customer.waitForResponse(r=>r.url().includes('/catalog/product-open'));
  assert.equal(requests.filter(r=>r.product?.productId===product.id).length,1);
  assert.deepEqual(errors,[]);
- console.log('360px founder funnel and journal, restricted access, timer-and-actor product view PASS');
+ console.log('360px admin dashboard layout and statistics, modules and add product, founder funnel and journal, restricted access PASS');
 }finally{await browser.close();}
 async function journalist(j){return (await j.locator('del').textContent())==='მომხმარებელი'&&(await j.locator('ins').textContent())==='კატალოგის მმართველი';}

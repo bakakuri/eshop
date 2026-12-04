@@ -10,8 +10,15 @@
  async function request(url,body){const r=await fetch(url,{cache:'no-store',credentials:'same-origin',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'history_unavailable');return j;}
  const label=v=>v===null||v===''?'არ არის':typeof v==='boolean'?(v?'კი':'არა'):String(v);
  function showToday(el,data){
-  const link=(href,text,n)=>'<li><a href="'+href+'">'+text+' <strong>'+esc(n)+'</strong></a></li>';
-  el.innerHTML='<section class="se-chat-record" aria-label="დღეს მოსაგვარებელი"><h2>დღეს მოსაგვარებელი</h2><ul>'+link('#/admin-sellers?filter=pending','მაღაზიების განსახილველი განაცხადები',data.pendingApplications)+link('#/notifications?panel=listing-reports','განუხილველი განცხადებების შეტყობინებები',data.pendingReports)+'</ul><h3>შეფერხებული შეკვეთები · '+esc(data.stalledCount)+'</h3><p>ბოლო ეტაპიდან '+esc(data.stallHours)+' საათზე მეტია გასული.</p>'+(data.stalled.length?'<ul>'+data.stalled.map(r=>'<li><a href="'+(r.kind==='chat'?'#/purchase-chat?id=':'#/admin-orders?focus=')+encodeURIComponent(r.id)+'">'+esc(stage[r.stage]||r.stage)+' · '+esc(date(r.lastProgressAt))+'</a></li>').join('')+'</ul>':'<p>შეფერხებული შეკვეთა ვერ მოიძებნა.</p>')+'<a href="#/admin-audit">ცვლილებების ისტორია</a> '+btn('refresh','განახლება')+'</section>';
+  const count=v=>Number.isSafeInteger(v)&&v>=0?new Intl.NumberFormat('ka-GE').format(v):'–';
+  const link=(href,text,n,icon)=>'<a class="se-dash-today-link" href="'+href+'"><span class="se-dash-menu-icon"><img alt="" src="/assets/icons/'+icon+'-purple.png"></span><span>'+text+'</span><strong>'+esc(count(n))+'</strong></a>';
+  const stalled=Array.isArray(data.stalled)?data.stalled:[];
+  el.innerHTML='<section class="se-dash-section" aria-labelledby="se-dash-today"><header class="se-dash-section-head"><div><p>დღის პრიორიტეტები</p><h2 id="se-dash-today">დღეს მოსაგვარებელი</h2></div>'+btn('refresh','განახლება')+'</header>'+
+   '<div class="se-dash-today-links">'+link('#/admin-sellers?filter=pending','მაღაზიების განსახილველი განაცხადები',data.pendingApplications,'package')+link('#/notifications?panel=listing-reports','განუხილველი განცხადებების შეტყობინებები',data.pendingReports,'bell')+'</div>'+
+   '<div class="se-dash-stalled"><div><span class="se-dash-menu-icon"><img alt="" src="/assets/icons/clock-purple.png"></span><h3>შეფერხებული შეკვეთები</h3><strong>'+esc(count(data.stalledCount))+'</strong></div>'+
+   (Number.isSafeInteger(data.stallHours)?'<p>ბოლო ეტაპიდან '+esc(data.stallHours)+' საათზე მეტია გასული.</p>':'')+
+   (stalled.length?'<ul>'+stalled.map(r=>'<li><a href="'+(r.kind==='chat'?'#/purchase-chat?id=':'#/admin-orders?focus=')+encodeURIComponent(r.id)+'">'+esc(stage[r.stage]||r.stage)+' · '+esc(date(r.lastProgressAt))+'</a></li>').join('')+'</ul>':typeof data.stalledCount==='number'?'<p>შეფერხებული შეკვეთა ვერ მოიძებნა.</p>':'')+'</div>'+
+   '<a class="se-dash-history" href="#/admin-audit">ცვლილებების ისტორია <span aria-hidden="true">→</span></a></section>';
  }
  function showHistory(el,data,status=''){
   const line=e=>{const before=e.before||{},after=e.after||{};
