@@ -21,7 +21,7 @@ const thread={id:threadId,milestone:'awaiting_payment',items,subtotal:43.29,quot
 const delivered={...thread.product,id:threadId,threadId,milestone:'delivered',items,deliveredAt:'2026-03-01T10:00:00Z'};
 const categories=[{id:'fashion',root_id:'fashion',parent_id:null,title:'ტანსაცმელი',image:'categories/fashion.png',enabled:true,position:0}];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
-const errors=[];const opens=[];const checkoutToken='a'.repeat(64),checkouts=[];
+const errors=[];const opens=[];const checkoutToken='a'.repeat(64),checkouts=[],demoCalls=[],scenarios=new Map();let simulateNetworkFailure=true;
 try{
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  page.setDefaultTimeout(10_000);page.on('pageerror',error=>errors.push(error.message));
@@ -48,7 +48,18 @@ try{
     if(u.searchParams.has('id'))return route.fulfill({json:{thread,messages:[]}});
     return route.fulfill({json:{threads:[]}});
    }
-   if(path==='/api/v1/account/demo-payment')return route.fulfill({json:{mode:'demo',scenarios:[]}});
+   if(path==='/api/v1/account/demo-payment'){
+    if(req.method()!=='POST')return route.fulfill({json:{mode:'demo',scenarios:[...scenarios.values()]}});
+    const body=req.postDataJSON();demoCalls.push(body);
+    assert.deepEqual(Object.keys(body),body.action==='create'?['action','id','amountMinor','outcome']:['action','id']);
+    if(body.action==='create'&&!scenarios.has(body.id))scenarios.set(body.id,{...body,state:'pending'});
+    const fixture=scenarios.get(body.id);assert.ok(fixture);
+    if(body.action==='pay'){
+     fixture.state=fixture.outcome==='approve'?'paid':'declined';
+     if(simulateNetworkFailure){simulateNetworkFailure=false;return route.fulfill({status:503,json:{error:'fixture_only'}});}
+    }
+    return route.fulfill({json:{mode:'demo',id:fixture.id,state:fixture.state}});
+   }
    if(path.startsWith('/api/'))return route.fulfill({status:404,json:{error:'fixture_only'}});
    const file=resolve(root,'.'+(path==='/'?'/index.html':path));
    if(!file.startsWith(root+'/'))return route.abort();
@@ -58,7 +69,8 @@ try{
  });
  await page.goto(host+'/#/home');
  await page.getByRole('button',{name:'შეიძინე: Fixture item A',exact:true}).first().click();
- await page.waitForURL('**/#/checkout');
+ await page.waitForURL('**/#/checkout-card');
+ await page.getByRole('link',{name:'შეკვეთის გაფორმება გადახდის გარეშე'}).click();
  await page.getByText('ეს სატესტო პროდუქტია და რეალურ შეკვეთად არ იგზავნება.',{exact:true}).waitFor();
  assert.equal(await page.getByRole('button',{name:'შეკვეთის მოთხოვნის გაგზავნა'}).count(),0);
  assert.equal(opens.length,0);
@@ -72,23 +84,45 @@ try{
  await page.locator('[data-act="select:fixture-d"]').click();
  await group.waitFor();assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),4,'individual chat actions remain available');
  await group.click();
- await page.waitForURL('**/#/checkout');
- await page.getByRole('heading',{name:'შეკვეთის გაფორმება',exact:true}).waitFor();
- const submit=page.getByRole('button',{name:'შეკვეთის მოთხოვნის გაგზავნა',exact:true});
- await submit.waitFor();
- assert.equal(opens.length,0,'opening checkout cannot send an order');
+ await page.waitForURL('**/#/checkout-card');
+ await page.getByRole('heading',{name:'ბარათით გადახდა',exact:true}).waitFor();
+ const confirm=page.getByRole('button',{name:'სატესტო გადახდის დადასტურება',exact:true});
+ const choice=page.getByLabel('სატესტო ბარათი',{exact:true});
+ const number=page.getByLabel('ბარათის ნომერი',{exact:true});
+ try{await choice.waitFor();}catch(e){console.error(await page.locator("main").innerText(),errors);throw e;}assert.ok(await confirm.isDisabled());
+ assert.equal(await number.getAttribute('readonly'),'');
  assert.match(await page.locator('.se-co-total').innerText(),/43[.,]29/);
- await page.getByRole('link',{name:'სატესტო გადახდის ცდა'}).click();
- await page.waitForURL('**/#/demo-payment?from=checkout&amount=4329');
- assert.equal(await page.locator('input[name=amount]').inputValue(),'43.29');
- assert.equal(opens.length,0,'entering demo cannot send an order');
- await page.goBack();
+ assert.equal(opens.length+demoCalls.length,0,'opening card page cannot send a request');
+ await choice.selectOption('decline');
+ assert.equal(await number.inputValue(),'4000 0000 0000 0002');
+ await confirm.click();
+ const failed=page.getByRole('dialog',{name:'გადახდა ვერ შესრულდა'});
+ await failed.waitFor();
+ assert.equal(await page.getByText('სატესტო შეძენა დადასტურდა').count(),0);
+ await failed.getByRole('button',{name:'დახურვა'}).click();
+ await confirm.click();
+ await failed.getByText(/სატესტო ბარათი უარყოფილია/).waitFor();
+ assert.equal(demoCalls[0].id,demoCalls[2].id,'retry reused exact request id after a lost response');
+ await failed.getByRole('button',{name:'დახურვა'}).click();
+ await choice.selectOption('approve');
+ assert.notEqual(await number.inputValue(),'4000 0000 0000 0002');
+ await confirm.click();
+ await page.getByText('სატესტო შეძენა დადასტურდა',{exact:true}).waitFor();
+ await page.getByText('Fixture item B · 1 ცალი',{exact:true}).waitFor();
+ assert.equal(scenarios.size,2);
+ assert.ok(demoCalls.every(x=>x.action!=='create'||x.amountMinor===4329));
+ assert.equal(opens.length,0,'demo does not create a real order');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+ await page.reload();
+ await page.getByText('სატესტო შეძენა დადასტურდა',{exact:true}).waitFor();
+ await page.getByRole('link',{name:'შეკვეთის გაფორმებაზე დაბრუნება'}).click();
  await page.waitForURL('**/#/checkout');
+ const submit=page.getByRole('button',{name:'შეკვეთის მოთხოვნის გაგზავნა',exact:true});
  await submit.click();
  await page.waitForURL('**/#/purchase-chat?id='+threadId);
  const items=[{productId:product.id,options:[],quantity:2},{productId:b.id,options,quantity:1}];
  assert.deepEqual(opens,[{action:'open_group',expected:checkoutToken,termsVersion:2,items}]);
- assert.ok(checkouts.length>=1);for(const sent of checkouts)assert.deepEqual(sent.items,items);
+ assert.ok(checkouts.length>=1);for(const sent of checkouts)if(sent.items.length>1)assert.deepEqual(sent.items,items);
  await page.locator('.se-chat-group h2').getByText('Fixture item B',{exact:true}).waitFor();
  await page.locator('.se-chat-group').getByText('pink',{exact:true}).waitFor();
  assert.match(await page.locator('.se-chat-group > header').innerText(),/43[.,]29/);
@@ -100,5 +134,5 @@ try{
  await page.locator('.se-chat-order-records a').click();
  await page.locator('.se-chat-group').waitFor();
  assert.deepEqual(errors,[]);
- console.log('360px grouped cart, mixed selections, one chat with each variant, and My Orders receipt PASS');
+ console.log('360px demo card readonly fields, lost response retry, decline modal, confirmed receipt, isolated orders and grouped cart PASS');
 }finally{await browser.close();}

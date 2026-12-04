@@ -24,7 +24,7 @@ test('sandbox page renders explicit demo warning, synthetic histories and only v
  const location={hash:'#/demo-payment'},doc={addEventListener(){}};
  runInNewContext(await readFile(new URL('../../demo-payment-ui.js',import.meta.url),'utf8'),{
   window:{ShopEasyStudio:api,ShopEasyPublicStore:{},addEventListener(){}},location,document:doc,
-  queueMicrotask,AbortController,fetch:async(url,options)=>{
+  queueMicrotask,AbortController,URLSearchParams,fetch:async(url,options)=>{
    assert.equal(url,'/api/v1/account/demo-payment');assert.equal(options.cache,'no-store');
    return {ok:true,json:async()=>({mode:'demo',scenarios:demos.map(state=>({id,amountMinor:2500,state,events:[{kind:'created'}]}))})};
   }
