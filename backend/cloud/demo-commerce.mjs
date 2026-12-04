@@ -15,7 +15,7 @@ const rateSql=`INSERT INTO shop.public_auth_rate_limits(bucket,window_start,atte
  VALUES($1,to_timestamp(floor(extract(epoch from statement_timestamp())/60)*60),1)
  ON CONFLICT(bucket,window_start) DO UPDATE SET attempts=shop.public_auth_rate_limits.attempts+1
  WHERE shop.public_auth_rate_limits.attempts<$2 RETURNING attempts`;
-const errors={unauthorized:401,forbidden:403,not_found:404,invalid:400,conflict:409,stock:409,unavailable:409,expired:409,limit:429,pending:409,store_unavailable:409,stock_unavailable:409,tracking_required:400,return_pending:409};
+const errors={unauthorized:401,forbidden:403,not_found:404,invalid:400,conflict:409,stock:409,unavailable:409,expired:409,limit:429,pending:409,store_unavailable:409,stock_unavailable:409,tracking_required:400,return_pending:409,price_changed:409,return_quote_changed:409,legacy_amount_refund:409};
 
 export function parseDemoCheckout(body){
  const fields=['action','items','delivery','city','coupon','useCredit'];
@@ -63,8 +63,9 @@ async function quote(c,parts){
  const creditMinor=useCredit?Math.min(300,Math.max(0,subtotalMinor-discountMinor-1)):0;
  const totalMinor=subtotalMinor+shippingMinor-discountMinor-creditMinor;
  if(!amount(totalMinor))throw invalid();
- const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor]);
- return {items,storeId,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cities.get(city)||'',coupon,
+ const [minDays,maxDays]=delivery==='pickup'?[0,1]:city==='tbilisi'?[1,2]:[2,3];
+ const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays]);
+ return {items,storeId,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cities.get(city)||'',coupon,minDays,maxDays,
   stock:[...stock.values()],token:quoteKey};
 }
 
@@ -80,13 +81,24 @@ function normalizeAction(body){
   return {action,id,data:{status:body.status,tracking:body.tracking||'',role}};
  if(['dispute','resolve_dispute'].includes(action)&&hasOnly(body,['action','id','reason'])&&safeText(body.reason,500))
   return {action,id,data:{reason:body.reason.trim()}};
- if(action==='return'&&hasOnly(body,['action','id','amountMinor','reason'])&&amount(body.amountMinor)&&safeText(body.reason,500))
-  return {action,id,data:{amountMinor:body.amountMinor,reason:body.reason.trim()}};
+ if(action==='return_quote'||action==='return_lines'){
+  const quoteOnly=action==='return_quote';
+  if(!hasOnly(body,quoteOnly?['action','id','lines']:['action','id','lines','expected','reason'])||
+   !Array.isArray(body.lines)||body.lines.length<1||body.lines.length>10||
+   !quoteOnly&&(!safeText(body.reason,500)||body.reason.trim().length<3||typeof body.expected!=='string'||!/^[a-f0-9]{32}$/.test(body.expected)))throw invalid();
+  const used=new Set();
+  const lines=body.lines.map(l=>{
+   if(!l||typeof l!=='object'||Array.isArray(l)||!hasOnly(l,['line','quantity'])||!Number.isInteger(l.line)||l.line<0||l.line>9||
+    !Number.isInteger(l.quantity)||l.quantity<1||l.quantity>99||used.has(l.line))throw invalid();
+   used.add(l.line);return {line:l.line,quantity:l.quantity};
+  }).sort((a,b)=>a.line-b.line);
+  return {action,id,data:{lines,...(!quoteOnly?{expected:body.expected,reason:body.reason.trim()}:{})}};
+ }
  if(action==='refund'&&hasOnly(body,['action','id','returnId','decision','reason'])&&uuid(body.returnId)&&['approved','rejected'].includes(body.decision)&&safeText(body.reason,500))
   return {action,id,data:{id:body.returnId,decision:body.decision,reason:body.reason.trim()}};
  throw invalid();
 }
-const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_workflow($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
+const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_lines($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
 const unwrap=r=>{
  if(r?.error)throw fail(Object.hasOwn(errors,r.error)?errors[r.error]:409,'demo_commerce_'+r.error);
  if(!r||r.mode!=='demo')throw fail(503,'demo_commerce_unavailable');
@@ -100,7 +112,7 @@ export async function demoCommerce(pool,user,query,body=null){
   (before!==null||beforeId!==null)&&(!roles.includes(role)||!uuid(beforeId)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(before||'')||!Number.isFinite(Date.parse(before))))throw invalid();
  if(body!==null&&(!body||typeof body!=='object'||Array.isArray(body)))throw invalid();
  if(body&&[...query.keys()].length)throw invalid();
- const category=body&&['quote','create'].includes(body.action)?body.action:body?'write':'read';
+ const category=body&&['quote','create'].includes(body.action)?body.action:body?.action==='return_quote'?'quote':body?'write':'read';
  const rate=category==='read'?60:category==='quote'?24:category==='create'?12:30;
  if(!(await pool.query(rateSql,[hash(['demo-commerce',category,user.id]),rate])).rowCount)throw fail(429,'try_again_later');
  return actorTxn(pool,user.id,async c=>{

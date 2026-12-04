@@ -49,3 +49,10 @@
 .se-pay-breakdown>div{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
 .se-pay-breakdown dd{margin:0;white-space:nowrap;font-weight:700}
 .se-pay-card .se-pay-processing{background:#fff1cd;border-radius:9px;padding:8px;color:#65471d}
+.se-cart-split{margin-block:12px 4px;min-width:0}
+.se-cart-split ol{margin:0;padding:0;display:grid;gap:8px;list-style:none}
+.se-cart-split li{background:#f8f3ff;border:1px solid #e8def5;border-radius:12px;padding:10px;display:grid;gap:6px;min-width:0}
+.se-cart-split li>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:3px 8px;color:#332047}
+.se-cart-split li small,.se-cart-split li span{color:#59456a;font-size:.81rem;overflow-wrap:anywhere}
+.se-cart-split li button{margin:0}
+.se-pay-split-status,.se-pay-eta{margin:.5rem 0;padding:.6rem .75rem;border-radius:.65rem;background:#f8f3ff;color:#4d3369;overflow-wrap:anywhere}

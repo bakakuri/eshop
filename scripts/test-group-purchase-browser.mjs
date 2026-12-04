@@ -58,7 +58,7 @@ try{
     assert.ok(!['cardNumber','number','expiry','cvc'].some(k=>Object.hasOwn(body,k)));
     if(body.action==='quote')return route.fulfill({json:{mode:'demo',quote:{
      token:checkoutToken,items:[{id:product.id,title:product.title,quantity:2,unitMinor:1215},{id:b.id,title:b.title,quantity:1,unitMinor:1899}],
-     currency:'GEL',subtotalMinor:4329,shippingMinor:body.delivery==='courier'?500:0,discountMinor:0,creditMinor:0,totalMinor:4329+(body.delivery==='courier'?500:0)
+     currency:'GEL',subtotalMinor:4329,shippingMinor:body.delivery==='courier'?500:0,minDays:body.delivery==='courier'?1:0,maxDays:body.delivery==='courier'?2:1,discountMinor:0,creditMinor:0,totalMinor:4329+(body.delivery==='courier'?500:0)
     }}});
     if(body.action==='create'){
      assert.equal(body.expected,checkoutToken);
@@ -92,14 +92,13 @@ try{
  assert.equal(opens.length,0);
  await page.goto(host+'/#/cart');
  const group=page.locator('[data-act="purchase-chat-cart-group"]');
- await page.getByText('ერთად მონიშნე მხოლოდ ერთი დადასტურებული მაღაზიის ნივთები.',{exact:true}).waitFor();
+ const split=page.locator('[data-act^="checkout-group:"]');
+ await page.getByText('კალათა ავტომატურად იყოფა მაღაზიისა და ვალუტის მიხედვით.',{exact:false}).waitFor();
+ assert.equal(await split.count(),3);
  assert.equal(await group.count(),0);
- await page.locator('[data-act="select:fixture-c"]').click();
- await page.getByText('ერთ საუბარში მხოლოდ ერთი ვალუტის ნივთები ერთიანდება.',{exact:true}).waitFor();
- assert.equal(await group.count(),0);
- await page.locator('[data-act="select:fixture-d"]').click();
- await group.waitFor();assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),4,'individual chat actions remain available');
- await group.click();
+ assert.equal(await page.locator('[data-act="purchase-chat-cart"]').count(),4,'individual chat actions remain available');
+ await split.first().click();
+ await page.locator('.se-pay-split-status').getByText('შეკვეთა 1 / 3').waitFor();
  await page.waitForURL('**/#/checkout-card');
  await page.getByRole('heading',{name:'ბარათით გადახდა',exact:true}).waitFor();
  const confirm=page.getByRole('button',{name:'სატესტო გადახდის დადასტურება',exact:true});
@@ -112,6 +111,7 @@ try{
  await page.getByLabel('სატესტო ქალაქი',{exact:true}).selectOption('tbilisi');
  await page.getByRole('button',{name:'გადაამოწმე საბოლოო თანხა'}).click();
  await page.locator('.se-co-total').getByText(/48[.,]29/).waitFor();
+ await page.locator('.se-pay-eta').getByText(/1–2 სამუშაო დღე/).waitFor();
  await choice.selectOption('decline');
  assert.equal(await number.inputValue(),'4000 0000 0000 0002');
  await confirm.click();
@@ -144,7 +144,18 @@ try{
  await page.getByRole('button',{name:'გაგზავნა',exact:true}).click();
  await page.getByText('Disposable browser chat',{exact:true}).waitFor();
  await page.goBack();
- await page.getByRole('link',{name:'შეკვეთის გაფორმებაზე დაბრუნება'}).click();
+ await page.getByRole('button',{name:'მომდევნო შეკვეთის გაფორმება'}).click();
+ await page.locator('.se-pay-split-status').getByText('შეკვეთა 2 / 3').waitFor();
+ assert.equal(demoCalls.filter(x=>x.action==='create').length,2,'advancing the split does not create another unpaid order');
+ await page.goto(host+'/#/cart');
+ await page.locator('[data-act="checkout-group:0"]').click();
+ await page.getByText('სატესტო შეძენა დადასტურდა',{exact:true}).waitFor();
+ assert.equal(demoCalls.filter(x=>x.action==='create').length,2,'reopening an already confirmed group restores the receipt instead of charging again');
+ await page.goto(host+'/#/cart');
+ await page.locator('[data-act="select:fixture-c"]').click();
+ await page.locator('[data-act="select:fixture-d"]').click();
+ await group.click();
+ await page.getByRole('link',{name:'შეკვეთის გაფორმება გადახდის გარეშე'}).click();
  await page.waitForURL('**/#/checkout');
  const submit=page.getByRole('button',{name:'შეკვეთის მოთხოვნის გაგზავნა',exact:true});
  await submit.click();

@@ -12,6 +12,7 @@
  Object.assign(events,{dispute_opened:'დავა გაიხსნა',dispute_resolved:'დავა გადაწყდა'});
  const returns={requested:'განხილვაშია',pending:'განხილვაშია',approved:'დადასტურდა',rejected:'უარყოფილია'};
  const errors={unauthorized:'გასაგრძელებლად შედი საკუთარ ანგარიშში.',forbidden:'ამ შეკვეთაზე ამ მოქმედების უფლება არ გაქვს.',not_found:'შეკვეთა ვერ მოიძებნა.',conflict:'ამ ეტაპზე ეს მოქმედება შეუძლებელია. განაახლე შეკვეთა.',invalid:'შეყვანილი მონაცემები გადაამოწმე.',stock:'სატესტო მარაგი აღარ არის საკმარისი.',limit:'სატესტო ჩანაწერების ლიმიტი ამოიწურა.',tracking_required:'კურიერისთვის მიუთითე სატესტო ტრეკინგის კოდი.',return_pending:'ამ შეკვეთაზე ერთ დაბრუნებას უკვე განვიხილავთ.',try_again_later:'დაელოდე და სცადე ხელახლა.'};
+ Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთს დასაბრუნებელი თანხა არ აქვს.'});
  const lookup=(dictionary,key,fallback)=>Object.hasOwn(dictionary,key)?dictionary[key]:fallback;
  const failText=error=>lookup(errors,String(error||'').replace(/^demo_commerce_/,''),'ვერ შესრულდა. სცადე ხელახლა.');
  const uuid=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
@@ -56,6 +57,10 @@
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok||d.mode!=='demo')throw Error(d.error||(r.status===401?'unauthorized':r.status===403?'forbidden':r.status===404?'not_found':'unavailable'));
+  if(body?.action==='return_quote'){
+   if(!/^[a-f0-9]{32}$/.test(d.quote?.token||'')||integer(d.quote.amountMinor)<1)throw Error('invalid');
+   return d.quote;
+  }
   if(c.id&&d.order?.id!==c.id)throw Error('not_found');
   if(!c.id&&!Array.isArray(d.orders))throw Error('unavailable');
   return c.id?d.order:d;
@@ -162,9 +167,10 @@
   const tracking=o.tracking||timeline.findLast(e=>e.tracking)?.tracking;
   const next=lookup({unfulfilled:'preparing',pending:'preparing',new:'preparing',confirmed:'preparing',not_started:'preparing',preparing:'shipped',shipped:'delivered'},o.fulfillmentStatus,null);
   const ready=['paid','partially_refunded'].includes(o.paymentStatus);
+  const daysValid=Number.isSafeInteger(o.minDays)&&Number.isSafeInteger(o.maxDays)&&o.minDays>=0&&o.maxDays>=o.minDays;
   const label=role==='buyer'?'ჩაბარების დადასტურება':lookup({preparing:'მომზადების დაწყება',shipped:'გაგზავნის მონიშვნა',delivered:'ჩაბარების მონიშვნა'},next,'განახლება');
   return section('მიწოდება','<dl class="se-dco-costs">'+cleanRow('მეთოდი',o.delivery==='pickup'?'ადგილზე გატანა':'კურიერი')+
-   (o.city?cleanRow('ქალაქი',safe(o.city)):'')+(tracking?cleanRow('ტრეკინგის კოდი',safe(tracking)):'')+
+   (o.city?cleanRow('ქალაქი',safe(o.city)):'')+(daysValid?cleanRow('სავარაუდო ვადა',num(o.minDays)+(o.maxDays===o.minDays?'':'–'+num(o.maxDays))+' დღე'):'')+(tracking?cleanRow('ტრეკინგის კოდი',safe(tracking)):'')+
    '</dl>'+(((role==='seller'||role==='admin')&&next||role==='buyer'&&next==='delivered')&&ready?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+
    (next==='shipped'?'<label>ტრეკინგის კოდი <input name="tracking" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9 ._\\/\\-]{0,79}" autocomplete="off"'+(o.delivery==='courier'?' required':'')+'></label>':'')+btn(label,'purple')+'<p data-dco-status-line role="status"></p></form>':''));
  }
@@ -184,22 +190,37 @@
    (history.length?'<details><summary>ეტაპების ისტორია · '+num(history.length)+'</summary><ol class="se-dco-history">'+
     history.map(e=>'<li>'+safe(labelByKind(e))+dateTag(e.at)+'</li>').join('')+'</ol></details>':''));
  }
- function aftercare(o,role){
-  const entries=arr(o.returns),remaining=Math.max(0,integer(o.totalMinor)-integer(o.refundedMinor));
-  const readState=['paid','partially_refunded','refunded'].includes(o.paymentStatus);
+ function returnForm(o,c){
+  const eligibility=o.returnLineEligibility;
+  if(eligibility?.reason==='legacy_amount_refund')return '<p>ამ შეკვეთაზე ადრე თანხა ნივთების მიუთითებლად დაბრუნდა. დარჩენილი დაბრუნებისთვის გახსენი დავა.</p>';
+  if(!eligibility?.canRequest)return '';
+  const pick=c.returnDraft||{},q=c.returnQuote;
+  const lines=arr(eligibility.available).filter(x=>Number.isSafeInteger(x.line)&&integer(x.quantity)>0&&o.items?.[x.line]).map(x=>{
+   const item=o.items[x.line],selected=arr(item.selected).map(t=>[t?.label,t?.value||t?.valueId].filter(Boolean).join(': ')).filter(Boolean);
+   return '<label>'+safe(item.title||'ნივთი')+(selected.length?' · '+safe(selected.join(' / ')):'')+' (მაქს. '+num(x.quantity)+')'+
+    '<input aria-label="'+safe('რაოდენობა: '+(item.title||'ნივთი')+' · '+(x.line+1))+'" data-dco-return-line="'+x.line+'" name="item-'+x.line+'" type="number" inputmode="numeric" min="0" max="'+x.quantity+'" step="1" value="'+Math.min(integer(pick[x.line]),x.quantity)+'"></label>';
+  }).join('');
+  if(!lines)return '';
+  const summary=q?'<div data-dco-return-summary role="status"><strong>დასაბრუნებელი თანხა: '+money(q.amountMinor,o.currency)+'</strong>'+
+   (q.shippingMinor?'<p>მიწოდების ჩათვლით: '+money(q.shippingMinor,o.currency)+'</p>':'')+'</div>':'';
+  return '<form data-dco-form="return_lines"><p>მიუთითე თითოეული დასაბრუნებელი ნივთის რაოდენობა. თანხას სისტემა დაითვლის ფასდაკლებისა და კრედიტის გათვალისწინებით.</p>'+
+   lines+summary+'<label>დაბრუნების მიზეზი<textarea aria-label="დაბრუნების მიზეზი" name="reason" rows="2" minlength="3" maxlength="500">'+safe(c.returnReason||'')+'</textarea></label>'+
+   '<button type="submit" class="btn btn-white" data-dco-quote>თანხის გამოთვლა</button>'+
+   '<button type="submit" class="btn btn-purple" data-dco-confirm'+(q?'':' disabled')+'>დაბრუნების მოთხოვნა</button><p data-dco-status-line role="status"></p></form>';
+ }
+ function aftercare(o,role,c){
+  const entries=arr(o.returns);
   const decisionForm=(r)=>uuid(r.id)?'<form data-dco-form="refund" data-dco-return="'+safe(r.id)+'">'+
    '<label>გადაწყვეტილება<select name="decision"><option value="approved">დადასტურება</option><option value="rejected">უარყოფა</option></select></label>'+
    '<label>გადაწყვეტილების მიზეზი<textarea name="reason" minlength="3" maxlength="500" required></textarea></label>'+
     btn('გადაწყვეტილების შენახვა','purple')+'<p data-dco-status-line role="status"></p></form>':'';
   return section('დაბრუნებები და თანხის დაბრუნება','<p>დაბრუნება სიმულირებულია და რეალურ თანხას არ შეეხება.</p>'+
    (entries.length?'<ul class="se-dco-returns">'+entries.map(r=>'<li><div class="se-dco-document-meta"><strong>'+money(r.amountMinor,o.currency)+'</strong>'+badge(lookup(returns,r.status,'უცნობი სტატუსი'),r.status)+'</div>'+
+    (arr(r.lines).length?'<ul>'+r.lines.map(x=>'<li>'+safe(x.title||'ნივთი')+' · '+num(x.quantity)+' ც. · '+money(x.amountMinor,o.currency)+'</li>').join('')+
+    (r.shippingMinor?'<li>მიწოდება · '+money(r.shippingMinor,o.currency)+'</li>':'')+'</ul>':'')+
     (r.reason?'<p>'+safe(r.reason)+'</p>':'')+(r.resolution||r.decisionReason?'<small>'+safe(r.resolution||r.decisionReason)+'</small>':'')+
     (role==='admin'&&['pending','requested'].includes(r.status)?decisionForm(r):'')+'</li>').join('')+'</ul>':'<p>დაბრუნების მოთხოვნა ჯერ არ არის.</p>')+
-   (role==='buyer'&&readState&&remaining>0&&!entries.some(r=>['pending','requested'].includes(r.status))?
-    '<form data-dco-form="return" data-dco-max="'+remaining+'"><label>სატესტოდ დასაბრუნებელი თანხა (₾)'+
-    '<input name="amount" type="text" inputmode="decimal" maxlength="10" value="'+(remaining/100).toFixed(2)+'" required></label>'+
-    '<label>მიზეზი<textarea name="reason" rows="2" minlength="3" maxlength="500" required></textarea></label>'+
-    btn('დაბრუნების მოთხოვნა','purple')+'<p data-dco-status-line role="status"></p></form>':''));
+   (role==='buyer'?returnForm(o,c):''));
  }
  function dispute(o,role){
   const entry=o.dispute;
@@ -232,29 +253,38 @@
   const actual=['buyer','seller','admin','founder'].includes(o?.role)?(o.role==='founder'?'admin':o.role):'';
   return shell(title,intro()+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
    btn('განახლება','white','refresh')+'</div>'+status(c)+
-   (o?'<div class="se-dco-detail-grid"><div>'+receipt(o,actual)+delivery(o,actual)+financial(o,actual)+'</div><div>'+chat(o,actual)+aftercare(o,actual)+dispute(o,actual)+'</div></div>':
+   (o?'<div class="se-dco-detail-grid"><div>'+receipt(o,actual)+delivery(o,actual)+financial(o,actual)+'</div><div>'+chat(o,actual)+aftercare(o,actual,c)+dispute(o,actual)+'</div></div>':
     c.error?'':'<p role="status">იტვირთება…</p>'),back);
  }
  function hear(c,form,body){
-  const target=form.querySelector('button[type="submit"]'),row=form.querySelector('[data-dco-status-line]');
+  const target=form.querySelector(body.action==='return_lines'?'[data-dco-confirm]':body.action==='return_quote'?'[data-dco-quote]':'button[type="submit"]'),row=form.querySelector('[data-dco-status-line]');
   if(c.busy||c.loading)return;
   c.busy=true;target.disabled=true;row.textContent='მიმდინარეობს…';
   void (async()=>{
    try{
     const result=await request(c,body);
     if(!valid(c))return;
-    c.data=result;c.error='';c.notice={message:'შეტყობინება გაიგზავნა.',fulfill:'მიწოდების სტატუსი განახლდა.',return:'მოთხოვნა გაიგზავნა.',refund:'გადაწყვეტილება შენახულია.',pay:result.paymentStatus==='processing'?'გადახდა ჯერ მოწმდება.':'გადახდის სტატუსი განახლდა.',cancel:'სატესტო დაჯავშნა გაუქმდა.',dispute:'დავა გაიხსნა.',resolve_dispute:'დავის გადაწყვეტილება შენახულია.'}[body.action];
+    if(body.action==='return_quote'){
+     const chosen=Object.entries(c.returnDraft||{}).filter(([,n])=>n>0).map(([line,quantity])=>({line:Number(line),quantity}));
+     if(JSON.stringify(chosen)!==JSON.stringify(body.lines)){row.textContent='რაოდენობა შეიცვალა. თანხა თავიდან გამოთვალე.';return;}
+     c.returnQuote=result;c.returnSignature=JSON.stringify(body.lines);api.render();return;
+    }
+    if(body.action==='return_lines'){c.returnQuote=null;c.returnDraft=null;c.returnReason='';}
+    c.data=result;c.error='';c.notice={message:'შეტყობინება გაიგზავნა.',fulfill:'მიწოდების სტატუსი განახლდა.',return_lines:'მოთხოვნა გაიგზავნა.',refund:'გადაწყვეტილება შენახულია.',pay:result.paymentStatus==='processing'?'გადახდა ჯერ მოწმდება.':'გადახდის სტატუსი განახლდა.',cancel:'სატესტო დაჯავშნა გაუქმდა.',dispute:'დავა გაიხსნა.',resolve_dispute:'დავის გადაწყვეტილება შენახულია.'}[body.action];
     if(body.action==='message')form.reset();
     api.render();
-   }catch(e){if(valid(c)&&e.name!=='AbortError')row.textContent=failText(e.message);}
-   finally{c.busy=false;target.disabled=false;}
+   }catch(e){
+    if(valid(c)&&e.name!=='AbortError'){
+     if(['demo_commerce_return_quote_changed','demo_commerce_return_quantity','demo_commerce_return_pending','demo_commerce_legacy_amount_refund'].includes(e.message)){
+      c.returnQuote=null;c.returnSignature=null;
+      const confirm=form.querySelector('[data-dco-confirm]');if(confirm)confirm.disabled=true;
+      form.querySelector('[data-dco-return-summary]')?.remove();
+     }
+     row.textContent=failText(e.message);
+    }
+   }
+   finally{c.busy=false;target.disabled=target.matches('[data-dco-confirm]')&&!c.returnQuote;}
   })();
- }
- function parseAmount(v){
-  const raw=String(v??'').trim().replace(',','.');
-  if(!/^\d{1,7}(?:\.\d{1,2})?$/.test(raw))return NaN;
-  const [whole,fraction='']=raw.split('.');
-  return Number(whole)*100+Number(fraction.padEnd(2,'0'));
  }
  document.addEventListener('submit',e=>{
   const f=e.target,c=live; if(!f.matches?.('[data-dco-form]')||!valid(c)||!c.id)return;
@@ -267,16 +297,25 @@
   }else if(action==='fulfill'){
    body.status=f.dataset.dcoStatus;body.role=c.data.role;
    if(get('tracking'))body.tracking=get('tracking');
-  }else if(action==='return'){
-   body.reason=get('reason');body.amountMinor=parseAmount(get('amount'));
-   if(!Number.isSafeInteger(body.amountMinor)||body.amountMinor<1||body.amountMinor>Number(f.dataset.dcoMax)){
-    f.querySelector('[data-dco-status-line]').textContent='შეიყვანე დასაბრუნებელი თანხა დასაშვებ ფარგლებში.';return;
+  }else if(action==='return_lines'){
+   const fields=[...f.querySelectorAll('[data-dco-return-line]')];
+   c.returnReason=get('reason');
+   c.returnDraft=Object.fromEntries(fields.map(x=>[Number(x.dataset.dcoReturnLine),Number(x.value||0)]));
+   body.lines=fields.filter(x=>Number(x.value)>0).map(x=>({line:Number(x.dataset.dcoReturnLine),quantity:Number(x.value)}));
+   if(!body.lines.length||fields.some(x=>!Number.isSafeInteger(Number(x.value||0))||Number(x.value)<0||Number(x.value)>Number(x.max))){
+    f.querySelector('[data-dco-status-line]').textContent='აირჩიე ნივთი და მიუთითე დასაშვები რაოდენობა.';return;
    }
+   if(e.submitter?.matches('[data-dco-confirm]')){
+    if(!c.returnQuote||c.returnSignature!==JSON.stringify(body.lines)){
+     f.querySelector('[data-dco-status-line]').textContent='ჯერ გამოთვალე დასაბრუნებელი თანხა.';return;
+    }
+    body.expected=c.returnQuote.token;body.reason=c.returnReason;
+   }else{body.action='return_quote';}
   }else if(action==='refund'){
    body.returnId=f.dataset.dcoReturn;body.decision=get('decision');body.reason=get('reason');
   }else if(['dispute','resolve_dispute'].includes(action)){body.reason=get('reason');}
   else if(!['pay','cancel'].includes(action))return;
-  if(['return','refund','dispute','resolve_dispute'].includes(action)&&body.reason.length<3){
+  if(['return_lines','refund','dispute','resolve_dispute'].includes(body.action)&&body.reason.length<3){
    f.querySelector('[data-dco-status-line]').textContent='მიზეზი დაწერე მინიმუმ სამი სიმბოლოთი.';return;
   }
   void hear(c,f,body);
@@ -285,6 +324,16 @@
   const b=e.target.closest?.('[data-dco-action]'),c=live;if(!b||!valid(c))return;
   if(b.dataset.dcoAction==='refresh')void load(c,true);
   else if(b.dataset.dcoAction==='more'&&c.cursor)void load(c,false,true);
+ });
+ document.addEventListener('input',e=>{
+  const field=e.target,c=live,f=field.closest?.('[data-dco-form="return_lines"]');
+  if(!f||!valid(c))return;
+  if(field.name==='reason'){c.returnReason=field.value;return;}
+  if(!field.matches('[data-dco-return-line]'))return;
+  (c.returnDraft||={})[Number(field.dataset.dcoReturnLine)]=Number(field.value||0);
+  c.returnQuote=null;c.returnSignature=null;
+  f.querySelector('[data-dco-confirm]').disabled=true;
+  f.querySelector('[data-dco-return-summary]')?.remove();
  });
  document.addEventListener('change',e=>{
   const input=e.target,c=live;

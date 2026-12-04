@@ -4,9 +4,9 @@ import {strict as a} from 'node:assert';
 const js=await readFile(new URL('../demo-commerce-ui.js',import.meta.url),'utf8');
 const css=await readFile(new URL('../demo-commerce.css',import.meta.url),'utf8');
 const origin='https://demo-panels.test';
-const id='50000000-0000-4000-8000-000000000000',ret='50000000-0000-4000-8000-100000000000',now=new Date().toISOString();
+const id='50000000-0000-4000-8000-000000000000',ret='50000000-0000-4000-8000-100000000000',now=new Date().toISOString(),token='a'.repeat(32);
 let viewer='buyer';
-const order={id,items:[{id:'one',title:'ტესტი · ფეხსაცმელი',sku:'UNIT1',quantity:1,unitMinor:1000,selected:[{label:'ზომა',value:'18'}]}],currency:'GEL',subtotalMinor:1000,shippingMinor:300,totalMinor:1300,discountMinor:0,delivery:'courier',city:'თბილისი',paymentStatus:'processing',fulfillmentStatus:'unfulfilled',createdAt:now,events:[{kind:'payment_processing',at:now,role:'system'}],returns:[],ledger:[],points:0,refundedMinor:0};
+const order={id,items:[{id:'one',title:'ტესტი · ფეხსაცმელი',sku:'UNIT1',quantity:2,unitMinor:500,selected:[{label:'ზომა',value:'18'}]}],currency:'GEL',subtotalMinor:1000,shippingMinor:300,totalMinor:1300,discountMinor:0,delivery:'courier',city:'თბილისი',paymentStatus:'processing',fulfillmentStatus:'unfulfilled',createdAt:now,events:[{kind:'payment_processing',at:now,role:'system'}],returns:[],ledger:[],points:0,refundedMinor:0,returnLineEligibility:{canRequest:true,available:[{line:0,quantity:2}]}};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try {
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -31,14 +31,19 @@ try {
    a.equal(b.text,'<b>ჰეი</b>');order.events.push({kind:'message',role:viewer,text:b.text,at:now});
   }else if(b.action==='fulfill'){
    order.fulfillmentStatus=b.status;order.events.push({kind:'fulfillment_'+b.status,role:viewer,at:now,tracking:b.tracking});
-  }else if(b.action==='return'){
-   a.equal(b.amountMinor,571);order.returns=[{id:ret,amountMinor:b.amountMinor,reason:b.reason,status:'pending'}];
+  }else if(b.action==='return_quote'){
+   a.deepEqual(b.lines,[{line:0,quantity:1}]);
+   return route.fulfill({json:{mode:'demo',quote:{token,amountMinor:500,shippingMinor:0,lines:[{line:0,title:'ტესტი · ფეხსაცმელი',quantity:1,amountMinor:500}]}}});
+  }else if(b.action==='return_lines'){
+   a.equal(b.expected,token);a.deepEqual(b.lines,[{line:0,quantity:1}]);a.equal(b.amountMinor,undefined);
+   order.returns=[{id:ret,amountMinor:500,reason:b.reason,status:'pending',lines:[{line:0,title:'ტესტი · ფეხსაცმელი',quantity:1,amountMinor:500}]}];
+   order.returnLineEligibility.canRequest=false;
   }else if(b.action==='dispute'){
    a.equal(viewer,'buyer');order.dispute={status:'open',reason:b.reason};
   }else if(b.action==='resolve_dispute'){
    a.equal(viewer,'admin');order.dispute.status='resolved';order.dispute.resolution=b.reason;
   }else if(b.action==='refund'){
-   a.equal(b.returnId,ret);a.equal(b.decision,'approved');order.returns[0].status='approved';order.refundedMinor=571;order.paymentStatus='partially_refunded';order.ledger=[{kind:'refund',delta:-571,at:now}];
+   a.equal(b.returnId,ret);a.equal(b.decision,'approved');order.returns[0].status='approved';order.refundedMinor=500;order.paymentStatus='partially_refunded';order.ledger=[{kind:'refund',delta:-500,at:now}];
   }
   return route.fulfill({json:{mode:'demo',order:{...order,role:viewer}}});
  });
@@ -49,9 +54,21 @@ try {
  await page.getByLabel('შეტყობინება',{exact:true}).fill('<b>ჰეი</b>');await page.getByRole('button',{name:'გაგზავნა',exact:true}).click();
  await page.getByText('<b>ჰეი</b>',{exact:true}).waitFor();
  a.equal(await page.locator('.se-dco-message p b').count(),0);
- await page.getByLabel('სატესტოდ დასაბრუნებელი თანხა (₾)').fill('5,71');
- await page.locator('[data-dco-form=return]').getByLabel('მიზეზი',{exact:true}).fill('შეფუთვა დაზიანებულია');
- await page.getByRole('button',{name:'დაბრუნების მოთხოვნა',exact:true}).click();
+ const refundForm=page.locator('[data-dco-form=return_lines]');
+ const qty=refundForm.getByLabel(/რაოდენობა:/);
+ const approveReturn=refundForm.getByRole('button',{name:'დაბრუნების მოთხოვნა',exact:true});
+ a.equal(await approveReturn.isDisabled(),true);
+ await qty.fill('1');
+ await refundForm.getByLabel('დაბრუნების მიზეზი',{exact:true}).fill('შეფუთვა დაზიანებულია');
+ await refundForm.getByRole('button',{name:'თანხის გამოთვლა',exact:true}).click();
+ await refundForm.getByText('დასაბრუნებელი თანხა: ₾5.00',{exact:true}).waitFor();
+ await qty.fill('2');
+ a.equal(await approveReturn.isDisabled(),true);
+ await qty.fill('1');
+ await refundForm.getByRole('button',{name:'თანხის გამოთვლა',exact:true}).click();
+ await refundForm.getByText('დასაბრუნებელი თანხა: ₾5.00',{exact:true}).waitFor();
+ a.equal(await refundForm.getByLabel('დაბრუნების მიზეზი',{exact:true}).inputValue(),'შეფუთვა დაზიანებულია');
+ await approveReturn.click();
  await page.getByText('განხილვაშია',{exact:true}).waitFor();
  a.equal(await page.getByRole('button',{name:'გადაწყვეტილების შენახვა'}).count(),0);
  viewer='seller';await page.goto(origin+'/#/demo-seller-orders');

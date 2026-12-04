@@ -1,0 +1,22 @@
+.se-demo-notices{color:var(--ink,#30223d)}
+.se-don-wrap{display:grid;gap:12px;padding:0 12px 24px;min-width:0}
+.se-don-intro{display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid #efaffe;border-radius:16px;background:#fff3ff;font-size:.81rem}
+.se-don-intro strong{font-size:.66rem;letter-spacing:.08em;background:#f9e459;color:#43266a;border-radius:99px;padding:5px 8px}
+.se-don-toolbar{display:flex;justify-content:flex-end}
+.se-don-wrap .btn{width:auto;min-height:44px}
+.se-don-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.se-don-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px 10px;padding:10px;border:1px solid #e8dfef;border-radius:13px;min-width:0;background:#fff}
+.se-don-row[data-unread]{background:#faf4ff;border-inline-start:4px solid #8753b3}
+.se-don-main{display:grid;gap:4px;align-content:center;min-height:44px;color:#54217b;text-decoration:none;min-width:0;flex:1}
+.se-don-main strong{font-size:.84rem;line-height:1.35}
+.se-don-main>span,.se-don-row time,.se-don-empty{font-size:.73rem;color:#615467}
+.se-don-meta{display:grid;align-items:center;gap:3px}
+.se-don-meta .btn{font-size:.7rem;padding-inline:8px}
+.se-don-order{font-family:ui-monospace,monospace;overflow-wrap:anywhere;letter-spacing:.03em}
+.se-don-count{display:inline-grid;place-items:center;box-sizing:border-box;min-width:1.31em;height:1.31em;padding:0 .21em;margin-inline-start:.35em;border-radius:99px;background:#b72237;color:#fff;font-size:.68rem;line-height:1;font-weight:800;vertical-align:middle}
+.se-don-queue{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.se-don-box{border:1px solid #e9d8f6;padding:11px;border-radius:15px;background:#fbf8ff;min-width:0}
+.se-don-box h2{margin:0;display:flex;justify-content:space-between;align-items:center;gap:9px;font-size:.94rem;color:#402358}
+.se-don-box h2 b{padding:3px 8px;border-radius:99px;background:#f4e3fa;color:#592078;font-size:.78rem}
+.se-don-box p{font-size:.77rem;line-height:1.45;color:#56495c}
+.se-don-main:focus-visible,.se-don-wrap .btn:focus-visible{outline:2px solid #65299c;outline-offset:2px}
