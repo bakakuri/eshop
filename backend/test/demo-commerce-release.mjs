@@ -49,6 +49,15 @@ export async function assertDemoCommerce({root,req,buyer,seller,outsider,founder
  const delivered=(await post(buyer,{action:'fulfill',id,status:'delivered',role:'buyer'})).order;
  assert.equal(delivered.fulfillmentStatus,'delivered');
  assert.equal(delivered.points,Math.floor((q.subtotalMinor-q.creditMinor-q.discountMinor)/100));
+ const dispute={action:'dispute',id,reason:'Disposable test dispute'};
+ await post(outsider,dispute,404);
+ assert.equal((await post(buyer,dispute)).order.dispute.status,'open');
+ assert.equal((await post(buyer,dispute)).order.events.filter(x=>x.kind==='dispute_opened').length,1);
+ assert.equal((await list(founder,'admin')).orders.find(x=>x.id===id).disputeStatus,'open');
+ const resolution={action:'resolve_dispute',id,reason:'Reviewed in sandbox'};
+ await post(seller,resolution,404);
+ assert.equal((await post(founder,resolution)).order.dispute.status,'resolved');
+ assert.equal((await details(buyer,id)).order.dispute.resolution,'Reviewed in sandbox');
  const requested=(await post(buyer,{action:'return',id,amountMinor:400,reason:'Disposable partial refund'})).order.returns[0];
  const refund={action:'refund',id,returnId:requested.id,decision:'approved',reason:'Approved in sandbox'};
  await post(seller,refund,403);

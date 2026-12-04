@@ -78,13 +78,15 @@ function normalizeAction(body){
  if(action==='fulfill'&&hasOnly(body,['action','id','status','tracking','role'])&&['preparing','shipped','delivered'].includes(body.status)&&
    (body.tracking==null||body.tracking===''||typeof body.tracking==='string'&&/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/.test(body.tracking)))
   return {action,id,data:{status:body.status,tracking:body.tracking||'',role}};
+ if(['dispute','resolve_dispute'].includes(action)&&hasOnly(body,['action','id','reason'])&&safeText(body.reason,500))
+  return {action,id,data:{reason:body.reason.trim()}};
  if(action==='return'&&hasOnly(body,['action','id','amountMinor','reason'])&&amount(body.amountMinor)&&safeText(body.reason,500))
   return {action,id,data:{amountMinor:body.amountMinor,reason:body.reason.trim()}};
  if(action==='refund'&&hasOnly(body,['action','id','returnId','decision','reason'])&&uuid(body.returnId)&&['approved','rejected'].includes(body.decision)&&safeText(body.reason,500))
   return {action,id,data:{id:body.returnId,decision:body.decision,reason:body.reason.trim()}};
  throw invalid();
 }
-const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_action($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
+const resultOf=async(c,action,id,data)=>(await c.query('SELECT shop.demo_commerce_workflow($1,$2,$3::jsonb) AS result',[action,id,JSON.stringify(data)])).rows[0]?.result;
 const unwrap=r=>{
  if(r?.error)throw fail(Object.hasOwn(errors,r.error)?errors[r.error]:409,'demo_commerce_'+r.error);
  if(!r||r.mode!=='demo')throw fail(503,'demo_commerce_unavailable');

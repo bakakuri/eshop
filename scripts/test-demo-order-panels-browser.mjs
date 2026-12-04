@@ -33,6 +33,10 @@ try {
    order.fulfillmentStatus=b.status;order.events.push({kind:'fulfillment_'+b.status,role:viewer,at:now,tracking:b.tracking});
   }else if(b.action==='return'){
    a.equal(b.amountMinor,571);order.returns=[{id:ret,amountMinor:b.amountMinor,reason:b.reason,status:'pending'}];
+  }else if(b.action==='dispute'){
+   a.equal(viewer,'buyer');order.dispute={status:'open',reason:b.reason};
+  }else if(b.action==='resolve_dispute'){
+   a.equal(viewer,'admin');order.dispute.status='resolved';order.dispute.resolution=b.reason;
   }else if(b.action==='refund'){
    a.equal(b.returnId,ret);a.equal(b.decision,'approved');order.returns[0].status='approved';order.refundedMinor=571;order.paymentStatus='partially_refunded';order.ledger=[{kind:'refund',delta:-571,at:now}];
   }
@@ -46,7 +50,7 @@ try {
  await page.getByText('<b>ჰეი</b>',{exact:true}).waitFor();
  a.equal(await page.locator('.se-dco-message p b').count(),0);
  await page.getByLabel('სატესტოდ დასაბრუნებელი თანხა (₾)').fill('5,71');
- await page.getByLabel('მიზეზი',{exact:true}).fill('შეფუთვა დაზიანებულია');
+ await page.locator('[data-dco-form=return]').getByLabel('მიზეზი',{exact:true}).fill('შეფუთვა დაზიანებულია');
  await page.getByRole('button',{name:'დაბრუნების მოთხოვნა',exact:true}).click();
  await page.getByText('განხილვაშია',{exact:true}).waitFor();
  a.equal(await page.getByRole('button',{name:'გადაწყვეტილების შენახვა'}).count(),0);
@@ -59,13 +63,19 @@ try {
  viewer='buyer';await page.goto(origin+'/#/demo-order?id='+id+'&role=buyer');
  await page.getByRole('button',{name:'ჩაბარების დადასტურება'}).click();
  await page.getByText('ჩაბარებულია',{exact:true}).waitFor();
+ await page.locator('[data-dco-form=dispute]').getByLabel('მიზეზი',{exact:true}).fill('მიწოდების პრობლემა');
+ await page.getByRole('button',{name:'დავის გახსნა'}).click();
+ await page.getByText('მიწოდების პრობლემა',{exact:true}).waitFor();
  viewer='admin';await page.goto(origin+'/#/demo-admin-orders');
  await page.getByRole('link',{name:/ტესტი · ფეხსაცმელი/}).click();
  await page.getByLabel('გადაწყვეტილების მიზეზი').fill('დადასტურებული სატესტო დაბრუნება');
  await page.getByRole('button',{name:'გადაწყვეტილების შენახვა'}).click();
  await page.getByText('ნაწილობრივ დაბრუნებულია',{exact:true}).waitFor();
  await page.getByRole('heading',{name:'სატესტო ფინანსები'}).waitFor();
+ await page.locator('[data-dco-form=resolve_dispute]').getByLabel('მიზეზი',{exact:true}).fill('დავა მოგვარებულია');
+ await page.getByRole('button',{name:'დავის გადაწყვეტა'}).click();
+ await page.getByText(/დავა მოგვარებულია/).waitFor();
  a.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  a.deepEqual(err,[]);
- console.log('PASS mocked 360px demo buyer payment reconciliation, encoded chat and return; seller progression; founder refund and finance');
+ console.log('PASS mocked 360px demo buyer payment reconciliation, encoded chat and return; seller progression; founder refund, dispute resolution and finance');
 } catch(e) { console.error(e); for(const p of browser.contexts().flatMap(c=>c.pages())) console.error(await p.locator('body').innerText()); process.exitCode=1; } finally {await browser.close();}
