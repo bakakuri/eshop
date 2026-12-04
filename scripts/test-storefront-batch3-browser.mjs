@@ -1,4 +1,4 @@
-import {chromium,devices} from 'playwright';
+const {chromium,devices}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -26,7 +26,12 @@ try {
    if(path==='/api/v1/seller/catalog'){
     assert.equal(u.searchParams.get('userId'),actor);
     const response={store,editorDraft:draft,products:listings,categories:categories.map(x=>({...x,terminal:true})),brands:[],media};
-    if(d?.entity==='bulk'){assert.deepEqual(d.data.rows,[{id:product.id,expectedPrice:42,expectedOldPrice:42,expectedStock:4,price:38}]);applied++;return route.fulfill({json:{...response,bulkUpdated:[product.id]}});}
+    if(d?.entity==='bulk'){
+     assert.deepEqual(d.data.rows,[{id:product.id,expectedPrice:42,expectedOldPrice:42,expectedStock:4,price:38}]);
+     if(d.action==='preview')return route.fulfill({json:{...response,bulkPreview:d.data.rows.map(row=>({...row,title:product.title,currency:product.currency}))}});
+     assert.equal(d.action,'update');applied++;return route.fulfill({json:{...response,bulkUpdated:[product.id]}});
+    }
+    if(d?.entity==='product'&&d.action==='quality'){assert.deepEqual(d.data,{id:product.id});return route.fulfill({json:{...response,quality:{issues:[],suggestions:[]}}});}
     if(d?.entity==='product')throw Error('Must not publish user-facing fixture');
 
     if(d?.entity==='draft'){
@@ -45,6 +50,10 @@ try {
     assert.equal(u.searchParams.get('userId'),actor);
     if(d)rate=d;
     return route.fulfill({json:{stores:[store],storeId,rates:rate?[rate]:[]}});
+   }
+   if(path==='/api/v1/marketplace/delivery-cities'){
+    assert.equal(u.searchParams.get('productId'),product.id);
+    return route.fulfill({json:{cities:rate?.enabled?[{country:rate.country,city:rate.city}]:[]}});
    }
    if(path==='/api/v1/marketplace/delivery-quote'){
     assert.equal(u.searchParams.get('productId'),product.id);assert.equal(u.searchParams.get('country'),'GE');
@@ -71,9 +80,12 @@ try {
  await page.locator('[data-city-manage-status]').getByText('ტარიფი შენახულია.').waitFor();
  assert.equal(rate.feeMinor,325);
  await go('detail?id='+product.id);
- await page.locator('[data-city-quote] summary').click();
- const q=page.locator('[data-city-quote-form]');
- await q.locator('[name=country]').fill('GE');await q.locator('[name=city]').fill('თბილისი');await q.locator('button').click();
+ await page.getByText('მიწოდება და დაბრუნება',{exact:true}).click();
+ const quote=page.locator('section[data-city-quote]');
+ const city=quote.locator('[data-city-choose]');
+ assert.equal(await quote.getAttribute('data-city-quote'),product.id);
+ await city.selectOption({label:'თბილისი'});
+ assert.equal(await city.inputValue(),'GE / თბილისი');
  await page.locator('[data-city-result]').getByText(/2–4 დღე/).waitFor();
  await go('purchase-chat?id='+threadId);
  await page.locator('.se-chat-agreement-pinned').getByText('დარეკეთ მიღებამდე',{exact:true}).waitFor();

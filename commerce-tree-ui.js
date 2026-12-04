@@ -211,7 +211,7 @@
    if(total&&f)return '<div class="tree-empty-products"><b>შესაბამისი პროდუქტები ვერ მოიძებნა</b><small>შეცვალე ძიება ან გაასუფთავე ფილტრები.</small>'+action('tree-filter-reset','ძიებისა და ფილტრების გასუფთავება')+'</div>';
    return '<div class="tree-empty-products">'+photo('shopping-bags.png')+'<b>პროდუქტები მალე დაემატება</b><small>მანამდე შეგიძლია სხვა კატეგორია დაათვალიერო.</small>'+action('route:categories','კატეგორიების ნახვა')+'</div>';
  }
- const count=n=>tree.productCount(n.id);
+ const count=n=>window.ShopEasyPublicStore?productRows(n.rootId,n.id,'').length:tree.productCount(n.id);
  const rootImage=id=>rootCat(id)?.[2]||'';
  const artFor=n=>tree.imageFor(n);
  const cardFor=n=>api.referenceCategoryRailCard({id:n.id,title:n.title,image:artFor(n),action:'tree-open:'+n.id,

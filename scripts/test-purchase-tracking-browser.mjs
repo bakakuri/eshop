@@ -59,7 +59,7 @@ try{
  await page.locator('.se-chat-record .se-tracking-link').waitFor();
  assert.deepEqual(payload,{action:'milestone',status:'shipped',shipment:{carrier:'Courier example',tracking:'',trackingUrl},id:threadId});
  user={id:buyer,role:'customer',name:'Fixture buyer',email:'buyer@example.invalid'};
- await page.goto(host+'/?account=buyer#/orders');
+ await page.goto(host+'/?account=buyer#/orders?view=legacy');
  const block=page.locator('.se-chat-order-records');
  await block.getByRole('heading',{name:product.title}).waitFor();
  const link=block.getByRole('link',{name:/გადამზიდავის საიტზე ნახვა/});

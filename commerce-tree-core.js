@@ -251,7 +251,7 @@
  function productCount(nId){
    return state.items.filter(p=>p&&p.status!=='draft'&&isIn(p.taxonomyNodeId,nId)).length;
  }
- function visible(p){return p&&p.status!=='draft'&&roots().some(c=>c[0]===p.category&&c[3]!==false);}
+ function visible(p){return p&&(window.ShopEasyPublicStore?p.status==='active'&&p.demo!==true&&!api.isTestListing(p):p.status!=='draft')&&roots().some(c=>c[0]===p.category&&c[3]!==false);}
  function imageFor(n){
    if(!n)return '';
    const own=n.id===n.rootId?(roots().find(c=>c[0]===n.id)?.[2]||n.image):n.image;

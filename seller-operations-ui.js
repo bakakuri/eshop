@@ -206,7 +206,7 @@
  async function hydrateAux(){
   observed=false;
   const user=api.state.localUserId;if(lastUser!==user){replyLists.clear();lastUser=user;closeSlip();stopCamera();}
-  const profile=api.state.page==='profile'&&user?document.querySelector('.phone > .screen'):null;
+  const profile=!window.ShopEasyRouteFeatures&&api.state.page==='profile'&&user?document.querySelector('.phone > .screen'):null;
   if(profile&&!profile.querySelector('[data-sops-profile]')){
    const el=document.createElement('div');el.dataset.sopsProfile='';el.className='se-sops-entry';el.innerHTML=route('მაღაზიის ოპერაციები','shop-operations');profile.append(el);
   }
@@ -238,6 +238,8 @@
  window.ShopEasySellerOperations={hours:id=>'<div class="se-sops-public-hours" data-sops-hours="'+a(id)+'"></div>'};
  const observer=new MutationObserver(()=>{if(!observed){observed=true;queueMicrotask(()=>void hydrateAux());}});
  const target=document.getElementById('app');if(target)observer.observe(target,{childList:true,subtree:true});
+ // A production chat may already be visible when this optional script arrives.
+ if(window.ShopEasyRouteFeatures)queueMicrotask(()=>void hydrateAux());
  window.addEventListener('hashchange',()=>{
   stopCamera();closeSlip();const atOps=location.hash.replace(/^#\/?/,'').split('?')[0]===page;
   context=undefined;if(atOps)queueMicrotask(()=>{if(api.state.page===page)api.render();});

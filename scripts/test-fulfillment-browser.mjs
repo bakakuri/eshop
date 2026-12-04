@@ -23,15 +23,18 @@ const delivered={...thread.product,id:threadId,threadId,milestone:'delivered',it
 const categories=[{id:'fashion',root_id:'fashion',parent_id:null,title:'ტანსაცმელი',image:'categories/fashion.png',enabled:true,position:0}];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];const opens=[];
+const starts=new Date(Math.ceil(Date.now()/60_000)*60_000+24*60*60_000);
+const ends=new Date(starts.getTime()+30*60_000);
+const minute=d=>d.toISOString().slice(0,16);
 const slot={id:'55555555-5555-4555-8555-555555555555',location:'პიკაპი',address:'თბილისი, პირველი ქუჩა',
- startsAt:'2026-12-05T13:00:00Z',endsAt:'2026-12-05T13:30:00Z'};
+ startsAt:starts.toISOString(),endsAt:ends.toISOString()};
 let activeActor=user, booking=null, published=false;
 const seller={...user,id:storeId,name:'Seller'};
 const deliveredRoom={...thread,milestone:'delivered',
  proposal:{sellerConfirmedAt:'2026-12-03',buyerConfirmedAt:'2026-12-03',terms:{city:'თბილისი',method:'კურიერი',conditions:'მოწმდება მისამართი'},quote:thread.quote,items}};
 let pathMode='pickup',addressChange=null;
 try{
- const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce',timezoneId:'UTC'});
  page.setDefaultTimeout(10_000);page.on('pageerror',error=>errors.push(error.message));
  await page.route(host+'/**',async route=>{
   try{
@@ -55,7 +58,7 @@ try{
    if(path==='/api/v1/account/purchase-pickup'){
     assert.equal(u.searchParams.get('userId'),activeActor.id);
     const action=req.method()==='POST'?req.postDataJSON().action:null,chat=u.searchParams.has('thread');
-    if(action==='publish'){const posted=req.postDataJSON();assert.equal(posted.location,slot.location);assert.match(posted.startsAt,/Z$/);published=true;}
+    if(action==='publish'){const posted=req.postDataJSON();assert.equal(posted.location,slot.location);assert.equal(posted.startsAt,slot.startsAt);assert.equal(posted.endsAt,slot.endsAt);published=true;}
     if(action==='request')booking={...slot,status:'pending'};
     if(action==='confirm')booking={...slot,status:'confirmed'};
     return route.fulfill({json:chat?{booking,canRequest:activeActor===user,canDecide:activeActor===seller,slots:published&&!booking?[slot]:[]}:{slots:published?[slot]:[]}});
@@ -81,12 +84,13 @@ try{
  });
  activeActor=seller;
  await page.goto(host+'/#/seller-store');
- const admin=page.locator('[data-pickup-panel]');
- await admin.getByRole('heading',{name:'ადგილზე გატანის მართვა'}).waitFor();
+ const fold=page.locator('details[data-seller-fold=pickup]');
+ await fold.locator('summary').click();
+ const admin=fold.locator('[data-pickup-panel]');
  await admin.getByLabel('ადგილის სახელი').fill(slot.location);
  await admin.getByLabel('მისამართი').fill(slot.address);
- await admin.getByLabel('დაწყება').fill('2026-12-05T13:00');
- await admin.getByLabel('დასრულება').fill('2026-12-05T13:30');
+ await admin.getByLabel('დაწყება').fill(minute(starts));
+ await admin.getByLabel('დასრულება').fill(minute(ends));
  await admin.getByRole('button',{name:'დროის გამოქვეყნება'}).click();
  await admin.getByText('შენახულია.').waitFor();
  activeActor=user;
@@ -108,7 +112,7 @@ try{
  await pickup.getByRole('button',{name:'გატანის დადასტურება'}).click();
  await pickup.getByText('დადასტურებულია').waitFor();
  activeActor=user;pathMode='pdf';
- await page.goto(host+'/#/orders');
+ await page.goto(host+'/#/orders?view=legacy');
  await page.reload();
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'PDF შეჯამება'}).click();

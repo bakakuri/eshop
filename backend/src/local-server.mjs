@@ -70,6 +70,8 @@ import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const allowed=new Set(['checkout-flow.js','checkout-flow.css','review-votes-ui.js','review-votes.css','review-complaints-ui.js','review-complaints.css','purchase-aftercare-ui.js','purchase-aftercare.css','storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js','storefront-search.css','storefront-search.js','catalog-upgrades.css','seller-trust.css','storefront-signals.css','catalog-upgrades.js','city-delivery-ui.js','seller-trust-ui.js','storefront-signals.js','purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js','seller-operations-ui.js','seller-operations.css']);
 for(const file of ['marketplace-growth-ui.js','marketplace-growth.css','offline-catalog.js','offline-catalog.html'])allowed.add(file);
+// Public and localhost entry assets are allowlisted explicitly, never all repository files.
+for(const file of ['business-b2b-ui.js', 'business-finance-ui.js', 'business-logistics-ui.js', 'business-logistics.css', 'business-reporting-ui.js', 'business-rewards-ui.js', 'business-tools-ui.js', 'business-tools.css', 'demo-cart-refresh.css', 'demo-commerce-ui.js', 'demo-commerce.css', 'demo-order-notices.css', 'demo-order-notices.js', 'demo-payment-ui.js', 'demo-product-reviews.css', 'demo-product-reviews.js', 'product-detail.css', 'product-guides.css', 'product-guides.js', 'purchase-fulfillment-ui.js', 'purchase-fulfillment.css', 'purchase-shipping-lifecycle-ui.js', 'seller-order-pause-ui.js', 'store-rewards-ui.js', 'store-rewards.css', 'storefront-accessibility.css', 'storefront-accessibility.js', 'pilot-info.js', 'pilot-info.css'])allowed.add(file);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 const privateResponse={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','Vary':'Cookie'};
@@ -111,6 +113,15 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
   let traceArea;
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
+   // Healthy means the database responded. No secrets, records or payment-provider status are returned.
+   if(path==='/api/v1/storefront/status'){
+    const headers={'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff'};
+    if(!['GET','HEAD'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, HEAD'});
+    let ok=false;
+    try{const check=await pool.query({text:'SELECT 1 AS ok',query_timeout:2500});ok=check.rows[0]?.ok===1;}catch{}
+    res.writeHead(ok?200:503,headers);
+    return res.end(req.method==='HEAD'?undefined:JSON.stringify({status:ok?'ok':'unavailable',mode:publicCloud?'public-demo':'local'}));
+   }
    if(publicCloud&&path==='/api/v1/collections'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
     return json(res,200,await storefrontCollection(pool,allowedRequestQuery(url.searchParams,req.query,['slug'])),{'Cache-Control':'no-store'});

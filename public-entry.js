@@ -72,12 +72,16 @@
    await Promise.all([...group.styles.map(url=>asset(url,'link')),...group.scripts.map(url=>asset(url,'script'))]);
    if(!group.routes.every(page=>typeof window.ShopEasyStudio?.views[page]==='function'))throw Error('Feature routes unavailable');
   }).then(()=>featureStage.set(name,'ready'),()=>featureStage.set(name,'failed')).then(()=>{
-   if(routeGroups.get(window.ShopEasyStudio?.state.page)===name)window.ShopEasyStudio.render();
+   const page=window.ShopEasyStudio?.state.page;
+   // Store hours use a render-time hook; reply templates hydrate in place so
+   // arrival cannot replace the buyer/seller's active chat composer.
+   if(routeGroups.get(page)===name||(name==='sellerOperations'&&page==='marketplace-store'&&featureStage.get(name)==='ready'))window.ShopEasyStudio.render();
   });
  }
  window.ShopEasyRouteFeatures={
   claims:page=>routeGroups.has(page),
   view(page){
+   for(const [name,group] of Object.entries(groups))if(group.alsoOn?.includes(page))startFeature(name);
    const name=routeGroups.get(page);
    if(!name)return;
    const status=featureStage.get(name);

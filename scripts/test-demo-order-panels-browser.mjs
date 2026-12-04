@@ -1,8 +1,8 @@
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 import {readFile} from 'node:fs/promises';
 import {strict as a} from 'node:assert';
-const js=await readFile(new URL('../demo-commerce-ui.js',import.meta.url),'utf8');
-const css=await readFile(new URL('../demo-commerce.css',import.meta.url),'utf8');
+const js=await readFile(new URL('../public/demo-commerce-ui.js',import.meta.url),'utf8');
+const css=await readFile(new URL('../public/demo-commerce.css',import.meta.url),'utf8');
 const origin='https://demo-panels.test';
 const id='50000000-0000-4000-8000-000000000000',ret='50000000-0000-4000-8000-100000000000',now=new Date().toISOString(),token='a'.repeat(32);
 let viewer='buyer';

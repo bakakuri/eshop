@@ -277,7 +277,7 @@
    const type=new URLSearchParams(location.hash.split('?')[1]||'').get('type');
    const title=collectionTitles[type]||'პროდუქტები';
    const now=Date.now(),month=30*24*60*60*1000;
-   let list=state.items.filter(p=>{
+   let list=(window.ShopEasyPublicStore?api.enabledCatalogProducts():state.items).filter(p=>{
     if(type==='offers')return Number.isFinite(p.price)&&Number.isFinite(p.oldPrice)&&p.oldPrice>p.price;
     if(type==='low-stock')return Number.isFinite(p.stock)&&p.stock>0&&p.stock<10;
     if(type==='new'){const created=typeof p.createdAt==='string'?Date.parse(p.createdAt):NaN;return created<=now&&created>=now-month;}

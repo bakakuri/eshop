@@ -1,8 +1,8 @@
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 import {readFile} from 'node:fs/promises';
 import {strict as a} from 'node:assert';
-const js=await readFile(new URL('../demo-order-notices.js',import.meta.url),'utf8');
-const css=await readFile(new URL('../demo-order-notices.css',import.meta.url),'utf8');
+const js=await readFile(new URL('../public/demo-order-notices.js',import.meta.url),'utf8');
+const css=await readFile(new URL('../public/demo-order-notices.css',import.meta.url),'utf8');
 const origin='https://demo-notices.test',id='50000000-0000-4000-8000-000000000000',now=new Date().toISOString();
 const notes=[{eventId:2,orderId:id,role:'buyer',kind:'fulfillment_shipped',at:now,read:false},{eventId:1,orderId:id,role:'buyer',kind:'message',at:now,read:false}];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});

@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {extname} from 'node:path';
+const {chromium}=await import(process.env.ESHOP_PLAYWRIGHT_MODULE||'playwright-core');
+const root=new URL('../../public/',import.meta.url),host='https://demo-catalog.invalid';
+const store='11111111-1111-4111-8111-111111111111';
+const category={id:'electronics',root_id:'electronics',parent_id:null,title:'ელექტრონიკა',image:'brand-bags.png',enabled:true,position:0};
+const item=(id,title,extras={})=>({id,title,category:'electronics',categoryId:'electronics',status:'active',stock:4,price:50,oldPrice:70,currency:'GEL',brand:'Fixture',sellerId:store,image:'brand-bags.png',...extras});
+const normal=item('normal','Fixture retail product');
+const tagged=item('tagged','Fixture batch product',{testBatch:'qa-batch'});
+const branded=item('labelled','[სატესტო] Fixture label product');
+const catalog=[normal,tagged,branded];
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
+const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[];
+try{
+ page.on('pageerror',err=>errors.push(err.message));
+ page.setDefaultTimeout(7500);
+ await page.route(host+'/**',async request=>{
+  const url=new URL(request.request().url()),path=url.pathname,json=data=>request.fulfill({json:data});
+  if(path==='/data.json')return json({localBackend:true,version:'test',currency:'GEL',products:catalog,categories:[category]});
+  if(path==='/api/v1/categories')return json({categories:[category]});
+  if(path==='/api/v1/marketplace/stores/'+store)return json({store:{id:store,name:'Fixture store',description:'Fixture'},products:catalog});
+  if(path.startsWith('/api/'))return request.fulfill({status:404,json:{error:'fixture_only'}});
+  try{
+   const file=new URL('.'+(path==='/'?'/index.html':path),root);
+   if(!file.href.startsWith(root.href))return request.abort();
+   let data=await readFile(file);
+   return request.fulfill({body:data,contentType:types[extname(path==='/'?'index.html':path)]||'application/octet-stream'});
+  }catch{return request.fulfill({status:404});}
+ });
+ const go=async path=>page.evaluate(hash=>location.hash='#/'+hash,path);
+ const cards=()=>page.locator('main article.se-luxe-card');
+ const normalOnly=async()=>{
+  await cards().filter({hasText:normal.title}).waitFor();
+  assert.equal(await cards().count(),1);
+ };
+ await page.goto(host+'/#/home');
+ await normalOnly();
+ assert.match(await page.locator('.se-public-demo-label').innerText(),/თანხა არ ჩამოგეჭრება/u);
+ assert.equal(await page.locator('.ref-header').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+ await page.locator('#seHomeSearch').fill('Fixture');
+ await page.locator('#seHomeSearchResults article').filter({hasText:normal.title}).waitFor();
+ assert.equal(await page.locator('#seHomeSearchResults article').count(),1);
+ await go('results?q=Fixture');
+ await page.locator('main.ref-results').waitFor();
+ await normalOnly();
+ await go('browse-category?cat=electronics');
+ await normalOnly();
+ await go('banner-products?type=offers');
+ await normalOnly();
+ await go('marketplace-store?id='+store);
+ await page.getByText(normal.title,{exact:true}).waitFor();
+ const fold=page.locator('.se-demo-shop-fold');
+ assert.equal(await fold.evaluate(e=>e.open),false);
+ await fold.locator('summary').click();
+ await fold.getByText(tagged.title,{exact:true}).waitFor();
+ await go('home');
+ await page.getByRole('link',{name:'სატესტო კატალოგის ნახვა'}).click();
+ await page.locator('h1',{hasText:'სატესტო კატალოგი'}).waitFor();
+ await cards().filter({hasText:tagged.title}).waitFor();
+ assert.deepEqual((await cards().locator('h3').allTextContents()).sort(),[branded.title,tagged.title].sort());
+ assert.equal(await cards().locator('.se-demo-product-badge').count(),2);
+ await go('detail?id='+tagged.id);
+ await page.getByRole('heading',{name:tagged.title,exact:true}).waitFor();
+ await page.locator('main .se-demo-catalog-note').waitFor();
+ assert.equal(await page.locator('[data-act="purchase-chat-open"]:enabled').count()>0,true,'test detail can still start checkout');
+ await page.locator('[data-act="purchase-chat-open"]:enabled').click();
+ await page.waitForURL(/#\/checkout-card$/);
+ await page.locator('main.se-real-checkout').waitFor();
+ assert.deepEqual(errors,[]);
+ console.log('320px: home, inline/results search, category, offers and store separate test catalog without breaking product links');
+}finally{await browser.close();}

@@ -1,0 +1,13 @@
+.se-pilot-page{--pilot-line:#e9d8f4;--pilot-text:#3c2454;--pilot-copy:#604a72}
+.se-pilot-page .se-pilot-lead,.se-pilot-page .se-pilot-list,.se-pilot-page .se-pilot-help{width:min(100%,760px);margin:10px auto}
+.se-pilot-lead,.se-pilot-help{border:1px solid var(--pilot-line);padding:14px;border-radius:16px;background:#fff}
+.se-pilot-lead{background:linear-gradient(124deg,#fff4d5,#f8ebff)}
+.se-pilot-lead span{display:inline-block;font-size:.73rem;font-weight:800;color:#60398c}
+.se-pilot-page h2{color:var(--pilot-text);font-size:clamp(1rem,4vw,1.3rem);margin:5px 0 6px}
+.se-pilot-page p{color:var(--pilot-copy);font-size:.86rem;line-height:1.55;margin:5px 0}
+.se-pilot-list{display:grid;gap:7px}
+.se-pilot-list details{background:#fff;border:1px solid var(--pilot-line);border-radius:11px;padding:0 12px;color:var(--pilot-text)}
+.se-pilot-list summary{cursor:pointer;min-height:44px;padding-block:12px;font-size:.85rem;font-weight:700}
+.se-pilot-list details p{padding:0 0 9px}
+.se-pilot-page :focus-visible{outline:2px solid #6f2e9b;outline-offset:3px}
+.se-pilot-help a{margin-top:5px;min-height:44px}

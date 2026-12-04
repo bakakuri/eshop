@@ -1,4 +1,4 @@
-import {chromium,devices} from 'playwright';
+const {chromium,devices}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {resolve,extname} from 'node:path';
 const root=resolve(new URL('../public/',import.meta.url).pathname), host='https://shop.fixture.invalid';
 const categories=[{id:'fashion',root_id:'fashion',parent_id:null,title:'ტანსაცმელი',image:'categories/fashion.png',enabled:true,position:0}];

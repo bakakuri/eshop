@@ -1,4 +1,4 @@
-import {chromium,devices} from 'playwright';
+const {chromium,devices}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -42,6 +42,10 @@ try {
     if(d)rate=d;
     return route.fulfill({json:{stores:[store],storeId,rates:rate?[rate]:[]}});
    }
+   if(path==='/api/v1/marketplace/delivery-cities'){
+    assert.equal(u.searchParams.get('productId'),product.id);
+    return route.fulfill({json:{cities:rate?.enabled?[{country:rate.country,city:rate.city}]:[]}});
+   }
    if(path==='/api/v1/marketplace/delivery-quote'){
     assert.equal(u.searchParams.get('productId'),product.id);assert.equal(u.searchParams.get('country'),'GE');
     return route.fulfill({json:rate?.enabled&&u.searchParams.get('city')===rate.city?{status:'available',options:[{...rate,fee:rate.feeMinor/100}]}:{status:'not_configured',options:[]}});
@@ -67,9 +71,12 @@ try {
  await page.locator('[data-city-manage-status]').getByText('ტარიფი შენახულია.').waitFor();
  assert.equal(rate.feeMinor,325);
  await go('detail?id='+product.id);
- await page.locator('[data-city-quote] summary').click();
- const q=page.locator('[data-city-quote-form]');
- await q.locator('[name=country]').fill('GE');await q.locator('[name=city]').fill('თბილისი');await q.locator('button').click();
+ await page.getByText('მიწოდება და დაბრუნება',{exact:true}).click();
+ const quote=page.locator('section[data-city-quote]');
+ const city=quote.locator('[data-city-choose]');
+ assert.equal(await quote.getAttribute('data-city-quote'),product.id);
+ await city.selectOption({label:'თბილისი'});
+ assert.equal(await city.inputValue(),'GE / თბილისი');
  await page.locator('[data-city-result]').getByText(/2–4 დღე/).waitFor();
  await go('purchase-chat?id='+threadId);
  await page.locator('.se-chat-agreement-pinned').getByText('დარეკეთ მიღებამდე',{exact:true}).waitFor();

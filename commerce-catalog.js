@@ -99,7 +99,7 @@
      try{localStorage.setItem('se_p8',JSON.stringify(settings));}catch(_){}
    }
  }
- function visible(p){return p&&p.status!=='draft'&&categories().some(c=>c[0]===p.category&&c[3]!==false);}
+ function visible(p){return p&&(window.ShopEasyPublicStore?p.status==='active'&&p.demo!==true&&!api.isTestListing(p):p.status!=='draft')&&categories().some(c=>c[0]===p.category&&c[3]!==false);}
  function productCard(p,i){return referenceProductCard(p,i);}
  function balancedPopular(){
    const groups=new Map();

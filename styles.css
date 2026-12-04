@@ -3004,3 +3004,22 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .se-cart-redesign .se-cart-empty p,.se-cart-redesign .se-cart-state p{margin:0;color:var(--cart-muted);font-size:.84rem}
 .se-cart-redesign :where(button):focus-visible{outline:2px solid #62229c;outline-offset:2px}
 @media(min-width:790px){.se-cart-redesign .se-cart-layout{grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);gap:18px}}
+
+/* Explicit demo mode and opt-in QA listings. */
+.ref-logo-name .se-public-demo-label {
+ color:#54235f;background:#f5e8ff;border-radius:4px;padding:2px 4px;
+ white-space:normal;width:fit-content;font-weight:800;
+}
+.se-demo-catalog-note,.se-demo-shop-fold {
+ margin:12px 0;padding:10px 12px;border:1px solid #dfc5ee;border-radius:12px;
+ background:#f6eeff;color:#4a2258;
+}
+.se-demo-catalog-note p,.se-demo-shop-fold p {margin:0 0 4px}
+.se-demo-catalog-link,.se-demo-catalog-pages a {color:#612798;font-weight:800;text-underline-offset:2px}
+.se-demo-catalog-pages {display:flex;justify-content:center;align-items:center;gap:12px;padding:14px}
+.se-demo-catalog-pages a,.se-demo-shop-fold summary {min-height:44px;align-content:center}
+.se-demo-shop-fold summary {font-weight:750;cursor:pointer}
+.se-demo-product-badge {
+ display:inline-block;align-self:start;padding:2px 5px;border-radius:6px;
+ color:#54235f;background:#f5e8ff;font-size:.74rem;line-height:1.35;font-weight:800;
+}

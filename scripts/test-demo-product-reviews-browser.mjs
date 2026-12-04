@@ -1,7 +1,7 @@
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const origin='https://demo-review.test',js=await readFile(new URL('../demo-product-reviews.js',import.meta.url),'utf8'),css=await readFile(new URL('../demo-product-reviews.css',import.meta.url),'utf8');
+const origin='https://demo-review.test',js=await readFile(new URL('../public/demo-product-reviews.js',import.meta.url),'utf8'),css=await readFile(new URL('../public/demo-product-reviews.css',import.meta.url),'utf8');
 const writes=[],errors=[],browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
 try {
  const page=await browser.newPage({viewport:{width:360,height:800},deviceScaleFactor:1,isMobile:true,hasTouch:true});

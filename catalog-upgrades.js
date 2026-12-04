@@ -165,7 +165,7 @@ function expandedRank(query,catalog){
  window.ShopEasyCatalogUpgrades=engine;
  const api=window.ShopEasyStudio,host=document.getElementById('app');
  if(!api||!host||!window.ShopEasyPublicStore)return;
- const s=api.safe,products=()=>api.state.items.filter(p=>p&&p.status==='active'&&p.demo!==true&&api.getCategories().some(c=>c[0]===p.category&&c[3]!==false));
+ const s=api.safe,products=()=>api.enabledCatalogProducts();
  const picked=()=>products().filter(p=>Array.isArray(api.state.compare)&&api.state.compare.includes(p.id)).sort((a,b)=>api.state.compare.indexOf(a.id)-api.state.compare.indexOf(b.id)).slice(0,3);
  const url=p=>'#/detail?id='+encodeURIComponent(p.id);
  let diffOnly=false;

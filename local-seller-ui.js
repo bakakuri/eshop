@@ -58,7 +58,17 @@
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
   if(!single)return shell('მაღაზიები',(window.ShopEasyPublicStore?btn('მაღაზიის რეგისტრაცია','route:store-application'):'')+section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
-  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(window.ShopEasyPublicStore?(window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+(window.ShopEasyCommunity?.store(publicData.store.id)||'')+(window.ShopEasySellerOperations?.hours(publicData.store.id)||''):'')+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
+  const products=publicData.products||[],publicStore=window.ShopEasyPublicStore;
+  const regular=publicStore?products.filter(p=>!api.isTestListing(p)):products;
+  const demo=publicStore?products.filter(api.isTestListing):[];
+  const productRows=entries=>entries.map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('');
+  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(publicStore?
+   (window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+
+   (window.ShopEasyCommunity?.store(publicData.store.id)||'')+
+   (window.ShopEasySellerOperations?.hours(publicData.store.id)||''):'')+
+   section('პროდუქტები',productRows(regular)||'<p>პროდუქტები არ არის.</p>')+
+   (demo.length?'<details class="se-demo-shop-fold"><summary>სატესტო პროდუქტები ('+demo.length+')</summary>'+
+    '<p>დემო შეკვეთაზე რეალური თანხა არ ჩამოგეჭრება.</p>'+productRows(demo)+'</details>':''),true);
  }
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
