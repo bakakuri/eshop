@@ -2757,6 +2757,11 @@
     window.ShopEasyTree?.applyLocalTaxonomy?.(json.categories,json.categoryBrands);
     state.catalogCategoriesReady=true;
   }
+  // The head starts this request early; only apply the public snapshot after
+  // the deferred taxonomy and view modules have installed their handlers.
+  const catalogModulesReady=document.readyState==='complete'?Promise.resolve():new Promise(resolve=>{
+    document.addEventListener('DOMContentLoaded',resolve,{once:true});
+  });
   let initialCatalogRequest=window.ShopEasyInitialCatalogRequest;
   delete window.ShopEasyInitialCatalogRequest;
   function takeInitialCatalogRequest(){
@@ -2775,6 +2780,7 @@
     const paged=window.ShopEasyPublicStore===true;
     const first=await readCatalog(paged?'data.json?catalogPage=1':'data.json');
     if(!first.version||cloud&&!first.localBackend)throw Error('invalid_catalog');
+    if(paged)await catalogModulesReady;
     let after=first.nextCatalogAfter;
     if(!paged||after==null)return first;
     const items=new Map(first.products.map(p=>[p.id,p]));
