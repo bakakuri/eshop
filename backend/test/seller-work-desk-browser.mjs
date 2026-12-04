@@ -9,9 +9,9 @@ const actor='aa4a7575-bd12-4ca1-a1b0-0711da974600',id='a23a7575-bd12-4ca1-a1b0-0
 const store={id,name:'Fixture Seller',status:'approved'};
 let session={id:actor,name:'Seller',role:'customer'},fail=true;
 const requests=[],errors=[];
-const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium', args:['--no-sandbox']});
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined, args:['--no-sandbox']});
 async function open(hash){
- const context=await browser.newContext({viewport:{width:360,height:800},reducedMotion:'reduce'}),page=await context.newPage();
+ const context=await browser.newContext({viewport:{width:Number(process.env.WORK_DESK_VIEWPORT||360),height:800},reducedMotion:'reduce',isMobile:true,hasTouch:true}),page=await context.newPage();
  page.on('pageerror',err=>errors.push(err.message));
  await page.route(host+'/**',async route=>{
   const request=route.request(),p=new URL(request.url()).pathname;
@@ -24,6 +24,7 @@ async function open(hash){
   if(p==='/api/v1/account/orders')return json({orders:[]});
   if(p==='/api/v1/banners')return json({banners:[]});
   if(p==='/api/v1/seller/status')return json({store});
+  if(p==='/api/v1/seller/catalog')return json({store,products:[],categories:[],brands:[]});
   if(p==='/api/v1/seller/offers')return json({offers:[]});
   if(p==='/api/v1/seller/taxonomy-requests')return json({requests:[],pending:0});
   if(p==='/api/v1/account/purchase-worklists'){
@@ -50,6 +51,11 @@ try{
  await retry.waitFor();
  fail=false;
  await retry.click();
+ for(const key of ['needsReply','send','stock']){
+  const detail=desk.locator('[data-work-queue="'+key+'"]');
+  await detail.locator('summary').tap({timeout:3000});
+  await desk.locator('[data-work-queue="'+key+'"][open]').waitFor({timeout:3000});
+ }
  const question=desk.getByRole('link',{name:/A buyer question/});
  await question.waitFor();
  assert.equal(await question.getAttribute('href'),'#/purchase-chat?id='+id);
@@ -62,9 +68,10 @@ try{
  const stockLink=desk.getByRole('link',{name:'პროდუქტებისა და მარაგის მართვა'});
  assert.equal(await stockLink.getAttribute('href'),'#/seller-products');
  assert.equal(await desk.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
- await stockLink.click();
- await page.waitForURL(/seller-products/);
+ await stockLink.tap({timeout:3500});
+ await page.waitForURL(/seller-products/,{timeout:3500});
  await desk.waitFor({state:'detached'});
+ await page.getByRole('heading',{name:'პროდუქტების მართვა',exact:true}).waitFor();
  assert.ok(!requests.some(p=>/^(POST|PATCH|DELETE) /.test(p)),'desk must never mutate account state');
  await context.close();
 
@@ -74,5 +81,5 @@ try{
  assert.equal(await page.locator('[data-purchase-worklist]').count(),0);
  await context.close();
  assert.deepEqual(errors,[]);
- console.log('Seller work desk: mobile layout, read-only queues, retry, safe text, navigation and signed-out boundary passed.');
+ console.log('Seller work desk: mobile taps and layout, read-only queues, retry, safe text, navigation and signed-out boundary passed.');
 }finally{await browser.close();}

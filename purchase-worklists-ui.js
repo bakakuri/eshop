@@ -32,7 +32,7 @@
    (totals(total)>rows.length?'<a class="se-wl-more" href="#/purchase-chats">ყველა მიმოწერა</a>':'');
  }
  function fold(kind,label,total,inside){
-  return '<details class="se-wl-group" data-work-queue="'+kind+'"'+(openQueues.has(kind)?' open':'')+'><summary><strong>'+label+'</strong><span class="se-wl-count">'+totals(total)+'</span><i aria-hidden="true">›</i></summary><div class="se-wl-inside">'+inside+'</div></details>';
+  return '<details class="se-wl-group" data-work-queue="'+kind+'"><summary><strong>'+label+'</strong><span class="se-wl-count">'+totals(total)+'</span><i aria-hidden="true">›</i></summary><div class="se-wl-inside">'+inside+'</div></details>';
  }
  function stockList(stock){
   if(!Array.isArray(stock?.low))return '<p>მარაგის მონაცემები ჯერ მიუწვდომელია.</p>';
@@ -62,7 +62,16 @@
    fold(k,label,snapshot.seller.totals?.[k],'<p>'+description+'</p>'+list(snapshot.seller[k],snapshot.seller.totals?.[k],null,'',k,true))).join('')+stockList(snapshot.stock)+'</div>';
   if(snapshot&&failed)body='<p role="status">ბოლო განახლება ვერ ჩაიტვირთა. <button data-wl-retry type="button">ხელახლა ცდა</button></p>'+body;
   const markup='<h2 id="se-wl-heading">'+title+'</h2>'+body;
-  if(slot._wlMarkup!==markup&&(!slot.contains(document.activeElement)||document.activeElement?.matches('[data-wl-retry]'))){slot.innerHTML=markup;slot._wlMarkup=markup;}
+  if(slot._wlMarkup!==markup&&(!slot.contains(document.activeElement)||document.activeElement?.matches('[data-wl-retry]'))){
+   // An accordion toggle is native UI state, not a content update. Including
+   // it in the markup fingerprint can replace a tapped element on focusout
+   // before its click event fires.
+   slot.innerHTML=markup;
+   slot._wlMarkup=markup;
+   for(const detail of slot.querySelectorAll('details[data-work-queue]')){
+    if(openQueues.has(detail.dataset.workQueue))detail.open=true;
+   }
+  }
  }
  function putBadge(){
   const replies=actor&&actor===api.state.localUserId?totals(snapshot?.unread?.replies):0;

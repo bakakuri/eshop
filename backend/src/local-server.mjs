@@ -18,7 +18,7 @@ import {founderToday,founderChangeHistory,founderRollbackBanner} from '../cloud/
 import {signalsQuery,storefrontSignals} from '../cloud/storefront-signals.mjs';
 import {storefrontSellerTrust} from '../cloud/public-seller-trust.mjs';
 import {cityDeliveryQuote,cityDeliveryDestinations,storeDeliveryRates} from '../cloud/city-delivery.mjs';
-import {storefrontCategoryBrands} from '../cloud/category-brands.mjs';
+import {readCatalogTaxonomy} from '../cloud/catalog-taxonomy.mjs';
 import {taxonomyRequests} from '../cloud/taxonomy-requests.mjs';
 import {sellerOffers,sellerOffersAdmin} from '../cloud/seller-offers.mjs';
 import {checkSellerCatalogInput,founderSellerMediaPreview,publicSellerMediaCondition,sellerCatalogRate} from '../cloud/seller-catalog.mjs';
@@ -33,7 +33,7 @@ import {storefrontProductGuides,founderProductGuides} from '../cloud/product-gui
 import {storefrontCommunity} from '../cloud/storefront-community.mjs';
 import {wishlistCollections} from '../cloud/wishlist-collections.mjs';
 import {decoratePublicCatalog} from '../cloud/catalog-decoration.mjs';
-import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
+import {recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
 import {profilePage} from '../cloud/profile-page.mjs';
@@ -723,11 +723,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     // alongside the product query, but never fetch them for a continuation.
     const snapshot=after===null?Promise.all([
      readFile(resolve(root,'data.json'),'utf8').then(JSON.parse),
-     pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')
-      .then(({rows})=>publicCloud?categoriesWithPopularity(pool,rows):rows),
-     storefrontCategoryBrands(pool),
-     publicCloud?pool.query(`SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='shop.catalog_products'::regclass
-      AND tgname='storefront_gel_currency' AND tgenabled IN ('O','A')) AS gel`).then(({rows})=>rows[0].gel):false
+     readCatalogTaxonomy(pool,{publicCloud})
     ]):Promise.resolve(null);
     const productPage=productRows.then(async ({rows})=>{
      const pageRows=paged?rows.slice(0,50):rows;
@@ -738,7 +734,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     });
     const [{products,pagination},meta]=await Promise.all([productPage,snapshot]);
     if(meta===null)return json(res,200,{localBackend:true,products,...pagination});
-    const [original,categories,categoryBrands,usesGel]=meta;
+    const [original,{categories,categoryBrands,usesGel}]=meta;
     const currency=usesGel?'GEL':original.currency;
     return json(res,200,{...original,currency,localBackend:true,categories,categoryBrands,productCount:products.length,products,...pagination});
    }

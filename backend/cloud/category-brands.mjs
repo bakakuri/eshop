@@ -41,10 +41,8 @@ export async function assertProductBrandCategory(db,brand,path){
  ) AS valid`,[brand,path]);
  if(!valid)throw fail(409,'brand_category_mismatch');
 }
-export async function storefrontCategoryBrands(db){
- if(!await hasMapping(db))return [];
- const photo=await brandPhotoProjection(db);
- const {rows}=await db.query(`WITH RECURSIVE visible AS (
+export function storefrontCategoryBrandsQuery(photo){
+ return `WITH RECURSIVE visible AS (
   SELECT id,parent_id FROM shop.categories WHERE parent_id IS NULL AND enabled
   UNION SELECT c.id,c.parent_id FROM shop.categories c JOIN visible p ON c.parent_id=p.id WHERE c.enabled
  ), effective(category_id,brand_id) AS (
@@ -53,6 +51,10 @@ export async function storefrontCategoryBrands(db){
  ) SELECT e.category_id AS "categoryId",b.id::text,b.name,${photo.column}
  FROM effective e JOIN shop.brands b ON b.id=e.brand_id AND b.enabled${photo.join}
  WHERE NOT EXISTS(SELECT 1 FROM shop.categories child WHERE child.parent_id=e.category_id)
- ORDER BY e.category_id,b.name,b.id`);
- return rows;
+ ORDER BY e.category_id,b.name,b.id`;
+}
+export async function storefrontCategoryBrands(db){
+ if(!await hasMapping(db))return [];
+ const photo=await brandPhotoProjection(db);
+ return (await db.query(storefrontCategoryBrandsQuery(photo))).rows;
 }

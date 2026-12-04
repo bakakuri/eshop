@@ -19,6 +19,10 @@ Production backup coverage, retention, object quota/headroom, provider-plan capa
 
 To compare counts from two **disposable local** restore fixtures, run `ESHOP_RESTORE_DISPOSABLE=yes RESTORE_SOURCE_URL=… RESTORE_TARGET_URL=… node scripts/restore-verify.mjs` (credentials via the shell environment, not literal command history; a loopback tunnel to hosted data is not allowed). This helper verifies only database counts, migration IDs as a digest, and media metadata aggregates; it does not restore data, inspect roles/policies, compare records, or check any object provider.
 
+### Automated logical test on every candidate
+
+The public release workflow builds synthetic data in its disposable PostgreSQL service, takes a native `pg_dump` of the application schema, restores it into a new database, and checks row fingerprints, roles, policies, constraints, sequences, and buyer/seller/founder visibility of a two-store checkout including a refund. Restore files and the target database are discarded; no artifact upload or production connection is allowed. Existing fixture application roles must be present in that disposable cluster. This is separate from backing up and restoring hosted user data, platform credentials, or object storage.
+
 ## Release rollback and incident response
 
 - **Triage:** record timing, deployment ID/SHA, migration IDs, affected flows and error codes in the private incident record. Do not paste login credentials, billing inputs or customer messages. Assign an incident owner and freeze other releases/migrations. Secure private backups before any recovery attempt.
