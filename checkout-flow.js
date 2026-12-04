@@ -17,6 +17,7 @@ function cleanIntent(x){
 }
 function save(){
  rememberGroup(draft);
+ rememberMarketplace(draft);
  try{if(draft)sessionStorage.setItem(storage,JSON.stringify(draft));else sessionStorage.removeItem(storage);}catch{}
 }
 function read(){
@@ -32,11 +33,32 @@ function begin(intent,back='cart',split=null,marketplace=false){
  const items=cleanIntent(intent);
  if(!items){api.toast('გადაამოწმე არჩეული პროდუქტი და რაოდენობა.');return;}
  const campaign=items.length===1?window.ShopEasyGrowth?.campaign?.(items[0].productId):null;
- const previous=read();
- if(marketplace&&previous?.marketplace&&JSON.stringify(previous.items)===JSON.stringify(items)&&
-  (draftPending(previous)||previous.demo?.state==='paid')){api.go(demoRoute);return;}
+ if(marketplace){
+  const existing=marketplaceDrafts(api.state.localUserId).find(x=>x.key===marketplaceKey(items));
+  if(existing){stop();draft={...existing.d,at:Date.now()};save();api.go(demoRoute);return;}
+ }
  stop();draft={items,marketplace,at:Date.now(),back:back==='detail'?'detail':'cart',actor:api.state.localUserId||null,...(uuid(campaign)?{campaign}:{}),...(split?{split}:{})};save();
  api.go(marketplace||eligibleDemo(localPreview(draft))?demoRoute:'checkout',{fresh:true});
+}
+const marketplaceMemo='se_checkout_marketplace_receipts_v1';
+const marketplaceKey=items=>JSON.stringify(items.map(x=>JSON.stringify([x.productId,x.quantity,[...x.options].sort()])).sort());
+function marketplaceDrafts(actor){
+ if(!actor)return [];
+ try{
+  const memo=JSON.parse(sessionStorage.getItem(marketplaceMemo)||'null');
+  if(memo?.actor!==actor||!Array.isArray(memo.orders))return [];
+  return memo.orders.filter(x=>x?.d?.marketplace&&x.d.actor===actor&&!!cleanIntent(x.d)&&
+   Date.now()-x.saved>=0&&Date.now()-x.saved<(x.d.demo?.state==='paid'?24*60:20)*60_000&&
+   (draftPending(x.d)||x.d.demo?.protocol===2&&x.d.demo.state==='paid'&&uuid(x.d.demo.id)&&quoteOk(x.d.demo.quote)));
+ }catch{return [];}
+}
+function rememberMarketplace(d){
+ if(!d?.marketplace||!d.actor)return;
+ const key=marketplaceKey(d.items);
+ const rows=marketplaceDrafts(d.actor).filter(x=>x.key!==key);
+ if(draftPending(d)||d.demo?.protocol===2&&d.demo.state==='paid'&&uuid(d.demo.id)&&quoteOk(d.demo.quote))
+  rows.unshift({key,d,saved:Date.now()});
+ try{sessionStorage.setItem(marketplaceMemo,JSON.stringify({actor:d.actor,orders:rows.slice(0,12)}));}catch{}
 }
 function splitGroup(d){
  const x=d.split;
@@ -268,7 +290,7 @@ function fillCard(){
   return shell('<section class="se-co-card se-pay-receipt" role="status"><span>DEMO · წარმატებული</span><h2>სატესტო შეძენა დადასტურდა</h2><p>თანხა არ ჩამოჭრილა და ნივთები რეალურ შეკვეთად არ ითვლება.</p>'+
    '<div class="se-co-total"><span>სატესტო თანხა</span><strong>'+fmtDemo(demo.quote.totalMinor)+'</strong></div>'+
    (Array.isArray(lines)?demoLines(lines):'')+(combined?demoBreakdown(demo.quote):'')+splitSummary(d,true)+
-   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">'+(combined?'შეკვეთებისა და გადახდის ნახვა':'ჩემი სატესტო შეკვეთა')+'</a><a class="btn btn-white" href="#/'+(combined?'cart':'checkout')+'">'+(combined?'კალათაში დაბრუნება':'შეკვეთის გაფორმებაზე დაბრუნება')+'</a></section>');
+   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">'+(combined?'შეკვეთებისა და გადახდის ნახვა':'ჩემი სატესტო შეკვეთა')+'</a>'+(combined?action('ახალი სატესტო შეძენის დაწყება','repeat-marketplace'):'')+'<a class="btn btn-white" href="#/'+(combined?'cart':'checkout')+'">'+(combined?'კალათაში დაბრუნება':'შეკვეთის გაფორმებაზე დაბრუნება')+'</a></section>');
  }
  const test=pick?testCards[pick]:null,summary=q||localPreview(d),quote=pending?demo.quote:c.demoQuote;
  const busy=c.busy||c.demoQuoting,locked=busy||pending,disable=locked?' disabled':'',selected=(a,b)=>a===b?' selected':'';
@@ -412,6 +434,9 @@ root.addEventListener('click',e=>{
  }else if(button.dataset.checkoutAction==='submit')void submit(c,button);
  else if(button.dataset.checkoutAction==='quote-demo')void quoteDemo(c);
  else if(button.dataset.checkoutAction==='pay-demo')void payDemo(c);
+ else if(button.dataset.checkoutAction==='repeat-marketplace'&&c.d.marketplace&&c.d.demo?.state==='paid'){
+  c.d.demo=null;c.d.at=Date.now();save();stop();api.render();
+ }
  else if(button.dataset.checkoutAction==='next-split'&&c.d.demo?.state==='paid')nextSplit(c.d);
  else if(button.dataset.checkoutAction==='close-demo-error'){
   c.demoError='';
@@ -443,7 +468,7 @@ root.addEventListener('change',e=>{
 window.addEventListener('hashchange',()=>{if(!['checkout',demoRoute].includes(route()))stop();});
 window.addEventListener('eshop-account-changed',()=>{
  const next=api.state.localUserId||null;
- if((lastActor&&lastActor!==next)||(draft?.actor&&draft.actor!==next)){draft=null;save();try{sessionStorage.removeItem(splitKey);}catch{}}
+ if((lastActor&&lastActor!==next)||(draft?.actor&&draft.actor!==next)){draft=null;save();try{sessionStorage.removeItem(splitKey);sessionStorage.removeItem(marketplaceMemo);}catch{}}
  lastActor=next;stop();
 });
 })();

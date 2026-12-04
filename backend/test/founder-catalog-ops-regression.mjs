@@ -43,6 +43,22 @@ export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool
  assert.ok(brandResult.rows.some(x=>x.id===items[0]&&x.value==='Batch mismatch brand'));
  const imageResult=await req(endpoint+'&view=health&filter=image',founder);
  assert.ok(imageResult.rows.some(x=>x.id===items[0]&&x.value==='fixture-does-not-exist.png'));
+ const salesPath=endpoint+'&view=readiness';
+ await req(salesPath,buyer,undefined,false,403);
+ await req(salesPath,founder,{action:'preview',entity:'product',edits:[{id:items[0],title:'Must not write'}]},false,405);
+ const sales=await req(salesPath+'&filter=issues',founder);
+ assert.equal(sales.readOnly,true);assert.equal(sales.supplierVerified,false);
+ let salesPage=sales,missing=sales.rows.find(x=>x.id===items[0]);
+ for(let i=0;!missing&&salesPage.next!==null&&i<50;i++){
+  salesPage=await req(salesPath+'&filter=issues&offset='+salesPage.next,founder);
+  missing=salesPage.rows.find(x=>x.id===items[0]);
+ }
+ assert.ok(missing&&['description','photo','store','stock'].every(key=>missing.issues.includes(key)));
+ await root.query("UPDATE shop.product_details SET is_demo=true WHERE product_id=$1",[items[0]]);
+ const changedSales=await req(salesPath+'&filter=issues',founder);
+ assert.equal(changedSales.stats.demoExcluded,sales.stats.demoExcluded+1);
+ assert.equal(changedSales.stats.listed,sales.stats.listed-1);
+ await root.query("UPDATE shop.product_details SET is_demo=false WHERE product_id=$1",[items[0]]);
  const edit={action:'preview',entity:'category',edits:[{id:category,title:'Renamed category'}]};
  const preview=await req(endpoint,founder,edit);
  assert.equal(preview.changes[0].before,'Batch category');assert.equal(preview.impacts.length,2);

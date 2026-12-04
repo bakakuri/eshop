@@ -111,6 +111,11 @@ try{
  await page.goto(host+'/#/cart');
  const group=page.locator('[data-act="purchase-chat-cart-group"]');
  const split=page.locator('[data-act^="checkout-group:"]');
+ async function deselect(key){
+  const button=page.locator('[data-act="select:'+key+'"]');
+  await button.waitFor();
+  if(await button.getAttribute('aria-pressed')==='true')await button.click();
+ }
  await page.getByText('კალათა იყოფა მაღაზიისა და ვალუტის მიხედვით.',{exact:false}).waitFor();
  assert.equal(await split.count(),3);
  assert.equal(await group.count(),0);
@@ -184,7 +189,7 @@ try{
  await page.getByText('სატესტო შეძენა დადასტურდა',{exact:true}).waitFor();
  assert.equal(demoCalls.filter(x=>x.action==='create').length,2,'reopening an already confirmed group restores the receipt instead of charging again');
  await page.goto(host+'/#/cart');
- await page.locator('[data-act="select:fixture-d"]').click();
+ await deselect('fixture-d');
  const batchStart=demoCalls.length;
  await page.getByRole('button',{name:'ერთად გადახდა · DEMO'}).click();
  await page.getByText('ერთი სატესტო გადახდა',{exact:true}).waitFor();
@@ -198,11 +203,20 @@ try{
  assert.equal(await page.getByRole('link',{name:'შეკვეთის დეტალები',exact:true}).count(),2);
  assert.deepEqual(demoCalls.slice(batchStart).map(x=>x.action),['quote','create','pay']);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+ // Side trip to a separate store must not replace the already paid batch intent.
  await page.goto(host+'/#/cart');
- await page.locator('[data-act="select:fixture-d"]').click();
+ await page.locator('[data-act="checkout-group:0"]').click();
+ await page.waitForURL('**/#/checkout-card');
  await page.goto(host+'/#/cart');
- await page.locator('[data-act="select:fixture-c"]').click();
- await page.locator('[data-act="select:fixture-d"]').click();
+ await deselect('fixture-d');
+ await page.getByRole('button',{name:'ერთად გადახდა · DEMO'}).click();
+ await page.getByRole('link',{name:'შეკვეთებისა და გადახდის ნახვა'}).waitFor();
+ assert.deepEqual(demoCalls.slice(batchStart).map(x=>x.action),['quote','create','pay']);
+ await page.getByRole('button',{name:'ახალი სატესტო შეძენის დაწყება'}).click();
+ await page.getByRole('button',{name:'გადაამოწმე საბოლოო თანხა'}).waitFor();
+ await page.goto(host+'/#/cart');
+ await deselect('fixture-c');
+ await deselect('fixture-d');
  await group.click();
  await page.getByRole('link',{name:'შეკვეთის გაფორმება გადახდის გარეშე'}).click();
  await page.waitForURL('**/#/checkout');

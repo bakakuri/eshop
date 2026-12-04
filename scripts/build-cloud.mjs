@@ -9,6 +9,7 @@ const features={
  support:{routes:['support','help-center','admin-helpdesk'],scripts:[],styles:[]},
  promotions:{routes:['collection','admin-promotions'],scripts:[],styles:[]},
  sellerOperations:{routes:['shop-operations'],alsoOn:['marketplace-store','purchase-chat'],scripts:[],styles:[]},
+ productReviewExtras:{routes:[],alsoOn:['detail','reviews'],scripts:[],styles:[]},
  chatExtras:{routes:['purchase-chat','purchase-chats'],scripts:[],styles:[]},
  demoCommerce:{routes:['orders','demo-orders','demo-seller-orders','demo-admin-orders','demo-order'],scripts:[],styles:[]},
  business:{routes:['business-tools','business-logistics','business-warehouses','business-couriers','business-delivery-rates','business-b2b','business-rewards','admin-business-rewards','business-finance','seller-business-finance','admin-business-finance','business-reporting','store-rewards','seller-store-rewards','demo-payment'],scripts:[],styles:[]}
@@ -17,6 +18,8 @@ const businessFiles=['business-tools-ui.js','business-tools.css','business-logis
 const lazyFiles=new Map([
  ['pilot-info.js','pilotInfo'],['pilot-info.css','pilotInfo'],
  ['seller-operations-ui.js','sellerOperations'],['seller-operations.css','sellerOperations'],
+ ['demo-product-reviews.js','productReviewExtras'],['demo-product-reviews.css','productReviewExtras'],
+ ['review-votes-ui.js','productReviewExtras'],['review-votes.css','productReviewExtras'],
  ...businessFiles.map(file=>[file,'business']),
  ['demo-commerce-ui.js','demoCommerce'],['demo-commerce.css','demoCommerce'],
  ['support-desk.js','support'],['support-desk.css','support'],

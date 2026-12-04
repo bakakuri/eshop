@@ -49,7 +49,7 @@ jobs:
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/eshop-browser/node_modules/playwright/index.mjs"
           export ESHOP_PLAYWRIGHT_MODULE="$PLAYWRIGHT_MODULE"
           failures=0
-          for fixture in scripts/test-*-browser.mjs scripts/test-seller-operations-lazy.mjs backend/test/demo-catalog-separation-browser.mjs; do
+          for fixture in scripts/test-*-browser.mjs scripts/test-seller-operations-lazy.mjs backend/test/demo-catalog-separation-browser.mjs backend/test/founder-catalog-ops-browser.mjs; do
             echo "::group::${fixture}"
             if ! timeout 60s node "$fixture"; then
               echo "::error file=${fixture}::Production storefront browser fixture failed"
@@ -65,6 +65,6 @@ jobs:
       - run: |
           node src/migrate.mjs
           node src/local-migrate.mjs
-          node --test test/{public-auth-guard,public-founder,public-route-allowlist,owner-admin-auth,storefront-launch-baseline}.test.mjs
+          node --test test/{public-auth-guard,public-founder,public-route-allowlist,owner-admin-auth,storefront-launch-baseline,catalog-decoration}.test.mjs
           node test/public-release-db.mjs
         working-directory: backend

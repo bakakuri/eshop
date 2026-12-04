@@ -28,12 +28,11 @@ import {purchaseAftercare} from '../cloud/purchase-aftercare.mjs';
 import {purchaseChats,purchaseChatMedia,deliveredPurchaseChats} from '../cloud/purchase-chats.mjs';
 import {purchaseWorklists} from '../cloud/purchase-worklists.mjs';
 import {engagementQuery,storefrontEngagement,reviewComplaints} from '../cloud/storefront-engagement.mjs';
-import {applyGrowthTitles,marketplaceGrowth} from '../cloud/marketplace-growth.mjs';
+import {marketplaceGrowth} from '../cloud/marketplace-growth.mjs';
 import {storefrontProductGuides,founderProductGuides} from '../cloud/product-guides.mjs';
 import {storefrontCommunity} from '../cloud/storefront-community.mjs';
-import {wishlistCollections,catalogPickup} from '../cloud/wishlist-collections.mjs';
-import {addPublicStockLevels} from '../cloud/public-stock-levels.mjs';
-import {catalogReviewRatings} from '../cloud/catalog-review-ratings.mjs';
+import {wishlistCollections} from '../cloud/wishlist-collections.mjs';
+import {decoratePublicCatalog} from '../cloud/catalog-decoration.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -733,9 +732,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const productPage=productRows.then(async ({rows})=>{
      const pageRows=paged?rows.slice(0,50):rows;
      const live=await liveProducts(pool,pageRows.map(r=>r.payload));
-     const stockAware=publicCloud?await addPublicStockLevels(pool,await catalogReviewRatings(pool,live)):live;
-     const withPickup=publicCloud?await catalogPickup(pool,stockAware).catch(error=>{if(error.code==='42883')return stockAware;throw error;}):stockAware;
-     const products=publicCloud?await applyGrowthTitles(pool,withPickup):withPickup;
+     const products=publicCloud?await decoratePublicCatalog(pool,live):live;
      const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;
      return {products,pagination:paged?{nextCatalogAfter:pageCursor}:{}};
     });

@@ -132,6 +132,60 @@ async function catalogHealth(c,offset,filter,exists){
  return {...pages(filter==='all'?all:all.filter(x=>x.type===filter),offset),stats:{images:all.filter(x=>x.type==='image').length,empty:all.filter(x=>x.type==='empty').length,brands:all.filter(x=>x.type==='brand').length}};
 }
 
+// Commercial evidence (supplier stock, image rights, policies) stays manual.
+export async function saleReadiness(c,offset,filter,exists){
+ const products=rowLimit((await c.query(`SELECT p.id,p.title,p.price::text,p.currency,
+  (p.payload->'testBatch' IS NOT NULL AND p.payload->'testBatch' <> 'null'::jsonb) OR coalesce(p.payload->'demo' = 'true'::jsonb,false) OR coalesce(d.is_demo,false)
+    OR lower(btrim(p.title)) LIKE '[სატესტო]%' AS demo,
+  p.payload->>'description' AS description,
+  coalesce(p.payload->>'image',p.payload->'images'->>0) AS image,
+  d.sku,d.category_id AS category,s.name AS store,s.status='approved' AS approved,d.seller_id,
+  (i.on_hand-i.reserved)::int AS available
+  FROM shop.catalog_products p LEFT JOIN shop.product_details d ON d.product_id=p.id
+  LEFT JOIN shop.product_inventory i ON i.product_id=p.id
+  LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' ORDER BY p.id LIMIT ${MAX_ROWS+1}`)).rows);
+ const categories=new Map(rowLimit((await c.query('SELECT id,parent_id,title,enabled FROM shop.categories LIMIT '+(MAX_ROWS+1))).rows).map(x=>[x.id,x]));
+ const media=new Map(rowLimit((await c.query(mediaMetaSql)).rows).map(x=>[x.hash,x]));
+ function categoryIsVisible(id){
+  const touched=new Set();
+  while(id){
+   const cat=categories.get(id);
+   if(!cat?.enabled||touched.has(id))return false;
+   touched.add(id);id=cat.parent_id;
+  }
+  return touched.size>0;
+ }
+ const candidates=products.filter(p=>!p.demo);
+ const checked=[];
+ const staticCache=new Map();
+ for(let i=0;i<candidates.length;i+=40)checked.push(...await Promise.all(candidates.slice(i,i+40).map(async p=>{
+  const issues=[];
+  if([...text(p.description).trim()].length<40)issues.push('description');
+  if(!text(p.sku).trim())issues.push('sku');
+  if(!(Number(p.price)>0))issues.push('price');
+  if(p.currency!=='GEL')issues.push('currency');
+  if(!Number.isInteger(p.available)||p.available<=0)issues.push('stock');
+  if(!p.approved)issues.push('store');
+  if(!categoryIsVisible(p.category))issues.push('category');
+  const path=normalizePath(p.image),matched=path.match(mediaPattern);
+  if(!realPhoto(path)||!assetPattern.test(path)||path.length>300)issues.push('photo');
+  else if(matched){
+   const m=media.get(matched[1]);
+   if(!m||m.archived||(m.sellerId&&m.sellerId!==p.seller_id))issues.push('photo');
+  }else{
+   if(!staticCache.has(path))staticCache.set(path,Promise.resolve().then(()=>exists(path)));
+   if(!await staticCache.get(path))issues.push('photo');
+  }
+  return {id:p.id,title:shorten(p.title),sku:shorten(p.sku),category:shorten(categories.get(p.category)?.title),
+   store:shorten(p.store),price:p.price,currency:p.currency,stock:p.available,issues};
+ })));
+ checked.sort((a,b)=>b.issues.length-a.issues.length||a.id.localeCompare(b.id));
+ const needsWork=checked.filter(p=>p.issues.length);
+ const filtered=filter==='issues'?needsWork:filter==='clean'?checked.filter(p=>!p.issues.length):checked;
+ return {...pages(filtered,offset),stats:{listed:checked.length,issues:needsWork.length,technicalClear:checked.length-needsWork.length,
+  demoExcluded:products.length-checked.length},readOnly:true,supplierVerified:false};
+}
+
 function cleanBatch(body){
  const keys=Object.keys(body);
  if(!['preview','apply'].includes(body.action)||!['product','category'].includes(body.entity)||!Array.isArray(body.edits)||
@@ -204,8 +258,9 @@ export async function founderCatalogOps(pool,actor,q=new URLSearchParams(),body=
  if(!uuid(actor))throw fail(403,'founder_required');
  const view=q.get('view')||'media',filter=q.get('filter')||'all',rawOffset=q.get('offset')||'0';
  const safety=safetyViews.includes(view);
- if(!['media','duplicates','health','batch',...safetyViews].includes(view)||!/^(?:0|[1-9][0-9]{0,4})$/.test(rawOffset)||
-    !(safety?filter==='all':{media:['all','unused'],duplicates:['all','name','code','image'],health:['all','image','empty','brand'],batch:['all']}[view].includes(filter)))throw fail(400,'catalog_ops_invalid_query');
+ if(!['media','duplicates','health','readiness','batch',...safetyViews].includes(view)||!/^(?:0|[1-9][0-9]{0,4})$/.test(rawOffset)||
+    !(safety?filter==='all':{media:['all','unused'],duplicates:['all','name','code','image'],health:['all','image','empty','brand'],readiness:['all','issues','clean'],batch:['all']}[view].includes(filter)))throw fail(400,'catalog_ops_invalid_query');
+ if(view==='readiness'&&body)throw fail(405,'catalog_ops_read_only');
  const offset=Number(rawOffset),edits=body&&!safety?cleanBatch(body):null,writing=!!(safety?body:body?.action==='apply');
  const c=await pool.connect();
  try{
@@ -219,6 +274,7 @@ export async function founderCatalogOps(pool,actor,q=new URLSearchParams(),body=
   else if(view==='batch')result=await editableItems(c,q);
   else if(view==='media')result=await mediaAudit(c,actor,offset,filter);
   else if(view==='health')result=await catalogHealth(c,offset,filter,exists);
+  else if(view==='readiness')result=await saleReadiness(c,offset,filter,exists);
   else{
    const groups=duplicateSignals(rowLimit((await c.query(reportProducts)).rows));
    result=pages(filter==='all'?groups:groups.filter(g=>g.type===filter),offset);

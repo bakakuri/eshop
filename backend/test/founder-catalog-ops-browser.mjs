@@ -33,6 +33,7 @@ async function setup(founder){
    if(v==='diagnostics')return json(u.searchParams.get('term')?{event:{area:'upload',classification:'stale',day:'2026-12-04'}}:{trends:[{day:'2026-12-04',area:'upload',classification:'stale',count:3}]});
    if(v==='batch'){assert.equal(u.searchParams.get('entity'),'product');assert.equal(u.searchParams.get('term'),'fixture');return json({items:[{id:'fixture-one',title:'ძველი 1'}]});}
    if(v==='duplicates')return json({rows:[{type:'code',value:'0123',total:2,items:[{id:'one',title:'ტელეფონი'},{id:'two',title:'ტელეფონი S'}]}],total:1,next:null});
+   if(v==='readiness')return json({rows:[{id:'p-test',title:'აღწერის გარეშე <img>',price:'48',currency:'GEL',stock:2,issues:['description']}],next:null,total:1,stats:{listed:1,issues:1,demoExcluded:10}});
    if(v==='health')return json({rows:[{type:'empty',kind:'category',id:'empty-example',title:'ცარიელი მაგალითი',value:''}],total:1,next:null,stats:{images:0,empty:1,brands:0}});
    return json({rows:[{filename:'ფოტო <img>',hash:assetId,bytes:1024,count:2,scope:'staff',references:[{kind:'chat',count:2}]}],total:1,next:null,stats:{count:1,totalBytes:1024,staffBytes:1024,sellerBytes:0,dbBytes:1200000,unusedCount:0,unusedBytes:0}});
   }
@@ -57,6 +58,13 @@ try{
  await page.getByText('კოდი: 0123',{exact:true}).waitFor();
  await page.getByRole('button',{name:'კატალოგის შემოწმება'}).click();
  await page.getByText('ცარიელი მაგალითი',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'გასაყიდად მზადყოფნა'}).click();
+ await page.getByText('აღწერა აკლია ან ძალიან მოკლეა',{exact:true}).waitFor();
+ await page.getByText('აღწერის გარეშე <img>',{exact:true}).waitFor();
+ assert.equal(await page.locator('.se-ops-row img').count(),0);
+ await page.getByRole('button',{name:'აკლია მონაცემები'}).click();
+ await page.getByRole('link',{name:'პროდუქტის ნახვა'}).waitFor();
+ assert.equal(posts.length,0);
  await page.getByRole('button',{name:'მასობრივი რედაქტირება'}).click();
  await page.getByRole('searchbox').fill('fixture');
  await page.getByRole('button',{name:'მოძებნე ჩანაწერი'}).click();
