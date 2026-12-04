@@ -74,7 +74,7 @@
     return state.items.filter(p=>p&&p.id&&enabled.has(p.category)&&
       (window.ShopEasyPublicStore?p.status==='active'&&p.demo!==true:p.status!=='draft'));
   }
-  function isProductFeedPage(page){return page==='home'||page==='categories';}
+  function isProductFeedPage(page){return page==='home';}
   function personalizedFeed(){
     const all=enabledCatalogProducts();
     const affinity=Object.entries(state.categoryAffinity).filter(([,n])=>Number(n)>0)
@@ -1747,7 +1747,6 @@
   function referenceCategories(){
     if(state.catalogStatus==='ready')window.ShopEasyGrowth?.remember('categories');
     const display=enabledRootCategories();
-    homeFeedOrder=enabledCatalogProducts();
     const empty=state.catalogStatus==='unavailable'?'კატეგორიები ვერ ჩაიტვირთა. განაახლე გვერდი.':
       state.catalogStatus==='loading'?'კატეგორიები იტვირთება…':'კატეგორიები ჯერ არ არის დამატებული.';
     return '<main class="screen has-nav ref-screen ref-categories">'+
@@ -1759,8 +1758,7 @@
       (display.length?'<div class="ref-bigcategory-grid se-category-grid se-root-category-grid" role="group" aria-label="ყველა კატეგორია">'+display.map(([id,label,img],i)=>
        '<button type="button" class="ref-bigcategory" style="--ref-delay:'+Math.min(i*45,280)+'ms" data-act="category:'+safe(id)+'" aria-label="'+safe(label)+'">'+
        '<span class="ref-category-visual" aria-hidden="true">'+categoryArtwork(img,'ref-category-art')+'</span>'+
-       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div>':'<p class="ref-empty" role="status">'+empty+'</p>')+
-      productFeed('ყველა პროდუქტი')+'</main>';
+       '<b>'+safe(label)+'</b><i aria-hidden="true">→</i></button>').join('')+'</div>':'<p class="ref-empty" role="status">'+empty+'</p>')+'</main>';
   }
   function referenceSearch(){
     return '<main class="screen has-nav ref-screen ref-search-page">'+
