@@ -1686,13 +1686,14 @@
     const pairs=selectedOptions(p), resolved=ShopVariants.resolve(p,Object.fromEntries(pairs));
     const valid=!p.variants?.length||Boolean(resolved.match);
     const images=[...new Set((resolved.images.length?resolved.images:homeCardImages(p)))];
-    return {pairs,images,price:resolved.price,oldPrice:resolved.oldPrice,stock:valid?resolved.stock:0};
+    const levels=[p.stockLevel,resolved.match?.stockLevel].filter(n=>Number.isInteger(n)&&n>=1&&n<=4);
+    return {pairs,images,price:resolved.price,oldPrice:resolved.oldPrice,stock:valid?resolved.stock:0,stockLevel:levels.length?Math.min(...levels):null};
   }
   function referenceProductCard(p,n,home=false) {
     if(!p)return '';
     const condition=window.ShopEasyPublicStore?window.ShopEasyCatalogUpgrades?.conditionFor(p):'';
     const title=window.ShopEasyGrowth?.title(p)||p.title;
-    const {pairs,price,oldPrice,stock,images}=productCardView(p),multiple=images.length>1,orderKey=variantKey(p,pairs);
+    const {pairs,price,oldPrice,stock,stockLevel,images}=productCardView(p),multiple=images.length>1,orderKey=variantKey(p,pairs);
     const sale=oldPrice>price&&oldPrice>0?Math.round((1-price/oldPrice)*100):0;
     const previous=homeCardMemory.get(p.id);
     const index=images.includes(previous?.photo)?images.indexOf(previous.photo):0,paused=Boolean(previous?.paused);
@@ -1710,7 +1711,9 @@
     const shippingInfo=p.sellerId?'<button class="se-card-shipping" type="button" data-act="product-delivery:'+safe(orderKey)+'" aria-label="მიწოდების პირობები" title="მიწოდების პირობები">'+icon('truck','white')+'</button>':'';
     const reviews=Number(p.reviews),rating=Number(p.rating);
     const ratingLine=reviews>0&&rating>0&&rating<=5?'<span class="se-card-rating"><span aria-hidden="true">★</span> <b>'+rating.toFixed(1)+'</b> <small>'+Math.floor(reviews)+' შეფასება</small></span>':'';
-    const stockText=Number.isFinite(stock)?(stock>0?'მარაგშია':'ამოწურულია'):'';
+    const stockText=Number.isFinite(stock)?(stock>0?'მარაგშია':'ცარიელია'):'';
+    const stockBand=stock<=0?0:stockLevel??'unknown';
+    const stockHint=({0:'ცარიელია',1:'კრიტიკულად დაბალი მარაგი',2:'დაბალი მარაგი',3:'საშუალო მარაგი',4:'მაღალი მარაგი'})[stockBand]||'მარაგშია';
     const groups=optionGroups(p),color=groups.find(g=>groupKind(g)==='color'),first=Object.fromEntries(pairs);
     const colorValues=color?color.values.slice(0,5):[];
     const colors=colorValues.length?'<div class="se-card-colors" role="group" aria-label="ფერი">'+colorValues.map((value,i)=>{
@@ -1727,10 +1730,10 @@
       '<div class="se-home-product-title"><h3 title="'+safe(title)+'">'+safe(title)+'</h3></div>'+
       (condition?'<span class="se-extra-condition">'+safe(condition)+'</span>':'')+ratingLine+
       '<div class="ref-product-price"><div class="shop-price-pair"><span class="ref-new-price">'+pound(price,p.currency)+'</span>'+(sale?'<del>'+pound(oldPrice,p.currency)+'</del>':'')+'</div>'+
-      (stockText?'<span class="se-card-stock'+(stock<=0?' is-empty':'')+'">'+stockText+'</span>':'')+'</div>'+
+      (stockText?'<span class="se-card-stock" data-stock-level="'+stockBand+'" title="'+stockHint+'"><span aria-hidden="true">'+stockText+'</span><span class="se-card-stock-sr">'+stockHint+'</span></span>':'')+'</div>'+
       colors+'<div class="se-card-actions">'+
-      '<button class="se-card-buy" type="button" data-act="product:'+safe(orderKey)+'" aria-label="'+(stock>0?'შეიძინე ახლა':'დეტალები')+': '+safe(title)+'">'+icon('cart','purple')+'<span>'+(stock>0?'შეიძინე ახლა':'დეტალები')+'</span></button>'+
-      '<button type="button" class="ref-cart-add" data-act="add:'+safe(orderKey)+'"'+(stock<=0?' disabled':'')+'><span class="se-card-cart-icon" aria-hidden="true">'+icon('cart','white')+'</span><span class="se-card-cart-label">კალათაში დამატება</span></button>'+
+      '<button class="se-card-buy" type="button" data-act="product:'+safe(orderKey)+'" aria-label="'+(stock>0?'შეიძინე':'დეტალები')+': '+safe(title)+'">'+icon('cart','purple')+'<span>'+(stock>0?'შეიძინე':'დეტალები')+'</span></button>'+
+      '<button type="button" class="ref-cart-add" data-act="add:'+safe(orderKey)+'"'+(stock<=0?' disabled':'')+'><span class="se-card-cart-icon" aria-hidden="true">'+icon('cart','white')+'</span><span class="se-card-cart-label">კალათაში</span></button>'+
       '</div></div></article>';
   }
   let categoryPopularity=new Map();

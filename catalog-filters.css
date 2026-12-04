@@ -343,14 +343,34 @@
  .phone .se-luxe-card .se-card-actions :is(.se-card-buy,.ref-cart-add){font-size:8px}
  .phone .se-luxe-card .se-card-actions :is(.se-card-cart-icon,.se-card-buy>.icon){display:none}
 }
-/* Comparison remains available without competing with the two purchase actions. */
-.phone .se-luxe-card .se-extra-card-action {
-  min-height:30px;align-self:start;padding:2px 6px;margin:0;
-  border:1px solid transparent;border-radius:8px;
-  background:transparent;color:#5d4179;font-size:.67rem;font-weight:700;
+/* Compact catalog cards: figures and stock share a line; only two actions. */
+.phone .ref-product.se-luxe-card>.ref-product-image{aspect-ratio:1.38}
+.phone .se-luxe-card>.ref-product-meta{gap:3px;padding-block:4px 2px}
+.phone .se-luxe-card .se-home-product-title{min-height:0}
+.phone .se-luxe-card .ref-product-price{
+ align-items:center;justify-items:stretch;grid-template-columns:minmax(0,1fr) auto;gap:3px;margin:2px 0;
 }
-.phone .se-luxe-card .se-extra-card-action[aria-pressed=true] {
-  border-color:#dcc3f5;background:#f0e2fd;color:#451279;
+.phone .se-luxe-card .ref-new-price{font-size:clamp(.81rem,4.35vw,1.48rem);overflow-wrap:anywhere}
+.phone .se-luxe-card .shop-price-pair{min-width:0;gap:1px 5px}
+.phone .se-luxe-card .se-card-stock{
+ --pill-bg:#eee9f2;--pill-ink:#513f62;--pill-dot:#776586;
+ justify-self:end;min-height:0;gap:3px;margin:0;padding:2px 4px;
+ background:var(--pill-bg);color:var(--pill-ink);font-size:clamp(.55rem,1.86vw,.73rem);white-space:nowrap;line-height:1.28;
+}
+.phone .se-luxe-card .se-card-stock::before{background:var(--pill-dot);width:5px;height:5px;flex:none}
+.phone .se-luxe-card .se-card-stock[data-stock-level="4"]{--pill-bg:#e1f4e8;--pill-ink:#174b2d;--pill-dot:#1c7940}
+.phone .se-luxe-card .se-card-stock[data-stock-level="3"]{--pill-bg:#ffecd9;--pill-ink:#793b0a;--pill-dot:#c65916}
+.phone .se-luxe-card .se-card-stock[data-stock-level="2"]{--pill-bg:#fff2ba;--pill-ink:#58441a;--pill-dot:#94700a}
+.phone .se-luxe-card .se-card-stock[data-stock-level="1"]{--pill-bg:#ffe8ee;--pill-ink:#861633;--pill-dot:#b51c41}
+.phone .se-luxe-card .se-card-stock[data-stock-level="0"]{--pill-bg:#f0edf3;--pill-ink:#695e74}
+.phone .se-luxe-card .se-card-stock[data-stock-level="0"]::before{display:none}
+.se-card-stock-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.phone .se-luxe-card .se-card-actions{padding-top:2px}
+.phone .se-luxe-card .se-card-actions :is(.se-card-buy,.ref-cart-add){min-height:40px}
+@media(min-width:650px){
+ .phone .se-luxe-card>.ref-product-meta{gap:4px;padding-block:6px 4px}
+ .phone .se-luxe-card .se-card-stock{padding-inline:6px}
+ .phone .se-luxe-card .se-card-actions :is(.se-card-buy,.ref-cart-add){min-height:44px}
 }
 
 /* Keep the original brand chips compact and readable with or without art. */

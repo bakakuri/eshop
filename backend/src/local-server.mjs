@@ -29,6 +29,7 @@ import {applyGrowthTitles,marketplaceGrowth} from '../cloud/marketplace-growth.m
 import {storefrontProductGuides,founderProductGuides} from '../cloud/product-guides.mjs';
 import {storefrontCommunity} from '../cloud/storefront-community.mjs';
 import {wishlistCollections,catalogPickup} from '../cloud/wishlist-collections.mjs';
+import {addPublicStockLevels} from '../cloud/public-stock-levels.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -696,7 +697,8 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const productPage=productRows.then(async ({rows})=>{
      const pageRows=paged?rows.slice(0,50):rows;
      const live=await liveProducts(pool,pageRows.map(r=>r.payload));
-     const withPickup=publicCloud?await catalogPickup(pool,live).catch(error=>{if(error.code==='42883')return live;throw error;}):live;
+     const stockAware=publicCloud?await addPublicStockLevels(pool,live):live;
+     const withPickup=publicCloud?await catalogPickup(pool,stockAware).catch(error=>{if(error.code==='42883')return stockAware;throw error;}):stockAware;
      const products=publicCloud?await applyGrowthTitles(pool,withPickup):withPickup;
      const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;
      return {products,pagination:paged?{nextCatalogAfter:pageCursor}:{}};

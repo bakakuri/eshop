@@ -7,9 +7,9 @@ const root=resolve(fileURLToPath(new URL('../public/',import.meta.url))),host='h
 const item=(id,title,brand,sku,category='electronics')=>({id,title,name:title,brand,sku,category,status:'active',stock:4,
  price:60,oldPrice:60,currency:'GEL',image:'brand-bags.png',images:['brand-bags.png']});
 const keyboard=item('fixture-keyboard','მექანიკური კლავიატურა','Orivexa','KB-729');
-const headphone=item('fixture-headphones','უსადენო ყურსასმენი','Nivora','NV-732');
+const headphone={stockLevel:4,...item('fixture-headphones','უსადენო ყურსასმენი','Nivora','NV-732')};
 const hidden=item('hidden-headphones','Nivora ფარული პროდუქტი','Nivora','DRAFT-9','fashion');
-const many=Array.from({length:28},(_,idx)=>item('fixture-nivora-'+idx,'Nivora ბარათი '+idx,'Nivora','S-'+idx));
+const many=Array.from({length:28},(_,idx)=>({...item('fixture-nivora-'+idx,'Nivora ბარათი '+idx,'Nivora','S-'+idx),stockLevel:idx%5,...(idx%5===0?{stock:0}:{})}));
 const categories=[
  {id:'electronics',root_id:'electronics',parent_id:null,title:'ელექტრონიკა',image:'brand-bags.png',enabled:true,position:0},
  {id:'fashion',root_id:'fashion',parent_id:null,title:'ტანსაცმელი',image:'brand-bags.png',enabled:false,position:1}
@@ -49,6 +49,14 @@ try {
  openPages();
  await results.getByRole('link',{name:'უსადენო ყურსასმენი',exact:true}).waitFor();
  assert.equal(await cards.count(),1);
+ assert.equal(await cards.locator('[data-se-compare]').count(),0);
+ await cards.getByRole('button',{name:/^შეიძინე:/}).waitFor();
+ await cards.getByRole('button',{name:'კალათაში',exact:true}).waitFor();
+ assert.equal(await cards.locator('.ref-product-price > .se-card-stock').getAttribute('data-stock-level'),'4');
+ assert.ok(await cards.locator('.ref-product-price').evaluate(el=>{
+  const price=el.querySelector('.ref-new-price').getBoundingClientRect(),pill=el.querySelector('.se-card-stock').getBoundingClientRect();
+  return pill.left>=price.right&&pill.top<price.bottom&&pill.bottom>price.top;
+ }));
  assert.equal(await search.inputValue(),'NV-732');
  assert.equal(await search.evaluate(x=>x===document.activeElement),true);
  await search.press('Enter');
@@ -64,6 +72,10 @@ try {
  assert.equal(await cards.count(),24);
  await results.getByRole('button',{name:'მეტი პროდუქტის ჩვენება'}).click();
  assert.equal(await cards.count(),29);
+ const colors=await cards.locator('.se-card-stock').evaluateAll(nodes=>Object.fromEntries(nodes.map(el=>[el.dataset.stockLevel,getComputedStyle(el).backgroundColor])));
+ assert.deepEqual(colors,{'0':'rgb(240, 237, 243)','1':'rgb(255, 232, 238)','2':'rgb(255, 242, 186)','3':'rgb(255, 236, 217)','4':'rgb(225, 244, 232)'});
+ await cards.locator('.se-card-stock[data-stock-level="0"]').getByText('ცარიელია',{exact:true}).first().waitFor();
+ assert.equal(await cards.locator('.ref-cart-add:disabled').count(),6);
  assert.equal(await results.getByText(hidden.title).count(),0);
  await search.fill('nevermatching-9007');
  await results.getByText('პროდუქტი ვერ მოიძებნა').waitFor();

@@ -126,8 +126,9 @@
  }
  const status=(tx,extra='')=>'<p class="se-chat-state '+extra+'" role="status">'+s(tx)+'</p>';
  function shell(title,body,room=false){
-  return '<main class="screen has-nav se-purchase-chat'+(room?' se-chat-room':'')+'">'+
-   api.referenceCompactHeading(title,room?'purchase-chats':'profile')+body+'</main>';
+  return '<main class="screen has-nav se-purchase-chat'+(room?' se-chat-room':' se-chat-mailbox')+'">'+
+   api.referenceCompactHeading(title,room?'purchase-chats':'profile')+
+   (room?'':'<div class="se-chat-mailbox-hero"><span class="se-chat-mailbox-icon"><img src="/assets/icons/mail-purple.png" alt=""></span><div><strong>შეკვეთები და საუბრები ერთ სივრცეში</strong><small>კერძო მიმოწერა · აქ გადახდა არ ხდება</small></div></div>')+body+'</main>';
  }
  const intro='<p class="se-chat-intro">ეს არის კერძო მიმოწერა მყიდველთან, გამყიდველთან და დამფუძნებელთან. აქ გადახდა არ ხდება.</p>';
  function participantList(list){
@@ -138,10 +139,10 @@
   return items?'<ul class="se-chat-roles" aria-label="საუბრის მონაწილეები">'+items+'</ul>':'';
  }
  function inboxSearch(c){
-  const tabs=api.state.publicFounder===true?'<nav class="se-chat-order-actions" aria-label="მიმოწერის ტიპი"><a href="#/purchase-chats"'+(!c.complaintsOnly?' aria-current="page"':'')+'>ყველა მიმოწერა</a><a href="#/purchase-chats?complaints=1"'+(c.complaintsOnly?' aria-current="page"':'')+'>შეკვეთების საჩივრები</a></nav>':'';
+  const tabs=api.state.publicFounder===true?'<nav class="se-chat-mailbox-tabs" aria-label="მიმოწერის ტიპი"><a href="#/purchase-chats"'+(!c.complaintsOnly?' aria-current="page"':'')+'>ყველა მიმოწერა</a><a href="#/purchase-chats?complaints=1"'+(c.complaintsOnly?' aria-current="page"':'')+'>შეკვეთების საჩივრები</a></nav>':'';
   return tabs+'<form id="sePurchaseChatSearch" class="se-chat-inbox-search" role="search" aria-label="შეძენის მიმოწერების ძებნა">'+
    '<label for="sePurchaseChatQuery">მიმოწერის მოძებნა</label><div><input id="sePurchaseChatQuery" name="q" type="search" maxlength="120" autocomplete="off" '+
-   'placeholder="პროდუქტის სახელი, კოდი ან საუბრის ID" value="'+s(c.searchDraft)+'"><button class="se-chat-button soft" type="submit">ძებნა</button></div>'+
+   'placeholder="სახელი, კოდი ან საუბრის ID" value="'+s(c.searchDraft)+'"><button class="se-chat-button soft" type="submit">ძებნა</button></div>'+
    (c.search?btn('ძებნის გასუფთავება','purchase-chat-search-clear','soft'):'')+'</form>';
  }
  function inboxMarkup(c){
@@ -153,12 +154,18 @@
  function inboxRows(list,search){
   if(!list.length&&search)return '<section class="se-chat-empty"><h2>მსგავსი მიმოწერა არ მოიძებნა</h2><p>სცადე სხვა სახელი ან კოდი.</p></section>';
   if(!list.length)return '<section class="se-chat-empty"><h2>მიმოწერა ჯერ არ გაქვს</h2><p>შესაფერისი ნივთის გვერდზე აირჩიე „შეძენის განხილვა“.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</section>';
+  const stages={requested:'ახალი მოთხოვნა',awaiting_payment:'ელოდება გადახდას',paid:'გადახდილია',preparing:'მზადდება',shipped:'გაგზავნილია',delivered:'ჩაბარებულია'};
   return '<ul class="se-chat-threads">'+list.filter(t=>uuid.test(t?.id||'')).map(t=>{
    const p=t.product||{},time=date(t.latestMessage?.createdAt||t.updatedAt||t.createdAt),price=money(p.price,p.currency);
    const last=t.latestMessage?.text||'ელოდება პირველ შეტყობინებას';
-   return '<li><a href="#/purchase-chat?id='+s(t.id)+'">'+(image(p.image,'','se-chat-thumbnail',t.id)||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
-    '<span class="se-chat-thread-copy"><strong>'+s(p.title||'პროდუქტი')+'</strong>'+(t.unread?'<b class="se-purchase-unread-label">წაუკითხავი</b>':'')+
-    '<small>'+s([p.itemCount?('პოზიციები: '+p.itemCount):p.quantity?('რაოდენობა: '+p.quantity):'',price,time].filter(Boolean).join(' · '))+'</small><span class="se-chat-thread-preview">'+s(last)+'</span></span><span class="se-chat-thread-arrow" aria-hidden="true">›</span></a>'+
+   const cancelled=t.cancellation?.status==='approved';
+   const stage=cancelled?'გაუქმებულია':Object.hasOwn(stages,t.milestone)?stages[t.milestone]:'';
+   return '<li'+(t.unread?' class="se-chat-thread-new"':'')+'><a href="#/purchase-chat?id='+s(t.id)+'">'+(image(p.image,'','se-chat-thumbnail',t.id)||'<span class="se-chat-thumbnail placeholder" aria-hidden="true"></span>')+
+    '<span class="se-chat-thread-copy"><strong>'+s(p.title||'პროდუქტი')+'</strong><span class="se-chat-thread-flags">'+
+    (t.unread?'<b class="se-purchase-unread-label">წაუკითხავი</b>':'')+(stage?'<small class="se-chat-thread-stage'+(cancelled?' is-cancelled':t.milestone==='delivered'?' is-delivered':'')+'">'+s(stage)+'</small>':'')+'</span>'+
+    '<span class="se-chat-thread-preview">'+s(last)+'</span></span><span class="se-chat-thread-arrow" aria-hidden="true">›</span>'+
+    '<span class="se-chat-thread-metadata">'+(price?'<b>'+s(price)+'</b>':'')+
+    '<small>'+s([p.itemCount?('პოზიციები: '+p.itemCount):p.quantity?('რაოდენობა: '+p.quantity):'',time].filter(Boolean).join(' · '))+'</small></span></a>'+
     participantList(t.participants)+'</li>';
   }).join('')+'</ul>';
  }
@@ -481,9 +488,9 @@
    const c=active;queueMicrotask(()=>{if(alive(c))load(c);});
   }
   const c=active;
-  if(!c.data)return shell(title,intro+(room?'':inboxSearch(c))+(c.error?status(explain(c.error))+
+  if(!c.data)return shell(title,(room?intro:inboxSearch(c))+(c.error?status(explain(c.error))+
    (errorType(c.error)==='unauthorized'?btn('შესვლა','purchase-chat-login'):terminal.has(errorType(c.error))?btn('მიმოწერის სია','route:purchase-chats'):btn('ხელახლა ცდა','purchase-chat-retry')):status('მიმოწერა იტვირთება…')),room);
-  if(!room)return shell(title,intro+inboxSearch(c)+'<div class="se-chat-inbox" data-chat-inbox>'+inboxMarkup(c)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
+  if(!room)return shell(title,inboxSearch(c)+'<div class="se-chat-inbox" data-chat-inbox>'+inboxMarkup(c)+'</div><p class="se-chat-sync" role="status">'+s(c.error?explain(c.error):'')+'</p>');
   const thread=c.data.thread||{};
   return shell(title,'<div data-order-overview>'+orderOverview(thread)+'</div>'+
    '<nav class="se-order-jumps" aria-label="შეკვეთის განყოფილებები">'+

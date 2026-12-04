@@ -170,7 +170,7 @@ function expandedRank(query,catalog){
  const url=p=>'#/detail?id='+encodeURIComponent(p.id);
  let diffOnly=false;
  const openCompare='<a class="se-extra-link" href="#/comparison">შედარების ნახვა</a>';
- const trigger=(p,isCard=false)=>'<button type="button" class="se-extra-action'+(isCard?' se-extra-card-action':'')+'" data-se-compare="'+s(p.id)+'" aria-label="'+s('შედარება: '+(p.title||p.name||'პროდუქტი'))+'" aria-pressed="false">შედარება</button>';
+ const trigger=p=>'<button type="button" class="se-extra-action" data-se-compare="'+s(p.id)+'" aria-label="'+s('შედარება: '+(p.title||p.name||'პროდუქტი'))+'" aria-pressed="false">შედარება</button>';
  const factsValue=x=>typeof x==='string'||typeof x==='number'||typeof x==='boolean'?String(x):'';
  const chosenSpecs=p=>specs(p).filter(([k,v])=>factsValue(v)!==''&&!/^(?:size chart|brand\/category size chart|compatible product ids|compatible models|ზომების ცხრილი|ბრენდისა და კატეგორიის ზომები|თავსებადი პროდუქტის|თავსებადი მოდელები)/i.test(fold(k)));
  const no='არ არის მითითებული';
@@ -214,11 +214,6 @@ function expandedRank(query,catalog){
  function refresh(){
   const main=host.querySelector('main');if(!main)return;
   const all=products(),list=picked();
-  for(const card of main.querySelectorAll('.ref-product[data-act^="product:"]')){
-   if(card.querySelector('[data-se-compare]'))continue;
-   const p=all.find(p=>p.id===card.dataset.act.slice(8));
-   if(p)(card.querySelector('.ref-product-meta')||card).insertAdjacentHTML('beforeend',trigger(p,true));
-  }
   if(api.state.page==='detail'&&!main.querySelector('[data-se-detail-extras]')){
    const p=all.find(x=>x.id===currentId()),anchor=main.querySelector('.shop-detail-summary');
    if(p&&anchor){
@@ -229,10 +224,6 @@ function expandedRank(query,catalog){
       links.map(x=>'<li><a href="'+s(url(x))+'">'+s(x.title||x.name)+'</a></li>').join('')+'</ul></section>':'')+'</section>');
    }
   }
-  const existingCompare=main.querySelector('.se-feed-compare');
-  const compareAnchor=main.querySelector('.se-catalog-feed>.ref-product-grid,.ref-product-grid');
-  if(!list.length||!compareAnchor||main.querySelector('[data-se-detail-extras]'))existingCompare?.remove();
-  else if(!existingCompare)compareAnchor.insertAdjacentHTML('beforebegin','<div class="se-extra-compare-entry se-feed-compare" data-se-compare-entry>'+openCompare+'<span data-se-compare-count></span></div>');
   const editing=main.querySelector('#seSellerCatalogForm textarea[name="specText"], #localAdminForm textarea[name="specText"]');
   if(editing&&!main.querySelector('[data-se-author-help]')){
    editing.closest('label')?.insertAdjacentHTML('afterend','<details class="se-extra-author" data-se-author-help><summary>ზომები და ზუსტი თავსებადობა</summary>'+
