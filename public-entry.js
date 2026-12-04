@@ -25,6 +25,7 @@
 (() => {
  'use strict';
  const assets=window.ShopEasyManagementAssets;
+ const groups=window.ShopEasyFeatureAssets||{};
  if(!window.ShopEasyPublicStore||!assets)return;
  const sellerRoutes=new Set(['seller-dashboard','seller-store','seller-products','seller-messages','seller-taxonomy-requests']);
  const marketplaceRoutes=new Set(['marketplace','marketplace-store']);
@@ -61,6 +62,41 @@
    }
   });
  }
+ const routeGroups=new Map(Object.entries(groups).flatMap(([name,value])=>value.routes.map(route=>[route,name])));
+ const featureStage=new Map();
+ function startFeature(name){
+  if(featureStage.has(name))return;
+  featureStage.set(name,'loading');
+  const group=groups[name];
+  void ready.then(async()=>{
+   await Promise.all([...group.styles.map(url=>asset(url,'link')),...group.scripts.map(url=>asset(url,'script'))]);
+   if(!group.routes.every(page=>typeof window.ShopEasyStudio?.views[page]==='function'))throw Error('Feature routes unavailable');
+  }).then(()=>featureStage.set(name,'ready'),()=>featureStage.set(name,'failed')).then(()=>{
+   if(routeGroups.get(window.ShopEasyStudio?.state.page)===name)window.ShopEasyStudio.render();
+  });
+ }
+ window.ShopEasyRouteFeatures={
+  claims:page=>routeGroups.has(page),
+  view(page){
+   const name=routeGroups.get(page);
+   if(!name)return;
+   const status=featureStage.get(name);
+   if(status==='ready')return;
+   if(status==='failed')return markup('გვერდი ვერ ჩაიტვირთა','<p role="alert">საჭირო ფაილების ჩატვირთვა ვერ მოხერხდა.</p><button class="btn btn-purple" type="button" data-feature-retry>ხელახლა ცდა</button>');
+   startFeature(name);
+   // Chat itself is already eager to handle the Buy CTA and login redirect;
+   // only its supplemental sections wait until the chat is actually opened.
+   if(name==='chatExtras')return;
+   return markup('იტვირთება','<p role="status">გვერდი იტვირთება…</p>');
+  }
+ };
+ document.addEventListener('click',e=>{
+  if(!e.target.closest?.('[data-feature-retry]'))return;
+  const name=routeGroups.get(window.ShopEasyStudio?.state.page);
+  if(featureStage.get(name)!=='failed')return;
+  featureStage.delete(name);
+  window.ShopEasyStudio?.render();
+ });
  function start(){
   if(stage!=='idle')return;
   stage='loading';
@@ -84,7 +120,7 @@
    if(!adminPage&&!sellerPage&&!marketplaceRoutes.has(page)){
     // Preserve the founder's existing application/category badges on the
     // storefront without blocking any shopper view on management downloads.
-    if(accountReady()&&founder(state))start();
+    if(accountReady()&&founder(state)&&page==='profile')start();
     return;
    }
    if((adminPage||sellerPage)&&!accountReady())return markup('იტვირთება','<p role="status">ანგარიში მოწმდება…</p>');

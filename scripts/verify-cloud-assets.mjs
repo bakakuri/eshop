@@ -10,7 +10,12 @@ const management=JSON.parse(json);
 assert.ok(management.scripts.length>0&&management.styles.length>0,'empty management asset groups');
 const tags=[...html.matchAll(/<(?:script\b[^>]*\bsrc|link\b[^>]*\bhref)="([^"]+)"[^>]*>/g)].map(([,value])=>value);
 const local=tags.filter(value=>!/^https?:\/\//.test(value));
-const sources=[...local,...management.scripts,...management.styles];
+const featureJSON=html.match(/ShopEasyFeatureAssets=(\{[^;]+\});/)?.[1];
+assert.ok(featureJSON,'missing route feature manifest');
+const features=Object.values(JSON.parse(featureJSON));
+assert.ok(features.length>0&&features.every(group=>group.routes.length&&group.scripts.length),'missing route groups');
+assert.equal(new Set(features.flatMap(group=>group.routes)).size,features.flatMap(group=>group.routes).length,'ambiguous route ownership');
+const sources=[...local,...management.scripts,...management.styles,...features.flatMap(group=>[...group.scripts,...group.styles])];
 const assetPaths=sources.map(href=>href.split(/[?#]/,1)[0].replace(/^\//,''));
 assert.equal(new Set(assetPaths).size,assetPaths.length,'same asset referenced twice');
 for(const name of assetPaths){

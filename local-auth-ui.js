@@ -139,6 +139,7 @@
  let revision=0;
  async function update(user){
   const turn=++revision;
+  const initialGuest=turn===1&&!user&&!account;
   if(!account&&user){guest.cart={...api.state.cart};guest.wishes=[...api.state.wishes];guest.orders=[...api.state.orders];}
   account=user;pendingOrder=null;receivedOrders=[];ordersRefresh=null;
   api.state.publicFounder=user?.founder===true;
@@ -150,11 +151,13 @@
   api.state.loggedIn=!!user;api.state.profileName=user?.name||'სტუმარი';api.state.profileEmail=user?.email||'';
   window.ShopEasyAccountLoading=false;
   window.dispatchEvent(new Event('eshop-account-changed'));
-  api.render();
+  const route=location.hash.replace(/^#\/?/,'').split('?')[0]||'home';
+  // The guest result doesn't change the public feed, its footer or banners.
+  if(!(initialGuest&&publicMode()&&['home','hom','categories'].includes(route)))api.render();
   if(!user)return;
   await Promise.allSettled([
    commerce().then(d=>{if(turn===revision)apply(d);}),
-   orderCall().then(d=>{if(turn===revision)applyOrders(d);})
+   orderCall().then(d=>{if(turn===revision)applyOrders(d,!publicMode()||!['home','categories'].includes(api.state.page));})
   ]);
  }
  const saveProfile=async(displayName,id)=>{

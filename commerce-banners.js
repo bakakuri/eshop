@@ -190,9 +190,9 @@
   const input=(key,label,value,max,required=false)=>'<label>'+safe(label)+'<input class="phase-input" name="'+key+'" value="'+attr(value||'')+'" maxlength="'+max+'"'+(required?' required':'')+'></label>';
   let records=null,owner=null,error='',editing=null,busy=false,dirty=false,requestEpoch=0;
   let publicRows=[],publicBusy=false,publicTimer,lastPublicLoad=-Infinity,publicState='loading',retryCount=0;
-  const publicBannerPage=()=>state.page==='home'||state.page==='categories';
+  const publicBannerPage=()=>['home','hom','categories'].includes(location.hash.replace(/^#\/?/,'').split('?')[0]||'home');
   const setPublicState=next=>{
-   if(next===publicState)return;publicState=next;if(publicBannerPage()&&!publicRows.length)render();
+   if(next===publicState)return;publicState=next;if(publicBannerPage()&&!publicRows.length)api.renderPublicCarousel();
   };
   api.homeBannerNotice=()=>publicState==='loading'?'<p class="se-seller-offer-notice" role="status">შეთავაზებები იტვირთება…</p>':publicState==='error'?'<section class="se-seller-offer-notice" aria-label="მყიდველების შეთავაზებები"><p role="status">შეთავაზებები ვერ ჩაიტვირთა.</p>'+btn('ხელახლა ცდა','pub-home-banner-retry')+'</section>':'';
   function schedulePublic(delay=60_000,force=false){clearTimeout(publicTimer);if(!document.hidden&&(force||publicBannerPage()))publicTimer=setTimeout(()=>{publicTimer=null;void loadPublic(force);},delay);}
@@ -336,6 +336,6 @@
   window.addEventListener('hashchange',()=>{clearTimeout(publicTimer);publicTimer=null;if(publicBannerPage())void loadPublic();else if(state.page==='admin-banners'&&isFounder()&&!busy&&!editing)void admin();});
   window.addEventListener('focus',()=>{if(publicBannerPage())void loadPublic();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(publicTimer);publicTimer=null;}else if(publicBannerPage())void loadPublic();});
-  void loadPublic();
+  if(publicBannerPage())void loadPublic();
  }
 })();

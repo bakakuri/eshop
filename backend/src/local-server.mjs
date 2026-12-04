@@ -652,20 +652,29 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if((query.has('catalogPage')&&!paged)||(after!==null&&(!paged||[...after].length<1||[...after].length>160||after.includes(String.fromCharCode(0)))))
      return json(res,400,{error:'invalid_catalog_page'});
     const args=after===null?[]:[after];
-    const {rows}=await pool.query("SELECT (jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) || jsonb_build_object('createdAt',p.created_at)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+(after===null?'':' AND p.id>$1')+' ORDER BY p.id'+(paged?' LIMIT 51':''),args);
-    const pageRows=paged?rows.slice(0,50):rows;
-    const live=await liveProducts(pool,pageRows.map(r=>r.payload));
-    const withPickup=publicCloud?await catalogPickup(pool,live).catch(error=>{if(error.code==='42883')return live;throw error;}):live;
-    const products=publicCloud?await applyGrowthTitles(pool,withPickup):withPickup;
-    const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;
-    const pagination=paged?{nextCatalogAfter:pageCursor}:{};
-    if(after!==null)return json(res,200,{localBackend:true,products,...pagination});
-    const original=JSON.parse(await readFile(resolve(root,'data.json'),'utf8'));
-    let categories=(await pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')).rows;
-    if(publicCloud)categories=await categoriesWithPopularity(pool,categories);
-    const categoryBrands=await storefrontCategoryBrands(pool);
-    const currency=publicCloud&&(await pool.query(`SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='shop.catalog_products'::regclass
-      AND tgname='storefront_gel_currency' AND tgenabled IN ('O','A')) AS gel`)).rows[0].gel?'GEL':original.currency;
+    const productRows=pool.query("SELECT (jsonb_set(jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved)),'{sellerId}',COALESCE(to_jsonb(d.seller_id),'null'::jsonb)) || jsonb_build_object('createdAt',p.created_at)) AS payload FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id JOIN shop.product_details d ON d.product_id=p.id LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' AND (d.seller_id IS NULL OR s.status='approved')"+(publicCloud?publicCatalogProduct:'')+(after===null?'':' AND p.id>$1')+' ORDER BY p.id'+(paged?' LIMIT 51':''),args);
+    // Taxonomy and currency don't depend on the product page. Start them
+    // alongside the product query, but never fetch them for a continuation.
+    const snapshot=after===null?Promise.all([
+     readFile(resolve(root,'data.json'),'utf8').then(JSON.parse),
+     pool.query('SELECT id,parent_id,root_id,title,image,enabled,position FROM shop.categories ORDER BY position,id')
+      .then(({rows})=>publicCloud?categoriesWithPopularity(pool,rows):rows),
+     storefrontCategoryBrands(pool),
+     publicCloud?pool.query(`SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='shop.catalog_products'::regclass
+      AND tgname='storefront_gel_currency' AND tgenabled IN ('O','A')) AS gel`).then(({rows})=>rows[0].gel):false
+    ]):Promise.resolve(null);
+    const productPage=productRows.then(async ({rows})=>{
+     const pageRows=paged?rows.slice(0,50):rows;
+     const live=await liveProducts(pool,pageRows.map(r=>r.payload));
+     const withPickup=publicCloud?await catalogPickup(pool,live).catch(error=>{if(error.code==='42883')return live;throw error;}):live;
+     const products=publicCloud?await applyGrowthTitles(pool,withPickup):withPickup;
+     const pageCursor=paged&&rows.length>50?pageRows.at(-1).payload.id:null;
+     return {products,pagination:paged?{nextCatalogAfter:pageCursor}:{}};
+    });
+    const [{products,pagination},meta]=await Promise.all([productPage,snapshot]);
+    if(meta===null)return json(res,200,{localBackend:true,products,...pagination});
+    const [original,categories,categoryBrands,usesGel]=meta;
+    const currency=usesGel?'GEL':original.currency;
     return json(res,200,{...original,currency,localBackend:true,categories,categoryBrands,productCount:products.length,products,...pagination});
    }
    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
