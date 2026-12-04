@@ -171,12 +171,12 @@
      '<input type="search" id="seCategoryQuery" name="q" maxlength="100" placeholder="მოძებნე ამ კატეგორიაში" aria-label="'+safe(label)+' — პროდუქტის ძიება" value="'+safe(f.search)+'">'+
      '<button type="submit" class="se-category-button">ძებნა</button></form>';
  }
- const publicQuick=(rows,f,global=false)=>{
+ const globalQuickFilters=(rows,f)=>{
    if(!window.ShopEasyPublicStore)return '';
    return '<div class="se-catalog-quick" role="group" aria-label="სწრაფი ფილტრები">'+
     [[rows.some(p=>p.currency==='GEL')||f.under,'under100','100 ₾-ზე ნაკლები',f.under],
      [true,'inStock','მარაგშია',f.stock],[true,'pickup','ადგილზე გატანა',f.pickup]]
-     .filter(([visible])=>visible).map(([,key,caption,active])=>'<button type="button" class="se-category-button secondary" aria-pressed="'+active+'" data-'+(global?'catalog-global':'catalog-quick')+'="'+key+'">'+caption+'</button>').join('')+'</div>';
+     .filter(([visible])=>visible).map(([,key,caption,active])=>'<button type="button" class="se-category-button secondary" aria-pressed="'+active+'" data-catalog-global="'+key+'">'+caption+'</button>').join('')+'</div>';
  };
  function filtersPanel(rows,f,legacyLabel,facets){
    const options=new Map();
@@ -282,7 +282,7 @@
        '<p>'+safe(subtitle)+'</p></div></div>'+
      (hasChildren?'<div class="tree-level-head"><h2>'+(id?'აირჩიე ქვეკატეგორია':'განყოფილებები')+'</h2>'+
        seeAll('categories')+'</div>'+rail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
-     assignedButtons+(base.length?publicQuick(base,f)+filtersPanel(base,f,legacyBrand?.title,facets.options):'')+
+     assignedButtons+(base.length?filtersPanel(base,f,legacyBrand?.title,facets.options):'')+
      '<div class="tree-level-head tree-product-head"><h2>პროდუქტები</h2><span role="status">'+items.length+' პროდუქტი</span></div>'+
      filteredResults(items,base.length,hasFilters)+
      '</main>';
@@ -406,7 +406,7 @@
  function clearGlobalDiscovery(){state.globalDiscovery={};}
  function globalDiscovery(rows){
    const facets=facetCatalog(rows,state.category),q=new URLSearchParams(state.globalDiscovery||{});
-   const f=currentFilters(facets.options,q),prefs=publicQuick(rows,f,true)+
+   const f=currentFilters(facets.options,q),prefs=globalQuickFilters(rows,f)+
     (facets.options.length?'<details class="se-catalog-filters"'+(f.selected.length?' open':'')+'><summary>მახასიათებლები</summary><form id="seGlobalDiscovery" class="se-catalog-global-form"><div class="se-catalog-price">'+
      facets.options.map(({key,title,values})=>'<label>'+safe(title)+'<select name="facet-'+key+'">'+
       option([['','ყველა'],...values],new Map(f.selected).get(key)||'')+'</select></label>').join('')+'</div>'+
@@ -416,15 +416,12 @@
  api.globalCatalogDiscovery=globalDiscovery;
  api.clearGlobalDiscovery=clearGlobalDiscovery;
  document.addEventListener('click',e=>{
-   const quick=e.target.closest?.('[data-catalog-quick],[data-catalog-global]');if(!quick)return;
-   const key=quick.dataset.catalogQuick||quick.dataset.catalogGlobal,active=quick.getAttribute('aria-pressed')==='true';
+   const quick=e.target.closest?.('[data-catalog-global]');if(!quick)return;
+   const key=quick.dataset.catalogGlobal,active=quick.getAttribute('aria-pressed')==='true';
    if(!['under100','inStock','pickup'].includes(key))return;
-   if(quick.dataset.catalogQuick)updateFilters({[key]:active?'':'1'});
-   else {
-    state.globalDiscovery={...state.globalDiscovery,[key]:active?'':'1'};
-    render();
-    document.querySelector('[data-catalog-global="'+key+'"]')?.focus({preventScroll:true});
-   }
+   state.globalDiscovery={...state.globalDiscovery,[key]:active?'':'1'};
+   render();
+   document.querySelector('[data-catalog-global="'+key+'"]')?.focus({preventScroll:true});
  },true);
  document.addEventListener('submit',e=>{
    if(e.target.id!=='seGlobalDiscovery')return;e.preventDefault();
@@ -511,7 +508,7 @@
      }
      const values=Object.fromEntries(facetTypes.map(([key])=>['facet-'+key,facetValue(fd.get('facet-'+key),key)]));
      const sort=sortKey(fd.get('sort'));
-     updateFilters({...values,filterBrand:fd.get('brand')||'',minPrice:min,maxPrice:max,inStock:fd.has('stock')?'1':'',pickup:fd.has('pickup')?'1':'',sort:sort==='default'?'':sort});return;
+     updateFilters({...values,filterBrand:fd.get('brand')||'',minPrice:min,maxPrice:max,inStock:fd.has('stock')?'1':'',under100:'',pickup:fd.has('pickup')?'1':'',sort:sort==='default'?'':sort});return;
    }
    if(e.target.id!=='treeAdminEditForm')return;e.preventDefault();
    const form=e.target;if(!form.reportValidity())return;
