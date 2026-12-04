@@ -515,7 +515,11 @@
   catch(e){data=null;error=e.message;}
   finally{busy=false;api.render();}
  }
- window.addEventListener('shopeasy:category-published',()=>{void refresh();});
+ window.addEventListener('shopeasy:category-published',()=>{
+  if(!founderInboxActive())return;
+  void refresh();
+  Promise.resolve().then(()=>api.reloadLocalCatalog?.()).catch(()=>{});
+ });
  function filter(items,fn){const q=search.toLocaleLowerCase();return items.filter(x=>fn(x).toLocaleLowerCase().includes(q)).slice(0,200);}
  const adminMediaSrc=m=>m.sellerStoreId&&typeof m.hash==='string'&&/^[a-f0-9]{64}$/.test(m.hash)?'/api/v1/admin/seller-media?hash='+m.hash:'/assets/img/'+m.path;
  const jsonField=(name,label,value)=>'<label class="phase-label">'+s(label)+'<textarea class="phase-input" style="width:100%;min-height:110px;font-family:monospace" name="'+name+'">'+s(JSON.stringify(value,null,2))+'</textarea></label>';
@@ -596,9 +600,14 @@
     edit={entity,record};
    }
    return shell(entity==='brand'?'ბრენდები':'ძირითადი კატეგორიები',(entity==='category'?btn('ქვეკატეგორიების მართვა','route:'+subPage)+(founderInboxActive()?'<div data-founder-category-readiness></div>':''):'')+(permittedWrite?btn('დამატება','local-admin-edit:'+entity):'<p>ამ სიას მხოლოდ დამაარსებელი ცვლის.</p>')+searchBox()+(permittedWrite&&edit?.entity===entity?form(entity,edit.record):'')+section('ჩანაწერები · '+rows.length,rows.map(x=>{
-    const actions=permittedWrite?btn('რედაქტირება','local-admin-edit:'+entity+':'+x.id)+(entity==='category'&&publicMode()&&!x.enabled?'':btn(x.enabled?'გამორთვა':'გააქტიურება','local-admin-toggle:'+entity+':'+x.id)):'';
+    const needsReadiness=entity==='category'&&publicMode()&&!x.enabled;
+    const showEnable=needsReadiness&&founderInboxActive();
+    const enable=showEnable?'<button type="button" class="btn btn-white se-category-enable" data-readiness-entry="'+s(x.id)+'" aria-label="'+s('ჩართვა: '+x.title)+'" aria-expanded="false">ჩართვა</button>':'';
+    const actions=permittedWrite?btn('რედაქტირება','local-admin-edit:'+entity+':'+x.id)+(needsReadiness?enable:btn(x.enabled?'გამორთვა':'გააქტიურება','local-admin-toggle:'+entity+':'+x.id)):'';
     const meta=String(x.id)+' · '+(x.enabled?'აქტიური':'გამორთული')+(entity==='brand'&&publicMode()?' · კატეგორიები: '+(x.categoryIds?.length||0):'');
-    return entity==='brand'?'<div class="se-admin-brand-list-row">'+brandThumb(x.image)+row(x.name,meta,actions)+'</div>':row(x.title,meta,actions);
+    if(entity==='brand')return '<div class="se-admin-brand-list-row">'+brandThumb(x.image)+row(x.name,meta,actions)+'</div>';
+    const categoryRow=row(x.title,meta,actions);
+    return showEnable?'<div data-readiness-row>'+categoryRow+'<div class="se-readiness-inline" data-readiness-inline hidden></div></div>':categoryRow;
    }).join('')));
   }
   if(page==='admin-media')return shell('PNG მედიათეკა','<form id="localMediaForm" class="p4-white-list" style="padding:12px;display:grid;gap:8px"><label>PNG ფაილი ('+(window.ShopEasyCloudBackend?'2.9 მბ':'8 MiB')+' / 2048×2048)<input name="file" type="file" accept="image/png" required></label><button class="btn btn-purple btn-full" type="submit">ატვირთვა</button></form>'+section('ატვირთული ფოტოები',filter(data.media||[],m=>m.filename+' '+m.hash).map(m=>'<div class="p4-setting-row"><img src="'+s(adminMediaSrc(m))+'" alt="" style="width:56px;height:56px;object-fit:contain"><div style="min-width:0;overflow-wrap:anywhere"><b>'+s(m.filename)+'</b><small>'+m.width+' × '+m.height+' · '+Math.ceil(m.bytes/1024)+' KB</small><small>'+(m.sellerStoreId?'მაღაზიის ფოტო · ':'საერთო მედია · ')+s(m.path)+'</small></div>'+btn('კოპირება','local-admin-media-copy:'+m.hash)+btn(m.archived?'აღდგენა':'არქივი','local-admin-media-archive:'+m.hash+':'+(!m.archived))+'</div>').join('')));

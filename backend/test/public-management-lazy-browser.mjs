@@ -10,7 +10,12 @@ const type={js:'text/javascript',css:'text/css',json:'application/json',png:'ima
 const storeId='a23a7575-bd12-4ca1-a1b0-0711da974666';
 const actor='aa4a7575-bd12-4ca1-a1b0-0711da974600';
 const store={id:storeId,name:'Fixture Seller',status:'approved'};
-let session=null,failScript=null;
+let session=null,failScript=null,categoryEnabled=false,categoryPosts=0;
+const categoryRows=()=>[
+ {id:'ready',title:'მზა კატეგორია',parent_id:null,enabled:categoryEnabled},
+ {id:'empty',title:'ცარიელი კატეგორია',parent_id:null,enabled:false}
+];
+const previewToken='a'.repeat(64);
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium', args:['--no-sandbox']});
 async function open(hash){
  const context=await browser.newContext({viewport:{width:360,height:800},reducedMotion:'reduce'}),page=await context.newPage();
@@ -28,7 +33,17 @@ async function open(hash){
   if(p==='/api/v1/banners')return json({banners:[]});
   if(p==='/api/v1/marketplace/stores')return json({stores:[store]});
   if(p==='/api/v1/seller/status')return json({store});
-  if(p==='/api/v1/admin')return json({products:[],categories:[],orders:[],brands:[],sellers:[],media:[],customers:[]});
+  if(p==='/api/v1/admin')return json({products:[],categories:categoryRows(),orders:[],brands:[],sellers:[],media:[],customers:[]});
+  if(p==='/api/v1/admin/category-readiness'){
+   assert.equal(new URL(request.url()).searchParams.get('userId'),actor);
+   if(!session?.founder)return json({error:'founder_required'},403);
+   const categories=categoryRows().map(x=>({...x,count:x.id==='ready'?1:0,previewToken}));
+   if(request.method()==='POST'){
+    assert.deepEqual(request.postDataJSON(),{categoryId:'ready',confirm:true,previewToken});
+    categoryPosts++;categoryEnabled=true;return json({category:{...categories[0],enabled:true}});
+   }
+   return json({categories});
+  }
   if(p==='/api/v1/admin/store-applications/count')return json({pending:0});
   if(p==='/api/v1/admin/taxonomy-requests'||p==='/api/v1/seller/taxonomy-requests')return json({requests:[],pending:0});
   if(p==='/api/v1/seller/offers')return json({offers:[]});
@@ -74,6 +89,27 @@ try{
  ({page,context}=await open('admin-categories?mode=subcategory'));
  await page.getByRole('heading',{name:'ქვეკატეგორიები',exact:true}).waitFor();
  assert.ok(requests.includes('/api/v1/admin'));
+ await routes(page,'admin-categories');
+ const empty=page.getByRole('button',{name:'ჩართვა: ცარიელი კატეგორია',exact:true});
+ const ready=page.getByRole('button',{name:'ჩართვა: მზა კატეგორია',exact:true});
+ await empty.click();
+ await page.locator('[data-readiness-inline]').getByText(/მინიმუმ ერთი ყიდვადი პროდუქტი/).waitFor();
+ assert.equal(await page.locator('[data-readiness-inline] [data-readiness-action=publish]').count(),0);
+ assert.equal(categoryPosts,0);
+ await page.locator('[data-readiness-inline]').getByRole('button',{name:'დახურვა',exact:true}).click();
+ await ready.click();
+ const publish=page.locator('[data-readiness-inline]').getByRole('button',{name:'დაადასტურე ჩართვა',exact:true});
+ await publish.waitFor();
+ assert.equal(categoryPosts,0);
+ await page.locator('[data-readiness-inline]').getByRole('button',{name:'გაუქმება',exact:true}).click();
+ await publish.waitFor({state:'detached'});
+ assert.equal(categoryPosts,0);
+ await ready.click();
+ const reload=page.waitForRequest(r=>new URL(r.url()).pathname==='/data.json');
+ await publish.click();
+ await reload;
+ await page.locator('.p4-setting-row').filter({hasText:'მზა კატეგორია'}).getByRole('button',{name:'გამორთვა',exact:true}).waitFor();
+ assert.equal(categoryPosts,1);
  await routes(page,'admin-helpdesk');
  await page.getByRole('heading',{name:'მხარდაჭერის მიმართვები'}).waitFor();
  await routes(page,'admin-dashboard');
@@ -86,6 +122,9 @@ try{
  requests.length=0;session={id:actor,name:'Catalog',assignedRole:'catalog_manager'};
  ({page,context}=await open('admin-categories'));
  await page.getByRole('heading',{name:'ძირითადი კატეგორიები'}).waitFor();
+ await page.getByText('ცარიელი კატეგორია',{exact:true}).waitFor();
+ assert.equal(await page.locator('[data-readiness-entry]').count(),0);
+ assert.equal(requests.filter(p=>p.endsWith('/category-readiness')).length,0);
  await routes(page,'admin-customers');
  await page.getByRole('heading',{name:'წვდომა შეზღუდულია'}).waitFor();
  assert.equal(requests.filter(p=>p.includes('store-applications/count')).length,0);
