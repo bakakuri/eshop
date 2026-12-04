@@ -9,6 +9,7 @@ export async function assignOwnerRole(pool,actor,data){
   await c.query('BEGIN');
   const self=await c.query("SELECT 1 FROM shop.local_users WHERE id=$1 AND is_founder AND role='admin' AND NOT blocked FOR SHARE",[actor]);
   if(!self.rowCount)throw fail(403,'founder_required');
+  await c.query("SELECT set_config('eshop.admin_history_actor',$1,true)",[actor]);
   const change=await c.query("UPDATE shop.local_users SET role=$2 WHERE id=$1 AND NOT is_founder AND role IN ('customer','catalog_manager','order_manager') RETURNING id",[id,role]);
   if(!change.rowCount)throw fail(404,'assignable_account_not_found');
   await c.query('DELETE FROM shop.local_sessions WHERE user_id=$1',[id]);

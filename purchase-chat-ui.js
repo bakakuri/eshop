@@ -296,6 +296,7 @@
    dataRow('ნივთების ფასი',money(q.subtotal,q.currency))+dataRow('მიწოდება',money(q.shippingFee,q.currency))+dataRow('სულ',money(q.total,q.currency))+
    dataRow('მიწოდების ადგილი',[a.city,a.country].filter(Boolean).join(', '))+dataRow('მეთოდი',deliveryNames[a.method])+dataRow('პირობები',a.conditions)+
    dataRow('მიწოდების ვადა',[safeDateOnly(a.etaEarliest),a.etaLatest===a.etaEarliest?'':safeDateOnly(a.etaLatest)].filter(Boolean).join(' – '))+
+   dataRow('გაგზავნის ბოლო დღე',safeDateOnly(a.dispatchBy))+
    dataRow('გადახდის პირობები',a.paymentTerms)+dataRow('გამყიდველმა დაადასტურა',date(p.sellerConfirmedAt))+
    dataRow('მყიდველი',p.buyerConfirmedAt?'დაადასტურა: '+date(p.buyerConfirmedAt):'დადასტურების მოლოდინშია')+'</dl>'+
    (t.canConfirmTerms?btn('ვეთანხმები ამ პირობებს','purchase-chat-confirm-terms'):'')+'</section>';
@@ -356,7 +357,7 @@
   if(['quote','terms'].includes(kind))fields=field('shippingFee','მიწოდების ღირებულება ('+(c.data?.thread?.product?.currency||'GBP')+')','number','min="0" max="1000000" step="0.01" required')+'<small>თუ მიწოდება უფასოა, მიუთითე 0. პირობები დადასტურების შემდეგ აღარ შეიცვლება.</small>';
   if(['quote','terms'].includes(kind))fields+=field('city','მიწოდების ქალაქი','text','maxlength="100"'+(kind==='terms'?' required':''))+field('country','ქვეყნის კოდი','text','pattern="[A-Za-z]{2}" maxlength="2" placeholder="GE"'+(kind==='terms'?' required':''))+
    '<label>მეთოდი<select name="method"'+(kind==='terms'?' required':'')+'><option value="">არ არის მითითებული</option>'+Object.entries(deliveryNames).map(([v,name])=>'<option value="'+s(v)+'"'+(d.method===v?' selected':'')+'>'+s(name)+'</option>').join('')+'</select></label>'+
-   field('conditions','მიწოდების პირობები','text','maxlength="500"')+field('etaEarliest','სავარაუდო მიწოდება: პირველი დღე','date',kind==='terms'?'required':'')+field('etaLatest','სავარაუდო მიწოდება: ბოლო დღე','date',kind==='terms'?'required':'');
+   field('conditions','მიწოდების პირობები','text','maxlength="500"')+field('etaEarliest','სავარაუდო მიწოდება: პირველი დღე','date',kind==='terms'?'required':'')+field('etaLatest','სავარაუდო მიწოდება: ბოლო დღე','date',kind==='terms'?'required':'')+(kind==='terms'?field('dispatchBy','გაგზავნის ბოლო დღე (არასავალდებულო, თბილისის დრო)','date'):'');
   if(kind==='terms')fields+=field('paymentTerms','გადახდის პირობები','text','maxlength="500" required')+'<small>არ ჩაწერო ბარათის მონაცემები ან პაროლი. პირობების ცვლილების შემდეგ მყიდველი ახალ შეთავაზებას დაადასტურებს.</small>';
   if(kind==='line-return'){
    const lines=returnLines(c.data.thread).filter(row=>row.remaining>0);
@@ -692,7 +693,7 @@
     const shippingFee=Number(d.get('shippingFee'));if(!Number.isFinite(shippingFee)||shippingFee<0)return;
     body={action:'milestone',status:'awaiting_payment',quote:{shippingFee}};confirmText='დავადასტუროთ მოთხოვნა და მიწოდების ღირებულება? შეთანხმებული თანხა აღარ შეიცვლება.';
     const terms={};
-    for(const k of ['city','country','method','conditions','etaEarliest','etaLatest',...(kind==='terms'?['paymentTerms']:[])]){let v=String(d.get(k)||'').trim();if(k==='country')v=v.toUpperCase();if(v)terms[k]=v;}
+    for(const k of ['city','country','method','conditions','etaEarliest','etaLatest',...(kind==='terms'?['paymentTerms','dispatchBy']:[])]){let v=String(d.get(k)||'').trim();if(k==='country')v=v.toUpperCase();if(v)terms[k]=v;}
     if(Boolean(terms.city)!==Boolean(terms.country)||Boolean(terms.etaEarliest)!==Boolean(terms.etaLatest)||(terms.etaLatest&&terms.etaLatest<terms.etaEarliest)){
      c.milestoneError='მიუთითე ქალაქთან ერთად ქვეყანაც და მიწოდების სწორად დალაგებული ორივე თარიღი.';sync(c);return;
     }

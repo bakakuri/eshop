@@ -1,0 +1,15 @@
+.se-promo-page{overflow-wrap:anywhere}
+.se-promo-page section{margin:12px 0;padding:16px;border:1px solid #d5cae2;background:#fff;color:#261940;border-radius:16px}
+.se-promo-page form,.se-promo-page label{display:grid;gap:6px;min-width:0}
+.se-promo-page form{gap:12px;margin:12px 0 0}
+.se-promo-page :is(input:not([type=checkbox]),textarea,select){width:100%;min-width:0;min-height:44px;border:1px solid #a692bb;background:#fff;border-radius:8px;padding:8px;color:#261940}
+.se-promo-page ul{list-style:none;padding:0;display:grid;gap:6px}
+.se-promo-page li{display:grid;gap:5px;padding:8px;border:1px solid #e5daed;border-radius:8px;}
+.se-promo-page li span{color:#514060}.se-promo-page li div{display:flex;flex-wrap:wrap;gap:5px}
+.se-promo-page fieldset{margin:0;min-width:0}.se-promo-product-picks{display:grid;max-height:14rem;overflow:auto;gap:4px;}
+.se-promo-product-picks label,.se-promo-page label.se-promo-inline{display:flex;align-items:center;gap:8px;min-height:40px}
+.se-promo-page input[type=checkbox]{width:22px;height:22px;flex-shrink:0;accent-color:#5a288d}
+.se-promo-collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.se-promo-collection-card{display:grid;gap:5px;padding:9px;color:#261940;border:1px solid #e5daed;border-radius:9px;text-decoration:none}
+.se-promo-collection-card img{width:100%;aspect-ratio:1;object-fit:contain}
+.se-promo-feedback:empty{display:none}

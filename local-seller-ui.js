@@ -58,7 +58,7 @@
   if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
   if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
   if(!single)return shell('მაღაზიები',(window.ShopEasyPublicStore?btn('მაღაზიის რეგისტრაცია','route:store-application'):'')+section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
-  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(window.ShopEasyPublicStore?window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'':'')+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
+  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(window.ShopEasyPublicStore?(window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+(window.ShopEasyCommunity?.store(publicData.store.id)||''):'')+section('პროდუქტები',(publicData.products||[]).map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('')||'<p>პროდუქტები არ არის.</p>'),true);
  }
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
@@ -484,6 +484,7 @@
    (p.status==='archived'?'<p>არქივშია. აღდგენა მხოლოდ დამაარსებელს შეუძლია.</p>':
     '<div class="se-seller-actions">'+catalogButton('რედაქტირება','edit',p.id,'soft')+
     (p.status==='draft'?catalogButton('გადახედვა და გამოქვეყნება','preview',p.id,'primary'):catalogButton('საჯარო გვერდი','view',p.id,'soft'))+
+    (p.status==='active'&&!p.demo?catalogButton('ახალი ვერსიის მონახაზი','revision',p.id,'soft')+catalogButton('QR კოდის ჩამოტვირთვა','qr',p.id,'soft'):'')+
     (!p.demo?catalogButton('ასლის შექმნა','duplicate',p.id,'soft'):'')+
     (p.schedule?.state==='pending'?catalogButton('გეგმის გაუქმება','unschedule',p.id,'soft'):'')+
     catalogButton('არქივში გადატანა','archive',p.id,'soft')+'</div>'+
@@ -743,6 +744,13 @@
   if(action==='reload'){sellerBulk=null;await readSellerCatalog(true);return;}
   if(!catalog||catalogActor!==api.state.localUserId)return;
   const x=catalogEdit,product=catalog.products.find(p=>p.id===arg),files=catalog.media.filter(f=>!f.archived&&typeof f.path==='string');
+  if(['revision','qr'].includes(action)&&!x&&product?.status==='active'&&!product.demo&&window.ShopEasySellerRevision){
+   const actor=api.state.localUserId,storeId=catalog.store.id;
+   const config={actor,product,files,
+    current:()=>catalogPage()&&api.state.localUserId===actor&&deskData?.store?.status==='approved'&&deskData.store.id===storeId&&catalog?.store?.id===storeId,
+    refresh:()=>readSellerCatalog(true)};
+   void window.ShopEasySellerRevision[action==='qr'?'qr':'open'](config);return;
+  }
   if(action==='import-open'&&!x&&!sellerBulk&&window.ShopEasySellerImport){
    const actor=api.state.localUserId,storeId=catalog.store.id;
    window.ShopEasySellerImport.open({actor,storeId,catalog,

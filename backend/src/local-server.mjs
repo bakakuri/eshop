@@ -1,3 +1,4 @@
+import {mediaObjectAdapter,mediaObjectColumns,readMediaObject} from '../cloud/private-media-objects.mjs';
 import {founderCatalogOps} from '../cloud/founder-catalog-ops.mjs';
 import {founderCategoryReadiness} from '../cloud/category-readiness.mjs';
 import {searchToolsQuery,storefrontSearchTools} from '../cloud/storefront-search.mjs';
@@ -14,6 +15,7 @@ import {purchaseChats,purchaseChatMedia,deliveredPurchaseChats} from '../cloud/p
 import {purchaseWorklists} from '../cloud/purchase-worklists.mjs';
 import {engagementQuery,storefrontEngagement} from '../cloud/storefront-engagement.mjs';
 import {storefrontProductGuides,founderProductGuides} from '../cloud/product-guides.mjs';
+import {storefrontCommunity} from '../cloud/storefront-community.mjs';
 import {categoriesWithPopularity,recordCatalogView} from '../cloud/catalog-popularity.mjs';
 import {publicCatalogProduct} from '../cloud/public-catalog.mjs';
 import {accountPage} from '../cloud/public-account-pages.mjs';
@@ -23,6 +25,7 @@ import {publicOrderAvailability,sellerOrderPause} from '../cloud/seller-order-pa
 import {founderStoreInbox} from '../cloud/founder-store-inbox.mjs';
 import {helpdesk} from '../cloud/helpdesk.mjs';
 import {bannerAdmin,storefrontBanners} from '../cloud/banners.mjs';
+import {founderPromotions,storefrontCollection} from '../cloud/founder-promotions.mjs';
 import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -32,6 +35,7 @@ import {createApi} from './server.mjs';
 import {localAuth} from './local-auth.mjs';
 import {publicRouteAllowed} from '../cloud/public-route-allowlist.mjs';
 import {assignOwnerRole} from '../cloud/owner-roles.mjs';
+import {founderGrowthInsights,recordProductOpen} from '../cloud/founder-growth-insights.mjs';
 import {publicAuthGuard} from '../cloud/public-auth-guard.mjs';
 import {accountCommerce} from './account-commerce.mjs';
 import {localOrders} from './local-orders.mjs';
@@ -46,7 +50,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js', 'storefront-search.css', 'storefront-search.js', 'catalog-upgrades.css', 'seller-trust.css', 'storefront-signals.css', 'catalog-upgrades.js', 'city-delivery-ui.js', 'seller-trust-ui.js', 'storefront-signals.js', 'purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
+const allowed=new Set(['storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js', 'storefront-search.css', 'storefront-search.js', 'catalog-upgrades.css', 'seller-trust.css', 'storefront-signals.css', 'catalog-upgrades.js', 'city-delivery-ui.js', 'seller-trust-ui.js', 'storefront-signals.js', 'purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js']);
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 const cookie='eshop_local_session';
 const privateResponse={'Cache-Control':'private, no-store, max-age=0','CDN-Cache-Control':'no-store','Vercel-CDN-Cache-Control':'no-store','Vary':'Cookie'};
@@ -87,6 +91,18 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
   const origin=(cloud?'https://':'http://')+host;
   try{
    const url=new URL(req.url,'http://'+host),path=url.pathname;
+   if(publicCloud&&path==='/api/v1/collections'){
+    if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
+    return json(res,200,await storefrontCollection(pool,allowedRequestQuery(url.searchParams,req.query,['slug'])),{'Cache-Control':'no-store'});
+   }
+   if(publicCloud&&path==='/api/v1/admin/promotions'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user?.founder)return json(res,403,{error:'founder_required'},privateResponse);
+    if(!ownerPool)return json(res,503,{error:'owner_admin_not_configured'},privateResponse);
+    return json(res,200,await founderPromotions(ownerPool,user.id,req.method==='POST'?await readJson(req,12000):null),privateResponse);
+   }
    if(publicBanners&&path==='/api/v1/banners')return req.method==='GET'?json(res,200,await publicBanners()):json(res,405,{error:'method_not_allowed'},{Allow:'GET'});
    if(publicCloud&&['/api/v1/admin','/api/v1/admin/status','/api/v1/admin/banners','/api/v1/admin/store-applications','/api/v1/admin/store-applications/count'].includes(path)){
     const findCookie=(key)=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(key+'='))?.slice(key.length+1);
@@ -177,6 +193,15 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      (body?await service.change(user.id,scope,body):await service.get(user.id,scope,url.searchParams));
     return json(res,200,result,privateResponse);
    }
+   if(publicCloud&&path==='/api/v1/storefront/community'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);
+    const body=req.method==='POST'?await readJson(req,2200):null;
+    const q=allowedRequestQuery(url.searchParams,req.query,['view','product','store']);
+    return json(res,200,await storefrontCommunity(pool,user,q,body),privateResponse);
+   }
    if(publicCloud&&path==='/api/v1/marketplace/order-availability'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET',...privateResponse});
     return json(res,200,await publicOrderAvailability(pool,allowedRequestQuery(url.searchParams,req.query,['store'])),privateResponse);
@@ -240,7 +265,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const body=req.method==='POST'?checkSellerCatalogInput(await readJson(req,4*1024*1024)):null;
     const expected=isCatalog?allowedRequestQuery(url.searchParams,req.query,['userId']).get('userId'):null;
     if(expected!==null&&expected!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
-    await sellerCatalogRate(pool,user.id,body?(body.entity==='seller-import'?(body.action==='preview'?'importPreview':'importCreate'):body.entity==='draft'?'draft':body.entity==='media'&&body.action==='upload'?'upload':'write'):(isCatalog?'read':'preview'));
+    await sellerCatalogRate(pool,user.id,body?(body.entity==='seller-import'?(body.action==='preview'?'importPreview':'importCreate'):['draft','revision'].includes(body.entity)?'draft':body.entity==='media'&&body.action==='upload'?'upload':'write'):(isCatalog?'read':'preview'));
     if(!isCatalog){
      const hash=url.searchParams.get('hash');
      const data=founderPreview?await founderSellerMediaPreview(ownerPool,user.id,hash):await ownerAdmin.sellerMedia(user.id,hash);
@@ -297,7 +322,15 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(!ownerPool)return json(res,503,{error:'owner_admin_not_configured'},privateResponse);
     const q=allowedRequestQuery(url.searchParams,req.query,['view','filter','offset','userId','entity','term']);
     if(q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
-    return json(res,200,await founderCatalogOps(ownerPool,user.id,q,req.method==='POST'?await readJson(req,16384):null),privateResponse);
+    const result=await founderCatalogOps(ownerPool,user.id,q,req.method==='POST'?await readJson(req,16384):null);
+    if(req.method==='GET'&&(q.get('view')??'media')==='media'){
+     result.externalWrites=false;
+     try{
+      const media=mediaObjectAdapter();
+      result.externalWrites=!!media?.writing&&(!media.canWrite||await media.canWrite());
+     }catch{/* No key, upstream error or permission: keep the existing protected fallback. */}
+    }
+    return json(res,200,result,privateResponse);
    }
    if(publicCloud&&path==='/api/v1/admin/category-readiness'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
@@ -396,6 +429,23 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     // The production transport requires confirmed terms for newly opened chats, even on an old client.
     if(requireOrderTerms&&body&&['open','open_group'].includes(body.action)&&body.termsVersion===undefined)body.termsVersion=2;
     return json(res,200,await purchaseChats(pool,user.id,query,body),privateResponse);
+   }
+   if(publicCloud&&path==='/api/v1/admin/growth-insights'){
+    if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET',...privateResponse});
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);
+    if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    if(!user.founder)return json(res,403,{error:'founder_required'},privateResponse);
+    if(!ownerPool)return json(res,503,{error:'insights_unavailable'},privateResponse);
+    return json(res,200,await founderGrowthInsights(ownerPool,user,allowedRequestQuery(url.searchParams,req.query,['view','days','kind','before','key'])),privateResponse);
+   }
+   if(publicCloud&&path==='/api/v1/catalog/product-open'){
+    if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'POST'});
+    if(req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    if(token)await recordProductOpen(pool,await auth.me(token),await readJson(req,512));
+    res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+    return res.end();
    }
    if(publicCloud&&path==='/api/v1/catalog/view'){
     if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'POST'});
@@ -522,7 +572,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    if(path.startsWith('/api/'))return api(req,res);
    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});
    const media=path.match(/^\/assets\/img\/media\/([a-f0-9]{64})\.png$/);
-   if(media){const {rows:[r]}=await pool.query('SELECT m.content FROM shop.local_media m WHERE m.hash=$1'+(publicCloud?publicSellerMediaCondition:''),[media[1]]);if(!r)return json(res,404,{error:'not_found'});res.writeHead(200,{'Content-Type':'image/png','Content-Length':r.content.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicCloud?'no-store':'public, max-age=31536000, immutable'});return res.end(req.method==='HEAD'?undefined:r.content);}
+   if(media){const {rows:[r]}=await pool.query('SELECT '+(publicCloud?mediaObjectColumns.split(',').map(col=>'m.'+col).join(','):'m.hash,m.content,m.object_size,m.object_thumb_size,m.object_provider')+' FROM shop.local_media m WHERE m.hash=$1'+(publicCloud?publicSellerMediaCondition:''),[media[1]]);if(!r)return json(res,404,{error:'not_found'});const thumb=publicCloud&&allowedRequestQuery(url.searchParams,req.query,['thumb']).get('thumb')==='1';const content=await readMediaObject(r,{thumb});res.writeHead(200,{'Content-Type':'image/png','Content-Length':content.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicCloud?'no-store':'public, max-age=31536000, immutable'});return res.end(req.method==='HEAD'?undefined:content);}
    if(path==='/data.json'){
     const query=publicCloud?allowedRequestQuery(url.searchParams,req.query,['catalogPage','catalogAfter']):new URLSearchParams();
     const paged=query.get('catalogPage')==='1',after=query.get('catalogAfter');

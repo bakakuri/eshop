@@ -1,0 +1,4 @@
+QR Code Generator 2.0.4 by Kazuhiko Arase; distributed under the MIT license.
+Upstream: https://github.com/kazuhikoarase/qrcode-generator
+This file is byte-identical to dist/qrcode.mjs in the npm qrcode-generator@2.0.4 package; only its file extension is changed.
+The JS module is loaded only when a seller downloads a QR.

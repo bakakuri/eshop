@@ -9,6 +9,7 @@
     "build": "node scripts/verify-production-checks.mjs && node scripts/build-cloud.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "2.9.0",
     "pg": "8.16.3",
     "pngjs": "7.0.0",
     "ws": "8.18.3"

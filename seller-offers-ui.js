@@ -7,7 +7,7 @@
  const sellerPages=new Set(['seller-dashboard','seller-store']);
  const offersApi='/api/v1/seller/offers',adminApi='/api/v1/admin/seller-offers';
  const themes={violet:'იასამნისფერი',sunrise:'ყვითელი',linen:'ღია'};
- const errors={founder_required:'ამ გვერდს მხოლოდ დამაარსებელი მართავს',seller_offer_invalid:'გადაამოწმე მონაცემები',seller_offer_invalid_text:'გადაამოწმე ტექსტი და მისი სიგრძე',seller_offer_invalid_schedule:'დასრულება დაწყებაზე გვიან უნდა იყოს',seller_offer_invalid_image:'სურათი ვერ მოიძებნა ან უკვე დაარქივებულია',seller_offer_limit:'მაქსიმუმ 30 ბანერის შენახვა შეიძლება',seller_offer_not_found:'ბანერი აღარ არსებობს'};
+ const errors={campaign_schedule_managed:'ამ ბანერის დრო და ჩართვა აქციების კალენდრიდან იმართება.',founder_required:'ამ გვერდს მხოლოდ დამაარსებელი მართავს',seller_offer_invalid:'გადაამოწმე მონაცემები',seller_offer_invalid_text:'გადაამოწმე ტექსტი და მისი სიგრძე',seller_offer_invalid_schedule:'დასრულება დაწყებაზე გვიან უნდა იყოს',seller_offer_invalid_image:'სურათი ვერ მოიძებნა ან უკვე დაარქივებულია',seller_offer_limit:'მაქსიმუმ 30 ბანერის შენახვა შეიძლება',seller_offer_not_found:'ბანერი აღარ არსებობს'};
  const play=new Set(['violet','sunrise','linen']);
  const stockImage='/assets/img/brand-bags.png';
  const fresh={title:'',body:'',cta:'',theme:'violet',imageHash:null,enabled:true,startsAt:null,endsAt:null};

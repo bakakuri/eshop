@@ -1,3 +1,4 @@
+import {mediaObjectColumns,readMediaObject} from './private-media-objects.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {PNG} from 'pngjs';
@@ -340,9 +341,9 @@ export async function purchaseChatMedia(pool,ownerPool,actor,id,hash,complaint=n
  });
  if(!allowed)throw fail(404,'purchase_chat_not_found');
  if(!ownerPool)throw fail(503,'purchase_chat_media_unavailable');
- const {rows:[media]}=await ownerPool.query('SELECT content FROM shop.local_media WHERE hash=$1 AND NOT archived',[hash]);
+ const {rows:[media]}=await ownerPool.query('SELECT '+mediaObjectColumns+' FROM shop.local_media WHERE hash=$1 AND NOT archived',[hash]);
  if(!media)throw fail(404,'purchase_chat_not_found');
- return media.content;
+ return await readMediaObject(media);
 }
 
 export async function purchaseChats(pool,actor,query,body=null){
@@ -388,7 +389,7 @@ export async function purchaseChats(pool,actor,query,body=null){
   let sql,params;
   if(action==='offer_terms'){
    if(!hasOnly(body,['id','action','shippingFee','terms'])||!nMoney(body.shippingFee)||!body.terms||Array.isArray(body.terms)||typeof body.terms!=='object'||
-     !hasOnly(body.terms,['city','country','method','conditions','etaEarliest','etaLatest','paymentTerms'])||
+     !hasOnly(body.terms,['city','country','method','conditions','etaEarliest','etaLatest','paymentTerms','dispatchBy'])||
      Object.values(body.terms).some(x=>typeof x!=='string'||x.length>500))throw fail(400,'purchase_chat_invalid_request');
    sql='SELECT shop.purchase_chat_offer_terms($1,$2,$3::jsonb,$4::jsonb) AS outcome';
    params=[id,randomUUID(),{shippingFee:body.shippingFee},body.terms];

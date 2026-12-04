@@ -11,6 +11,12 @@ try{
    await c.query(await readFile(new URL('../migrations/'+name,import.meta.url),'utf8'));
    await c.query('INSERT INTO shop.schema_migrations(name) VALUES($1)',[name]);
   }
+  // Keep the schema readable without Storage configured in localhost/Termux as well.
+  for(const media of ['062_private_media_objects','063_media_object_provider','072_media_edge_provider'])if(!(await c.query('SELECT 1 FROM shop.schema_migrations WHERE name=$1',[media])).rowCount){
+   const sql=await readFile(new URL('../cloud/'+media+'.sql',import.meta.url),'utf8');
+   await c.query(sql.replace(/^BEGIN;\s*/,'').replace(/COMMIT;\s*$/,''));
+   await c.query('INSERT INTO shop.schema_migrations(name) VALUES($1)',[media]);
+  }
   await c.query('COMMIT');
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }finally{await pool.end();}

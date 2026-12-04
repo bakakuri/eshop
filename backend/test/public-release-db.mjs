@@ -1,5 +1,10 @@
 import {assertSellerListingTools} from './seller-listing-tools-regression.mjs';
+import {assertSellerRevisions} from './seller-live-revision-regression.mjs';
 import {assertFounderCatalogOps} from './founder-catalog-ops-regression.mjs';
+import {assertPrivateMediaObjects} from './private-media-objects-release.mjs';
+import {assertFounderGrowthInsights} from './founder-growth-insights-regression.mjs';
+import {assertStorefrontCommunity} from './storefront-community-regression.mjs';
+import {assertFounderPromotions} from './founder-promotions-regression.mjs';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {PNG} from 'pngjs';
@@ -37,7 +42,7 @@ try{
  await root.query(await readFile(new URL('../cloud/046_purchase_chat_tracking.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/047_founder_application_queue.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/048_variant_restock.sql',import.meta.url),'utf8'));
- for(const name of ['049_founder_search_periods', '051_product_guides', '053_purchase_terms_partial_returns', '054_purchase_order_complaints', '055_pickup_slots', '057_seller_publication_schedule', '059_founder_catalog_media_audit', '061_seller_order_pause']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['049_founder_search_periods', '051_product_guides', '053_purchase_terms_partial_returns', '054_purchase_order_complaints', '055_pickup_slots', '057_seller_publication_schedule', '059_founder_catalog_media_audit', '061_seller_order_pause', '064_storefront_community', '065_measured_store_dispatch', '066_founder_purchase_funnel', '067_founder_change_journal', '068_seller_live_revisions', '070_founder_campaign_calendar', '071_founder_public_collections']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -983,6 +988,12 @@ try{
  await assertSellerListingTools({root,req,sellerCatalog,buyer,other,publicPool,owners,listing,leaf:'qa-move-brand',media:ownImage});
  await assertPurchasePickup({req,root,pool:publicPool,chats,buyer:other,seller:buyer,founder,outsider:await publicAuth.login({email:catalog.user.email,password}),unapproved:await publicAuth.login({email:'application-queue-fixture@example.invalid',password}),thread:sellerFlow});
  await assertFounderCatalogOps({root,req,founder,buyer,publicPool});
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ await assertPrivateMediaObjects({root,req,founder,buyer,other,baseUrl:'http://'+allow[0]});
+ await assertSellerRevisions({root,req,sellerCatalog,buyer,other,publicPool,listing,leaf:'qa-move-brand',photo:moreImages[5],foreign:otherImage.path,assetGet:imgGet});
+ await assertFounderGrowthInsights({root,req,founder,buyer:other,seller:buyer,owners,publicPool,chats,storeId:fresh.id});
+ await assertStorefrontCommunity({root,req,founder,buyer:other,seller:buyer,publicPool,store:fresh.id});
+ await assertFounderPromotions({root,req,founder,buyer,publicPool,storeId:fresh.id});
  console.log('PASS: real PostgreSQL public role checks, profile isolation, catalog/demo filtering, session-only founder access and scoped role changes, and isolated quote → order → test payment → delivery → refund.');
 } finally {
  if(server)await new Promise(r=>server.close(r));

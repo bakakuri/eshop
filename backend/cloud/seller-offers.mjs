@@ -40,7 +40,7 @@ async function founder(c,id,lock=false){
 async function adminList(c){
  const {rows:offers}=await c.query(`SELECT ${adminFields} FROM shop.seller_offers b ${platformImage} ORDER BY b.position,b.id LIMIT 30`);
  const {rows:media}=await c.query(`SELECT hash,filename,width,height FROM shop.local_media
-  WHERE seller_store_id IS NULL AND NOT archived AND octet_length(content)<=2900000 ORDER BY created_at DESC,hash LIMIT 150`);
+  WHERE seller_store_id IS NULL AND NOT archived AND COALESCE(object_size,octet_length(content))<=2900000 ORDER BY created_at DESC,hash LIMIT 150`);
  return {offers,media,serverNow:new Date().toISOString()};
 }
 
@@ -69,12 +69,13 @@ export function sellerOffersAdmin(pool){
    await c.query('BEGIN');
    await c.query('SELECT pg_advisory_xact_lock(406000)');
    await founder(c,actorId,true);
+   await c.query("SELECT set_config('eshop.admin_history_actor',$1,true)",[actorId]);
    const {action,id}=request;
    if(action==='save'){
     if(!only(request,['action','offer']))throw fail(400,'seller_offer_invalid');
     const offer=normalizeSellerOffer(request.offer);
     if(offer.imageHash&&!(await c.query(`SELECT 1 FROM shop.local_media WHERE hash=$1
-      AND seller_store_id IS NULL AND NOT archived AND octet_length(content)<=2900000`,[offer.imageHash])).rowCount)throw fail(400,'seller_offer_invalid_image');
+      AND seller_store_id IS NULL AND NOT archived AND COALESCE(object_size,octet_length(content))<=2900000`,[offer.imageHash])).rowCount)throw fail(400,'seller_offer_invalid_image');
     const vals=[offer.title,offer.body,offer.cta,offer.theme,offer.imageHash,offer.enabled,offer.startsAt,offer.endsAt];
     if(offer.id){
      if(!(await c.query(`UPDATE shop.seller_offers SET title=$1,body=$2,cta=$3,theme=$4,image_hash=$5,enabled=$6,
@@ -107,6 +108,6 @@ export function sellerOffersAdmin(pool){
    await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actorId,'seller-offer.'+action,id??request.offer?.id??'new']);
    const r=await adminList(c);
    await c.query('COMMIT');return r;
-  }catch(e){try{await c.query('ROLLBACK');}catch{}throw e;}finally{c.release();}
+  }catch(e){try{await c.query('ROLLBACK');}catch{}if(e.code==='P0001'&&e.message==='campaign_schedule_managed')throw fail(409,e.message);throw e;}finally{c.release();}
  }};
 }

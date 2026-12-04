@@ -16,7 +16,7 @@ function fakeDb({files=0,bytes=0,total=bytes,existing=false}={}){
   if(sql.startsWith('SELECT hash'))return {rows:existing?[{hash:params[0],seller_store_id:store}]:[]};
   if(sql.includes('count(*)')){assert.deepEqual(params,[store]);assert.doesNotMatch(sql,/NOT archived/);return {rows:[{files,bytes:String(bytes)}]};}
   if(sql.includes('coalesce(sum'))return {rows:[{bytes:String(total)}]};
-  if(sql.startsWith('INSERT INTO'))return {rowCount:1};
+  if(sql.startsWith('INSERT INTO')||sql.startsWith('UPDATE shop.local_media'))return {rowCount:1};
   assert.fail('Unexpected SQL: '+sql);
  }};
 }
@@ -33,7 +33,7 @@ test('existing identical photos can be reused without increasing quota',async()=
  const db=fakeDb({files:600,bytes:320*MiB,total:512*MiB,existing:true});
  await put(db);
  assert.equal(db.commands.length,2);
- assert.match(db.commands.at(-1),/ON CONFLICT\(hash\).*archived=false/);
+ assert.match(db.commands.at(-1),/UPDATE shop\.local_media SET archived=false/);
 });
 test('independent platform storage and individual upload limit still protect the service',async()=>{
  await assert.rejects(put(fakeDb({total:512*MiB-size+1})),rejection('media_quota'));

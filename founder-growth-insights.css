@@ -1,0 +1,15 @@
+[data-founder-growth]{padding:16px;margin:12px 0;background:#fff;border:1px solid #e2d9ed;border-radius:16px;color:#271742;overflow-wrap:anywhere}
+[data-founder-growth] h2{margin:0 0 8px;font-size:1.12rem}
+[data-founder-growth] p{line-height:1.48}
+[data-founder-growth] label{display:flex;align-items:center;gap:12px}
+[data-founder-growth] select{height:44px;background:white;color:#271742;border:1px solid #c7b9d8;border-radius:9px;padding:8px}
+.se-sales-steps,.se-admin-change-items{list-style:none;padding:0;display:grid;gap:8px}
+.se-sales-steps li,.se-admin-change-items li{border:1px solid #e2d9ed;border-radius:10px;padding:10px}
+.se-sales-steps li{display:grid;grid-template-columns:1fr auto;align-items:center}
+.se-sales-steps strong{font-size:1.35rem}
+.se-sales-steps small{grid-column:1 / -1;color:#59476f}
+.se-admin-change-items time{display:block;color:#59476f;margin-top:3px}
+.se-admin-change-items dl{margin:0}
+.se-admin-change-items dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;padding:4px 0}
+.se-admin-change-items dd{margin:0}
+.se-admin-change-items ins{text-decoration:none;font-weight:bold}

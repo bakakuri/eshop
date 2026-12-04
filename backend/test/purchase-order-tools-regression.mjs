@@ -9,10 +9,12 @@ export async function assertPurchaseOrderTools({root,req,chats,buyer,seller,outs
  const legacy={action:'milestone',status:'awaiting_payment',quote:{shippingFee:2}};
  assert.equal((await on(seller,legacy,409)).error,'purchase_agreement_pending');
  const eta=new Date(Date.now()+5*86400000).toISOString().slice(0,10);
- const form={action:'offer_terms',shippingFee:2,terms:{city:'თბილისი',country:'GE',method:'courier',conditions:'დილით',etaEarliest:eta,etaLatest:eta,paymentTerms:'მიწოდებისას'}};
+ const form={action:'offer_terms',shippingFee:2,terms:{city:'თბილისი',country:'GE',method:'courier',conditions:'დილით',etaEarliest:eta,etaLatest:eta,paymentTerms:'მიწოდებისას',dispatchBy:eta}};
  await on(outsider,form,404);await on(founder,form,403);await on(buyer,form,403);
  await on(seller,{...form,terms:{...form.terms,etaEarliest:'2026-02-31'}},400);
+ await on(seller,{...form,terms:{...form.terms,dispatchBy:'2026-02-31'}},400);
  const one=(await on(seller,form)).thread;
+ assert.equal(one.proposal.terms.dispatchBy,eta);
  assert.equal(one.milestone,'requested');assert.ok(one.proposal.sellerConfirmedAt);assert.equal(one.proposal.buyerConfirmedAt,null);
  assert.equal(one.proposal.items.length,2);
  assert.equal((await on(seller,legacy,409)).error,'purchase_agreement_pending');

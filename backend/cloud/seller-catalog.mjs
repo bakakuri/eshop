@@ -1,3 +1,4 @@
+import {mediaObjectColumns,readMediaObject} from './private-media-objects.mjs';
 import {checkSellerImportInput} from './seller-import.mjs';
 import {checkSellerBulk} from './seller-bulk.mjs';
 import {checkSellerEditorRevision} from './seller-editor-drafts.mjs';
@@ -16,6 +17,8 @@ const fields={
  'bulk:update':['rows'],'bulk:preview':['rows'],
  'seller-import:preview':['rows','storeId'],'seller-import:create':['rows','storeId'],
  'draft:save':['revision','form'],'draft:discard':['revision'],
+ 'revision:read':['id'],'revision:save':['id','base','revision','description','images'],
+ 'revision:publish':['id','revision'],'revision:discard':['id','revision'],'revision:qr':['id'],
  'product:stock':['id','stock'],'product:archive':['id'],'product:publish':['id'],'product:quality':['id'],'product:duplicate':['id'],'product:schedule':['id','publishAt'],'product:unschedule':['id'],
  'media:upload':['filename','base64'],'media:archive':['hash','archived']
 };
@@ -105,7 +108,7 @@ export async function sellerCatalogRead(c,sellerId){
  FROM visible v ORDER BY v.position,v.id`);
  const brands=(await adminCategoryBrands(c)).filter(b=>b.enabled).map(({enabled,...publicBrand})=>publicBrand);
  const categoryBrands=await storefrontCategoryBrands(c);
- const {rows:assets}=await c.query(`SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at FROM shop.local_media
+ const {rows:assets}=await c.query(`SELECT hash,filename,width,height,COALESCE(object_size,octet_length(content)) AS bytes,archived,created_at FROM shop.local_media
  WHERE seller_store_id=$1 ORDER BY created_at DESC,hash`,[sellerId]);
  const mediaQuota={fileLimit:sellerMediaLibraryLimit.files,byteLimit:sellerMediaLibraryLimit.bytes,filesUsed:assets.length,
   bytesUsed:assets.reduce((sum,m)=>sum+m.bytes,0)};
@@ -116,14 +119,14 @@ export async function sellerCatalogRead(c,sellerId){
 }
 export async function sellerMediaPreview(c,sellerId,hash){
  if(typeof hash!=='string'||!sha.test(hash))throw fail(404,'not_found');
- const {rows:[r]}=await c.query("SELECT m.content FROM shop.local_media m JOIN shop.seller_stores s ON s.id=m.seller_store_id WHERE m.hash=$1 AND m.seller_store_id=$2 AND NOT m.archived AND s.status='approved'",[hash,sellerId]);
- if(!r)throw fail(404,'not_found');return r.content;
+ const {rows:[r]}=await c.query(`SELECT ${mediaObjectColumns.split(',').map(col=>'m.'+col).join(',')} FROM shop.local_media m JOIN shop.seller_stores s ON s.id=m.seller_store_id WHERE m.hash=$1 AND m.seller_store_id=$2 AND NOT m.archived AND s.status='approved'`,[hash,sellerId]);
+ if(!r)throw fail(404,'not_found');return await readMediaObject(r);
 }
 export async function founderSellerMediaPreview(pool,actor,hash){
  if(typeof hash!=='string'||!sha.test(hash))throw fail(404,'not_found');
- const {rows:[r]}=await pool.query(`SELECT m.content FROM shop.local_media m WHERE m.hash=$2 AND m.seller_store_id IS NOT NULL AND NOT m.archived
+ const {rows:[r]}=await pool.query(`SELECT ${mediaObjectColumns.split(',').map(col=>'m.'+col).join(',')} FROM shop.local_media m WHERE m.hash=$2 AND m.seller_store_id IS NOT NULL AND NOT m.archived
  AND EXISTS (SELECT 1 FROM shop.local_users u WHERE u.id=$1 AND u.role='admin' AND u.is_founder AND NOT u.blocked)`,[actor,hash]);
- if(!r)throw fail(404,'not_found');return r.content;
+ if(!r)throw fail(404,'not_found');return await readMediaObject(r);
 }
 
 export const publicSellerMediaCondition=' AND shop.public_media_asset_allowed(m.hash,m.seller_store_id,m.archived)';

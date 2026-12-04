@@ -1,3 +1,4 @@
+import {sellerLiveRevision} from '../cloud/seller-live-revisions.mjs';
 import {sellerImportPlan,sellerImportSummary} from '../cloud/seller-import.mjs';
 import {copySellerListing,inspectSellerListing,scheduleSellerListing} from '../cloud/seller-listing-tools.mjs';
 import {sellerBulkApply} from '../cloud/seller-bulk.mjs';
@@ -55,6 +56,7 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
   sellerMedia:(actor,hash)=>tx(actor,'catalog',(c,_role,sellerId)=>sellerMediaPreview(c,sellerId,hash),true,null,true,false),
   sellerCatalogChange:(actor,body)=>{
    const b=checkSellerCatalogInput(body);
+   if(b.entity==='revision')return tx(actor,'catalog',async(c,_role,sellerId)=>({liveRevision:await sellerLiveRevision(c,sellerId,actor,b.action,b.data)}),true,null,true,!['read','qr'].includes(b.action));
    if(b.entity==='draft')return tx(actor,'catalog',async(c,_role,sellerId)=>({editorDraft:await changeSellerEditorDraft(c,sellerId,actor,b.action,b.data)}),true,null,true,false);
    if(b.entity==='bulk')return tx(actor,'catalog',async(c,_role,sellerId)=>{
     const preview=b.action==='preview', result=await sellerBulkApply(c,sellerId,actor,b.data,{preview});

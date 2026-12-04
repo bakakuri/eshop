@@ -49,7 +49,7 @@ const referencesSql=`SELECT 'product' AS kind,p.id,p.title, ('media/'||r.a[1]||'
  UNION SELECT 'offer',id::text,title,'media/'||image_hash||'.png' FROM shop.seller_offers WHERE image_hash IS NOT NULL
  LIMIT ${MAX_ROWS+1}`;
 const mediaSql=`SELECT hash, filename, archived, seller_store_id::text AS "sellerId",
- octet_length(content) AS bytes FROM shop.local_media ORDER BY hash LIMIT ${MAX_ROWS+1}`;
+ COALESCE(object_size,octet_length(content)) AS bytes FROM shop.local_media ORDER BY hash LIMIT ${MAX_ROWS+1}`;
 const mediaMetaSql=`SELECT hash, archived,seller_store_id::text AS "sellerId" FROM shop.local_media ORDER BY hash LIMIT ${MAX_ROWS+1}`;
 
 async function mediaAudit(c,actor,offset,filter){

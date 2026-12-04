@@ -1,0 +1,6 @@
+.se-community{margin:12px 0;padding:16px;border:1px solid #e3dceb;border-radius:16px;background:#fff;color:#2b2040;display:grid;gap:12px;min-width:0}
+.se-community :is(h2,p,dl,ul){margin:0}.se-community p{overflow-wrap:anywhere;line-height:1.55}.se-community a{color:#522583;text-decoration:underline}
+.se-community article{padding:10px;border:1px solid #e5dfeb;border-radius:12px;display:grid;gap:10px}.se-community form{display:grid;gap:8px;max-width:100%}
+.se-community label{display:grid;gap:4px}.se-community textarea{width:100%;min-height:75px;border:1px solid #9179a3;border-radius:8px;padding:8px;font:inherit;resize:vertical}
+.se-community :is(button,a){justify-self:start;max-width:100%;white-space:normal;overflow-wrap:anywhere}.se-community-actions{display:flex;flex-wrap:wrap;gap:6px}
+.se-community ul{display:grid;gap:10px;padding-left:22px}.se-community li{overflow-wrap:anywhere}.se-community dt{font-weight:600}.se-community dd{margin:0 0 8px}

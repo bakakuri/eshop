@@ -1,9 +1,11 @@
 import {PNG} from 'pngjs';
 import {createHash} from 'node:crypto';
 import {access} from 'node:fs/promises';
+import {mediaObjectAdapter,resizeStorefrontPng} from '../cloud/private-media-objects.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 export const sellerMediaLibraryLimit=Object.freeze({files:600,bytes:320*1024*1024});
 const platformMediaMaxBytes=512*1024*1024;
+const objectMediaMaxBytes=768*1024*1024;
 export const mediaPattern=/^media\/([a-f0-9]{64})\.png$/;
 export async function validateImage(c,v){
  if(typeof v!=='string'||!(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/).test(v)||v.length>300)throw fail(400,'invalid_image');
@@ -13,7 +15,7 @@ export async function validateImage(c,v){
  return v;
 }
 export async function mediaList(c,scope=null){
- const {rows}=await c.query('SELECT hash,filename,width,height,octet_length(content) AS bytes,archived,created_at'+
+ const {rows}=await c.query('SELECT hash,filename,width,height,COALESCE(object_size,octet_length(content)) AS bytes,archived,created_at'+
   (scope?',seller_store_id':'')+' FROM shop.local_media'+(scope==='staff'?' WHERE seller_store_id IS NULL':'')+' ORDER BY created_at DESC');
  return rows.map(({seller_store_id:store,...r})=>{
   const path='media/'+r.hash+'.png';
@@ -41,16 +43,35 @@ export async function uploadMedia(c,actor,d,maxBytes=8388608,sellerStoreId=null)
  const old=!!asset;
  if(!old){
   if(sellerStoreId){
-   const {rows:[usage]}=await c.query('SELECT count(*)::int AS files,coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media WHERE seller_store_id=$1',[sellerStoreId]);
+   const {rows:[usage]}=await c.query('SELECT count(*)::int AS files,coalesce(sum(COALESCE(object_size,octet_length(content))),0) AS bytes FROM shop.local_media WHERE seller_store_id=$1',[sellerStoreId]);
    if(usage.files>=sellerMediaLibraryLimit.files||Number(usage.bytes)+content.length>sellerMediaLibraryLimit.bytes)throw fail(409,'seller_media_quota');
   }
-  const used=Number((await c.query('SELECT coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media')).rows[0].bytes);
-  if(used+content.length>platformMediaMaxBytes)throw fail(409,'media_quota');
- }
- if(sellerStoreId){
-  const stored=await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by,seller_store_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(hash) DO UPDATE SET archived=false WHERE shop.local_media.seller_store_id=EXCLUDED.seller_store_id',[hash,d.filename.trim(),content,width,height,actor,sellerStoreId]);
+  // The DB safety cap is about Postgres bytes, not objects already in the private bucket.
+  const adapter=mediaObjectAdapter();
+  let inline=content, objectSize=null, thumbSize=null, provider=null;
+  if(adapter?.writing&&(!adapter.canWrite||await adapter.canWrite())){
+   const thumb=resizeStorefrontPng(decoded,content.length);
+   const storedBytes=Number((await c.query('SELECT coalesce(sum(object_size+COALESCE(object_thumb_size,0)),0) AS bytes FROM shop.local_media')).rows[0].bytes);
+   if(storedBytes+content.length+(thumb?.length||0)>objectMediaMaxBytes)throw fail(409,'media_quota');
+   await adapter.put(hash,false,content);
+   if(thumb){
+    // If optional thumbnail upload fails, keep the already verified original findable.
+    try{await adapter.put(hash,true,thumb);thumbSize=thumb.length;}catch{/* Original is the fallback. */}
+   }
+   inline=null;objectSize=content.length;provider=adapter.provider;
+  }else{
+   const used=Number((await c.query('SELECT coalesce(sum(octet_length(content)),0) AS bytes FROM shop.local_media')).rows[0].bytes);
+   if(used+content.length>platformMediaMaxBytes)throw fail(409,'media_quota');
+  }
+  const shared=[hash,d.filename.trim(),inline,width,height,actor];
+  const stored=sellerStoreId?
+   await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by,seller_store_id,object_size,object_thumb_size,object_provider) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(hash) DO UPDATE SET archived=false WHERE shop.local_media.seller_store_id=EXCLUDED.seller_store_id',[...shared,sellerStoreId,objectSize,thumbSize,provider]):
+   await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by,object_size,object_thumb_size,object_provider) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(hash) DO UPDATE SET archived=false',[...shared,objectSize,thumbSize,provider]);
   if(!stored.rowCount)throw fail(400,'seller_image_unavailable');
- }else await c.query('INSERT INTO shop.local_media(hash,filename,content,width,height,created_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(hash) DO UPDATE SET archived=false',[hash,d.filename.trim(),content,width,height,actor]);
+ }else{
+  const stored=await c.query('UPDATE shop.local_media SET archived=false WHERE hash=$1'+(sellerStoreId?' AND seller_store_id=$2':''),sellerStoreId?[hash,sellerStoreId]:[hash]);
+  if(!stored.rowCount)throw fail(400,'seller_image_unavailable');
+ }
  return hash;
 }
 export async function archiveMedia(c,hash,archived,sellerStoreId=null){

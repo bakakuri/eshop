@@ -1,5 +1,6 @@
 import {createCloudPool} from '../backend/cloud/pool.mjs';
 import {createLocalServer} from '../backend/src/local-server.mjs';
+import {withVercelMediaRequest} from '../backend/cloud/supabase-edge-media.mjs';
 let handler;
 export default async function handle(req,res){
  try{
@@ -19,6 +20,6 @@ export default async function handle(req,res){
   else if(/^[a-zA-Z0-9_/-]+$/.test(route)&&route!=='handler')u.pathname='/api/'+route;
   else {res.writeHead(404);return res.end('Not found');}
   req.url=u.pathname+u.search;
-  return await handler(req,res);
+  return await withVercelMediaRequest(req,()=>handler(req,res));
  }catch(e){if(!res.headersSent)res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'cloud_unavailable'}));}
 }
