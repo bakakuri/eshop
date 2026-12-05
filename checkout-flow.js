@@ -11,7 +11,6 @@ const useStripe=window.ShopEasyStripeSandbox===true;
 const cardOrders=useStripe||window.ShopEasyStripeOrdersOnly===true;
 const paymentOff=()=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading('შეკვეთის გაფორმება','cart')+
  '<section class="se-co-card"><h2>ონლაინ გადახდა ჯერ არ არის ჩართული</h2><p>კალათაში დამატებული ნივთები შენახულია.</p>'+
- (window.ShopEasyTrialCheckout?'<p>საცდელ საიტზე შეგიძლია სხვა პროდუქტზე გამოსცადო Stripe. კალათა და ანგარიშის მონაცემები არ გადადის.</p><a class="btn btn-purple" href="'+safe(window.ShopEasyTrialCheckout)+'" rel="noreferrer" referrerpolicy="no-referrer">სატესტო გადახდა ↗</a>':'')+
  '<a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a></section></main>';
 const route=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
 let draft=null,context=null,lastActor=null;
@@ -36,7 +35,7 @@ function read(){
 }
 function stop(){context?.controller.abort();context=null;}
 function begin(intent,back='cart',split=null,marketplace=false){
- if(cardOrders&&!useStripe){api.go(demoRoute);return;}
+ if(cardOrders&&!useStripe){if(window.ShopEasyTrialCheckout)beginMainTest(intent,back);else api.go(demoRoute);return;}
  const items=cleanIntent(intent);
  if(!items){api.toast('გადაამოწმე არჩეული პროდუქტი და რაოდენობა.');return;}
  const campaign=items.length===1?window.ShopEasyGrowth?.campaign?.(items[0].productId):null;
@@ -575,12 +574,96 @@ if(cardOrders){
   if(button)void refreshStripeReturn(stripeReturn,button.dataset.stripeReturn);
  });
 }
-api.views.checkout=cardOrders?fillCard:fill;
-api.views[demoRoute]=fillCard;
+const mainTestKey='se_trial_selection_v2';
+let testDraft,testBusy=false,testError='',testReceipt=null;
+function beginMainTest(selection,back){
+ const items=cleanIntent(selection);
+ if(!items){api.toast('გადაამოწმე არჩეული პროდუქტი და რაოდენობა.');return;}
+ testDraft={items,at:Date.now(),nonce:crypto.randomUUID(),back:back==='detail'?'detail':'cart'};
+ testReceipt=null;testError='';
+ try{sessionStorage.setItem(mainTestKey,JSON.stringify(testDraft));}catch{}
+ api.go(demoRoute);
+}
+function getMainTest(){
+ if(!testDraft)try{testDraft=JSON.parse(sessionStorage.getItem(mainTestKey)||'null');}catch{}
+ if(!testDraft||Date.now()-testDraft.at>60*60_000||Date.now()<testDraft.at||!uuid(testDraft.nonce)||!cleanIntent(testDraft))return null;
+ return testDraft;
+}
+const currentMainTest=()=>['checkout',demoRoute].includes(route());
+async function mainTrialRequest(payload){
+ const result=await fetch(window.ShopEasyTrialCheckout,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+   referrerPolicy:'no-referrer',signal:AbortSignal.timeout(24000),
+   headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ const data=await result.json().catch(()=>({}));
+ if(!result.ok)throw Error(data.error||'test_payment_unavailable');
+ return data;
+}
+function mainTestReturn(x){
+ if(testReceipt!==x||x.state!=='waiting')return;
+ void mainTrialRequest({action:'status',session:x.session,proof:x.proof}).then(d=>{
+  if(!['paid','pending','expired'].includes(d.state)||!Number.isSafeInteger(d.amount)||d.amount<1)throw Error();
+  Object.assign(x,d);
+ }).catch(()=>{x.state='error';}).finally(()=>{if(currentMainTest()&&testReceipt===x)api.render();});
+}
+function mainTestView(){
+ const d=getMainTest();
+ const id=d?.back==='detail'&&d.items[0]?.productId;
+ const back=id?'detail?id='+encodeURIComponent(id):'cart';
+ const params=new URLSearchParams(location.hash.split('?')[1]||'');
+ const proof=params.get('trial'),session=params.get('session');
+ const shell=(title,body)=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading(title,back)+body+'</main>';
+ const backLink='<a class="btn btn-white" href="#/'+safe(back)+'">'+(id?'პროდუქტზე დაბრუნება':'კალათაში დაბრუნება')+'</a>';
+ if(/^[a-f0-9]{64}$/.test(proof||'')&&/^cs_test_[a-zA-Z0-9]{10,250}$/.test(session||'')){
+  if(testReceipt?.session!==session||testReceipt?.proof!==proof){
+   testReceipt={session,proof,state:'waiting'};const x=testReceipt;queueMicrotask(()=>mainTestReturn(x));
+  }
+  const r=testReceipt, headings={waiting:'გადახდას ვამოწმებთ',pending:'გადახდა ჯერ არ დასრულებულა',paid:'სატესტო გადახდა წარმატებულია',expired:'გადახდის სესია დასრულდა',error:'სტატუსის შემოწმება ვერ მოხერხდა'};
+  return shell('სატესტო გადახდა','<section class="se-co-card se-pay-receipt" aria-live="polite"><span>Stripe Sandbox</span><h2>'+headings[r.state]+'</h2>'+
+   (r.state==='paid'?'<p><strong>'+safe(money(r.amount,'GEL'))+'</strong> · თანხა არ ჩამოჭრილა და რეალური შეკვეთა არ შექმნილა.</p>':'<p>ნამდვილი მარაგი და კალათა არ შეცვლილა.</p>')+
+   (['pending','error'].includes(r.state)?'<button class="btn btn-purple" type="button" data-main-test="refresh">სტატუსის განახლება</button>':'')+backLink+'</section>');
+ }
+ if(!d)return shell('სატესტო გადახდა','<section class="se-co-card"><h2>ჯერ აირჩიე პროდუქტი</h2><p>გახსენით პროდუქტი ან მონიშნეთ ნივთები კალათაში.</p>'+backLink+'</section>');
+ const products=new Map((api.state.items||[]).map(p=>[p.id,p]));
+ const lines=d.items.map(l=>{const p=products.get(l.productId);
+  const title=p?.title||l.productId, resolved=p&&window.ShopVariants?.resolve(p,Object.fromEntries(l.options));
+  return {title,details:l.options.map(v=>v[1]).join(' · '),quantity:l.quantity,price:resolved?.price,currency:p?.currency};});
+ const total=lines.every(l=>Number.isFinite(l.price)&&l.currency==='GEL')?lines.reduce((n,l)=>n+l.price*l.quantity,0):null;
+ return shell('სატესტო გადახდა','<section class="se-co-card se-main-test" aria-labelledby="se-main-test-title"><span class="se-main-test-badge">Stripe Sandbox</span>'+
+ '<h2 id="se-main-test-title">შენი არჩევანი</h2><p>ბარათის ფორმა გაიხსნება Stripe-ზე ამავე ნივთებისთვის. გამოიყენე მხოლოდ სატესტო ბარათი.</p>'+
+ '<ul>'+lines.map(l=>'<li><div><strong>'+safe(l.title)+'</strong><small>'+safe([l.details,l.quantity+' ც.'].filter(Boolean).join(' · '))+'</small></div>'+
+  (Number.isFinite(l.price)?'<strong>'+safe(api.pound(l.price*l.quantity,l.currency))+'</strong>':'')+'</li>').join('')+'</ul>'+
+ (total!==null?'<p class="se-main-test-total"><strong>სატესტო ჯამი</strong><strong>'+safe(api.pound(total,'GEL'))+'</strong></p>':'')+
+ '<p class="se-main-test-note">თანხა არ ჩამოგეჭრება, ნივთი არ დაიჯავშნება და არ გაიგზავნება.</p>'+
+ '<div class="se-pay-actions"><button class="btn btn-purple" type="button" data-main-test="start"'+(testBusy?' disabled':'')+'>'+(testBusy?'Stripe იტვირთება…':'გაგრძელება Stripe-ზე')+'</button>'+backLink+'</div>'+
+ '<p role="status">'+safe(testError||(params.has('testCanceled')?'გადახდა შეწყდა. შეგიძლია ხელახლა სცადო.':''))+'</p></section>');
+}
+root.addEventListener('click',async e=>{
+ const action=e.target.closest?.('[data-main-test]')?.dataset.mainTest;
+ if(!currentMainTest()||!window.ShopEasyTrialCheckout||!action)return;
+ if(action==='refresh'&&testReceipt){testReceipt.state='waiting';mainTestReturn(testReceipt);api.render();return;}
+ const d=getMainTest();
+ if(action!=='start'||!d||testBusy)return;
+ testBusy=true;testError='';api.render();
+ try{
+  const result=await mainTrialRequest({action:'start',nonce:d.nonce,items:d.items});
+  const u=new URL(result.url);
+  if(u.origin!=='https://checkout.stripe.com'||u.username||u.password||!/^\/(?:c|g)\/pay\/cs_test_[A-Za-z0-9]+$/.test(u.pathname))throw Error();
+  if(currentMainTest()&&testDraft===d){d.nonce=crypto.randomUUID();try{sessionStorage.setItem(mainTestKey,JSON.stringify(d));}catch{}location.assign(u.href);}
+ }catch(e){testError=e.message==='test_invalid_selection'?'ფასი, ვარიანტი ან მარაგი შეიცვალა. დაბრუნდი და გადაამოწმე.':'Stripe ვერ გაიხსნა. სცადე ხელახლა.';}
+ finally{testBusy=false;if(currentMainTest())api.render();}
+});
+const useMainTest=cardOrders&&!useStripe&&!!window.ShopEasyTrialCheckout;
+api.views.checkout=useMainTest?mainTestView:cardOrders?fillCard:fill;
+api.views[demoRoute]=useMainTest?mainTestView:fillCard;
 window.ShopEasyCheckout={begin,resumeAfterLogin};
 root.addEventListener('click',e=>{
- const button=e.target.closest('[data-checkout-action],[data-act^="checkout-product:"],[data-act^="checkout-group:"],[data-act="checkout-selected"],[data-act="checkout-marketplace"],[data-act="checkout-detail"]');if(!button)return;
+ const button=e.target.closest('[data-checkout-action],[data-act^="checkout-product:"],[data-act^="checkout-group:"],[data-act="checkout-selected"],[data-act="checkout-marketplace"],[data-act="checkout-detail"],[data-act="checkout-test-cart"]');if(!button)return;
  e.preventDefault();e.stopPropagation();
+ if(button.dataset.act==='checkout-test-cart'){
+  const c=api.checkoutCartGroups?.();
+  if(c?.groups?.length&&!c.unavailable?.length&&c.groups.every(g=>g.currency==='GEL'))begin({items:c.groups.flatMap(g=>g.items)},'cart');
+  return;
+ }
  if(button.dataset.act==='checkout-detail'){begin(api.purchaseDetailSelection?.(),'detail');return;}
  if(button.dataset.act?.startsWith('checkout-product:')){begin(api.checkoutFromCard(button.dataset.act.slice('checkout-product:'.length)),'detail');return;}
  if(button.dataset.act?.startsWith('checkout-group:')){startCartGroup(Number(button.dataset.act.slice('checkout-group:'.length)));return;}

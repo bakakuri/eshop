@@ -1,11 +1,11 @@
 (() => {
  'use strict';
  if (!window.ShopEasyPublicStore) return;
- // A separate Stripe Sandbox, never a continuation of a real basket or session.
+ // Send only selected public SKU/options and quantities to the isolated test provider.
  // Hide the link conservatively on the provider's announced expiration date.
  if(location.hostname==='eshop-five-puce.vercel.app'&&window.ShopEasyStripeOrdersOnly===true&&
     Date.now()<Date.parse('2026-12-12T00:00:00Z')){
-  window.ShopEasyTrialCheckout='https://easyshop-stripe-sandbox.vercel.app/#/detail?id=sandbox-earbuds';
+  window.ShopEasyTrialCheckout='https://easyshop-stripe-sandbox.vercel.app/api/v1/storefront/test-payment';
  }
  // Clean only this app's local UI state when entering a new document.
  // A refresh, back/forward traversal, or hash change must not reset it.

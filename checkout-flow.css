@@ -110,3 +110,12 @@
 .se-pay-result-head h2{color:#36204d;margin:0 0 4px;line-height:1.3}
 .se-pay-result-head p{margin:0;line-height:1.45}
 a.se-cart-cta.se-checkout-trial-link{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;text-decoration:none}
+.se-main-test{max-width:680px;margin-inline:auto;overflow-wrap:anywhere}
+.se-main-test-badge{display:inline-block;background:#fff2b0;color:#453514;font-weight:700;border-radius:20px;padding:5px 12px;font-size:.78rem}
+.se-main-test ul{margin:16px 0;padding:0;list-style:none;border-block:1px solid #e8dfef}
+.se-main-test li,.se-main-test-total{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0}
+.se-main-test li+li{border-top:1px solid #e8dfef}
+.se-main-test li small{display:block;color:#544760;margin-top:3px}
+.se-main-test li>strong,.se-main-test-total>strong:last-child{white-space:nowrap}
+.se-main-test-note{color:#544760;font-size:.9rem}
+.se-main-test [role=status]:empty{display:none}
