@@ -310,6 +310,21 @@ try{
  await req('/api/v1/account/finance',buyer,undefined,false,403);
  // Only isolated PostgreSQL services below: never external payment or carrier.
  const localOrder=localOrders(root),finance=localFinance(root);
+ // Clear-cart leaves another buyer's basket and both wishlists untouched.
+ const commercePath='/api/v1/account/commerce',otherId=other.user.id;
+ await req(commercePath,buyer,{userId:buyerId,action:'add',key:id,quantity:1});
+ await req(commercePath,other,{userId:otherId,action:'add',key:id,quantity:1});
+ const priorWishes=(await req(commercePath,buyer)).wishes;
+ if(!priorWishes.includes(id))await req(commercePath,buyer,{userId:buyerId,action:'wish',key:id});
+ await req(commercePath,buyer,{userId:otherId,action:'clear-cart'},false,409);
+ await req(commercePath,buyer,{userId:buyerId,action:'clear-cart'},true,403);
+ await req(commercePath,null,{userId:buyerId,action:'clear-cart'},false,401);
+ const cleared=await req(commercePath,buyer,{userId:buyerId,action:'clear-cart'});
+ assert.deepEqual(cleared.cart,{});assert.ok(cleared.wishes.includes(id));
+ assert.deepEqual((await req(commercePath,buyer,{userId:buyerId,action:'clear-cart'})).cart,{});
+ assert.deepEqual((await req(commercePath,other)).cart,{[id]:1});
+ if(!priorWishes.includes(id))await req(commercePath,buyer,{userId:buyerId,action:'wish',key:id});
+ await req(commercePath,other,{userId:otherId,action:'remove',key:id});
  await req('/api/v1/account/commerce',buyer,{userId:buyerId,action:'add',key:id,quantity:1});
  assert.equal((await publicPool.query('SELECT count(*)::int AS n FROM shop.user_cart')).rows[0].n,0);
  const request={lines:[{key:id,quantity:1}],shipping:'express',addressId:address};

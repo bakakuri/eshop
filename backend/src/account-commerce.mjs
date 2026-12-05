@@ -24,6 +24,10 @@ export function accountCommerce(pool,{publicCloud=false}={}){
   change:(id,body)=>transaction(id,async c=>{
    if(body.userId!==id)throw fail(409,'account_changed');
    const {action,key}=body;
+   if(action==='clear-cart'){
+    await c.query('DELETE FROM shop.user_cart WHERE user_id=$1',[id]);
+    return snapshot(c,id);
+   }
    if(typeof key!=='string'||!key.length||key.length>4096||!['add','inc','dec','remove','wish'].includes(action))throw fail(400,'invalid_action');
    const current=await snapshot(c,id);
    if(action==='remove'||action==='dec'){

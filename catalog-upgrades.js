@@ -220,8 +220,9 @@ function expandedRank(query,catalog){
    const p=all.find(x=>x.id===currentId()),anchor=main.querySelector('[data-se-detail-tools]')||main.querySelector('.shop-detail-summary');
    if(p&&anchor){
     const c=chartFor(p,all),links=relatedTo(p,all);
-    anchor.insertAdjacentHTML('beforeend','<section data-se-detail-extras class="se-extra-detail">'+
-     '<nav class="se-detail-compare-row" aria-label="პროდუქტების შედარება">'+trigger(p)+openCompare+'</nav>'+
+    const showCompare=location.hostname!=='eshop-five-puce.vercel.app';
+    if(showCompare||c||links.length)anchor.insertAdjacentHTML('beforeend','<section data-se-detail-extras class="se-extra-detail">'+
+     (showCompare?'<nav class="se-detail-compare-row" aria-label="პროდუქტების შედარება">'+trigger(p)+openCompare+'</nav>':'')+
      (c?chartMarkup(c):'')+
      (links.length?'<section class="se-extra-section"><h2>თავსებადი აქსესუარები</h2><ul>'+
       links.map(x=>'<li><a href="'+s(url(x))+'">'+s(x.title||x.name)+'</a></li>').join('')+'</ul></section>':'')+'</section>');

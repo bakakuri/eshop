@@ -74,7 +74,7 @@ try{
   assert.equal(requests.get('/demo-cart-refresh.css'),1);
   assert.equal(requests.has('/product-guides.js'),false);
  });
- for(const width of [360,1280]){
+ for(const width of [320,360,1280]){
   await scenario('home',async(page,requests)=>{
    await page.locator('main article.se-luxe-card').filter({hasText:product.title}).waitFor();
    const home=page.locator('main.ref-home');await home.waitFor();
@@ -87,6 +87,16 @@ try{
    await page.getByRole('button',{name:'დეტალები: '+product.title,exact:true}).click();
    await assertDetail(page,requests);
    const add=page.getByRole('button',{name:'კალათაში დამატება',exact:true});
+   const trial=page.getByRole('button',{name:'სატესტო გადახდა',exact:true});
+   const [payBox,cartBox]=await Promise.all([trial.boundingBox(),add.boundingBox()]);
+   assert.ok(payBox&&cartBox,'both purchase actions visible');
+   assert.ok(Math.abs(payBox.y-cartBox.y)<=1,'two actions share the same row at '+width);
+   assert.ok(payBox.x+payBox.width<=cartBox.x&&Math.abs(payBox.width-cartBox.width)<=2);
+   assert.ok(payBox.height>=44&&cartBox.height>=44);
+   assert.equal(await page.getByText('მიწოდება და გამოხმაურება',{exact:true}).count(),0);
+   assert.equal(await page.getByText('კითხე გამყიდველს',{exact:true}).count(),0);
+   assert.equal(await page.getByRole('navigation',{name:'პროდუქტების შედარება'}).count(),0);
+   assert.equal(await page.getByRole('button',{name:/შეფასებები და კომენტარები/}).count(),1);
    await add.click();
    assert.equal(await page.evaluate(()=>Object.values(window.ShopEasyStudio.state.cart)[0]),1);
    const bridge=page.getByRole('button',{name:'სატესტო გადახდა',exact:true});

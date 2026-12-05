@@ -227,7 +227,9 @@
  document.addEventListener('click',async e=>{
   const raw=e.target.closest('[data-act]')?.dataset.act||'';
   const [action,arg,arg2]=raw.split(':');
-  if(!['add','inc','dec','remove','wish','compare-cart','place-order','local-order-cancel'].includes(action))return;
+  if(!['add','inc','dec','remove','clear-cart','wish','compare-cart','place-order','local-order-cancel'].includes(action))return;
+  const clear=action==='clear-cart';
+  if(clear&&(api.state.page!=='cart'||!e.target.closest('.se-cart-clear-dialog[open]')))return;
   if(publicMode()&&(action==='place-order'||action==='local-order-cancel')){e.preventDefault();e.stopImmediatePropagation();api.toast('საჯარო საიტზე შეკვეთის გაფორმება და გაუქმება ჯერ არ არის ჩართული');return;}
   if(window.ShopEasyAccountLoading){e.preventDefault();e.stopImmediatePropagation();api.toast('ანგარიში იტვირთება');return;}
   if(!account){if(action==='place-order'){e.preventDefault();e.stopImmediatePropagation();api.go('login');api.toast('შეკვეთისთვის შედი ანგარიშში');}return;}
@@ -248,6 +250,29 @@
    }else if(action==='local-order-cancel'){
     if(!window.confirm('გავაუქმოთ შეკვეთა და დავაბრუნოთ დაჯავშნილი მარაგი?'))return;
     applyOrders(await orderCall('/cancel',{orderId:arg}));api.toast('შეკვეთა გაუქმებულია');
+   }else if(clear){
+    const actor=account.id,turn=revision,button=e.target.closest('[data-act="clear-cart"]');
+    const dialog=button.closest('dialog');
+    [...dialog.querySelectorAll('button')].forEach(b=>b.disabled=true);
+    const blockCancel=ev=>ev.preventDefault();
+    dialog.addEventListener('cancel',blockCancel);
+    dialog.setAttribute('aria-busy','true');button.textContent='სუფთავდება…';
+    const status=dialog.querySelector('[data-cart-clear-status]');if(status)status.textContent='';
+    try{
+     const result=await commerce({userId:actor,action});
+     if(revision===turn&&account?.id===actor){apply(result);api.finishCartClear?.();api.toast('კალათა გასუფთავდა');}
+    }catch(error){
+     if(revision!==turn||account?.id!==actor)return;
+     if(['unauthorized','account_changed'].includes(error.message))throw error;
+     if(status)status.textContent='ცვლილება ვერ შეინახა';
+     try{const fresh=await commerce();if(revision===turn&&account?.id===actor){apply(fresh);if(!Object.keys(fresh.cart).length)api.finishCartClear?.();}}catch{}
+    }finally{
+     if(dialog.isConnected&&dialog.open){
+      dialog.removeEventListener('cancel',blockCancel);dialog.removeAttribute('aria-busy');
+      [...dialog.querySelectorAll('button')].forEach(b=>b.disabled=false);button.textContent='გაასუფთავე კალათა';
+      button.focus();
+     }
+    }
    }else if(action==='compare-cart'){
     for(const id of api.state.compare){apply(await commerce({userId:account.id,action:'add',key:api.accountCartKey(id),quantity:1}));}
     api.go('cart');

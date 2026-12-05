@@ -311,3 +311,15 @@ body:has(.shop-gallery-dialog[open]) .se-detail-polished{overflow:hidden}
 .phone .se-detail-practical .ref-related-products{padding-top:2px}
 .phone .se-detail-dock.se-purchase-bar>a.se-checkout-trial-link{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;width:100%;min-height:44px;padding:7px;border-radius:12px;color:#fff;text-decoration:none;text-align:center;line-height:1.22;font-size:clamp(.65rem,3vw,.84rem);font-weight:750}
 .phone .se-detail-dock.se-purchase-bar>a.se-checkout-trial-link:focus-visible{outline:2px solid #6f2aae;outline-offset:3px}
+/* One clean action row, including narrow phones; errors belong below both controls. */
+.phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:7px;
+}
+.phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>button{
+ margin:0;width:100%;height:auto;min-width:0;min-height:44px;padding:7px 4px;line-height:1.2;text-wrap:balance;
+}
+.phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>.se-purchase-cta{grid-column:1;grid-row:1}
+.phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>.se-purchase-cart{grid-column:2;grid-row:1}
+.phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>.se-purchase-cart .icon{width:18px;height:18px}
+.phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>small{grid-column:1/-1;grid-row:2}
+.phone .se-detail-streamlined .shop-detail-sections{grid-template-columns:minmax(0,1fr)}

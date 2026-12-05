@@ -45,8 +45,11 @@
   };
   const read = (key, fallback) => { try { const r = JSON.parse(localStorage.getItem('se_'+key)); return r ?? fallback; } catch { return fallback; } };
   const save = () => { try { if(!state.loggedIn&&!window.ShopEasyAccountLoading){localStorage.setItem('se_cart',JSON.stringify(state.cart));localStorage.setItem('se_wishes',JSON.stringify([...state.wishes]));}localStorage.setItem('se_history',JSON.stringify(state.history));if(!state.loggedIn&&!window.ShopEasyAccountLoading)localStorage.setItem('se_orders',JSON.stringify(state.orders));localStorage.setItem('se_points',JSON.stringify(state.points));localStorage.setItem('se_coupon',JSON.stringify(state.couponRedeemed));localStorage.setItem('se_reviews',JSON.stringify(state.reviews));localStorage.setItem('se_readNotices',JSON.stringify(state.readNotices));if(!window.ShopEasyPublicStore){localStorage.setItem('se_profileName',JSON.stringify(state.profileName));localStorage.setItem('se_profileEmail',JSON.stringify(state.profileEmail));}localStorage.setItem('se_compare',JSON.stringify(state.compare));localStorage.setItem('se_categoryAffinity',JSON.stringify(state.categoryAffinity));localStorage.setItem('se_selectedColors',JSON.stringify(state.selectedColors)); } catch(_){} };
+  const storedCart=read('cart',null);
+  const ownCart=storedCart&&!Array.isArray(storedCart)&&typeof storedCart==='object'?
+    Object.fromEntries(Object.entries(storedCart).filter(([id,n])=>id.length>0&&id.length<=4096&&Number.isInteger(n)&&n>0&&n<=1_000_000)):{};
   const state = {
-    page: 'welcome', items:[], product:'', cart:{},
+    page: 'welcome', items:[], product:'', cart:ownCart,
     wishes:new Set(), history:[],
     query:'', category:'all', order:'default', discounted:false, shipping:'courier',
     gallery:'', color:'purple', tab:'description', address:'', toast:'', modal:'', loggedIn:false,
@@ -220,7 +223,13 @@
 
   const qty = id => Number(state.cart[id]||0);
   const count = () => Object.entries(state.cart).filter(([id])=>state.cartSelected[id]!==false).reduce((s,[id,n])=>s+n,0);
-  const selectedIds = () => Object.keys(state.cart).filter(id=>qty(id)>0 && state.cartSelected[id]!==false && item(id));
+  function currentCartLine(id){
+    const p=baseItem(id);if(!p||(window.ShopEasyPublicStore&&isHiddenTestListing(p)))return false;
+    const pairs=variantValues(id),groups=optionGroups(p);
+    if(!groups.length)return id===p.id;
+    return ShopVariants.sharedOptions(p,JSON.stringify(pairs))!==null;
+  }
+  const selectedIds = () => Object.keys(state.cart).filter(id=>qty(id)>0 && state.cartSelected[id]!==false && currentCartLine(id));
   const subtotal = () => selectedIds().reduce((s,id)=>s+item(id).price*qty(id),0);
   const sale = () => subtotal()>=500?60:0;
   const shipping = () => state.shipping==='express'?10:0;
@@ -2031,17 +2040,18 @@
     return 'detail?id='+encodeURIComponent(p.id);
   }
   function purchaseActions(p,resolved){
-    if(!window.ShopEasyPublicStore)return '';
+    if(!window.ShopEasyPublicStore)return {button:'',note:''};
     const n=Number(state.detailQty||1);
     const inquiryUnavailable=!p.sellerId?'ამ პროდუქტზე დადასტურებული გამყიდველი ჯერ არ არის.':
       (Array.isArray(p.variants)&&p.variants.length&&!resolved.match)||resolved.stock<n?'არჩეული ვარიანტი ან რაოდენობა ახლა მიუწვდომელია.':'';
     const stripe=cardOrders();
-    const trial=stripe&&window.ShopEasyStripeSandbox!==true&&trialCheckoutMarkup('se-purchase-cta se-checkout-trial-link','checkout-detail',!!inquiryUnavailable||p.currency!=='GEL');
-    if(trial)return trial+'<small id="se-purchase-state">'+safe(inquiryUnavailable||(p.currency!=='GEL'?'სატესტო გადახდა შესაძლებელია მხოლოდ ლარში.':trialCheckoutNotice))+'</small>';
+    const trialUnavailable=inquiryUnavailable||(p.currency!=='GEL'?'სატესტო გადახდა შესაძლებელია მხოლოდ ლარში.':'');
+    const trial=stripe&&window.ShopEasyStripeSandbox!==true&&trialCheckoutMarkup('se-purchase-cta se-checkout-trial-link','checkout-detail',!!trialUnavailable);
+    const note=label=>label?'<small id="se-purchase-state">'+safe(label)+'</small>':'';
+    if(trial)return {button:trialUnavailable?trial.replace(' disabled',' disabled aria-describedby="se-purchase-state"'):trial,note:note(trialUnavailable)};
     const unavailable=inquiryUnavailable||(stripe&&window.ShopEasyStripeSandbox!==true?'ონლაინ გადახდა ჯერ არ არის ჩართული.':stripe&&p.currency!=='GEL'?'Stripe Checkout ხელმისაწვდომია მხოლოდ ლარში.':'');
-    return '<button class="se-purchase-cta" type="button" data-act="'+(stripe?'checkout-detail':'purchase-chat-open')+'"'+(unavailable?' disabled aria-describedby="se-purchase-state"':'')+'>'+
-      icon('cart','white')+' შეკვეთის გაფორმება</button>'+
-      (unavailable?'<small id="se-purchase-state">'+safe(unavailable)+'</small>':'');
+    return {button:'<button class="se-purchase-cta" type="button" data-act="'+(stripe?'checkout-detail':'purchase-chat-open')+'"'+(unavailable?' disabled aria-describedby="se-purchase-state"':'')+'>'+
+      icon('cart','white')+' შეკვეთის გაფორმება</button>',note:note(unavailable)};
   }
   const detailDisclosureKey=(product,key)=>product+'|'+key;
   const detailDisclosures=new Map();
@@ -2077,10 +2087,13 @@
     if(!p)return '<main class="screen ref-screen has-nav">'+referenceCompactHeading('პროდუქტი','categories')+
       '<div class="ref-empty" role="status"><h2>'+(state.catalogStatus==='loading'?'პროდუქტი იტვირთება…':'პროდუქტი მიუწვდომელია')+'</h2>'+
       '<button class="ref-primary" type="button" data-act="route:categories">კატეგორიების ნახვა</button></div></main>';
+    const trimPublicDetail=!!window.ShopEasyPublicStore&&!previewProduct&&location.hostname==='eshop-five-puce.vercel.app';
     const displayTitle=!previewProduct&&window.ShopEasyGrowth?.title(p)||p.title;
     const allowsColor=detailSupportsColors(p);
     const hasColorGroup=optionGroups(p).some(g=>groupKind(g)==='color');
     const resolved=ShopVariants.resolve(p,Object.fromEntries(selectedOptions(p)));
+    const purchase=purchaseActions(p,resolved);
+    const pauseNotice=window.ShopEasyPublicStore?window.ShopEasySellerPause?.storefrontNotice(p.sellerId)||'':'';
     const selectedTone='original';
     const gallery=productGallery(p);
     // Existing colored headphones retain the original in-place tint effect.
@@ -2098,9 +2111,9 @@
     const highlights=Array.isArray(p.features)?p.features.filter(x=>typeof x==='string'&&x.trim()):[];
     const colorSpec=rawSpecs.some(([name])=>/^(ფერი|ფერები|color|colour)$/i.test(name.trim()));
     const deliveryNote=window.ShopEasyPublicStore?'მიწოდების საბოლოო ფასი და ვადა გამყიდველთან ჩატში დასტურდება.':'მიწოდების დრო და ფასი სატესტოა.';
-    const liveQuote=!previewProduct&&p.sellerId?window.ShopEasyCityDelivery?.product(p.id)||'':'';
+    const liveQuote=!trimPublicDetail&&!previewProduct&&p.sellerId?window.ShopEasyCityDelivery?.product(p.id)||'':'';
     const guide=!previewProduct?window.ShopEasyProductGuides?.view(p.id)||'':'';
-    const questions=p.sellerId?window.ShopEasyCommunity?.questions(p.id)||'':'';
+    const questions=!trimPublicDetail&&p.sellerId?window.ShopEasyCommunity?.questions(p.id)||'':'';
     const details=[
       ...(p.model||p.modelNumber?[['მოდელი',p.model||p.modelNumber]]:[]),
       ...(window.ShopEasyPublicStore&&window.ShopEasyCatalogUpgrades?.conditionFor(p)?[['მდგომარეობა',window.ShopEasyCatalogUpgrades.conditionFor(p)]]:[]),
@@ -2111,14 +2124,14 @@
     ];
     const quick=details.slice(0,4),extra=details.slice(quick.length);
     const factRows=rows=>rows.map(([key,value])=>'<div><dt>'+safe(key)+'</dt><dd>'+safe(value)+'</dd></div>').join('');
-    const serviceRows=
+    const serviceRows=trimPublicDetail?'':
       detailDisclosure(p.id,'delivery','მიწოდება და დაბრუნება','truck','<p>'+safe(deliveryNote)+'</p>'+liveQuote+
         (sellerPolicies.length?'<div class="se-seller-public-policy">'+sellerPolicies.map(([name,value])=>'<h3>'+safe(name)+'</h3><p>'+safe(value)+'</p>').join('')+'</div>':''))+
       (questions?detailDisclosure(p.id,'questions','კითხე გამყიდველს','mail',questions):'');
     const showReviews=!previewProduct&&window.ShopEasyPublicStore;
     const productReviewCount=Math.floor(Number(p.reviews)),productReviewRating=Number(p.rating);
     const productIsRated=productReviewCount>0&&productReviewRating>=1&&productReviewRating<=5;
-    return '<main class="screen ref-screen ref-detail ref-detail-upgraded se-detail-polished se-detail-studio se-detail-practical">'+
+    return '<main class="screen ref-screen ref-detail ref-detail-upgraded se-detail-polished se-detail-studio se-detail-practical'+(trimPublicDetail?' se-detail-streamlined':'')+'">'+
       '<div class="ref-detail-toolbar">'+
       '<button type="button" data-act="back:results" class="ref-back-button" aria-label="უკან დაბრუნება">'+icon('arrow-left','purple')+' <span>კატალოგი</span></button>'+
       '<div><button type="button" data-act="wish:'+safe(p.id)+'" aria-label="რჩეულებში დამატება">'+icon('heart',state.wishes.has(p.id)?'purple':'dark')+'</button>'+
@@ -2158,7 +2171,7 @@
           '" style="--swatch:'+c+'" data-act="color:'+id+'" aria-pressed="'+(id===detailTone(p))+
           '" aria-label="'+name+'"><span></span></button>').join('')+'</div>'+
         '</section>':'')+
-      variantFields(p)+
+      (trimPublicDetail?pauseNotice:'')+variantFields(p)+
       '<div class="ref-detail-qty"><b>რაოდენობა</b><div class="ref-stepper">'+
       '<button data-act="detail-dec" aria-label="რაოდენობის შემცირება">−</button>'+
       '<span>'+Number(state.detailQty||1)+'</span>'+
@@ -2174,20 +2187,49 @@
         '<dl class="shop-detail-specs">'+factRows([...(reference?[['პროდუქტის კოდი',reference]]:[]),...extra])+'</dl>'+
         (boxContents.length?'<h3>კომპლექტაცია</h3><ul class="shop-detail-box">'+boxContents.map(row=>'<li>'+safe(row)+'</li>').join('')+'</ul>':'')+
         guide)+
-      '</section><section class="se-detail-more" aria-labelledby="se-detail-more-title"><h2 id="se-detail-more-title">მიწოდება და გამოხმაურება</h2>'+
-      (window.ShopEasyPublicStore?window.ShopEasySellerPause?.storefrontNotice(p.sellerId)||'':'')+
-      serviceRows+'</section><div data-se-detail-tools></div>'+
+      '</section>'+(trimPublicDetail?'':'<section class="se-detail-more" aria-labelledby="se-detail-more-title"><h2 id="se-detail-more-title">მიწოდება და გამოხმაურება</h2>'+
+      pauseNotice+serviceRows+'</section>')+'<div data-se-detail-tools></div>'+
       (window.ShopEasyPublicStore?detailDisclosure(p.id,'product-alerts','შემატყობინე','bell',
         '<div data-se-product-stock-alerts></div><div data-se-product-price-alerts></div>'):'')+'</div>'+
       (showReviews?'<section class="se-product-reviews" id="se-product-reviews" aria-label="შეფასებები და კომენტარები" tabindex="-1" data-se-detail-engagement></section>':'')+
       (!window.ShopEasyPublicStore?'<button type="button" class="ref-reviews-link" data-act="route:reviews"><span>მომხმარებლის შეფასებები</span><strong>→</strong></button>':'')+
       (related.length?'<div class="ref-related-head"><h2>შესაძლოა მოგეწონოს</h2><button type="button" data-act="browse-all">კატალოგი →</button></div>'+
       '<div class="ref-related-products">'+related.map((item,i)=>referenceProductCard(item,i)).join('')+'</div>':'<div class="ref-related-head" hidden></div>')+
-      '</main><div class="ref-detail-bar se-detail-dock'+(window.ShopEasyPublicStore?' se-purchase-bar':'')+'">'+
-      purchaseActions(p,resolved)+'<button class="se-purchase-cart" type="button" aria-label="კალათაში დამატება" data-act="add:'+safe(p.id)+':'+(state.detailQty||1)+'"'+(ShopVariants.remaining(p,selectedOptions(p),state.cart)<(state.detailQty||1)?' disabled aria-disabled="true"':'')+'">'+
-      icon('cart','white')+(window.ShopEasyPublicStore?' კალათაში':' კალათაში დამატება <b>→</b>')+'</button></div>';
+      '</main><div class="ref-detail-bar se-detail-dock'+(window.ShopEasyPublicStore?' se-purchase-bar':'')+(trimPublicDetail?' se-detail-dock-inline':'')+'">'+
+      purchase.button+'<button class="se-purchase-cart" type="button" aria-label="კალათაში დამატება" data-act="add:'+safe(p.id)+':'+(state.detailQty||1)+'"'+(ShopVariants.remaining(p,selectedOptions(p),state.cart)<(state.detailQty||1)?' disabled aria-disabled="true"':'')+'">'+
+      icon('cart','white')+(window.ShopEasyPublicStore?' კალათაში':' კალათაში დამატება <b>→</b>')+'</button>'+purchase.note+'</div>';
   }
 
+  let cartClearDialog=null;
+  function showCartClearDialog(){
+    if(state.page!=='cart'||!Object.keys(state.cart).some(id=>qty(id)>0)||cartClearDialog?.open)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='se-cart-clear-dialog';
+    dialog.setAttribute('aria-labelledby','se-cart-clear-title');
+    dialog.setAttribute('aria-describedby','se-cart-clear-message');
+    dialog.innerHTML='<h2 id="se-cart-clear-title">გავასუფთავოთ კალათა?</h2>'+
+      '<p id="se-cart-clear-message">კალათიდან ყველა ნივთი მოიშლება, მათ შორის მოუნიშნავიც. რჩეულები და შეკვეთები არ შეიცვლება.</p>'+
+      '<div class="se-cart-clear-actions"><button type="button" class="btn btn-white" data-cart-clear-cancel autofocus>დატოვე კალათა</button>'+
+      '<button type="button" class="btn se-cart-clear-confirm" data-act="clear-cart">გაასუფთავე კალათა</button></div><p class="se-cart-clear-status" data-cart-clear-status role="status"></p>';
+    dialog.querySelector('[data-cart-clear-cancel]').addEventListener('click',()=>dialog.close('cancel'));
+    dialog.addEventListener('close',()=>{
+      dialog.remove();if(cartClearDialog===dialog)cartClearDialog=null;
+      if(state.page==='cart'){
+       const target=document.querySelector('[data-act="cart-clear-open"]')||document.querySelector('.se-cart-empty h2');
+       if(target){if(target.tagName==='H2')target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
+      }
+    });
+    document.body.append(dialog);cartClearDialog=dialog;dialog.showModal();
+  }
+  function finishCartClear(){
+    cartClearDialog?.close('cleared');
+    if(state.page==='cart'){
+     const target=document.querySelector('.se-cart-empty h2');
+     if(target){target.setAttribute('tabindex','-1');target.focus({preventScroll:true});}
+    }
+  }
+  window.addEventListener('hashchange',()=>{if(cartClearDialog?.open)cartClearDialog.close('cancel');});
+  window.addEventListener('eshop-account-changed',()=>{if(cartClearDialog?.open)cartClearDialog.close('cancel');});
   function referenceCart(){
     const heading=referenceCompactHeading('კალათა');
     const publicMode=Boolean(window.ShopEasyPublicStore);
@@ -2204,7 +2246,13 @@
         group.amountMinor+=Math.round(p.price*100)*qty(id);growthGroups.set(g,group);
       }
     }
-    const ids=Object.keys(state.cart).filter(id=>qty(id)>0&&item(id));
+    const cartKeys=Object.keys(state.cart).filter(id=>qty(id)>0);
+    const ids=cartKeys.filter(currentCartLine),stale=cartKeys.filter(id=>!currentCartLine(id));
+    const clearButton=cartKeys.length?'<button type="button" class="se-cart-clear" aria-haspopup="dialog" data-act="cart-clear-open">'+icon('trash')+' კალათის გასუფთავება</button>':'';
+    const unavailable=stale.length?'<section class="se-cart-unavailable" aria-labelledby="se-cart-unavailable-title"><h2 id="se-cart-unavailable-title">მიუწვდომელი ნივთები</h2>'+
+      '<p>ეს ნივთები კატალოგში აღარ არის ან მათი ვარიანტი შეიცვალა. თანხის ჯამში არ შედის.</p>'+
+      '<ul>'+stale.map(id=>'<li><span>'+safe(baseItem(id)?.title||'კატალოგიდან ამოღებული ნივთი')+'</span>'+
+      '<button type="button" data-act="remove:'+safe(id)+'" aria-label="ამოღება: '+safe(baseItem(id)?.title||'მიუწვდომელი ნივთი')+'">ამოღება</button></li>').join('')+'</ul></section>':'';
     const reminder=window.ShopEasyGrowth?.reminder('cart',ids.length>0)||'';
     const itemCount=ids.reduce((sum,id)=>sum+qty(id),0);
     const all=chosen.length===ids.length,groups=publicMode?checkoutCartGroups():null;
@@ -2212,7 +2260,7 @@
     const totals=[...cartTotals].map(([code,amount])=>'<b>'+safe(pound(amount,code))+'</b>').join('')||'<b>'+safe(pound(0,'GEL'))+'</b>';
     const quick=basket&&ids.length?'<section class="se-cart-fast" aria-label="კალათის შეჯამება"><div class="se-cart-fast-total"><span>საორიენტაციო ჯამი</span><strong aria-live="polite">'+totals+'</strong></div>'+
       basket.cta+'<p>'+basket.note+'</p></section>':'';
-    return '<main class="screen has-nav ref-screen ref-cart se-cart-redesign se-cart-compact">'+heading+quick+
+    return '<main class="screen has-nav ref-screen ref-cart se-cart-redesign se-cart-compact">'+heading+quick+(clearButton?'<div class="se-cart-tools">'+clearButton+'</div>':'')+
       (ids.length?'<div class="se-cart-layout"><section class="se-cart-items" aria-labelledby="cart-items-title">'+
         '<div class="se-cart-intro"><div><h2 id="cart-items-title">შენი ნივთები</h2><p>'+itemCount+' ერთეული · '+chosen.length+' მონიშნული პოზიცია</p></div>'+
         '<button class="se-cart-all" type="button" data-act="cart-toggle-all" aria-pressed="'+all+'">'+(all?'მონიშვნის მოხსნა':'ყველას მონიშვნა')+'</button></div>'+
@@ -2239,10 +2287,10 @@
           '<div class="ref-order-total"><span>სულ გადასახდელი</span><strong>'+pound(total()-shipping())+'</strong></div>'+
           '<button class="ref-primary" type="button" data-act="route:checkout">შეკვეთის გაფორმება →</button></section>')+
         (reminder?'<div class="se-cart-reminder"><span aria-hidden="true">'+icon('bell','purple')+'</span>'+reminder+'</div>':'')+
-        '</aside></div>':
+        '</aside></div>':stale.length?'':
         '<section class="ref-empty se-cart-empty">'+photo('shopping-bags.png')+'<h2>კალათა ცარიელია</h2>'+
         '<p>შეარჩიე სასურველი პროდუქტი და დაამატე კალათაში.</p>'+
-        '<button class="ref-primary" type="button" data-act="route:home">პროდუქტებზე გადასვლა →</button></section>')+
+        '<button class="ref-primary" type="button" data-act="route:home">პროდუქტებზე გადასვლა →</button></section>')+unavailable+
       '</main>';
   }
   function referenceFavorites(){
@@ -2875,10 +2923,17 @@
     if(action==='add'){addToCart(arg,Math.max(1,Number(arg2)||1));return;}
     if(action==='inc'){if(cartCanAdd(arg,1)){state.cart[arg]=qty(arg)+1;save();render();}else toast('მარაგი ამოწურულია');return;}
     if(action==='dec'){state.cart[arg]=Math.max(1,qty(arg)-1);save();render();return;}
+    if(action==='cart-clear-open'){showCartClearDialog();return;}
+    if(action==='clear-cart'){
+      if(state.page==='cart'&&cartClearDialog?.open&&el.closest('.se-cart-clear-dialog')===cartClearDialog){
+        state.cart={};state.cartSelected={};save();render();finishCartClear();toast('კალათა გასუფთავდა');
+      }
+      return;
+    }
     if(action==='remove'){delete state.cart[arg];delete state.cartSelected[arg];save();render();return;}
     if(action==='select'){state.cartSelected[arg]=state.cartSelected[arg]===false?true:false;render();return;}
     if(action==='cart-toggle-all'&&state.page==='cart'){
-      const keys=Object.keys(state.cart).filter(id=>qty(id)>0&&item(id)),all=keys.every(id=>state.cartSelected[id]!==false);
+      const keys=Object.keys(state.cart).filter(id=>qty(id)>0&&currentCartLine(id)),all=keys.every(id=>state.cartSelected[id]!==false);
       for(const id of keys)state.cartSelected[id]=!all;
       render();return;
     }
@@ -3083,7 +3138,7 @@
     }
     return {...first,products:[...items.values()],productCount:items.size};
   }
-  window.ShopEasyStudio={state,views,isTestListing,isHiddenTestListing,enabledCatalogProducts,renderPublicCarousel,referenceCategoryRail,referenceCategoryRailCard,addProductBundle,referenceSellerPreview:product=>referenceDetail(product),purchaseDetailSelection,purchaseCartSelection,selectedPurchaseCart,restorePurchaseDetail,checkoutFromCard,checkoutFromCart,checkoutCartGroups,reloadLocalCatalog:async()=>{const j=await fetchCatalog();if(!j.localBackend)throw Error('invalid_catalog');state.items=j.products;state.catalogStatus='ready';setCatalogMeta(j);render();},selectedOrderLines:()=>selectedIds().map(key=>({key,quantity:qty(key)})),accountCartKey:id=>{const p=baseItem(id);return p?variantKey(p,cartPairs(p,id)):id;},p4Page,p8Page,p8Save,go,goBack,safe,pound,render,save,toast,rememberDetail,referenceProductCard,referenceCompactHeading,photo,categoryArtwork,productGallery,getCategories:()=>categories,setCategories:list=>{categories=list;},getBanners:()=>bannerRecords,setPublicBanners,setBanners:list=>{bannerRecords=normalizeBanners(Array.isArray(list)&&list.length?list:defaultPromoSlides);promoSlides=bannerRecords.filter(b=>b.enabled!==false);if(!promoSlides.length&&bannerRecords.length)promoSlides=[bannerRecords[0]];state.promoIndex=0;try{localStorage.setItem('se_hero_banners_v2',JSON.stringify(bannerRecords));}catch(_){ }}};
+  window.ShopEasyStudio={state,views,isTestListing,isHiddenTestListing,enabledCatalogProducts,renderPublicCarousel,referenceCategoryRail,referenceCategoryRailCard,addProductBundle,referenceSellerPreview:product=>referenceDetail(product),purchaseDetailSelection,purchaseCartSelection,selectedPurchaseCart,restorePurchaseDetail,checkoutFromCard,checkoutFromCart,checkoutCartGroups,reloadLocalCatalog:async()=>{const j=await fetchCatalog();if(!j.localBackend)throw Error('invalid_catalog');state.items=j.products;state.catalogStatus='ready';setCatalogMeta(j);render();},selectedOrderLines:()=>selectedIds().map(key=>({key,quantity:qty(key)})),finishCartClear,accountCartKey:id=>{const p=baseItem(id);return p?variantKey(p,cartPairs(p,id)):id;},p4Page,p8Page,p8Save,go,goBack,safe,pound,render,save,toast,rememberDetail,referenceProductCard,referenceCompactHeading,photo,categoryArtwork,productGallery,getCategories:()=>categories,setCategories:list=>{categories=list;},getBanners:()=>bannerRecords,setPublicBanners,setBanners:list=>{bannerRecords=normalizeBanners(Array.isArray(list)&&list.length?list:defaultPromoSlides);promoSlides=bannerRecords.filter(b=>b.enabled!==false);if(!promoSlides.length&&bannerRecords.length)promoSlides=[bannerRecords[0]];state.promoIndex=0;try{localStorage.setItem('se_hero_banners_v2',JSON.stringify(bannerRecords));}catch(_){ }}};
   // data.json is the authoritative seed; a new version resets the previous demo product snapshot.
   // Local administrator edits continue to persist only while their seed version matches.
   fetchCatalog(first=>{
@@ -3118,7 +3173,8 @@
     }
     const ids=new Set(state.items.map(p=>p.id));
     if(!ids.has(state.product))state.product=state.items[0]?.id||'';
-    state.cart=Object.fromEntries(Object.entries(state.cart).filter(([id])=>ids.has(baseId(id))));
+    // Keep unavailable cart lines visible and removable instead of silently editing the basket.
+    if(!json.localBackend)state.cart=Object.fromEntries(Object.entries(state.cart).filter(([id])=>ids.has(baseId(id))));
     state.wishes=new Set([...state.wishes].filter(id=>ids.has(id)));
     state.compare=(Array.isArray(state.compare)?state.compare:[]).filter(id=>ids.has(id));
     try{if(!ids.has(localStorage.getItem('se_last_detail_product')))localStorage.removeItem('se_last_detail_product');}catch(_){}
