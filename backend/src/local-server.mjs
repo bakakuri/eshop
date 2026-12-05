@@ -13,6 +13,7 @@ import {safeFailureEvent} from '../cloud/safe-failure-events.mjs';
 import {sellerHours,sellerOperations,sellerReplies} from '../cloud/seller-operations.mjs';
 import {mediaObjectAdapter,mediaObjectColumns,readMediaObject} from '../cloud/private-media-objects.mjs';
 import {founderCatalogOps} from '../cloud/founder-catalog-ops.mjs';
+import {founderStockVerification,founderStockVerificationSnapshot} from '../cloud/founder-stock-verification.mjs';
 import {founderCategoryReadiness} from '../cloud/category-readiness.mjs';
 import {searchToolsQuery,storefrontSearchTools} from '../cloud/storefront-search.mjs';
 import {founderToday,founderChangeHistory,founderRollbackBanner} from '../cloud/admin-today-history.mjs';
@@ -388,6 +389,18 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(q.has('userId')&&q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
     const body=req.method==='POST'?await readJson(req,4096):null;
     return json(res,200,await storeDeliveryRates(ownerPool,user.id,q.get('storeId'),body),privateResponse);
+   }
+   if(publicCloud&&path==='/api/v1/admin/stock-verification'){
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1),user=raw?await auth.me(raw):null;
+    if(!user?.founder)return json(res,403,{error:'founder_required'},privateResponse);
+    if(!ownerPool)return json(res,503,{error:'owner_admin_not_configured'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['productId','userId']);
+    if(q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
+    const result=req.method==='POST'?await founderStockVerification(ownerPool,user,await readJson(req,16384)):
+      await founderStockVerificationSnapshot(ownerPool,user,q.get('productId'));
+    return json(res,200,result,privateResponse);
    }
    if(publicCloud&&path==='/api/v1/admin/catalog-ops'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});

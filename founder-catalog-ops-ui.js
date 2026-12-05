@@ -29,7 +29,9 @@
     return '<article class="se-ops-row"><strong>'+s(r.title||r.id)+'</strong><p>'+s([r.store,r.category].filter(Boolean).join(' · '))+'</p>'+
       '<p><code>'+s(r.sku||r.id)+'</code> · '+s(r.price)+' '+s(r.currency)+' · '+(Number.isInteger(r.stock)?number(r.stock)+' ცალი ბაზაში':'მარაგი უცნობია')+'</p>'+
       (labels.length?'<ul>'+labels.map(k=>'<li>'+s(gaps[k])+'</li>').join('')+'</ul>':'<p>ტექნიკური ხარვეზი ამ შემოწმებაში არ ჩანს.</p>')+
-      '<p><a href="#/detail?id='+encodeURIComponent(r.id)+'">პროდუქტის ნახვა</a></p></article>';
+      '<p><a href="#/detail?id='+encodeURIComponent(r.id)+'">პროდუქტის ნახვა</a></p>'+
+      '<details class="se-ops-stock"><summary>ფიზიკური მარაგის დადასტურება</summary><p>შეადარე რაოდენობა საწყობის ჩანაწერს ან მომწოდებლის დასტურს. ეს მოქმედება რაოდენობას არ ცვლის.</p>'+
+      '<button class="btn btn-white" type="button" data-stock-check="'+s(r.id)+'">მიმდინარე მარაგის ნახვა</button><div data-stock-evidence role="status"></div></details></article>';
    }
    return '<article class="se-ops-row"><strong>'+s(r.title||r.id)+'</strong><p>'+s(r.type==='brand'?'ბრენდი კატეგორიას არ ემთხვევა':r.type==='empty'?'აქტიური პროდუქტი არ არის':'ფოტო აკლია ან არ იტვირთება')+' · '+s(types[r.kind]||r.kind)+'</p><code>'+s(r.id)+'</code>'+(r.value?'<p>'+s(r.value)+'</p>':'')+'</article>';
   }).join('');
@@ -181,6 +183,50 @@
    st.status='შენახულია '+number(result.changed)+' ჩანაწერი.';st.input='';
   }catch(error){st.status=messages[error.message]||'შენახვა ვერ დადასტურდა. გადაამოწმე ჩანაწერები და ხელახლა სცადე.';}
   st.busy=false;st.preview=null;if(active(node,st))show(node,st);
+ });
+ const stockSnapshots=new WeakMap();
+ const stockError=e=>e==='account_changed'?'ანგარიში შეიცვალა. ხელახლა გახსენი პანელი.':
+   /stale|conflict/i.test(e)?'მარაგი შეიცვალა. თავიდან გადახედე რაოდენობას.':'მარაგის გადამოწმება ვერ დასრულდა.';
+ const stockPath=(account,id)=>'/api/v1/admin/stock-verification?'+new URLSearchParams({userId:account,...(id?{productId:id}:{})});
+ host.addEventListener('click',async e=>{
+  const button=e.target.closest?.('[data-stock-check]'),card=button?.closest('.se-ops-stock');
+  if(!card||!founder())return;
+  const slot=card.querySelector('[data-stock-evidence]'),account=actor(),id=button.dataset.stockCheck;
+  if(!slot)return;
+  button.disabled=true;slot.textContent='იტვირთება…';stockSnapshots.delete(card);
+  try{
+   const r=await fetch(stockPath(account,id),{credentials:'same-origin',cache:'no-store'});
+   const reply=await r.json();if(!r.ok)throw Error(reply.error||'unavailable');
+   if(!card.isConnected||actor()!==account||!founder())return;
+   const data=reply.expected||reply.stock||reply.snapshot||reply;
+   if(!Number.isInteger(data.onHand)||!Number.isInteger(data.reserved)||!Array.isArray(data.variants))throw Error('invalid_snapshot');
+   const expected={revision:data.revision,onHand:data.onHand,reserved:data.reserved,variants:data.variants.map(x=>({id:x.id,onHand:x.onHand,reserved:x.reserved}))};
+   stockSnapshots.set(card,{account,productId:id,expected});
+   slot.innerHTML='<p>სულ: <strong>'+number(expected.onHand)+'</strong> · დაჯავშნილია: '+number(expected.reserved)+'</p>'+
+    (expected.variants.length?'<ul>'+expected.variants.map(x=>'<li>ვარიანტი <code>'+s(x.id)+'</code>: '+number(x.onHand)+' ცალი · დაჯავშნილია '+number(x.reserved)+'</li>').join('')+'</ul>':'')+
+    '<form data-stock-verify><label>დადასტურების წყარო<textarea name="evidence" required minlength="12" maxlength="300" rows="2" placeholder="მაგ. საწყობის გადათვლის ჩანაწერის ნომერი და თარიღი"></textarea></label>'+
+    '<button class="btn btn-purple" type="submit">მარაგის დადასტურება</button><p data-stock-result role="status"></p></form>';
+  }catch(error){if(card.isConnected&&actor()===account)slot.textContent=stockError(error.message);}
+  finally{button.disabled=false;}
+ });
+ host.addEventListener('submit',async e=>{
+  const form=e.target.closest?.('[data-stock-verify]'),card=form?.closest('.se-ops-stock');
+  if(!card)return;
+  e.preventDefault();
+  const cached=stockSnapshots.get(card);if(!founder()||!cached||cached.account!==actor()||form.dataset.busy)return;
+  const status=form.querySelector('[data-stock-result]'),evidence=form.elements.evidence.value.trim().replace(/\s+/gu,' ');
+  if(evidence.length<12){status.textContent='მიუთითე კონკრეტული დადასტურების წყარო.';return;}
+  form.dataset.busy='1';form.querySelector('button').disabled=true;status.textContent='ინახება…';
+  try{
+   const {account,productId,expected}=cached;
+   const r=await fetch(stockPath(account),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId,expected,evidence})});
+   const result=await r.json();if(!r.ok||result.ok!==true)throw Error(result.error||'not_saved');
+   if(!card.isConnected||actor()!==account||!founder())return;
+   stockSnapshots.delete(card);form.replaceChildren();
+   form.closest('[data-stock-evidence]').textContent='მარაგი დადასტურებულია. რაოდენობა არ შეცვლილა.';
+  }catch(error){
+   if(card.isConnected&&cached.account===actor())status.textContent=stockError(error.message);
+  }finally{delete form.dataset.busy;const button=form.querySelector('button');if(button)button.disabled=false;}
  });
  host.addEventListener('change',e=>{
   const field=e.target.closest?.('[data-catalog-batch] select[name="entity"]'),node=field?.closest(root),st=node&&states.get(node);

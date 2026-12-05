@@ -1,3 +1,5 @@
+import {assertLocalPhysicalInventory} from './local-physical-inventory-release.mjs';
+import {assertLocalCheckoutReviews} from './local-checkout-review-release.mjs';
 import {assertNewSellerTestCheckout} from './new-seller-test-checkout-release.mjs';
 import {assertDemoMarketplaceCheckout} from './demo-marketplace-checkout-release.mjs';
 import {assertDemoCommerce} from './demo-commerce-release.mjs';
@@ -57,7 +59,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce','116_demo_commerce_disputes','117_demo_line_returns','118_demo_order_notices','119_demo_product_reviews','120_demo_seller_settlement','121_demo_marketplace_checkout'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce','116_demo_commerce_disputes','117_demo_line_returns','118_demo_order_notices','119_demo_product_reviews','120_demo_seller_settlement','121_demo_marketplace_checkout','122_local_checkout_inventory','123_local_checkout_verified_reviews','124_founder_stock_verification'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -1018,6 +1020,30 @@ try{
  await root.query('TRUNCATE shop.public_auth_rate_limits');
  await assertNewSellerTestCheckout({root,req:strictReq,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,catalogPath:sellerCatalog,
   listing:{...listing,categoryId:'qa-move-brand',brandId:null},storeId:fresh.id});
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const physical=['qa-local-physical-first','qa-local-physical-second'];
+ for(const [i,product] of physical.entries())await taxonomyChange(founder,'product','save',
+  {...data,id:product,title:'Physical SKU fixture '+(i+1),sku:product,status:'active',stock:10,brandId:null,sellerId:i?mine.id:fresh.id});
+ await assertLocalPhysicalInventory({root,req:strictReq,buyer:other,other:await publicAuth.login({email:catalog.user.email,password}),seller:buyer,founder,products:physical,sellerStore:fresh.id});
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const received='qa-physical-review-item';
+ await taxonomyChange(founder,'product','save',{...data,id:received,title:'Item with confirmed physical receipt',sku:received,status:'active',stock:4,brandId:null,sellerId:fresh.id});
+ const stockURL='/api/v1/admin/stock-verification', adminStock=stockURL+'?userId='+founder.user.id;
+ const readStock=adminStock+'&productId='+received;
+ const check1=await strictReq(readStock,founder);
+ assert.equal(check1.expected.onHand,4);
+ await strictReq(readStock,buyer,undefined,false,403);
+ await strictReq(adminStock,founder,{productId:received,expected:check1.expected,evidence:'Verified disposable-warehouse record 101'},true,403);
+ await root.query('UPDATE shop.product_inventory SET on_hand=on_hand+1 WHERE product_id=$1',[received]);
+ await strictReq(adminStock,founder,{productId:received,expected:check1.expected,evidence:'Verified disposable-warehouse record 101'},false,409);
+ const check2=await strictReq(readStock,founder);
+ assert.equal(check2.expected.onHand,5);
+ const verify=await strictReq(adminStock,founder,{productId:received,expected:check2.expected,evidence:'Verified disposable-warehouse record 102'});
+ assert.equal(verify.ok,true);
+ assert.equal((await strictReq(readStock,founder)).verified,true);
+ await assertLocalCheckoutReviews({root,req:strictReq,buyer:other,seller:buyer,founder,productId:received});
+ console.log('PASS founder stock verification: private status, cross-origin rejection and stale offer guard.');
+
  console.log('PASS GEL cutover: unchanged amounts, untouched EUR, existing GBP snapshots & quotes, true GEL deliveries, new founder and seller listings/quotes');
  }
  {

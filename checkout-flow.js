@@ -245,6 +245,7 @@ const getDemoError=e=>({
  demo_commerce_shipping_unavailable:'ამ ქალაქისთვის ყველა მაღაზიას მიწოდების ტარიფი არ აქვს. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
  shipping_unavailable:'ამ ქალაქში კურიერის ტარიფი მიუწვდომელია. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
  local_commerce_shipping_unavailable:'ამ ქალაქისთვის ყველა მაღაზიას მიწოდების ტარიფი არ აქვს. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
+ local_commerce_inventory_conflict:'მარაგის ჩანაწერი ვერ განახლდა. შეკვეთა აღარ დაადასტურო, სანამ მონაცემები არ განახლდება.',
  local_commerce_stock_unverified:'ამ ნივთის მარაგი ჯერ არ დადასტურებულა. აირჩიე სხვა ნივთი ან მოგვიანებით სცადე.',
  local_commerce_invalid:'ეს არჩევანი აღარ მოქმედებს. გადაამოწმე შეკვეთის პირობები.',
  demo_commerce_conflict:'ამ შეკვეთაზე მოქმედება ვერ შესრულდა. გადაამოწმე შეკვეთის მდგომარეობა.',
@@ -403,7 +404,7 @@ async function payDemo(c){
  }catch(e){
   if(demoLive(c)){
    c.demoError=e.message||'request_failed';
-   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','shipping_unavailable','demo_commerce_shipping_unavailable','local_commerce_shipping_unavailable','local_commerce_stock_unverified','local_commerce_invalid','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
+   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','shipping_unavailable','demo_commerce_shipping_unavailable','local_commerce_shipping_unavailable','local_commerce_stock_unverified','local_commerce_inventory_conflict','local_commerce_invalid','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
     c.d.demo=null;c.demoQuote=null;save();
    }
   }

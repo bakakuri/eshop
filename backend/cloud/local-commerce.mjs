@@ -14,6 +14,14 @@ export function localCommerceRequest(body){
 }
 
 export async function localCommerce(pool,user,query,body=null){
- const result=await demoCommerce(pool,user,query,localCommerceRequest(body),{localPayment:true});
- return {...result,paymentProvider:'local',moneyMoved:false};
+ const normalized=localCommerceRequest(body);
+ try {
+  const result=await demoCommerce(pool,user,query,normalized,{localPayment:true});
+  return {...result,paymentProvider:'local',moneyMoved:false};
+ } catch(error) {
+  if(error.code==='PT421')throw Object.assign(Error('local_commerce_stock_unverified'),{status:409});
+  if(error.code==='PT422')throw Object.assign(Error('local_commerce_inventory_conflict'),{status:409});
+  if(['40P01','55P03'].includes(error.code))throw Object.assign(Error('try_again_later'),{status:409});
+  throw error;
+ }
 }

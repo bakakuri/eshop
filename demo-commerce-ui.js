@@ -178,10 +178,22 @@
  }
  const cleanRow=(label,value)=>'<dt>'+safe(label)+'</dt><dd>'+value+'</dd>';
  function receipt(o,role){
-  const rows=arr(o.items).map(i=>{
+  const preDispatch=['unfulfilled','preparing'].includes(o.fulfillmentStatus);
+  const canOpenReview=role==='buyer'&&o.inventoryMode==='physical-v1'&&o.fulfillmentStatus==='delivered'&&
+   ['paid','partially_refunded'].includes(o.paymentStatus)&&o.disputeStatus!=='open'&&
+   arr(o.events).some(e=>e.role==='buyer'&&['receipt_confirmed','fulfillment_delivered'].includes(e.kind));
+  const approved=new Map();
+  if(preDispatch||canOpenReview)for(const r of arr(o.returns))if(r.status==='approved')for(const line of arr(r.lines)){
+   if(Number.isInteger(line.line)&&line.line>=0&&Number.isInteger(line.quantity)&&line.quantity>0)
+    approved.set(line.line,(approved.get(line.line)||0)+line.quantity);
+  }
+  const rows=arr(o.items).map((i,index)=>{
    const selected=arr(i.selected).map(x=>[x?.label,x?.value||x?.valueId].filter(Boolean).join(': ')).filter(Boolean);
    return '<li><img class="se-dco-line-image" src="'+thumbnail(i.image)+'" alt="" loading="lazy" decoding="async"><div><strong>'+safe(i.title||'ნივთი')+'</strong><small>'+
     [i.sku,...selected].filter(Boolean).map(safe).join(' · ')+'</small>'+
+    (preDispatch&&approved.has(index)?'<small>გასაგზავნია: '+num(Math.max(0,i.quantity-approved.get(index)))+' ც. · გაუქმებულია: '+num(approved.get(index))+' ც.</small>':'')+
+    (canOpenReview&&typeof i.id==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/.test(i.id)&&i.quantity>(approved.get(index)||0)?
+     '<a href="#/detail?id='+encodeURIComponent(i.id)+'">პროდუქტი და შეფასება</a>':'')+
     '</div><span>'+num(i.quantity)+' ც. · '+money(i.unitMinor,o.currency)+'</span></li>';
   }).join('');
   const anyReturn=integer(o.refundedMinor);

@@ -137,6 +137,7 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
  const category=body&&['quote','create'].includes(body.action)?body.action:body?.action==='return_quote'?'quote':body?'write':'read';
  const rate=category==='read'?60:category==='quote'?24:category==='create'?12:30;
  if(!(await pool.query(rateSql,[hash(['demo-commerce',category,user.id]),rate])).rowCount)throw fail(429,'try_again_later');
+ if(localPayment&&body&&['quote','create'].includes(body.action))await pool.query('SELECT shop.expire_local_checkout_inventory()');
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
   if(!body){
@@ -154,6 +155,7 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
   if(['quote','create'].includes(body.action)){
    const selection=parseDemoCheckout(body);
    if(body.action==='create'){
+    if(localPayment)await c.query("SELECT set_config('eshop.local_checkout','physical-v1',true)");
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended('easyshop:marketplace-checkout:'||$1::text,0))",[body.id]);
     const batch=await batchOf(c,'get',body.id);
     if(!batch?.missing)return unwrap(batch);

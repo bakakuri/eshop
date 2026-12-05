@@ -7,6 +7,7 @@ assert.match(html,/ShopEasyManagementAssets=/);
 const actor='aa4a7575-bd12-4ca1-a1b0-0711da974600',token='test-precise-preview',assetId='a'.repeat(64),posts=[];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium', args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];
+const stockPosts=[],stockExpected={revision:'b'.repeat(64),onHand:3,reserved:1,variants:[{id:'22',onHand:3,reserved:1}]};
 async function setup(founder){
  const page=await browser.newPage({viewport:{width:360,height:800},reducedMotion:'reduce'});
  page.on('pageerror',err=>errors.push(err.message));
@@ -16,6 +17,13 @@ async function setup(founder){
   if(p==='/')return route.fulfill({contentType:'text/html',body:html});
   if(p==='/data.json')return json({products:[],categories:[],localBackend:true,version:'fixture'});
   if(p==='/api/v1/auth/me')return json({user:founder?{id:actor,name:'Founder',role:'customer',founder:true}:{id:actor,name:'Staff',assignedRole:'catalog_manager'}});
+  if(p==='/api/v1/admin/stock-verification'){
+   assert.equal(u.searchParams.get('userId'),actor);
+   if(!founder)return json({error:'founder_required'},403);
+   if(r.method()==='POST'){stockPosts.push(r.postDataJSON());return json({ok:true,productId:'p-test',verifiedVariants:1});}
+   assert.equal(u.searchParams.get('productId'),'p-test');
+   return json({ok:true,productId:'p-test',expected:stockExpected});
+  }
   if(p==='/api/v1/admin/catalog-ops'){
    assert.equal(u.searchParams.get('userId'),actor);
    if(!founder)return json({error:'founder_required'},403);
@@ -65,6 +73,15 @@ try{
  await page.getByRole('button',{name:'აკლია მონაცემები'}).click();
  await page.getByRole('link',{name:'პროდუქტის ნახვა'}).waitFor();
  assert.equal(posts.length,0);
+ await page.getByText('ფიზიკური მარაგის დადასტურება',{exact:true}).click();
+ await page.getByRole('button',{name:'მიმდინარე მარაგის ნახვა'}).click();
+ const evidence=page.getByRole('textbox',{name:'დადასტურების წყარო'});
+ await evidence.fill('საწყობის გადათვლის ჩანაწერი №24');
+ assert.equal(stockPosts.length,0,'viewing current quantities does not confirm stock');
+ await page.getByRole('button',{name:'მარაგის დადასტურება',exact:true}).click();
+ await page.getByText('მარაგი დადასტურებულია. რაოდენობა არ შეცვლილა.',{exact:true}).waitFor();
+ assert.deepEqual(stockPosts,[{productId:'p-test',expected:stockExpected,evidence:'საწყობის გადათვლის ჩანაწერი №24'}]);
+
  await page.getByRole('button',{name:'მასობრივი რედაქტირება'}).click();
  await page.getByRole('searchbox').fill('fixture');
  await page.getByRole('button',{name:'მოძებნე ჩანაწერი'}).click();
