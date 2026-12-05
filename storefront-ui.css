@@ -1,0 +1,127 @@
+/* Shopper layout only: keep the catalog, account and checkout behavior intact. */
+.phone > :is(.ref-home,.ref-categories,.tree-browse,.ref-results,.ref-detail-upgraded) {
+  --se-shop-ink:#29173b;
+  --se-shop-muted:#685676;
+  --se-shop-border:#dfd3e8;
+  --se-shop-surface:#fffdfd;
+  --se-shop-focus:#682398;
+  --se-shop-radius:16px;
+}
+.phone > .ref-home .ref-home-intro {
+  position:relative; isolation:isolate; overflow:hidden;
+  margin:2px 0 12px; padding:13px 15px 15px; border:1px solid #e8d9f1;
+  border-radius:var(--se-shop-radius);
+  background:radial-gradient(ellipse at 98% 112%,#fff0bd,transparent 58%),linear-gradient(110deg,#f6ebff,#fcf8ff 75%);
+}
+.phone > .ref-home .ref-home-intro p {
+  margin:0 0 5px;color:#68448b;font-size:.73rem;font-weight:700;
+}
+.phone > .ref-home .ref-home-intro h1 em{color:#682398}
+.phone > :is(.ref-home,.ref-categories) .ref-search-row{gap:8px;margin-block:0 12px}
+.phone > :is(.ref-home,.ref-categories) .ref-search-row :is(.ref-search-input,.ref-scan-button){
+  min-block-size:46px; border-radius:13px; border:1px solid var(--se-shop-border);box-shadow:none;
+}
+.phone > :is(.ref-home,.ref-categories) .ref-search-row .ref-search-input{background:var(--se-shop-surface)}
+.phone > :is(.ref-home,.ref-categories) .ref-search-row .ref-scan-button{background:#ffdf62;color:#38234a;}
+.phone > .ref-home .se-home-search-form:focus-within{
+  outline:2px solid var(--se-shop-focus);outline-offset:1px;
+}
+.phone > :is(.ref-home,.ref-categories,.tree-browse,.ref-results,.ref-detail-upgraded) :is(button,a,summary):focus-visible {
+  outline:2px solid var(--se-shop-focus);outline-offset:2px;
+}
+.phone > .ref-home .se-feed-heading{
+  margin:14px 0 5px; gap:7px; padding:0;align-items:center;
+}
+.phone > .ref-home .se-feed-heading h2{color:var(--se-shop-ink)}
+.phone > .ref-home .se-feed-heading .se-feed-link{
+  padding-inline:8px;line-height:1.22;text-align:end;max-inline-size:50%;flex-shrink:1;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-shell>.se-category-rail{
+  --se-cat-rail-card-width:clamp(124px,38cqw,160px);
+  gap:8px;padding-block:4px 10px;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-card{
+  border-radius:15px;border-color:#e4d7ed;box-shadow:0 3px 8px #55366812;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-art{
+  aspect-ratio:auto;block-size:clamp(66px,19cqw,95px);background:
+   radial-gradient(ellipse at 74% 100%,#ffea9f,transparent 56%),linear-gradient(150deg,#eee0ff,#faf4ff);
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-art::before{display:none}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-art::after {
+  inset:auto 14% 9%;height:13%;border:0;box-shadow:none;background:#d9bce869;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-body{
+  background:var(--se-shop-surface,#fffdfd);padding:6px 7px;gap:3px;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-body>b{
+  min-block-size:2.5em;color:#352144;font-size:clamp(.72rem,3.3cqw,.91rem);font-weight:750;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-info{
+  grid-template-columns:16px minmax(0,1fr) 18px;gap:4px;
+}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-icon img{width:12px;height:12px}
+.phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-arrow{
+  background:#f1e4fa;color:#682398;border:0;box-shadow:none;font-size:13px;
+}
+.phone > .ref-categories .se-root-category-grid>button.ref-bigcategory{
+  box-shadow:0 3px 8px #55366812;border:1px solid var(--se-shop-border);border-radius:14px;
+}
+.phone > .ref-categories .se-root-category-grid>button.ref-bigcategory b{color:var(--se-shop-ink);line-height:1.28}
+.phone > .tree-browse > .tree-current-hero{margin-block:0 12px;border-radius:var(--se-shop-radius);border-color:#e5d7ee}
+.phone > .tree-browse .se-tree-controls{gap:9px}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .ref-product.se-luxe-card{
+  border:1px solid var(--se-shop-border);border-radius:var(--se-shop-radius);
+  background:var(--se-shop-surface);box-shadow:0 4px 11px #4c296b10;
+}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .ref-product.se-luxe-card>.ref-product-image{
+  border-radius:12px;background:
+   radial-gradient(ellipse at 88% 100%,#ffe4a8,transparent 54%),
+   radial-gradient(ellipse at 12% 84%,#ead5ff,transparent 62%),linear-gradient(150deg,#f6edff,#e6d3fa);
+}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card>.ref-product-meta{gap:4px;padding:5px 3px 3px}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card .se-card-review-line{
+  padding:4px 0;border-bottom:1px solid #eee6f3;
+}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card>.ref-product-meta h3{
+  display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  min-block-size:2.6em;white-space:normal;overflow-wrap:anywhere;line-height:1.3;
+  color:var(--se-shop-ink);font-size:clamp(.72rem,3vw,.93rem)!important;font-weight:600;
+}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card .ref-new-price{
+  color:#54237e;font-size:clamp(.69rem,2.85vw,.89rem);font-weight:850;font-variant-numeric:tabular-nums;
+}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card .se-card-actions :is(.se-card-buy,.ref-cart-add){
+  min-block-size:44px;font-size:clamp(.58rem,2.55vw,.77rem);box-shadow:none;
+}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card .se-card-buy{background:#ffdd5f;border-color:#e5b735}
+.phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card .se-card-actions .ref-cart-add:not(:disabled){background:#6e2ea3;border-color:#6e2ea3}
+.phone > .ref-detail-upgraded :is(.shop-detail-summary,.shop-detail-description){
+  border-color:var(--se-shop-border);box-shadow:0 4px 13px #4c296b0d;
+}
+.phone > .ref-detail-upgraded .shop-detail-media .se-variant-photo-note{
+  color:var(--se-shop-muted);line-height:1.45;
+}
+.phone:has(> :is(.ref-home,.ref-categories,.tree-browse,.ref-results,.ref-detail-upgraded)) > .se-shopper-nav .navitem.active{
+  background:#f0e2fa;color:#572480;box-shadow:inset 0 0 0 1px #e4d1f0;transform:none;
+}
+@media(min-width:650px){
+  .phone > .ref-home .ref-home-intro{padding:16px 21px}
+  .phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-shell>.se-category-rail{
+    --se-cat-rail-card-width:clamp(160px,24cqw,220px)
+  }
+  .phone > :is(.ref-home,.tree-browse,.tree-all-screen) .se-category-rail-art{block-size:clamp(92px,12cqw,126px)}
+  .phone > :is(.ref-home,.ref-results,.tree-browse) .se-luxe-card>.ref-product-meta{padding:7px 5px 4px}
+}
+/* Back and page title form one visual unit. Route announcements still receive
+   programmatic focus; only interactive controls draw an outline. */
+.phone > :is(.ref-categories,.tree-browse,.ref-results) .ref-simple-heading{
+  grid-template-columns:44px minmax(0,1fr);gap:10px;margin-block:3px 12px;
+}
+.phone > :is(.ref-categories,.tree-browse,.ref-results) .ref-categories-heading-text{
+  justify-content:flex-start;text-align:start;
+}
+.phone > :is(.ref-categories,.tree-browse,.ref-results) .ref-categories-heading-spacer{display:none}
+.phone > :is(.ref-categories,.tree-browse,.ref-results) .ref-categories-heading-text h1[tabindex="-1"]:focus{
+  outline:none;
+}

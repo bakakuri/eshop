@@ -97,6 +97,36 @@ try{
  assert.equal(await fresh.page.getByRole('button',{name:'ლურჯი',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await fresh.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await fresh.context.close();await context.close();
+ for(const width of [320,390,900]){
+  const layout=await tab(width);
+  const p=layout.page;
+  await p.goto(host+'/#/home');
+  const card=p.locator('#refHomeProductGrid .se-luxe-card').first();
+  await card.waitFor();
+  assert.ok(layout.requests.some(path=>path.startsWith('/storefront-ui.css?')));
+  assert.equal(await p.locator('.ref-home-intro').evaluate(el=>getComputedStyle(el).borderTopLeftRadius),'16px');
+  const photo=card.locator('.ref-product-png');
+  assert.equal(await photo.evaluate(el=>getComputedStyle(el).objectFit),'contain');
+  const buttons=await card.locator('.se-card-actions button').evaluateAll(nodes=>nodes.map(el=>{
+    const rect=el.getBoundingClientRect();return {height:rect.height,width:rect.width,top:rect.top,right:rect.right,left:rect.left};
+  }));
+  assert.equal(buttons.length,2);
+  assert.ok(buttons.every(x=>x.height>=44&&x.width>=44),JSON.stringify({width,buttons}));
+  assert.ok(Math.abs(buttons[0].top-buttons[1].top)<1&&buttons[0].right<=buttons[1].left);
+  const title=card.locator('h3');
+  assert.equal(await title.evaluate(el=>getComputedStyle(el).webkitLineClamp),'2');
+  await p.getByRole('button',{name:'ყველა კატეგორია'}).click();
+  await p.getByRole('heading',{name:'კატეგორიები',exact:true}).waitFor();
+  const heading=p.locator('.ref-simple-heading');
+  const [back,label]=await Promise.all([heading.getByRole('button').boundingBox(),heading.getByRole('heading').boundingBox()]);
+  assert.ok(label.x>=back.x+back.width&&label.x-(back.x+back.width)<=16);
+  assert.equal(await p.locator('.ref-categories .se-luxe-card').count(),0);
+  await p.getByRole('button',{name:'ელექტრონიკა',exact:true}).click();
+  await p.locator('.tree-browse .se-luxe-card').first().waitFor();
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await layout.context.close();
+ }
  assert.deepEqual(errors,[]);
+ console.log('PASS 320/390/900px storefront stylesheet, uncropped product images, two-line titles, accessible side-by-side actions and category navigation.');
  console.log('PASS 320/360px matched variant media, missing-photo disclosure, unverified color unavailable, seller contents, Georgian/Latin search, independent filter removal and share in new context.');
 }finally{await browser.close();}
