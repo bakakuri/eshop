@@ -1,7 +1,7 @@
 BEGIN;
 CREATE TABLE shop.stripe_return_evidence (
  return_id uuid PRIMARY KEY REFERENCES shop.demo_commerce_returns(id) ON DELETE CASCADE,
- jpeg bytea NOT NULL CHECK (octet_length(jpeg) BETWEEN 24 AND 192000 AND substring(jpeg,1,3)=decode('ffd8ff','hex'))
+ jpeg bytea NOT NULL CHECK (octet_length(jpeg) >= 24 AND octet_length(jpeg) <= 192000 AND substring(jpeg,1,3)=decode('ffd8ff','hex'))
 );
 ALTER TABLE shop.stripe_return_evidence ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON shop.stripe_return_evidence FROM PUBLIC,eshop_public_app,eshop_owner_runtime;
