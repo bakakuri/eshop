@@ -942,6 +942,8 @@
    '<nav aria-label="მაღაზიის მართვა">'+
    tile('ჩემი პროდუქტები','ფასები და მონახაზები','route:seller-products','package')+
    tile('შეკვეთები',cardOrders()?'გადახდის სტატუსი, მომზადება და გაგზავნა':'გადახდა, გაგზავნა და მიმოწერა',cardOrderRoute,'truck')+
+   (cardOrders()?tile('ონლაინ ფინანსები','გადახდები, დაბრუნებები და გამოთვლილი წილი','route:seller-stripe-finance','credit-card')+
+     tile('კუპონები და კრედიტი','შენი მაღაზიის აქციების მართვა','route:seller-stripe-store-rewards','gift'):'')+
    '<a class="se-seller-dash-tile" href="#/order-notifications" data-demo-notice-link><span class="se-workspace-icon">'+glyph('mail')+'</span><span><strong>შეკვეთების შეტყობინებები</strong><small>ახალი შეკვეთები და პასუხები</small></span><i aria-hidden="true">›</i></a>'+
    (cardOrders()?'':tile('შეკვეთები და მარაგი','შეფუთვა და ნაშთები','route:shop-operations','truck')+
    tile('ყიდვის ჩატები','მყიდველებთან მიმოწერა','route:purchase-chats','mail'))+

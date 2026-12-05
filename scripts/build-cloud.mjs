@@ -19,9 +19,9 @@ const features={
  cartLayout:{routes:[],requiredOn:['cart'],scripts:[],styles:[]},
  community:{routes:['following-stores','product-question-moderation'],requiredOn:['detail','marketplace-store'],scripts:[],styles:[]},
  demoCommerce:{routes:['orders','demo-orders','demo-seller-orders','demo-admin-orders','demo-order'],scripts:[],styles:[]},
- business:{routes:['business-tools','business-logistics','business-warehouses','business-couriers','business-delivery-rates','business-b2b','business-rewards','admin-business-rewards','business-finance','seller-business-finance','admin-business-finance','business-reporting','store-rewards','seller-store-rewards'],scripts:[],styles:[]}
+ business:{routes:['business-tools','business-logistics','business-warehouses','business-couriers','business-delivery-rates','business-b2b','business-rewards','admin-business-rewards','business-finance','seller-business-finance','admin-business-finance','stripe-finance','seller-stripe-finance','admin-stripe-finance','stripe-store-rewards','seller-stripe-store-rewards','business-reporting','store-rewards','seller-store-rewards'],scripts:[],styles:[]}
 };
-const businessFiles=['business-tools-ui.js','business-tools.css','business-logistics-ui.js','business-logistics.css','business-b2b-ui.js','business-rewards-ui.js','business-finance-ui.js','business-reporting-ui.js','store-rewards-ui.js','store-rewards.css'];
+const businessFiles=['business-tools-ui.js','business-tools.css','business-logistics-ui.js','business-logistics.css','business-b2b-ui.js','business-rewards-ui.js','business-finance-ui.js','stripe-order-finance-ui.js','stripe-store-rewards-ui.js','business-reporting-ui.js','store-rewards-ui.js','store-rewards.css'];
 const lazyFiles=new Map([
  ['pilot-info.js','pilotInfo'],['pilot-info.css','pilotInfo'],
  ['product-detail.css','detailLayout'],

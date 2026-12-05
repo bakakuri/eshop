@@ -23,3 +23,6 @@
 .se-business-table :is(td,th){padding:6px 8px;text-align:start;border-bottom:1px solid #e9d8f4}
 .se-business-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:6px}
 .se-business-kpis>*{min-width:0;padding:7px;border-radius:9px;background:#f8effd}
+
+.se-stripe-finance-kpis dt{font-size:.77rem;line-height:1.35}
+.se-stripe-finance-kpis dd{margin:.4rem 0 0;overflow-wrap:anywhere}

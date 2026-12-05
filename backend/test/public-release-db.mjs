@@ -61,7 +61,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce','116_demo_commerce_disputes','117_demo_line_returns','118_demo_order_notices','119_demo_product_reviews','120_demo_seller_settlement','121_demo_marketplace_checkout','122_local_checkout_inventory','123_local_checkout_verified_reviews','124_founder_stock_verification','125_local_checkout_delivery','126_local_checkout_maintenance','127_stripe_checkout_orders','128_stripe_refunds_disputes','129_stripe_reconcile'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce','116_demo_commerce_disputes','117_demo_line_returns','118_demo_order_notices','119_demo_product_reviews','120_demo_seller_settlement','121_demo_marketplace_checkout','122_local_checkout_inventory','123_local_checkout_verified_reviews','124_founder_stock_verification','125_local_checkout_delivery','126_local_checkout_maintenance','127_stripe_checkout_orders','128_stripe_refunds_disputes','129_stripe_reconcile','130_stripe_order_finance','131_stripe_store_rewards','132_stripe_order_documents','133_stripe_order_delivery'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -1012,6 +1012,11 @@ try{
  const cardsReq=(path,actor,body,code=200)=>req(path,actor,body,false,code,cutoverHosts[0]);
  try{
   assert.equal((await cardsReq('/api/v1/stripe/mode')).mode,'off');
+  assert.equal((await cardsReq('/api/v1/account/stripe-order-finance?view=buyer',other)).mode,'off');
+  await cardsReq('/api/v1/account/stripe-order-finance?view=admin',other,undefined,403);
+  await cardsReq('/api/v1/account/stripe-order-document?orderId='+orderId,other,undefined,404);
+  await cardsReq('/api/v1/account/stripe-store-rewards',other,undefined,404);
+
   for(const [path,actor,body] of [
    [chats,other,{action:'checkout_preview',items:localSelect.items}],
    [chats,other,{action:'open_group',items:localSelect.items}],
@@ -1082,6 +1087,28 @@ try{
  for(const [i,product] of stripeProducts.entries())await taxonomyChange(founder,'product','save',
   {...data,id:product,title:'Stripe reserved SKU '+(i+1),sku:product,status:'active',stock:10,brandId:null,sellerId:i?mine.id:fresh.id});
  await assertStripeCheckoutDb({root,publicPool,providerPool:owners,buyer:other,other:buyer,founder,products:stripeProducts});
+ const {assertStripeOrderDocuments}=await import('./stripe-order-documents-db.mjs');
+ await assertStripeOrderDocuments({root,publicPool,buyer:other,founder,other:buyer});
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const deliveryProducts=['qa-stripe-delivery-courier','qa-stripe-delivery-pickup'];
+ const independentOutsider=await publicAuth.login({email:catalog.user.email,password});
+ for(const product of deliveryProducts)await taxonomyChange(founder,'product','save',
+  {...data,id:product,title:'Verified Stripe delivery fixture',sku:product,status:'active',stock:10,brandId:null,sellerId:fresh.id});
+ const {assertStripeOrderDeliveryDb}=await import('./stripe-order-delivery-release.mjs');
+ await assertStripeOrderDeliveryDb({root,publicPool,providerPool:owners,buyer:other,seller:buyer,outsider:independentOutsider,founder,products:deliveryProducts});
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ const promotionProduct='qa-stripe-isolated-promotion';
+ await taxonomyChange(founder,'product','save',
+  {...data,id:promotionProduct,title:'Verified Stripe reward fixture',sku:promotionProduct,status:'active',stock:10,brandId:null,sellerId:fresh.id});
+ await root.query("UPDATE shop.product_inventory SET verified=true WHERE product_id=$1",[promotionProduct]);
+ const {assertStripeStoreRewards}=await import('./stripe-store-rewards-db.mjs');
+ for(const name of ['stripe-promotion-buyer','stripe-promotion-outsider'])await publicAuth.register({email:name+'@example.invalid',name,password});
+ const rewardBuyer=await publicAuth.login({email:'stripe-promotion-buyer@example.invalid',password});
+ const rewardOutsider=await publicAuth.login({email:'stripe-promotion-outsider@example.invalid',password});
+ await assertStripeStoreRewards({root,publicPool,providerPool:owners,buyer:rewardBuyer,seller:buyer,outsider:rewardOutsider,founder,productId:promotionProduct,storeId:fresh.id});
+
+
+
  if(process.env.ESHOP_TEST_STRIPE_REAL==='yes'){
   const realStripeProducts=['qa-real-stripe-refund','qa-real-stripe-dispute','qa-real-stripe-delivery','qa-real-stripe-declined'];
   for(const product of realStripeProducts)await taxonomyChange(founder,'product','save',

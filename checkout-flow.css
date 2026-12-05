@@ -95,3 +95,9 @@
 .se-pay-address-street{grid-column:1/-1}
 .se-pay-address [data-delivery-address-error]{margin:8px 0 0;color:#932d4e}
 .se-pay-address [data-delivery-address-error]:empty{display:none}
+.se-pay-promotion{margin:0;padding:12px;border:1px solid #e8def6;border-radius:14px;min-width:0;background:#faf6ff}
+.se-pay-promotion legend{font-weight:800;color:#331b4e;padding:0 6px}
+.se-pay-promotion p{font-size:.84rem;margin:0 0 .4rem;color:#554461}
+.se-pay-promotion-options{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:5px}
+.se-pay-promotion-options label{display:flex;align-items:center;gap:5px;padding:4px 8px;min-height:44px;background:white;border:1px solid #e8def6;border-radius:9px;font-size:.81rem}
+.se-pay-promotion input:not([type="radio"]){width:100%;margin-top:4px;box-sizing:border-box;min-height:44px;border:1px solid #d6c6e7;border-radius:8px;padding:6px 9px}

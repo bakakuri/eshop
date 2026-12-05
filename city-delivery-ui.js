@@ -60,7 +60,7 @@
    if(j?.status==='available'&&rates.length){
     const status=el.querySelector('[data-city-result]');status.textContent='';
     for(const [i,r] of rates.entries()){if(i)status.append(document.createElement('br'));status.append(label(r));}
-   }else showNote(el,(msg[j?.status]||msg.unknown)+' პირობები ჩატში დააზუსტე.');
+   }else showNote(el,(msg[j?.status]||msg.unknown)+(window.ShopEasyStripeOrdersOnly?'':' პირობები ჩატში დააზუსტე.'));
   }catch{if(el.isConnected&&state.stamp===stamp)showNote(el,'ტარიფი ახლა ვერ შემოწმდა.',true);}
  }
  async function startCities(el,force=false){
@@ -75,7 +75,7 @@
    select.replaceChildren(new Option(state.cities.length?'აირჩიე ქალაქი':'ქალაქი მითითებული არ არის',''));
    for(const c of state.cities)select.add(new Option(c.city+(c.country==='GE'?'':' ('+c.country+')'),keyOf(c)));
    select.disabled=!state.cities.length;
-   if(select.disabled){showNote(el,'გამყიდველს ამ პროდუქტისთვის ქალაქის ტარიფი არ აქვს მითითებული. მიწოდება ჩატში დააზუსტე.');return;}
+   if(select.disabled){showNote(el,'გამყიდველს ამ პროდუქტისთვის ქალაქის ტარიფი არ აქვს მითითებული.'+(window.ShopEasyStripeOrdersOnly?'':' მიწოდება ჩატში დააზუსტე.'));return;}
    if(state.cities.some(c=>keyOf(c)===selection.get(id))){select.value=selection.get(id);void checkDestination(el);}
   }catch{
    if(el.isConnected&&panels.get(el)===state){select.replaceChildren(new Option('ქალაქები ვერ ჩაიტვირთა',''));showNote(el,'ქალაქების სიის ჩატვირთვა ვერ მოხერხდა.',true);}

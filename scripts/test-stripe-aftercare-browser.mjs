@@ -57,6 +57,10 @@ try{
  assert.equal(await page.getByRole('button',{name:'გადაწყვეტილების შენახვა'}).count(),0);
  refund.status='succeeded';activeDispute='won';
  await show('buyer');
+ const record=page.getByRole('link',{name:'გადახდის ჩანაწერის ნახვა',exact:true});
+ await record.waitFor();
+ assert.equal(await record.getAttribute('href'),'/api/v1/account/stripe-order-document?orderId='+id);
+ assert.equal(await record.getAttribute('target'),'_blank');
  await page.getByText('Stripe-მა თანხის დაბრუნება დაადასტურა',{exact:true}).waitFor();
  await page.getByText('ბარათის დავა მოგებულია',{exact:true}).waitFor();
  assert.equal(writes,2);

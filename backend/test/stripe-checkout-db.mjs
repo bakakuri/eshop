@@ -61,6 +61,8 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
  hosts.push('127.0.0.1:'+server.address().port);
  try{
   const path='/api/v1/account/stripe-checkout',local='/api/v1/account/local-commerce';
+  const finance='/api/v1/account/stripe-order-finance?view=';
+
   async function req(path,actor=null,data,expected=200,extra={}){
     const r=await fetch('http://'+hosts[0]+path,{method:data===undefined?'GET':'POST',
      headers:{...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(data===undefined?{}:{'content-type':'application/json',origin:'https://'+hosts[0]}),...extra},
@@ -76,6 +78,10 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   const items=products.map(productId=>({productId,quantity:1,options:[]}));
   const {quote}=await req(local,buyer,{action:'quote',items,delivery:'pickup',useCredit:false});
   assert.equal(quote.groups.length,2);
+  await req(finance+'admin',buyer,undefined,403);
+  await req(finance+'seller',null,undefined,401);
+  assert.equal((await req(finance+'admin',founder)).report.capturedMinor,'0','legacy local payment records are never Stripe revenue');
+
   const start={action:'create',id:randomUUID(),items,delivery:'pickup',useCredit:false,expected:quote.token};
   await req(path,null,start,401);
   await req(path,buyer,start,403,{origin:'https://other.invalid'});
@@ -121,6 +127,23 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   assert.ok(both.every(x=>x.state==='paid'));
   const detail=(await req(local+'?id='+second.id,buyer)).order;
   assert.ok(detail.children.every(x=>x.paymentStatus==='paid'));
+  const adminFinance=await req(finance+'admin',founder);
+  assert.equal(adminFinance.mode,'sandbox');
+  assert.equal(adminFinance.report.capturedMinor,String(quote.totalMinor));
+  assert.equal(adminFinance.report.orderCount,'2');
+  assert.equal(adminFinance.report.refundedMinor,'0');
+  assert.equal(adminFinance.report.sellerDueMinor,'0','payment without buyer receipt is not yet due to seller');
+  const sellerFinance=await req(finance+'seller',other);
+  const ownShop=(await root.query("SELECT id FROM shop.seller_stores WHERE owner_id=$1",[other.user.id])).rows[0].id;
+  const ownChild=detail.children.find(x=>x.storeId===ownShop);
+  assert.equal(sellerFinance.report.capturedMinor,String(ownChild.totalMinor));
+  assert.equal(sellerFinance.report.orderCount,'1');
+  const buyerFinance=await req(finance+'buyer',buyer);
+  assert.equal(buyerFinance.report.capturedMinor,String(quote.totalMinor));
+  assert.equal(buyerFinance.report.sellerDueMinor,undefined);
+  assert.equal((await req(finance+'buyer',other)).report.capturedMinor,'0');
+  assert.doesNotMatch(JSON.stringify(sellerFinance),/pi_|cs_test_|@|buyerId|storeId/);
+
   const captures=await root.query("SELECT count(*)::int AS n,sum(delta)::int AS total FROM shop.demo_commerce_ledger WHERE kind='capture' AND source='stripe_checkout'");
   assert.deepEqual(captures.rows[0],{n:2,total:quote.totalMinor});
   await assertStock(1);
@@ -151,6 +174,11 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   assert.equal(started.order.paymentStatus,'paid');
   assert.equal(started.order.stripeAftercare.refunds[0].status,'pending');
   assert.equal(started.order.returns[0].status,'pending');
+  const pendingFinance=(await req(finance+'admin',founder)).report;
+  assert.equal(pendingFinance.pendingRefundMinor,String(estimate.amountMinor));
+  assert.equal(pendingFinance.refundedMinor,'0');
+  assert.equal(pendingFinance.netMinor,String(quote.totalMinor),'pending refund does not alter confirmed ledger');
+
   assert.equal(refundCalls,1);
   await assertStock(1);
   const retry=await req(local,founder,decision);
@@ -167,6 +195,11 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   assert.equal(refunded.paymentStatus,'refunded');
   assert.equal(refunded.returns[0].status,'approved');
   assert.equal(refunded.stripeAftercare.refunds[0].decisionReason,null);
+  const refundedFinance=(await req(finance+'admin',founder)).report;
+  assert.equal(refundedFinance.refundedMinor,String(estimate.amountMinor));
+  assert.equal(refundedFinance.netMinor,String(quote.totalMinor-estimate.amountMinor));
+  assert.equal(refundedFinance.pendingRefundMinor,'0');
+
   assert.equal((await root.query("SELECT count(*)::int AS n FROM shop.demo_commerce_ledger WHERE order_id=$1 AND kind='refund'",[first])).rows[0].n,1);
   const remaining=Object.values(await stock()).map(v=>v[1]).sort();
   assert.deepEqual(remaining,[0,1]);
@@ -198,6 +231,22 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   assert.equal(concurrent.reduce((n,r)=>n+r.checked,0),1,'one worker recovers and commits the same lost event');
   const recovered=(await req(local+'?id='+orphan.id,buyer)).order;
   assert.ok(recovered.children.every(o=>o.paymentStatus==='paid'));
+  const payoutFixture=recovered.children[1];
+  const snapshot=(await root.query(`SELECT i.seller_commission_bps,o.store_id,(o.quote->>'subtotalMinor')::int AS net
+    FROM shop.stripe_order_items i JOIN shop.demo_commerce_orders o ON o.id=i.order_id WHERE i.order_id=$1`,[payoutFixture.id])).rows[0];
+  const deliverySeller=snapshot.store_id===ownShop?other:founder;
+  await req(local,deliverySeller,{action:'fulfill',id:payoutFixture.id,role:deliverySeller===founder?'admin':'seller',status:'preparing'});
+  await req(local,deliverySeller,{action:'fulfill',id:payoutFixture.id,role:deliverySeller===founder?'admin':'seller',status:'shipped'});
+  await req(local,founder,{action:'fulfill',id:payoutFixture.id,role:'admin',status:'delivered'});
+  assert.equal((await req(finance+'admin',founder)).report.sellerDueMinor,'0');
+  await req(local,buyer,{action:'confirm_receipt',id:payoutFixture.id});
+  const assessed=String(snapshot.net-Math.floor(snapshot.net*snapshot.seller_commission_bps/10000));
+  const oldRate=(await root.query("SELECT commission_bps FROM shop.seller_stores WHERE id=$1",[snapshot.store_id])).rows[0].commission_bps;
+  await root.query("UPDATE shop.seller_stores SET commission_bps=$2 WHERE id=$1",[snapshot.store_id,oldRate===0?10000:0]);
+  try{
+   assert.equal((await req(finance+'admin',founder)).report.sellerDueMinor,assessed,'settlement uses the purchase-time commission snapshot');
+  }finally{await root.query("UPDATE shop.seller_stores SET commission_bps=$2 WHERE id=$1",[snapshot.store_id,oldRate]);}
+
   const child=recovered.children[0].id;
   const estimate2=(await req(local,buyer,{action:'return_quote',id:child,lines})).quote;
   const pending2=(await req(local,buyer,{action:'return_lines',id:child,lines,expected:estimate2.token,reason:'Recover missing Stripe refund confirmation'})).order.returns[0];
@@ -221,6 +270,14 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   const empty={overdueHolds:0,repeatedPaymentChecks:0,refundsToCheck:0,disputesToReview:0,recentExceptions:0};
   assert.deepEqual(await readStripeHealth(root,'live'),empty);
   assert.ok((await readStripeHealth(root,'sandbox')).disputesToReview>=1);
+  assert.equal((await req(finance+'admin',founder)).report.sellerDueMinor,'0','provider card dispute freezes calculated seller share');
+  const isolatedLive=(await actorTxn(publicPool,founder.user.id,async c=>{
+   await c.query("SELECT set_config('eshop.storefront_actor',$1,true)",[founder.user.id]);
+   return c.query("SELECT shop.stripe_order_finance('live','admin') AS r");
+  })).rows[0].r;
+  assert.equal(isolatedLive.capturedMinor,'0');
+  assert.equal(isolatedLive.sellerDueMinor,'0');
+  console.log('PASS Stripe finance: actor/mode isolation, provider-confirmed capture and refund, pending refund, frozen seller rate, receipt and dispute gates.');
   console.log('PASS Stripe operator monitoring: internal counts only, scoped to one mode, no public access.');
   console.log('PASS missing Stripe callbacks: concurrent worker lease, hosted order discovery, refund recovery without retrying money movement, and provider dispute polling.');
   console.log('PASS Stripe refunds and disputes: scoped founder decision, pending is not paid back, verifiable one-time refund ledger, dispute blocking, and stock release.');

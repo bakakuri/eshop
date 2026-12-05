@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="seller-trust.css?v=1-compact-product-alerts" />
   <link rel="stylesheet" href="storefront-signals.css?v=1" />
   <link rel="stylesheet" href="storefront-search.css?v=42.31-detail-home-search" />
-  <link rel="stylesheet" href="business-tools.css?v=1" />
+  <link rel="stylesheet" href="business-tools.css?v=1-stripe-finance" />
   <link rel="stylesheet" href="store-rewards.css?v=1" />
   <link rel="stylesheet" href="business-logistics.css?v=2" />
   <title>ShopEasy — ონლაინ მაღაზია</title>
@@ -42,7 +42,7 @@
   <link rel="stylesheet" href="product-detail.css?v=42.33-practical-detail" />
   <link rel="stylesheet" href="review-votes.css?v=1" />
   <link rel="stylesheet" href="review-complaints.css?v=1" />
-  <link rel="stylesheet" href="checkout-flow.css?v=3-order-care-shop-polish-local-commerce-courier-pilot" />
+  <link rel="stylesheet" href="checkout-flow.css?v=3-order-care-shop-polish-local-commerce-courier-pilot-stripe-services" />
   <link rel="stylesheet" href="demo-commerce.css?v=3-local-commerce" />
   <link rel="stylesheet" href="demo-product-reviews.css?v=1" />
   <link rel="stylesheet" href="demo-cart-refresh.css?v=1" />
@@ -52,11 +52,13 @@
 <body>
   <div id="app"><div class="shop-loading" role="status">მაღაზია იტვირთება…</div></div>
   <script defer src="storefront-accessibility.js?v=1"></script>
-  <script defer src="business-tools-ui.js?v=3-demo-orders-local-commerce-card-orders"></script>
+  <script defer src="business-tools-ui.js?v=3-demo-orders-local-commerce-card-orders-stripe-services"></script>
   <script defer src="business-logistics-ui.js?v=2"></script>
   <script defer src="business-b2b-ui.js?v=1"></script>
   <script defer src="business-rewards-ui.js?v=3"></script>
   <script defer src="business-finance-ui.js?v=3"></script>
+  <script defer src="stripe-order-finance-ui.js?v=1"></script>
+  <script defer src="stripe-store-rewards-ui.js?v=1"></script>
   <script defer src="business-reporting-ui.js?v=1"></script>
   <script defer src="store-rewards-ui.js?v=1"></script>
   <script defer src="demo-payment-ui.js?v=42.37-checkout"></script>
@@ -71,14 +73,14 @@
   <script defer src="commerce-tree-core.js?v=42.16-brand-logos-launch-audit"></script>
   <script defer src="commerce-tree-ui.js?v=42.26-category-title-first-launch-audit"></script>
   <script defer src="commerce-banners.js?v=42.13-startup-launch-audit"></script>
-  <script defer src="local-auth-ui.js?v=42.29-store-rewards-demo-orders-card-orders"></script>
+  <script defer src="local-auth-ui.js?v=42.29-store-rewards-demo-orders-card-orders-stripe-services"></script>
   <script defer src="local-admin-ui.js?v=order-notices-42.27-business-tools-demo-orders-order-care-local-commerce-compact-product-alerts-card-orders"></script>
   <script defer src="founder-growth-insights-ui.js?v=1"></script>
   <script defer src="founder-catalog-ops-ui.js?v=42.8-fifty-physical-stock"></script>
   <script defer src="category-readiness-ui.js?v=42.27-business-tools"></script>
   <script defer src="seller-import-ui.js?v=1"></script>
   <script defer src="seller-live-revision-ui.js?v=1"></script>
-  <script defer src="local-seller-ui.js?v=order-notices-42.20-workspace-demo-orders-order-care-launch-audit-local-commerce-card-orders"></script>
+  <script defer src="local-seller-ui.js?v=order-notices-42.20-workspace-demo-orders-order-care-launch-audit-local-commerce-card-orders-stripe-services"></script>
   <script defer src="seller-operations-ui.js?v=42.8-fifty-card-orders"></script>
   <script defer src="local-finance-ui.js?v=41.4-audit"></script>
   <script defer src="local-logistics-ui.js?v=41.4-audit"></script>
@@ -86,7 +88,7 @@
   <script defer src="local-communication-ui.js?v=5"></script>
   <script defer src="local-b2b-ui.js?v=41.4-audit"></script>
   <script defer src="local-analytics-ui.js?v=41.4-audit"></script>
-  <script defer src="public-account-ui.js?v=order-notices-42.30-commerce-polish-order-care-card-orders"></script>
+  <script defer src="public-account-ui.js?v=order-notices-42.30-commerce-polish-order-care-card-orders-stripe-services"></script>
   <script defer src="seller-taxonomy-ui.js?v=42.5-application-queue"></script>
   <script defer src="seller-offers-ui.js?v=42.7-growth"></script>
   <script defer src="purchase-chat-ui.js?v=42.37-checkout-card-orders"></script>
@@ -99,7 +101,7 @@
   <script defer src="storefront-community.js?v=2"></script>
   <script defer src="storefront-engagement.js?v=42.36-review-design-compact-product-alerts"></script>
   <script defer src="catalog-upgrades.js?v=42.33-practical-detail-launch-audit"></script>
-  <script defer src="city-delivery-ui.js?v=42.20-workspace"></script>
+  <script defer src="city-delivery-ui.js?v=42.20-workspace-stripe-rates"></script>
   <script defer src="seller-trust-ui.js?v=1-compact-product-alerts"></script>
   <script defer src="storefront-signals.js?v=42.30-commerce-polish-compact-product-alerts"></script>
   <script defer src="admin-today-history.js?v=42.11-admin-design-card-orders"></script>
@@ -107,8 +109,8 @@
   <script defer src="founder-promotions-ui.js?v=1"></script>
   <script defer src="review-votes-ui.js?v=1"></script>
   <script defer src="review-complaints-ui.js?v=1"></script>
-  <script defer src="checkout-flow.js?v=4-stripe-sandbox-order-care-shop-polish-local-commerce-physical-stock-courier-pilot-card-orders"></script>
-  <script defer src="demo-commerce-ui.js?v=5-stripe-aftercare-local-commerce-physical-stock-courier-pilot-card-orders"></script>
+  <script defer src="checkout-flow.js?v=4-stripe-sandbox-order-care-shop-polish-local-commerce-physical-stock-courier-pilot-card-orders-stripe-services"></script>
+  <script defer src="demo-commerce-ui.js?v=5-stripe-aftercare-local-commerce-physical-stock-courier-pilot-card-orders-stripe-services"></script>
   <script defer src="demo-product-reviews.js?v=1"></script>
   <script defer src="demo-order-notices.js?v=2-order-notifications-card-orders"></script>
   <script defer src="pilot-info.js?v=1-local-commerce"></script>

@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {demoDeliveryRate} from './demo-delivery-rates.mjs';
+import {stripeDeliveryRate,stripeOrderDelivery} from './stripe-order-delivery.mjs';
 import {actorTxn,inquiryLine,normalizeInquiryOptions} from './purchase-chats.mjs';
 
 const fail=(status,code)=>Object.assign(Error(code),{status});
@@ -18,13 +19,15 @@ const rateSql=`INSERT INTO shop.public_auth_rate_limits(bucket,window_start,atte
  WHERE shop.public_auth_rate_limits.attempts<$2 RETURNING attempts`;
 const errors={unauthorized:401,forbidden:403,not_found:404,invalid:400,conflict:409,stock:409,unavailable:409,expired:409,limit:429,pending:409,store_unavailable:409,stock_unavailable:409,tracking_required:400,return_pending:409,price_changed:409,return_quote_changed:409,legacy_amount_refund:409};
 
-export function parseDemoCheckout(body){
+export function parseDemoCheckout(body,{promotionMode=null}={}){
  const fields=['action','items','delivery','city','coupon','useCredit'];
  if(!hasOnly(body,body.action==='create'?[...fields,'id','expected','outcome']:fields)||
    !Array.isArray(body.items)||body.items.length<1||body.items.length>10||
    !['pickup','courier'].includes(body.delivery)||
    !(body.delivery==='pickup'?(body.city==null||body.city===''):cities.has(body.city))||
-   !(body.coupon==null||['','DEMO5'].includes(body.coupon))||typeof body.useCredit!=='boolean')throw invalid();
+   !(body.coupon==null||(promotionMode==='sandbox'?typeof body.coupon==='string'&&
+    (body.coupon===''||/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(body.coupon)):['','DEMO5'].includes(body.coupon)))||
+   typeof body.useCredit!=='boolean'||(promotionMode==='sandbox'&&body.coupon&&body.useCredit))throw invalid();
  if(body.action==='create'&&(!uuid(body.id)||!token(body.expected)||!['approve','decline','delay'].includes(body.outcome)))throw invalid();
  const unique=new Set();
  const rows=body.items.map(x=>{
@@ -38,7 +41,7 @@ export function parseDemoCheckout(body){
  });
  return {rows,delivery:body.delivery,city:body.city||'',coupon:body.coupon||'',useCredit:body.useCredit};
 }
-async function quote(c,parts,{localPayment=false}={}){
+async function quote(c,parts,{localPayment=false,promotionMode=null,reserveCredit=false}={}){
  const {rows,delivery,city,coupon,useCredit}=parts,byStore=new Map();
  function reserve(stock,key,available,quantity){
   if(!Number.isSafeInteger(available)||available<0)throw fail(409,'demo_commerce_stock');
@@ -58,20 +61,32 @@ async function quote(c,parts,{localPayment=false}={}){
   group.items.push({id:p.id,itemId:p.itemId,variantId:p.variantId,title:p.title,sku:p.sku,image:p.image,quantity:p.quantity,
    unitMinor:Math.round(p.price*100),selected:p.selected,...(p.details?{details:{color:p.details.color,size:p.details.size,weight:p.details.weight,weightGrams:p.details.weightGrams}}:{})});
  }
+ if(promotionMode==='sandbox'&&(coupon||useCredit)&&byStore.size!==1)throw fail(409,'stripe_rewards_single_store');
  const groups=[],cityLabel=cities.get(city)||'';
- let remaining=useCredit?300:0;
+ let remaining=useCredit&&promotionMode!=='sandbox'?300:0;
  for(const [storeId,{items,stock,storeName}] of [...byStore].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   for(const s of stock.values())if(s.quantity>s.available)throw fail(409,'demo_commerce_stock');
-  const {shippingMinor,minDays,maxDays,shippingSource}=await demoDeliveryRate(c,{productId:items[0].id,delivery,city:cityLabel});
+  const {shippingMinor,minDays,maxDays,shippingSource}=await (promotionMode==='sandbox'?stripeDeliveryRate:demoDeliveryRate)(c,{productId:items[0].id,delivery,city:cityLabel});
   if(localPayment&&delivery==='courier'&&shippingSource!=='store_rate')throw fail(409,'local_commerce_shipping_unavailable');
   const subtotalMinor=items.reduce((sum,p)=>sum+p.unitMinor*p.quantity,0);
   if(!amount(subtotalMinor))throw invalid();
-  const discountMinor=coupon?Math.floor(subtotalMinor*5/100):0;
-  const creditMinor=Math.min(remaining,Math.max(0,subtotalMinor-discountMinor-1));
-  remaining-=creditMinor;
+  let discountMinor=0,creditMinor=0;
+  if(promotionMode==='sandbox'&&(coupon||useCredit)){
+   // Serialize checkout reservations with other reservations and seller grants for this exact buyer/store.
+   if(useCredit&&reserveCredit)await c.query("SELECT pg_advisory_xact_lock(hashtextextended('easyshop:stripe-credit:'||$1::uuid::text||':'||current_setting('eshop.storefront_actor',true)::uuid::text,0))",[storeId]);
+   const {rows:[r]}=await c.query('SELECT shop.stripe_rewards_quote($1,$2,$3,$4,$5) AS result',[storeId,coupon,useCredit,subtotalMinor,shippingMinor]);
+   const d=r?.result;
+   if(d?.error)throw fail(409,({coupon_unavailable:'stripe_rewards_coupon_unavailable',credit_unavailable:'stripe_rewards_credit_unavailable'})[d.error]||'stripe_rewards_unavailable');
+   if(!Number.isSafeInteger(d?.discountMinor)||!Number.isSafeInteger(d?.creditMinor))throw fail(503,'stripe_rewards_unavailable');
+   ({discountMinor,creditMinor}=d);
+  }else if(promotionMode!=='sandbox'){
+   discountMinor=coupon?Math.floor(subtotalMinor*5/100):0;
+   creditMinor=Math.min(remaining,Math.max(0,subtotalMinor-discountMinor-1));
+   remaining-=creditMinor;
+  }
   const totalMinor=subtotalMinor+shippingMinor-discountMinor-creditMinor;
   if(!amount(totalMinor))throw invalid();
-  const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays,shippingSource]);
+  const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays,shippingSource,...((coupon||useCredit)&&promotionMode==='sandbox'?[promotionMode,useCredit]:[])]);
   groups.push({items,storeId,storeName,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cityLabel,coupon,minDays,maxDays,shippingSource,
    stock:[...stock.values()],token:quoteKey});
  }
@@ -79,7 +94,10 @@ async function quote(c,parts,{localPayment=false}={}){
  const totals=Object.fromEntries(['subtotalMinor','shippingMinor','discountMinor','creditMinor','totalMinor'].map(k=>[k,groups.reduce((sum,g)=>sum+g[k],0)]));
  if(!amount(totals.subtotalMinor)||!amount(totals.totalMinor))throw invalid();
  return {...totals,currency:'GEL',items:groups.flatMap(g=>g.items),
-  kind:'marketplace_batch',groups,delivery,city:cityLabel,minDays:Math.min(...groups.map(g=>g.minDays)),maxDays:Math.max(...groups.map(g=>g.maxDays)),
+  kind:'marketplace_batch',groups,delivery,city:cityLabel,
+  ...(promotionMode==='sandbox'?{shippingSource:delivery==='pickup'?'pickup_arrange':'store_rate'}:{}),
+  minDays:promotionMode==='sandbox'?(delivery==='pickup'?null:Math.max(...groups.map(g=>g.minDays))):Math.min(...groups.map(g=>g.minDays)),
+  maxDays:promotionMode==='sandbox'&&delivery==='pickup'?null:Math.max(...groups.map(g=>g.maxDays)),
   token:hash(['marketplace_batch_v1',...groups.map(g=>g.token)])};
 }
 
@@ -127,13 +145,14 @@ const unwrap=r=>{
  return r;
 };
 
-export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null,stripeMode=null,stripeAftercare=false,stripeScopedWrites=false}={}){
+export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null,stripeMode=null,promotionMode=stripeMode,stripeAftercare=false,stripeScopedWrites=false}={}){
  if(!uuid(user?.id))throw fail(401,'demo_commerce_unauthorized');
  const role=query.get('role'),id=query.get('id'),before=query.get('before'),beforeId=query.get('beforeId');
  if(role!==null&&!roles.includes(role)||id!==null&&!uuid(id)||
   (before!==null||beforeId!==null)&&(!roles.includes(role)||!uuid(beforeId)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(before||'')||!Number.isFinite(Date.parse(before))))throw invalid();
  if(body!==null&&(!body||typeof body!=='object'||Array.isArray(body)))throw invalid();
  if(body&&[...query.keys()].length)throw invalid();
+ if(promotionMode==='sandbox'&&(!localPayment||body?.action==='create'&&stripeMode!=='sandbox'))throw fail(409,'stripe_provider_required');
  const category=body&&['quote','create'].includes(body.action)?body.action:body?.action==='return_quote'?'quote':body?'write':'read';
  const rate=category==='read'?60:category==='quote'?24:category==='create'?12:30;
  if(!(await pool.query(rateSql,[hash(['demo-commerce',category,user.id]),rate])).rowCount)throw fail(429,'try_again_later');
@@ -143,7 +162,17 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
   const withDestination=async(result)=>{
    if(stripeAftercare&&result.order?.id&&['buyer','seller','admin'].includes(result.viewer)){
     const {rows:[row]}=await c.query('SELECT shop.stripe_order_aftercare($1,$2) AS stripe',[result.order.id,result.viewer]);
-    if(row?.stripe)result.order={...result.order,stripeAftercare:row.stripe};
+    if(row?.stripe){
+     result.order={...result.order,stripeAftercare:row.stripe};
+     const {rows:[windowRow]}=await c.query('SELECT shop.stripe_get_order_delivery_window($1,$2) AS window',[result.order.id,result.viewer]);
+     const stripeDelivery=stripeOrderDelivery({...result.order,minDays:windowRow?.window?.minDays,maxDays:windowRow?.window?.maxDays},result.viewer);
+     if(stripeDelivery)result.order={...result.order,stripeDelivery};
+     if(row.stripe.mode==='sandbox'){
+      const {rows:[reward]}=await c.query('SELECT shop.stripe_order_rewards_points($1,$2)::int AS points',[result.order.id,result.viewer]);
+      result.order.points=Number.isSafeInteger(reward?.points)?reward.points:0;
+      if(Array.isArray(result.order.ledger))result.order.ledger=result.order.ledger.filter(entry=>entry.kind!=='points');
+     }
+    }
    }
    if(!localPayment||!result.order?.id||!['buyer','seller'].includes(result.viewer))return result;
    const addressId=result.order.kind==='marketplace_batch'&&result.viewer==='buyer'?result.order.children?.[0]?.id:result.order.id;
@@ -174,7 +203,7 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    return withDestination(answer);
   }
   if(['quote','create'].includes(body.action)){
-   const selection=parseDemoCheckout(body);
+   const selection=parseDemoCheckout(body,{promotionMode});
    if(body.action==='create'){
     if(localPayment)await c.query("SELECT set_config('eshop.local_checkout','physical-v1',true)");
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended('easyshop:marketplace-checkout:'||$1::text,0))",[body.id]);
@@ -184,13 +213,17 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
     if(prior?.mode==='demo'){await saveDestination();return withDestination(prior);}
     if(prior?.error!=='not_found')return unwrap(prior);
    }
-   const q=await quote(c,selection,{localPayment});
+   const q=await quote(c,selection,{localPayment,promotionMode,reserveCredit:body.action==='create'});
    if(body.action==='quote')return {mode:'demo',quote:publicQuote(q)};
    if(q.token!==body.expected)throw fail(409,'demo_commerce_price_changed');
    const record=q.groups?unwrap(await batchOf(c,'create',body.id,{groups:q.groups,outcome:body.outcome})):
     unwrap(await resultOf(c,'create',body.id,{...q,outcome:body.outcome}));
    await saveDestination();
-   if(stripeMode)await c.query('SELECT shop.stripe_reserve_order($1,$2)',[body.id,stripeMode]);
+   if(stripeMode){
+    await c.query('SELECT shop.stripe_reserve_order($1,$2)',[body.id,stripeMode]);
+    if(q.delivery==='courier')await c.query('SELECT shop.stripe_save_order_delivery($1,$2::jsonb)',
+      [body.id,JSON.stringify(Object.fromEntries((q.groups??[q]).map(g=>[g.storeId,{minDays:g.minDays,maxDays:g.maxDays}])))] );
+   }
    return withDestination(record);
   }
   const normalized=normalizeAction(body);

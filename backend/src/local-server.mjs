@@ -7,6 +7,9 @@ import {storeRewards} from '../cloud/store-rewards.mjs';
 import {demoPayment} from '../cloud/demo-payment.mjs';
 import {demoCommerce} from '../cloud/demo-commerce.mjs';
 import {localCommerce} from '../cloud/local-commerce.mjs';
+import {stripeStoreRewards} from '../cloud/stripe-store-rewards.mjs';
+import {stripeOrderFinance} from '../cloud/stripe-order-finance.mjs';
+import {stripeOrderDocument,stripeOrderDocumentHeaders} from '../cloud/stripe-order-documents.mjs';
 import {createStripeCheckout} from '../cloud/stripe-checkout.mjs';
 import {createStripeOrderStore} from '../cloud/stripe-order-store.mjs';
 import {createStripeOrderService} from '../cloud/stripe-order-service.mjs';
@@ -74,7 +77,7 @@ import {localMarketplace} from './local-marketplace.mjs';
 import {localAdmin} from './local-admin.mjs';
 import {liveProducts} from './product-options.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-const allowed=new Set(['checkout-flow.js','checkout-flow.css','review-votes-ui.js','review-votes.css','review-complaints-ui.js','review-complaints.css','purchase-aftercare-ui.js','purchase-aftercare.css','storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js','storefront-search.css','storefront-search.js','catalog-upgrades.css','seller-trust.css','storefront-signals.css','catalog-upgrades.js','city-delivery-ui.js','seller-trust-ui.js','storefront-signals.js','purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js','seller-operations-ui.js','seller-operations.css']);
+const allowed=new Set(['stripe-order-finance-ui.js','stripe-store-rewards-ui.js','checkout-flow.js','checkout-flow.css','review-votes-ui.js','review-votes.css','review-complaints-ui.js','review-complaints.css','purchase-aftercare-ui.js','purchase-aftercare.css','storefront-community.js','storefront-community.css','founder-growth-insights-ui.js','founder-growth-insights.css','seller-live-revision-ui.js','founder-promotions-ui.js','founder-promotions.css','founder-catalog-ops-ui.js','founder-catalog-ops.css','seller-import.css','seller-import-ui.js','category-readiness-ui.js','admin-today-history.js','storefront-search.css','storefront-search.js','catalog-upgrades.css','seller-trust.css','storefront-signals.css','catalog-upgrades.js','city-delivery-ui.js','seller-trust-ui.js','storefront-signals.js','purchase-worklists-ui.js','purchase-worklists.css','storefront-engagement.js','storefront-engagement.css','seller-offers.css','seller-offers-ui.js','seller-taxonomy.css','seller-taxonomy-ui.js','clean-storefront.js','clean-storefront.css','index.html','styles.css','account-panels.css','catalog-filters.css','mobile-nav.css','homepage-categories.css','admin-inbox.css','purchase-chat.css','purchase-chat-ui.js','seller-catalog.css','support-desk.css','support-desk.js','public-account-ui.js','app.js','variant-engine.js','studio-media.js','admin-studio.js','commerce-catalog.js','commerce-taxonomy-seed.js','commerce-tree-core.js','commerce-tree-ui.js','commerce-banners.js','manifest.webmanifest','sw.js','local-auth-ui.js','local-admin-ui.js','local-seller-ui.js','local-finance-ui.js','local-logistics-ui.js','local-marketing-ui.js','local-communication-ui.js','local-b2b-ui.js','local-analytics-ui.js','seller-operations-ui.js','seller-operations.css']);
 for(const file of ['marketplace-growth-ui.js','marketplace-growth.css','offline-catalog.js','offline-catalog.html'])allowed.add(file);
 // Public and localhost entry assets are allowlisted explicitly, never all repository files.
 for(const file of ['business-b2b-ui.js', 'business-finance-ui.js', 'business-logistics-ui.js', 'business-logistics.css', 'business-reporting-ui.js', 'business-rewards-ui.js', 'business-tools-ui.js', 'business-tools.css', 'demo-cart-refresh.css', 'demo-commerce-ui.js', 'demo-commerce.css', 'demo-order-notices.css', 'demo-order-notices.js', 'demo-payment-ui.js', 'demo-product-reviews.css', 'demo-product-reviews.js', 'product-detail.css', 'product-guides.css', 'product-guides.js', 'purchase-fulfillment-ui.js', 'purchase-fulfillment.css', 'purchase-shipping-lifecycle-ui.js', 'seller-order-pause-ui.js', 'store-rewards-ui.js', 'store-rewards.css', 'storefront-accessibility.css', 'storefront-accessibility.js', 'pilot-info.js', 'pilot-info.css'])allowed.add(file);
@@ -597,6 +600,29 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
     return res.end();
    }
+   if(publicCloud&&path==='/api/v1/account/stripe-store-rewards'){
+    if(stripeCheckout?.provider?.mode!=='sandbox')return json(res,404,{error:'not_found'},privateResponse);
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,['view','storeId']);
+    return json(res,200,await stripeStoreRewards(pool,user,q,req.method==='POST'?await readJson(req,4096):null),privateResponse);
+   }
+   if(publicCloud&&['/api/v1/account/stripe-order-finance','/api/v1/account/stripe-order-document'].includes(path)){
+    const document=path.endsWith('-document');
+    if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET',...privateResponse});
+    if(document&&stripeCheckout?.provider?.mode!=='sandbox')return json(res,404,{error:'not_found'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    const q=allowedRequestQuery(url.searchParams,req.query,document?['orderId']:['view']);
+    if(document){
+     const markup=await stripeOrderDocument(pool,user,q.get('orderId'));
+     res.writeHead(200,stripeOrderDocumentHeaders);return res.end(markup);
+    }
+    const result=await stripeOrderFinance(pool,user,q,{providerMode:stripeCheckout?.provider?.mode??null});
+    return json(res,200,result,privateResponse);
+   }
    if(path==='/api/v1/stripe/mode'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},privateResponse);
     return json(res,200,{mode:stripeCheckout?'sandbox':'off'},privateResponse);
@@ -650,7 +676,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      const checkoutQuery=allowedRequestQuery(url.searchParams,req.query,['id','role','before','beforeId','view']);
      const view=checkoutQuery.get('view');checkoutQuery.delete('view');
      if(view!==null&&view!=='archive')return json(res,400,{error:'invalid_order_view'},privateResponse);
-     const result=await localCommerce(pool,user,checkoutQuery,body,{stripeAftercare:Boolean(stripeCheckout),stripeScopedWrites:Boolean(stripeCheckout)});
+     const result=await localCommerce(pool,user,checkoutQuery,body,{stripeAftercare:Boolean(stripeCheckout),stripeScopedWrites:Boolean(stripeCheckout),promotionMode:stripeCheckout?.provider?.mode??null});
      if(!body&&!checkoutQuery.has('id')&&Array.isArray(result.orders)){
       result.orders=result.orders.filter(o=>view==='archive'?!o.stripeMode:['sandbox','live'].includes(o.stripeMode)&&
         (checkoutQuery.get('role')!=='seller'||['paid','partially_refunded','refunded'].includes(o.paymentStatus)));

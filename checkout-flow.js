@@ -268,8 +268,21 @@ const cities={tbilisi:'თბილისი',kutaisi:'ქუთაისი',ba
 const demoOptions=d=>{
  const options=d.demoOptions||{};
  const delivery=options.delivery==='courier'?'courier':'pickup';
- return {delivery,city:delivery==='courier'&&Object.hasOwn(cities,options.city)?options.city:'',useCredit:false};
+ const promoAllowed=useStripe&&!d.marketplace;
+ const useCredit=promoAllowed&&options.promotion==='credit';
+ const coupon=promoAllowed&&options.promotion==='coupon'&&/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(options.coupon||'')?options.coupon:'';
+ return {delivery,city:delivery==='courier'&&Object.hasOwn(cities,options.city)?options.city:'',useCredit,...(coupon?{coupon}:{})};
 };
+function promotionFields(c,disabled){
+ if(!useStripe)return '';
+ if(c.d.marketplace)return '<p class="se-pay-helper">კუპონის ან მაღაზიის კრედიტის გამოსაყენებლად გაფორმე ერთი მაღაზიის შეკვეთა.</p>';
+ const p=c.d.demoOptions||{},choice=['coupon','credit'].includes(p.promotion)?p.promotion:'none';
+ const control=(key,label)=>'<label><input type="radio" name="stripe-promotion" value="'+key+'" data-demo-option="promotion"'+(choice===key?' checked':'')+disabled+'> '+label+'</label>';
+ return '<fieldset class="se-pay-promotion"><legend>კუპონი ან მაღაზიის კრედიტი</legend><p>აირჩიე მხოლოდ ერთი. დაკლება გამოჩნდება ჯამის გადამოწმების შემდეგ.</p>'+
+  '<div class="se-pay-promotion-options">'+control('none','არ გამოვიყენებ')+control('coupon','კუპონი')+control('credit','მაღაზიის კრედიტი')+'</div>'+
+  (choice==='coupon'?'<label>კუპონის კოდი <input name="stripe-coupon" autocomplete="off" autocapitalize="characters" maxlength="32" data-demo-coupon'+
+   ' value="'+safe(String(p.coupon||''))+'"'+disabled+'></label>':'')+'</fieldset>';
+}
 const amountsOk=q=>eligibleDemo(q)&&['subtotalMinor','shippingMinor','discountMinor','creditMinor'].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0)
  &&q.subtotalMinor+q.shippingMinor-q.discountMinor-q.creditMinor===q.totalMinor;
 const quoteOk=q=>amountsOk(q)&&typeof q.token==='string'&&/^[a-zA-Z0-9._:-]{1,160}$/.test(q.token);
@@ -294,6 +307,12 @@ const getDemoError=e=>({
  local_commerce_inventory_conflict:'მარაგის ჩანაწერი ვერ განახლდა. შეკვეთა აღარ დაადასტურო, სანამ მონაცემები არ განახლდება.',
  local_commerce_stock_unverified:'ამ ნივთის მარაგი ჯერ არ დადასტურებულა. აირჩიე სხვა ნივთი ან მოგვიანებით სცადე.',
  local_commerce_invalid:'ეს არჩევანი აღარ მოქმედებს. გადაამოწმე შეკვეთის პირობები.',
+ stripe_rewards_coupon_unavailable:'კუპონი ამ მაღაზიაში ან შეკვეთის ამ თანხაზე არ მოქმედებს.',
+ stripe_rewards_credit_unavailable:'ამ მაღაზიის კრედიტი არ არის ხელმისაწვდომი ან საკმარისი.',
+ stripe_rewards_single_store:'კუპონი და კრედიტი მხოლოდ ერთი მაღაზიის შეკვეთაზე გამოიყენება.',
+ stripe_rewards_conflict:'ფასდაკლების პირობები შეიცვალა. თანხა თავიდან გადაამოწმე.',
+ stripe_rewards_unavailable:'კუპონისა და კრედიტის შემოწმება ამჟამად ვერ მოხერხდა.',
+ stripe_rewards_invalid:'აირჩიე მხოლოდ კუპონი ან მხოლოდ მაღაზიის კრედიტი.' ,
  demo_commerce_conflict:'ამ შეკვეთაზე მოქმედება ვერ შესრულდა. გადაამოწმე შეკვეთის მდგომარეობა.',
  demo_commerce_not_found:'ეს შეკვეთა ვერ მოიძებნა. გადაამოწმე პირობები და თავიდან სცადე.',
  demo_commerce_unauthorized:'ანგარიშის სესია დასრულდა. შედი ანგარიშში და გადაამოწმე შეკვეთა.',
@@ -384,7 +403,7 @@ function fillCard(){
    !q&&!pending?'<p role="status">შეკვეთა მოწმდება…</p>':
    !pending&&q.demoOnly?'<p role="alert">'+safe(getDemoError('local_commerce_stock_unverified'))+'</p>':
    !pending&&(!eligibleDemo(q)||!q.orderable)?'<p role="alert">ამ არჩევანის დადასტურება ამჟამად შეუძლებელია.</p>':
-    '<div class="se-pay-workflow">'+delivery+payment+total+'</div>')+
+    '<div class="se-pay-workflow">'+delivery+promotionFields(c,disable)+payment+total+'</div>')+
   (cardOrders||d.marketplace?'<a class="se-pay-secondary" href="#/'+(d.back==='detail'&&d.items[0]?.productId?'detail?id='+encodeURIComponent(d.items[0].productId):'cart')+'">უკან დაბრუნება</a>':'<a class="se-pay-secondary" href="#/checkout">მაღაზიასთან შეთანხმება</a>')+'</section>'+dialog);
 }
 function demoLines(lines){
@@ -394,7 +413,7 @@ function demoLines(lines){
 function eta(q){
  if(q.delivery==='pickup')return '<p class="se-pay-eta">გატანის ადგილსა და დროს მაღაზია დაადასტურებს.</p>';
  const {minDays,maxDays}=q;
- if(!Number.isInteger(minDays)||!Number.isInteger(maxDays)||minDays<0||maxDays<minDays||maxDays>90)return '';
+ if(!Number.isInteger(minDays)||!Number.isInteger(maxDays)||minDays<0||maxDays<minDays||maxDays>365)return '';
  const label=minDays===0&&maxDays===1?'დღეს ან მომდევნო სამუშაო დღეს':minDays===0&&maxDays===0?'დღეს':
   minDays===maxDays?minDays+' სამუშაო დღე':minDays+'–'+maxDays+' სამუშაო დღე';
  return '<p class="se-pay-eta"><strong>სავარაუდო ვადა:</strong> '+label+'. ზუსტ ვადას მაღაზია დაადასტურებს.</p>';
@@ -413,6 +432,9 @@ async function quoteDemo(c){
  if(!demoLive(c)||!c.actor||c.busy||c.demoQuoting||draftPending(c.d)&&!!c.d.demo?.stripe===useStripe)return;
  const options=demoOptions(c.d);if(options.delivery==='courier'&&!options.city)return;
  captureShipping(c);
+ if(useStripe&&c.d.demoOptions?.promotion==='coupon'&&!options.coupon){
+  c.demoQuote=null;c.demoQuoteError='stripe_rewards_coupon_unavailable';api.render();root.querySelector('[data-demo-coupon]')?.focus();return;
+ }
  c.demoQuoting=true;c.demoQuote=null;c.demoQuoteError='';api.render();
  try{
   const result=await request({action:'quote',items:c.d.items,...options},AbortSignal.any([c.controller.signal,AbortSignal.timeout(10000)]),commerceUrl);
@@ -480,7 +502,7 @@ async function payDemo(c){
  }catch(e){
   if(demoLive(c)){
    c.demoError=e.message||'request_failed';
-   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','shipping_unavailable','demo_commerce_shipping_unavailable','local_commerce_shipping_unavailable','local_commerce_stock_unverified','local_commerce_inventory_conflict','local_commerce_invalid','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
+   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','shipping_unavailable','demo_commerce_shipping_unavailable','local_commerce_shipping_unavailable','local_commerce_stock_unverified','local_commerce_inventory_conflict','local_commerce_invalid','stripe_rewards_coupon_unavailable','stripe_rewards_credit_unavailable','stripe_rewards_conflict','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
     c.d.demo=null;c.demoQuote=null;save();
    }
   }
@@ -563,6 +585,13 @@ root.addEventListener('click',e=>{
 });
 root.addEventListener('input',e=>{
  const c=context,field=e.target.dataset?.deliveryAddressField;
+ if(c&&e.target.matches?.('[data-demo-coupon]')&&useStripe&&demoLive(c)&&!c.busy&&!c.demoQuoting&&!draftPending(c.d)){
+  const value=e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,32);
+  if(e.target.value!==value)e.target.value=value;
+  c.d.demoOptions={...c.d.demoOptions,coupon:value};save();
+  if(c.demoQuote||c.demoQuoteError){c.demoQuote=null;c.demoQuoteError='';api.render();const next=root.querySelector('[data-demo-coupon]');next?.focus();next?.setSelectionRange(value.length,value.length);}
+  return;
+ }
  if(!c||!field||!Object.hasOwn(addressFields,field)||!demoLive(c)||c.busy)return;
  (c.shippingDraft??={})[field]=e.target.value.slice(0,addressFields[field][3]);
  const status=root.querySelector('[data-delivery-address-error]');if(status)status.textContent='';
@@ -570,13 +599,15 @@ root.addEventListener('input',e=>{
 root.addEventListener('change',e=>{
  const c=context,el=e.target;
  if(!el.matches?.('[data-demo-option]')||!demoLive(c)||c.busy||c.demoQuoting||draftPending(c.d))return;
- const key=el.dataset.demoOption, options=demoOptions(c.d);
+ const key=el.dataset.demoOption, options={...c.d.demoOptions,...demoOptions(c.d)};
  switch(key){
+  case 'promotion':if(!useStripe||c.d.marketplace||!['none','coupon','credit'].includes(el.value))return;
+    options.promotion=el.value;if(el.value!=='coupon')delete options.coupon;break;
   case 'delivery':if(!['courier','pickup'].includes(el.value))return;options.delivery=el.value;if(el.value==='pickup'){options.city='';c.shippingDraft=null;}break;
   case 'city':options.city=Object.hasOwn(cities,el.value)?el.value:'';break;
   default:return;
  }
- c.d.demoOptions=options;c.demoQuote=null;c.demoQuoteError='';save();api.render();root.querySelector('[data-demo-option="'+key+'"]')?.focus();
+ c.d.demoOptions=options;c.demoQuote=null;c.demoQuoteError='';save();api.render();(key==='promotion'?(el.value==='coupon'?root.querySelector('[data-demo-coupon]'):root.querySelector('[name="stripe-promotion"]:checked')):root.querySelector('[data-demo-option="'+key+'"]'))?.focus();
 });
 window.addEventListener('hashchange',()=>{if(!['checkout',demoRoute].includes(route()))stop();});
 window.addEventListener('eshop-account-changed',()=>{
