@@ -639,3 +639,10 @@ button[data-act="route:notifications"]:has(.se-global-notice-badge){position:rel
 @media(min-width:730px){
  .se-notices-v2-extra-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.se-dash-order-workspace{border:1px solid #e8def6;background:#fff;border-radius:16px;margin:12px 0;padding:12px;min-width:0}
+.se-dash-order-workspace h2{font-size:1rem;margin:0;color:#26143d}
+.se-dash-order-workspace p{font-size:.8rem;margin:.35rem 0 .55rem;color:#594568}
+.se-dash-order-workspace nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:6px}
+.se-dash-order-workspace nav a{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;padding:5px 9px;border-radius:9px;background:#f4eefb;color:#49246f;text-decoration:none;font-size:.8rem;font-weight:750}
+.se-dash-order-workspace nav a:hover,.se-dash-order-workspace nav a:focus-visible{background:#e8d9f9}

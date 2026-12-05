@@ -1873,8 +1873,7 @@
       state.catalogStatus==='loading'?'კატეგორიები იტვირთება…':'კატეგორიები ჯერ არ არის დამატებული.';
     return '<main class="screen has-nav ref-screen ref-categories">'+
       referenceCompactHeading('კატეგორიები')+
-      referenceSearchBox()+(window.ShopEasyCloudBackend&&display.some(([,label])=>label==='ელექტრონიკა')?
-        '<a class="ref-primary" href="/model-catalog.html">ელექტრონიკის მოდელების ცნობარი →</a>':'')+
+      referenceSearchBox()+
       (cloud?carouselSlot('კატეგორიების ბანერები'):
       '<button type="button" class="ref-category-promo" data-act="browse-all">'+
       '<div><span>⚡ ShopEasy არჩევანი</span><strong>ყველაფერი შენთვის</strong><small>იპოვე სასურველი ერთ სივრცეში</small>'+
@@ -2159,7 +2158,9 @@
         guide)+
       '</section><section class="se-detail-more" aria-labelledby="se-detail-more-title"><h2 id="se-detail-more-title">მიწოდება და გამოხმაურება</h2>'+
       (window.ShopEasyPublicStore?window.ShopEasySellerPause?.storefrontNotice(p.sellerId)||'':'')+
-      serviceRows+'</section><div data-se-detail-tools></div></div>'+
+      serviceRows+'</section><div data-se-detail-tools></div>'+
+      (window.ShopEasyPublicStore?detailDisclosure(p.id,'product-alerts','შემატყობინე','bell',
+        '<div data-se-product-stock-alerts></div><div data-se-product-price-alerts></div>'):'')+'</div>'+
       (showReviews?'<section class="se-product-reviews" id="se-product-reviews" aria-label="შეფასებები და კომენტარები" tabindex="-1" data-se-detail-engagement></section>':'')+
       (!window.ShopEasyPublicStore?'<button type="button" class="ref-reviews-link" data-act="route:reviews"><span>მომხმარებლის შეფასებები</span><strong>→</strong></button>':'')+
       (related.length?'<div class="ref-related-head"><h2>შესაძლოა მოგეწონოს</h2><button type="button" data-act="browse-all">კატალოგი →</button></div>'+

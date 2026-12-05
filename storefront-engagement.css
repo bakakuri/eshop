@@ -82,3 +82,12 @@ button:has(>.se-eng-notice-dot){position:relative}.se-eng-heading{display:flex;g
 .se-review-compose>p{margin:0;font-size:.69rem;color:var(--review-muted)}
 .se-review-compose [type=submit]{justify-self:start;margin:1px 0 0}
 @media(min-width:650px){.se-review-header{padding:14px}.se-review-stars>i{font-size:1rem}}
+
+.shop-detail-disclosure[data-detail-panel="product-alerts"] .se-eng-stock,
+.shop-detail-disclosure[data-detail-panel="product-alerts"] .se-signal-group{margin:0;padding:0;background:none;border:0}
+.shop-detail-disclosure[data-detail-panel="product-alerts"] [data-se-product-stock-alerts]>div+div,
+.shop-detail-disclosure[data-detail-panel="product-alerts"] [data-se-product-stock-alerts]:not(:empty)+[data-se-product-price-alerts]:not(:empty){border-top:1px solid #e8def6;padding-top:.7rem;margin-top:.7rem}
+.shop-detail-disclosure[data-detail-panel="product-alerts"] h3{margin:0 0 .4rem;font-size:.88rem}
+.shop-detail-disclosure[data-detail-panel="product-alerts"] p{margin:.35rem 0;font-size:.82rem}
+.shop-detail-disclosure[data-detail-panel="product-alerts"] select{width:100%;min-width:0}
+.shop-detail-disclosure[data-detail-panel="product-alerts"]:has([data-se-product-stock-alerts]:empty):has([data-se-product-price-alerts]:empty){display:none}

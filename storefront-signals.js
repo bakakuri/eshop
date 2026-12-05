@@ -69,15 +69,18 @@ function reportForm(){
  '<p>შეტყობინებას მხოლოდ დამაარსებელი განიხილავს. ნუ ჩაწერ პირად მონაცემებს.</p>'+
  '<div class="se-signal-actions"><button type="submit" class="se-signal-button is-primary">შეტყობინების გაგზავნა</button>'+act('report-cancel','გაუქმება')+'</div></form>';
 }
-function productContent(pid){
- if(!session)return app.state.page==='detail'&&!window.ShopEasyAccountLoading?'<p>ფასის კლების შეტყობინებისთვის ან განცხადების შესამოწმებლად შედი ანგარიშში. '+act('login','შესვლა')+'</p>':'';
- if(!product)return pending?'<p role="status">პროდუქტის შეტყობინებები იტვირთება…</p>':'';
- const price=product.watchEligible?'<div class="se-signal-group"><h2>ფასის ცვლილება</h2>'+
-   (product.favorite?'<p>მიიღე შეტყობინება ამ პროდუქტის ფასის შემცირებისას. შეტყობინება მხოლოდ ShopEasy-ში გამოჩნდება.</p>'+watchControl(pid,product.watching):'<p>ფასის შეტყობინების ჩასართავად შეინახე პროდუქტი რჩეულებში.</p>')+'</div>':'';
- const report=product.canReport?'<div class="se-signal-group"><h2>განცხადების შემოწმება</h2>'+
+function priceContent(pid){
+ if(!session)return window.ShopEasyAccountLoading?'':'<div class="se-signal-group"><h3>ფასის კლება</h3><p>შედი ანგარიშში ფასის შეტყობინების ჩასართავად.</p>'+act('login','შესვლა')+'</div>';
+ if(!product)return pending?'<p role="status">ფასის პარამეტრები იტვირთება…</p>':'';
+ return product.watchEligible?'<div class="se-signal-group"><h3>ფასის კლება</h3>'+
+   (product.favorite?watchControl(pid,product.watching):'<p>ჯერ დაამატე პროდუქტი რჩეულებში.</p>')+'</div>':'';
+}
+function productContent(){
+ if(!session)return window.ShopEasyAccountLoading?'':'<div class="se-signal-group"><p>განცხადების გასაჩივრებლად შედი ანგარიშში. '+act('login','შესვლა')+'</p></div>';
+ if(!product?.canReport)return '';
+ return '<div class="se-signal-group"><h2>განცხადების შემოწმება</h2>'+
   (product.reportStatus?'<p role="status">შენი შეტყობინება: '+esc(states[product.reportStatus]||'გაგზავნილია')+'.</p>':'')+
-  (product.reportCooldown||product.reportStatus==='pending'?'':draft.open?reportForm():act('report-open','განცხადების შესახებ შეტყობინება'))+'</div>':'';
- return price+report;
+  (product.reportCooldown||product.reportStatus==='pending'?'':draft.open?reportForm():act('report-open','განცხადების შესახებ შეტყობინება'))+'</div>';
 }
 function noticeItems(){
  return (prices?.notices||[]).map(n=>'<article class="se-signal-item"><h3>'+link(n.productId,label(n),n.listed!==false)+
@@ -123,9 +126,14 @@ function draw(){
  const main=host.querySelector(mode.startsWith('detail:')?'main.ref-detail':'main');
  if(!main)return;
  if(mode==='favorites')decorateCards(main);
- const body=mode.startsWith('detail:')?productContent(mode.slice(7)):mode==='inbox'?inboxContent():
+ const priceSlot=main.querySelector('[data-se-product-price-alerts]');
+ if(priceSlot){
+  const priceMarkup=priceContent(mode.slice(7))+(warning?'<p role="alert">'+esc(warning)+'</p>'+act('retry','ხელახლა ცდა'):'');
+  if(priceSlot._markup!==priceMarkup){priceSlot._markup=priceMarkup;priceSlot.innerHTML=priceMarkup;}
+ }
+ const body=mode.startsWith('detail:')?productContent():mode==='inbox'?inboxContent():
   session?'<p>რჩეულ პროდუქტებზე შეგიძლია ფასის კლების შეტყობინება ჩართო. ის მხოლოდ შენს ანგარიშში გამოჩნდება.</p>':'';
- const extra=warning?'<p role="alert">'+esc(warning)+'</p>'+act('retry','ხელახლა ცდა'):'';
+ const extra=warning&&!priceSlot?'<p role="alert">'+esc(warning)+'</p>'+act('retry','ხელახლა ცდა'):'';
  let area=main.querySelector('[data-signal-panel]');
  if(!body&&!extra){area?.remove();return;}
  if(!area){

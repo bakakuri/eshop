@@ -64,7 +64,8 @@
     const above=main.querySelector('.ref-detail-expanded');
     anchor=document.createElement('a');anchor.className='se-trust-link';anchor.dataset.sellerTrustLink=id;
     anchor.href='#/'+page+'?productId='+encodeURIComponent(id);
-    anchor.innerHTML='<span class="se-trust-badge">დამტკიცებული მაღაზია</span><strong>გამყიდველის პროფილი <span aria-hidden="true">›</span></strong>';
+    anchor.setAttribute('aria-label','გამყიდველის პროფილი · დამტკიცებული მაღაზია');
+    anchor.innerHTML='<span class="se-trust-badge"><span aria-hidden="true">✓</span> დამტკიცებული მაღაზია <span aria-hidden="true">›</span></span>';
     if(above)above.before(anchor);else main.append(anchor);
    }
   }

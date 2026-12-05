@@ -359,7 +359,10 @@
   const back=btn(hub?'პროფილი':'პანელი',hub?'route:profile':'route:admin-dashboard');
   const bar='<div class="se-admin-bar">'+back+(isPublicHub?'<span class="se-dash-brand"><span class="se-dash-brand-mark"><img alt="" src="/assets/icons/grid-white.png"></span><span><strong>ShopEasy</strong><small>ადმინისტრაცია</small></span></span>':'<span>ShopEasy <b>მართვა</b></span>')+requests+'</div>';
   const intro='<header class="se-admin-intro"><div><p>'+ (api.state.publicFounder?'დამაარსებლის სივრცე':'მართვის სივრცე')+'</p><h1>'+s(title)+'</h1>'+(isPublicHub?'<span>მაღაზიის მართვა ერთ სივრცეში</span>':'')+'</div><img alt="" src="/assets/img/37_analytics_3d.png"></header>';
-  const orderActions=isPublicHub&&api.state.publicFounder===true?'<a class="btn btn-purple" href="#/demo-order-queue">შეკვეთების სამუშაო რიგი</a> <a class="btn btn-white" href="#/demo-admin-orders">ყველა შეკვეთა</a> <a class="btn btn-white" href="#/order-notifications" data-demo-notice-link>შეკვეთების შეტყობინებები</a>':'';
+  const orderActions=isPublicHub&&api.state.publicFounder===true?'<section class="se-dash-order-workspace" aria-labelledby="se-dash-orders"><header><h2 id="se-dash-orders">ადგილობრივი შეკვეთები</h2><p>შეკვეთები ადგილობრივად დასტურდება. საბარათე გადახდა გამორთულია.</p></header>'+
+   '<nav aria-label="შეკვეთების მალსახმობები"><a href="#/demo-order-queue">სამუშაო რიგი <span aria-hidden="true">›</span></a>'+
+   '<a href="#/demo-admin-orders">ყველა შეკვეთა <span aria-hidden="true">›</span></a>'+
+   '<a href="#/order-notifications" data-demo-notice-link>შეტყობინებები <span aria-hidden="true">›</span></a></nav></section>':'';
   const links=hub&&menus?(isPublicHub?'<section class="se-dash-directory" aria-labelledby="se-dash-modules"><header class="se-dash-section-head"><div><p>სამუშაო ხელსაწყოები</p><h2 id="se-dash-modules">მართვის მოდულები</h2></div></header><div class="se-admin-groups">'+menus+'</div></section>':'<div class="se-admin-groups">'+menus+'</div>'):'';
   return '<main class="screen p4-screen p4-admin-screen has-nav se-admin'+(isPublicHub?' se-dash':'')+'">'+bar+intro+orderActions+'<div class="se-admin-content">'+body+'</div>'+links+tail+(hub&&publicMode()&&api.state.publicFounder?pending:'')+(hub&&!publicMode()?nav('დამატებითი მოდულები','grid',[...disabledPages]):'')+'</main>';
  };

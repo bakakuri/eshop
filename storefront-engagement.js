@@ -53,7 +53,7 @@ function variantAvailability(d){
  if(!choices.length)return '';
  const active=choices.find(v=>v.variantId===selectedRestock);
  if(!active)selectedRestock='';
- return '<div class="se-eng-stock se-eng-variant"><h3>შეტყობინება კონკრეტულ ვარიანტზე</h3><label for="se-eng-variant">ზომა, ფერი ან სხვა ვარიანტი</label>'+
+ return '<div class="se-eng-stock se-eng-variant"><h3>ვარიანტის მარაგი</h3><label for="se-eng-variant">ზომა, ფერი ან სხვა ვარიანტი</label>'+
   '<select id="se-eng-variant"><option value="">აირჩიე ვარიანტი</option>'+
   choices.map(v=>'<option value="'+safe(v.variantId)+'"'+(selectedRestock===v.variantId?' selected':'')+'>'+safe(v.label)+'</option>').join('')+
   '</select><div class="se-eng-variant-state" aria-live="polite">'+variantRestockAction(active)+'</div></div>';
@@ -137,7 +137,12 @@ function draw(){
  if(panel===workspace&&stamp===kb){updateButtons();return;}
  stamp=kb;workspace=panel;
  const err=scope==='inbox'?inboxError:error;
- const content=scope==='inbox'?inboxContent():data?reviewSection(data)+availability(data)+variantAvailability(data):'<div class="se-review-surface">'+reviewHeader(null)+'</div>';
+ const content=scope==='inbox'?inboxContent():data?reviewSection(data):'<div class="se-review-surface">'+reviewHeader(null)+'</div>';
+ const stock=main.querySelector('[data-se-product-stock-alerts]');
+ if(stock){
+  const options=data?availability(data)+variantAvailability(data):'';
+  if(stock._markup!==options){stock._markup=options;stock.innerHTML=options;}
+ }
  panel.innerHTML=content+(err?'<p role="alert">'+safe(err)+'</p>'+button('retry','ხელახლა ცდა'):
   loading||(scope==='inbox'&&inboxRequest&&!inboxFetched)?'<p role="status">იტვირთება…</p>':'');
  updateButtons();

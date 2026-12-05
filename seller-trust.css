@@ -1,4 +1,4 @@
-.se-trust-page .se-trust-card,.se-trust-link{
+.se-trust-page .se-trust-card{
  border:1px solid #e8def6;border-radius:20px;background:#fff;color:#211334;box-shadow:0 6px 18px #3e1a7220;
 }
 .se-trust-page .se-trust-card{padding:clamp(16px,5vw,25px);margin:14px 0 24px;min-width:0;}
@@ -6,9 +6,10 @@
 .se-trust-card h2{color:#241334;margin:1.35rem 0 .55rem;font-size:1rem;}
 .se-trust-badge{align-self:start;display:inline-flex;align-items:center;max-width:100%;border-radius:999px;background:#fff0aa;color:#422a00;
  padding:.35rem .65rem;font-size:.81rem;font-weight:800;line-height:1.3;}
-.se-trust-link{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem 1rem;margin:14px 0;
- padding:.7rem .85rem;min-height:44px;text-decoration:none;}
-.se-trust-link strong{color:#49246f;font-size:.9rem;line-height:1.45;}
+.se-trust-link{display:inline-flex;align-self:start;align-items:center;min-height:44px;max-width:100%;
+ width:fit-content;margin:2px 0;color:#422a00;text-decoration:none;}
+.se-trust-link .se-trust-badge{align-self:center;gap:.3rem;}
+.se-trust-link:hover .se-trust-badge{background:#ffe58a;}
 .se-trust-link:focus-visible,.se-trust-retry:focus-visible{outline:3px solid #6840ad;outline-offset:3px;}
 .se-trust-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:.6rem;margin:0;}
 .se-trust-stats div{padding:.75rem;border-radius:12px;background:#f4eefb;}
