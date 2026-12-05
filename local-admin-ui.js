@@ -605,6 +605,10 @@
  function view(page){
   if(window.ShopEasyAccountLoading)return shell('იტვირთება','<p>ანგარიში მოწმდება…</p>');
   if(!allowed()||!permitted(page))return '<main class="screen p4-screen"><div class="p4-heading"><h1>წვდომა შეზღუდულია</h1><p>საჭიროა შესაბამისი ადმინისტრატორის უფლებები.</p></div>'+btn('პროფილი','route:profile')+'</main>';
+  if(['admin-dashboard','admin-menu'].includes(page)&&api.state.publicFounder===true&&api.state.localRole==='admin'){
+   const commandCenter=window.ShopEasyAdminCommandCenter?.render(page,api);
+   if(commandCenter)return commandCenter;
+  }
   if(page==='admin-catalog-ops')return shell('კატალოგის კონტროლი',founderInboxActive()?'<div class="se-founder-catalog-ops" data-founder-catalog-ops></div>':'<p role="alert">წვდომა აქვს მხოლოდ დამაარსებელს.</p>');
   if(page==='admin-requests')return founderInboxActive()?unifiedApplicationView():shell('განაცხადების ერთიანი რიგი','<p role="alert">წვდომა აქვს მხოლოდ დამაარსებელს.</p>');
   if(page==='admin-sellers'&&founderInboxActive())return applicationView();
@@ -900,6 +904,8 @@
   }
   if(location.hash!==pendingTaxonomyPrefill)edit=openNewProduct&&location.hash==='#/admin-products'?{entity:'product',record:{}}:null;
   openNewProduct=false;search='';
+  if((stripeOrdersOnly()||window.ShopEasyStripeSandbox===true)&&founderInboxActive()&&
+     ['admin-dashboard','admin-menu'].includes(route)&&window.ShopEasyAdminCommandCenter)return;
   if(location.hash.includes('admin-')&&!location.hash.includes('admin-analytics')&&allowed()){data=null;error='';if(!busy)refresh();}
  });
 })();

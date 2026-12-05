@@ -323,14 +323,17 @@
   const publicAdminNav=page=>{
     const founder=state.publicFounder===true&&state.localRole==='admin';
     const catalog=state.localRole==='catalog_manager',orders=state.localRole==='order_manager';
+    const newWorkspace=founder&&(window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true);
+    const area=new URLSearchParams(location.hash.split('?')[1]||'').get('area');
     const links=[['admin-dashboard','home','პანელი']];
+    if(newWorkspace)links.push(['admin-dashboard?area=orders','truck','შეკვეთები']);
     if(founder)links.push(['admin-requests?filter=pending','package','განაცხადები'],['admin-helpdesk','mail','მხარდაჭერა']);
     if(catalog)links.push(['admin-products','package','პროდუქტები'],['admin-inventory','grid','მარაგი']);
     if(orders)links.push(['admin-orders','truck','შეკვეთები']);
     links.push(['admin-menu','grid','მენიუ']);
     if(!founder&&!catalog&&!orders)return nav();
     return `<nav class="p4-admin-nav se-public-admin-nav" aria-label="მართვის ნავიგაცია">${links.map(([route,glyph,label])=>{
-      const active=page===route.split('?')[0];return `<button type="button" class="${active?'on':''}" ${active?'aria-current="page"':''} data-act="route:${route}">${icon(glyph,active?'purple':'muted')}<small>${label}</small></button>`;
+      const active=page===route.split('?')[0]&&(!newWorkspace||page!=='admin-dashboard'||(route.includes('?area=orders')?area==='orders':area!=='orders'));return `<button type="button" class="${active?'on':''}" ${active?'aria-current="page"':''} data-act="route:${route}">${icon(glyph,active?'purple':'muted')}<small>${label}</small></button>`;
     }).join('')}</nav>`;
   };
   const footer = (page) => window.ShopEasyPublicStore&&page.startsWith('admin-')?publicAdminNav(page):window.ShopEasyPublicStore&&publicSellerPages.has(page)?nav():p10IsPage(page) ? p10Nav() : (p8IsPage(page)||p9IsPage(page)) ? p8Nav() : p7IsPage(page) ? p7Nav() : p6IsPage(page) ? p6Nav() : p5IsPage(page) ? p5Nav() : p4Admin(page) ? p4Nav() : nav();

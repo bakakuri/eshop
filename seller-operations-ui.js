@@ -4,6 +4,7 @@
  const page='shop-operations', root='/api/v1/seller/operations';
  const escape=x=>String(x??'').replace(/[<>&"']/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[k]));
  const a=escape, dayNames=['ორშაბათი','სამშაბათი','ოთხშაბათი','ხუთშაბათი','პარასკევი','შაბათი','კვირა'];
+ const stripeWorkspace=()=>window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
  const tabNames={orders:'შეკვეთები',stock:'მარაგი',restock:'შესავსები მარაგი',moves:'ისტორია',replies:'პასუხები',hours:'სამუშაო საათები',staff:'გუნდი'};
  const statuses={paid:'გადახდილი',preparing:'მზადდება',shipped:'გაგზავნილია',delivered:'ჩაბარებულია',active:'გამოქვეყნებული',draft:'მონახაზი',archived:'არქივი'};
  const errors={seller_barcode_taken:'ეს შტრიხკოდი უკვე გამოიყენება ამ მაღაზიაში.',stock_reserved:'რაოდენობა დაჯავშნილ მარაგზე ნაკლებია.',seller_matrix_changed:'მარაგი შეიცვალა. განაახლე მონაცემები და თავიდან სცადე.',seller_quality_failed:'აღდგენა ვერ მოხერხდა: პროდუქტი აღარ აკმაყოფილებს გამოქვეყნების მოთხოვნებს.',invalid_seller_hours:'შეამოწმე დროის სარტყელი და თითო დღის საათები.',seller_staff_unavailable:'ანგარიში ვერ დაემატა. შეამოწმე მისი ID და წვდომა.',seller_staff_limit:'გუნდის ლიმიტი ამოიწურა.',seller_reply_limit:'შაბლონების ლიმიტი ამოიწურა.',seller_listing_state:'ამ სტატუსით მოქმედება არ შეიძლება.'};
@@ -34,6 +35,11 @@
  function current(){
   const actor=api.state.localUserId;
   if(context?.actor!==actor){stopCamera();context={actor,data:null,pending:false,error:'',note:'',tab:'orders',query:'',product:'',reply:'',order:''};}
+  if(api.state.page===page&&context.route!==location.hash){
+   context.route=location.hash;
+   const tab=new URLSearchParams(location.hash.split('?')[1]||'').get('tab');
+   context.tab=Object.hasOwn(tabNames,tab)?tab:(stripeWorkspace()?'stock':'orders');
+  }
   return context;
  }
  function redraw(c){if(c===context&&api.state.page===page&&c.actor===api.state.localUserId)api.render();}
@@ -112,14 +118,17 @@
   const c=current();
   if(!window.ShopEasyAccountLoading&&c.actor&&!c.data&&!c.pending&&!c.error)queueMicrotask(async()=>{if(api.state.page!==page||c!==context||c.pending||c.data)return;await load(c);redraw(c);});
   const signed=!!c.actor, workspace=c.data?.workspace;
+  const currentTab=workspace?c.tab:'orders';
   const tabs=workspace?Object.entries(tabNames):[['orders',tabNames.orders]];
+  if(stripeWorkspace())tabs[0]=['orders','ძველი შეფუთვის ფურცლები'];
   const sections={orders,stock:stockSection,restock,moves:movements,replies,hours:hoursEditor,staff};
   return '<main class="screen se-account-page has-nav se-sops"><header class="se-account-toolbar">'+route('პროფილი','profile')+(workspace?route('გამყიდველის პანელი','seller-dashboard'):'')+'</header><h1>მაღაზიის ოპერაციები</h1>'+
    (signed?'<details><summary>ჩემი ანგარიშის ID</summary><p class="se-sops-account-id">'+a(c.actor)+'</p><p>წვდომისთვის ეს ID მხოლოდ იმ მაღაზიის მფლობელს გაუზიარე, ვისთანაც მუშაობ.</p></details>':'')+
    '<p role="status" data-sops-status>'+a(c.error||c.note||(!c.data&&signed?'იტვირთება…':''))+'</p>'+
    (window.ShopEasyAccountLoading?'<p>ანგარიში მოწმდება…</p>':!signed?route('შესვლა','login'):
     btn('განახლება','reload')+(c.data?'<nav class="se-sops-tabs" aria-label="ოპერაციები">'+tabs.map(([k,label])=>btn(label,'tab',k)).join('')+'</nav>'+
-     sections[workspace?c.tab:'orders'](c):''))+'</main>';
+     (stripeWorkspace()&&currentTab==='orders'?'<p>აქ მხოლოდ ძველი პროცესის შეფუთვის ფურცლებია. ახალი Stripe შეკვეთები მართე მაღაზიის სამუშაო სივრცეში.</p>'+route('ახალი შეკვეთები','seller-dashboard?section=orders'):'')+
+     sections[currentTab](c):''))+'</main>';
  };
  async function scan(c){
   stopCamera();

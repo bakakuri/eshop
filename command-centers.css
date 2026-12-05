@@ -1,0 +1,145 @@
+/* Private admin and store workspaces. Loaded with management routes only. */
+.phone > .screen.se-command-center{
+ --cc-bg:#f5f0f8;--cc-card:#fff;--cc-ink:#261736;--cc-muted:#65556e;
+ --cc-line:#e2d9e9;--cc-accent:#612b91;--cc-light:#f1e7fa;--cc-gold:#ffdc62;
+ color:var(--cc-ink);background:var(--cc-bg);padding:clamp(12px,3cqw,26px);
+ padding-bottom:calc(var(--se-mobile-tabbar,68px) + 22px)!important;
+ min-inline-size:0;scroll-padding-bottom:6rem;text-align:start;
+}
+.se-command-center,.se-command-center *,.se-command-center *::before,.se-command-center *::after{box-sizing:border-box}
+.se-command-center .se-command-wrap{max-inline-size:1100px;margin:0 auto;min-inline-size:0;display:grid;gap:14px}
+.se-command-center .se-command-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-inline-size:0}
+.se-command-center .se-command-hero{
+ position:relative;display:grid;gap:12px;min-inline-size:0;isolation:isolate;
+ color:#fff;background:radial-gradient(ellipse at 100% 110%,#8548a3,transparent 58%),linear-gradient(130deg,#27123d,#472064);
+ padding:clamp(16px,4.1cqw,29px);border:1px solid #441c60;border-radius:20px;box-shadow:0 6px 16px #30104423;
+}
+.se-command-center .se-command-hero :is(h1,h2,p,small){color:inherit}
+.se-command-center .se-command-hero .se-command-eyebrow{color:#ffe27d}
+.se-command-center .se-command-eyebrow{
+ margin:0;color:var(--cc-accent);font-weight:770;font-size:.73rem;line-height:1.35;
+}
+.se-command-center :is(h1,h2,h3,p){margin:0;overflow-wrap:anywhere;line-height:1.45}
+.phone>.screen.se-command-center h1,
+.phone>.screen.se-command-center .se-command-hero h1{
+ margin-block:3px 4px;color:inherit;font-size:clamp(1.34rem,5.45cqw,2rem)!important;font-weight:840;line-height:1.2;
+}
+.phone>.screen.se-command-center h2{
+ font-size:clamp(1rem,3.8cqw,1.3rem)!important;font-weight:800;line-height:1.3;
+}
+.se-command-center h3{font-size:.95rem;font-weight:760}
+.se-command-center p,.se-command-center li{font-size:.88rem}
+.se-command-center small,.se-command-center time{color:var(--cc-muted);font-size:.76rem;overflow-wrap:anywhere}
+.se-command-center :is(.se-command-nav,.se-command-actions,.se-command-hero-actions,.se-command-filter){
+ min-inline-size:0;display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+}
+.se-command-center .se-command-nav{
+ padding:5px;border:1px solid var(--cc-line);border-radius:15px;background:var(--cc-card);
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));align-items:stretch;
+}
+.se-command-center :is(.se-command-button,.se-command-nav a,.se-command-nav button,.se-command-filter button,.se-command-filter a,.se-command-actions button,.se-command-actions a){
+ position:relative;display:inline-flex;justify-content:center;align-items:center;gap:6px;min-block-size:44px;
+ font:inherit;font-weight:730;font-size:.82rem;line-height:1.2;text-align:center;overflow-wrap:anywhere;
+ padding:7px 10px;border:1px solid var(--cc-line);border-radius:11px;color:var(--cc-accent);background:#fff;text-decoration:none;cursor:pointer;
+}
+.se-command-center .se-command-nav :is(a,button){border-color:transparent;text-align:center}
+.se-command-center :is(.se-command-button[data-kind=primary],.se-command-nav [aria-current=page],.se-command-filter [aria-pressed=true]){
+ background:var(--cc-light);border-color:#d6bcea;color:#52277b;
+}
+.se-command-center .se-command-hero .se-command-button[data-kind=primary]{background:var(--cc-gold);border-color:#ffe48b;color:#39204f}
+.se-command-center button:disabled{opacity:.5;cursor:not-allowed}
+.se-command-center :is(a,button,summary,input,select):focus-visible{outline:2px solid #8a45ba;outline-offset:2px}
+.se-command-center .se-command-hero :is(a,button):focus-visible{outline-color:#ffdc62}
+.se-command-center :is(.se-command-grid,.se-command-metrics,.se-command-links,.se-command-tools,.se-command-list,.se-command-orders){
+ display:grid;min-inline-size:0;gap:8px;margin:0;padding:0;list-style:none;
+}
+.se-command-center .se-command-grid{gap:14px}
+.se-command-center :is(.se-command-metrics,.se-command-links,.se-command-tools){
+ grid-template-columns:repeat(auto-fit,minmax(min(137px,100%),1fr));
+}
+.se-command-center .se-command-section{
+ display:grid;gap:11px;min-inline-size:0;margin:0;padding:clamp(11px,3cqw,19px);
+ background:var(--cc-card);border:1px solid var(--cc-line);border-radius:16px;box-shadow:0 3px 10px #30163d0a;
+}
+.se-command-center .se-command-section-head{
+ display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;min-inline-size:0
+}
+.se-command-center .se-command-section-head p{color:var(--cc-muted)}
+.se-command-center :is(.se-command-metric,.se-command-link,.se-command-tool,.se-command-row,.se-command-order){
+ display:grid;gap:5px;min-inline-size:0;min-block-size:44px;align-content:start;margin:0;
+ background:#fcf9fe;border:1px solid #e8dfef;border-radius:12px;color:var(--cc-ink);
+ padding:10px;text-align:start;text-decoration:none;overflow-wrap:anywhere;
+}
+.se-command-center :is(.se-command-link,.se-command-tool,.se-command-order) strong{font-size:.88rem;line-height:1.35}
+.se-command-center :is(.se-command-link,.se-command-tool,.se-command-row,.se-command-order) :is(a,button) {
+ min-block-size:44px;align-content:center;color:var(--cc-accent);font-weight:750;
+}
+.se-command-center :is(.se-command-link,.se-command-tool):is(a,button):hover{background:#f4eafa}
+.se-command-center .se-command-metric b,.se-command-center .se-command-metric strong{
+ color:var(--cc-accent);font-size:clamp(1.06rem,4.6cqw,1.5rem);font-variant-numeric:tabular-nums;
+}
+.se-command-center :is(.se-command-pill,.se-command-status){
+ display:inline-flex;align-items:center;justify-self:start;gap:5px;padding:4px 8px;min-inline-size:0;max-inline-size:100%;
+ font-size:.72rem;font-weight:750;line-height:1.35;border:1px solid #e3d6ee;border-radius:999px;background:#f1e7fa;color:#573377;
+}
+.se-command-center :is(.se-command-pill,.se-command-status)[data-tone=success]{color:#1f5938;background:#e4f3ea;border-color:#cfeadc}
+.se-command-center :is(.se-command-pill,.se-command-status)[data-tone=warning]{color:#674607;background:#fff2c9;border-color:#f1dc99}
+.se-command-center :is(.se-command-pill,.se-command-status)[data-tone=danger]{color:#822040;background:#ffe8ef;border-color:#f4cbd7}
+.se-command-center :is(.se-command-notice,.se-command-empty){
+ padding:11px 12px;border:1px solid #e5d7ee;border-radius:12px;background:#fbf6fe;color:#5e3e73;
+}
+.se-command-center [role=alert].se-command-notice{border-color:#f1bdcc;color:#75213b;background:#ffeff3}
+.se-command-center :is(input:not([type=checkbox],[type=radio]),select){
+ max-inline-size:100%;min-inline-size:0;min-block-size:44px;border:1px solid var(--cc-line);border-radius:10px;
+ background:#fff;color:var(--cc-ink);padding:6px 8px;font:inherit;font-size:1rem;
+}
+.se-command-center details>summary{min-block-size:44px;align-content:center;color:var(--cc-accent);font-weight:750;cursor:pointer}
+.se-command-center details[open]>summary{margin-bottom:5px}
+.se-command-center [hidden]{display:none!important}
+.phone:has(>.se-command-center)>.se-public-admin-nav{
+ grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding-inline:5px;
+}
+.phone:has(>.se-command-center)>.se-public-admin-nav button{min-block-size:44px;min-inline-size:0;margin:0;padding-inline:2px}
+.phone:has(>.se-command-center)>.se-public-admin-nav small{min-inline-size:0;overflow-wrap:anywhere;text-align:center}
+@media(min-width:700px){
+ .se-command-center .se-command-hero{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .se-command-center .se-command-wrap{gap:18px}
+ .se-command-center :is(.se-command-list,.se-command-orders){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.se-command-center .se-command-jump,.se-command-center :is(.se-command-statuses,.se-command-order-marks){
+ display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-inline-size:0;
+}
+.se-command-center :is(.se-command-link,.se-command-tool){
+ grid-template-columns:30px minmax(0,1fr) auto;align-content:center;align-items:center;text-align:start;min-block-size:64px;
+}
+.se-command-center :is(.se-command-link,.se-command-tool)>span:nth-child(2){min-inline-size:0;display:grid;gap:3px}
+.se-command-center :is(.se-command-glyph,.se-command-tool-icon){
+ display:grid;place-items:center;inline-size:30px;block-size:30px;border-radius:8px;
+ background:#f2e7fb;color:var(--cc-accent);font-weight:750;
+}
+.se-command-center :is(.se-command-link,.se-command-tool)>i{font-style:normal;color:var(--cc-accent)}
+.se-command-center :is(.se-command-row-link,.se-command-order-head){
+ display:flex;justify-content:space-between;align-items:flex-start;gap:9px;min-inline-size:0;
+}
+.se-command-center :is(.se-command-row-link>span,.se-command-order-head>div){display:grid;gap:3px;min-inline-size:0}
+.se-command-center :is(.se-command-order-head>b,.se-command-row-link>strong){font-size:.87rem;font-variant-numeric:tabular-nums;color:var(--cc-accent);flex-shrink:0}
+.se-command-center .se-command-filter{align-items:flex-end}
+.se-command-center .se-command-filter label{display:grid;gap:4px;flex:1 1 152px;min-inline-size:0;font-size:.81rem;font-weight:720}
+.se-command-center :is(.se-command-link,.se-command-tool,.se-command-row-link,.se-command-metric){transition:background-color .15s ease,border-color .15s ease}
+.se-command-center .se-command-metric[aria-pressed=true]{background:var(--cc-light);border-color:#be91df}
+.se-command-center :is(.se-command-caption,.se-command-note){color:var(--cc-muted);font-size:.77rem}
+.se-command-center :is(.se-command-pill,.se-command-status)[data-tone=good]{color:#1f5938;background:#e4f3ea;border-color:#cfeadc}
+.se-command-center :is(.se-command-pill,.se-command-status,.se-command-notice)[data-tone=wait]{color:#674607;background:#fff2c9;border-color:#f1dc99}
+.se-command-center :is(.se-command-pill,.se-command-status)[data-tone=bad],
+.se-command-center :is(.se-command-pill,.se-command-status)[data-tone=error]{color:#822040;background:#ffe8ef;border-color:#f4cbd7}
+.se-command-center .se-command-fold>summary{list-style-position:inside}
+.se-command-center button.se-command-metric{cursor:pointer}
+.se-command-center .se-command-row dt{font-size:.84rem;font-weight:720}
+.se-command-center .se-command-row dd{margin:0}
+@media(min-width:1000px){
+ .se-command-center :is(.se-command-tools,.se-command-links){grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr))}
+}
+@media(prefers-reduced-motion:reduce){.se-command-center :is(.se-command-link,.se-command-tool,.se-command-row-link,.se-command-metric){transition:none}}
+@media(max-width:350px){
+ .se-command-center .se-command-filter label{flex-basis:100%}
+}

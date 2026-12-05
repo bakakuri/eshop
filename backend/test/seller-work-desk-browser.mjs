@@ -24,6 +24,7 @@ async function open(hash,{cardOrders=false}={}){
   if(p==='/api/v1/account/commerce')return json({cart:[],wishlist:[]});
   if(p==='/api/v1/account/orders')return json({orders:[]});
   if(p==='/api/v1/banners')return json({banners:[]});
+  if(p==='/api/v1/stripe/mode')return json({mode:'off'});
   if(p==='/api/v1/account/local-commerce')return json({mode:'demo',orders:[]});
   if(p==='/api/v1/account/demo-order-notices')return json({notices:[],unreadReplies:0});
   if(p==='/api/v1/seller/status')return json({store});
@@ -79,17 +80,15 @@ try{
  await context.close();
 
  ({page,context}=await open('seller-dashboard',{cardOrders:true}));
- const workspace=page.locator('.se-workspace');
+ const workspace=page.locator('.se-command-seller');
  await workspace.waitFor();
+ await workspace.getByText('ონლაინ შეკვეთების რეჟიმი გამორთულია',{exact:true}).waitFor();
  assert.equal(await workspace.locator('[data-seller-worklist-slot]').count(),0);
- assert.equal(await workspace.getByRole('button',{name:/ყიდვის ჩატები/}).count(),0);
- await workspace.locator('[data-seller-fold="archive"] summary').tap();
- await workspace.getByRole('button',{name:/ძველი მიმოწერები/}).tap();
- await page.waitForURL(/seller-messages$/);
- await page.getByText('აქ არის ადრინდელი მიმოწერები, რომლებშიც მონაწილეობ. ახალი მიმოწერა შესაბამის შეკვეთაში გახსენი.').waitFor();
- await page.getByRole('button',{name:'ახალი შეკვეთები',exact:true}).tap();
- await page.waitForURL(/demo-seller-orders$/);
- await page.getByRole('heading',{name:'მაღაზიის შეკვეთები',exact:true}).waitFor();
+ assert.equal(await workspace.getByRole('link',{name:/ყიდვის ჩატები/}).count(),0);
+ await workspace.locator('details').filter({hasText:'წინა შეკვეთების არქივი'}).locator('summary').tap();
+ await workspace.getByRole('link',{name:'წინა შეკვეთების არქივი',exact:true}).tap();
+ await page.waitForURL(/demo-seller-orders\?view=local-history$/);
+ await page.getByRole('heading',{name:/მაღაზიის შეკვეთები/}).waitFor();
  await context.close();
 
  session=null;

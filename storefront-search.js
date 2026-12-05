@@ -104,7 +104,7 @@ function render(){
   area=document.createElement('section');area.className='se-search-tools';area.dataset.searchTools='';
   area.setAttribute('aria-label',page==='report'?'უშედეგო ძიებების ანგარიში':page==='inbox'?'ძიების შეტყობინებები':'შენახული ძიებები');
   const reportSlot=page==='report'?main.querySelector('[data-admin-search-report]'):null;
-  if(page==='report'&&main.classList.contains('se-dash')&&!reportSlot)return;
+  if(page==='report'&&main.matches('.se-dash,.se-command-center')&&!reportSlot)return;
   const anchor=page==='results'?main.querySelector('.ref-results-actions'):page==='inbox'?main.querySelector('[data-signal-panel],[data-eng-panel],.se-account-actions'):page==='report'?main.querySelector('.se-admin-intro'):main.querySelector('.ref-search-page form');
   const noticeSlot=page==='inbox'?main.querySelector('[data-se-notice-search]'):null;
   if(reportSlot)reportSlot.append(area);else if(noticeSlot)noticeSlot.append(area);else if(anchor)anchor.after(area);else main.append(area);

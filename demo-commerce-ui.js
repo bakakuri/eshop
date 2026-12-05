@@ -492,10 +492,12 @@
   if(o?.kind==='marketplace_batch'&&o.role==='buyer')return combinedOrder(o,c);
   // URL role is only context for the back link and GET request; do not infer permissions from it.
   const actual=['buyer','seller','admin','founder'].includes(o?.role)?(o.role==='founder'?'admin':o.role):'';
+  const workspace=cardOrders&&o?.stripeMode?(actual==='admin'?'admin-dashboard?area=orders':actual==='seller'?'seller-dashboard?section=orders':''):'';
+  const workspaceLink=workspace?'<a class="btn btn-white" href="#/'+workspace+'">სამუშაო რიგში დაბრუნება</a>':'';
   return shell(title,(o?.stripeAftercare?stripeIntro(o):intro(cardOrders&&!!o))+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
-   btn('განახლება','white','refresh')+'</div>'+status(c)+
+   workspaceLink+btn('განახლება','white','refresh')+'</div>'+status(c)+
    (o?orderJourney(o,actual)+'<div class="se-dco-detail-grid"><div>'+delivery(o,cardOrders&&!o.stripeAftercare?'':actual)+receipt(o,actual)+
-     (cardOrders&&!o.stripeAftercare?'':settlement(o,actual))+financial(o,actual)+'</div><div>'+chat(o,actual)+
+     (cardOrders&&!o.stripeAftercare?'':settlement(o,actual))+financial(o,actual)+'</div><div>'+chat(o,cardOrders&&!o.stripeMode?'':actual)+
      (cardOrders&&!o.stripeAftercare?'':aftercare(o,actual,c)+dispute(o,actual))+'</div></div>':
     c.error?'':'<p role="status">იტვირთება…</p>'),back);
  }

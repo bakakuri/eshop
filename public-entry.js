@@ -132,6 +132,8 @@
    finally{for(const [page,view] of preserved)api.views[page]=view;}
    if((await styleResults).some(x=>x.status==='rejected'))throw Error('Management styles unavailable');
    if(typeof api.founderStoreInbox!=='function'||typeof api.views.marketplace!=='function'||typeof api.views['admin-subcategories']!=='function')throw Error('Management registration incomplete');
+   if((window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true)&&
+      (typeof window.ShopEasyAdminCommandCenter?.render!=='function'||typeof window.ShopEasySellerCommandCenter?.render!=='function'))throw Error('Order workspace registration incomplete');
   }).then(()=>{stage='ready';window.ShopEasyStudio?.render();},()=>{stage='failed';window.ShopEasyStudio?.render();});
  }
  const markup=(heading,body)=>'<main class="screen p4-screen has-nav"><div class="p4-heading"><h1>'+heading+'</h1>'+body+'</div></main>';
