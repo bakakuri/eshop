@@ -213,16 +213,23 @@
    (pending?'<form data-dco-form="cancel"><p>თუ შეკვეთას აღარ ადასტურებ, შეგიძლია მოთხოვნა გააუქმო.</p>'+
     btn('მოთხოვნის გაუქმება','white')+'<p data-dco-status-line role="status"></p></form>':''));
  }
+ function destinationRows(destination){
+  if(typeof destination?.street!=='string')return '';
+  return cleanRow('მიმღები',safe(destination.recipient))+cleanRow('მისამართი',safe(destination.street))+
+    (destination.postalCode?cleanRow('საფოსტო ინდექსი',safe(destination.postalCode)):'')+
+    cleanRow('ტელეფონი კურიერისთვის',safe(destination.phone));
+ }
  function delivery(o,role){
   const timeline=arr(o.events);
   const tracking=o.tracking||timeline.findLast(e=>e.tracking)?.tracking;
   const next=lookup({unfulfilled:'preparing',pending:'preparing',new:'preparing',confirmed:'preparing',not_started:'preparing',preparing:'shipped',shipped:'delivered'},o.fulfillmentStatus,null);
   const ready=['paid','partially_refunded'].includes(o.paymentStatus);
-  const daysValid=Number.isSafeInteger(o.minDays)&&Number.isSafeInteger(o.maxDays)&&o.minDays>=0&&o.maxDays>=o.minDays;
+  const destination=o.delivery==='courier'&&['buyer','seller'].includes(role)?o.deliveryAddress:null;
+  const daysValid=o.delivery==='courier'&&Number.isSafeInteger(o.minDays)&&Number.isSafeInteger(o.maxDays)&&o.minDays>=0&&o.maxDays>=o.minDays;
   const label=role==='buyer'?'ჩაბარების დადასტურება':lookup({preparing:'მომზადების დაწყება',shipped:'გაგზავნის მონიშვნა',delivered:'ჩაბარების მონიშვნა'},next,'განახლება');
   return section('მიწოდება','<p>სტატუსის შეცვლა მხოლოდ ჩანაწერს ანახლებს და კურიერს არ იძახებს.</p><dl class="se-dco-costs">'+cleanRow('მეთოდი',o.delivery==='pickup'?'ადგილზე გატანა':'კურიერი')+
-   (o.city?cleanRow('ქალაქი',safe(o.city)):'')+(daysValid?cleanRow('სავარაუდო ვადა',num(o.minDays)+(o.maxDays===o.minDays?'':'–'+num(o.maxDays))+' დღე'):'')+(tracking?cleanRow('ტრეკინგის კოდი',safe(tracking)):'')+
-   '</dl>'+(((role==='seller'||role==='admin')&&next||role==='buyer'&&next==='delivered')&&ready?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+
+   (o.city?cleanRow('ქალაქი',safe(o.city)):'')+destinationRows(destination)+(daysValid?cleanRow('სავარაუდო ვადა',num(o.minDays)+(o.maxDays===o.minDays?'':'–'+num(o.maxDays))+' დღე'):'')+(tracking?cleanRow('ტრეკინგის კოდი',safe(tracking)):'')+
+   '</dl>'+(o.delivery==='pickup'?'<p>გატანის ადგილსა და დროს მაღაზიასთან შეათანხმე.</p>':'')+(((role==='seller'||role==='admin')&&next||role==='buyer'&&next==='delivered')&&ready?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+
    (next==='shipped'?'<label>ტრეკინგის კოდი <input name="tracking" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9 ._\\/\\-]{0,79}" autocomplete="off"'+(o.delivery==='courier'?' required':'')+'></label>':'')+btn(label,'purple')+'<p data-dco-status-line role="status"></p></form>':''));
  }
  function labelByKind(e){return lookup(events,e.kind,'შეკვეთა განახლდა');}
@@ -322,7 +329,7 @@
   const control=(name,label,style)=>'<form data-dco-form="'+name+'">'+btn(label,style)+'<p data-dco-status-line role="status"></p></form>';
   return shell('საერთო შეკვეთა',intro()+status(c)+section('შეკვეთის შეჯამება',
    '<p>ერთი დადასტურებით რამდენიმე დამოუკიდებელი შეკვეთა იქმნება. მიწოდებას, დაბრუნებასა და დავებს შესაბამისი მაღაზიის შეკვეთაში მართავ.</p>'+
-   '<div>'+marks(o)+'</div><dl class="se-dco-costs">'+cleanRow('შეკვეთების ჯამი',money(o.totalMinor))+'</dl>'+
+   '<div>'+marks(o)+'</div><dl class="se-dco-costs">'+cleanRow('შეკვეთების ჯამი',money(o.totalMinor))+destinationRows(o.deliveryAddress)+'</dl>'+
    (pending?control('pay',o.paymentStatus==='processing'?'დადასტურების სტატუსის შემოწმება':'შეკვეთის დადასტურება','purple'):'')+
    (o.paymentStatus==='pending'?control('cancel','ყველა მოთხოვნის გაუქმება','white'):'')+
    (o.paymentStatus==='declined'||o.paymentStatus==='expired'?'<a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a>':''))+

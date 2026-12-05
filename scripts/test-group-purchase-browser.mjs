@@ -61,6 +61,10 @@ try{
      const id=u.searchParams.get('id');return route.fulfill({json:id?{...local,order:full.find(o=>o.id===id)}:{...local,orders:full}});
     }
     const body=req.postDataJSON();demoCalls.push(body);
+    if(body.action==='create'&&body.delivery==='courier')assert.deepEqual(body.deliveryAddress,{
+     recipient:'Fixture Pilot Recipient',street:'Reserve Fixture street 24',phone:'+995555100101',postalCode:'0101'
+    });
+    else assert.equal(Object.hasOwn(body,'deliveryAddress'),false,'delivery address is only sent with a courier create');
     assert.ok(!['cardNumber','number','expiry','cvc','outcome','coupon'].some(k=>Object.hasOwn(body,k)));
     const combinedLines=body.items?.some(x=>x.productId===c.id);
     const children=[{id:'55555555-5555-4555-8555-555555555555',storeName:'პირველი მაღაზია',totalMinor:4329,firstItemTitle:product.title},
@@ -143,9 +147,31 @@ try{
  assert.equal(opens.length+demoCalls.length,0,'opening checkout cannot send an order request');
  await page.getByLabel('მიწოდების მეთოდი',{exact:true}).selectOption('courier');
  await page.getByLabel('მიწოდების ქალაქი',{exact:true}).selectOption('tbilisi');
+ const recipient=page.getByLabel('მიმღების სახელი და გვარი',{exact:true});
+ const street=page.getByLabel('ქუჩა, სახლისა და ბინის ნომერი',{exact:true});
+ const phone=page.getByLabel('მიმღების ტელეფონი',{exact:true});
+ const postal=page.getByLabel('საფოსტო ინდექსი (არასავალდებულო)',{exact:true});
+ const fillAddress=async()=>{
+  await recipient.fill('Fixture Pilot Recipient');
+  await street.fill('Reserve Fixture street 24');
+  await phone.fill('+995 (555) 100-101');
+  await postal.fill('0101');
+ };
+ const noSavedAddress=async()=>{
+  const existing=await page.evaluate(()=>JSON.stringify({local:Object.values(localStorage),session:Object.values(sessionStorage),url:location.href}));
+  assert.doesNotMatch(existing,/Fixture Pilot Recipient|Reserve Fixture street|555100101|deliveryAddress|shippingDraft/);
+ };
+ await recipient.fill('Fixture Pilot Recipient');
+ await street.fill('Reserve Fixture street 24');
  await page.getByRole('button',{name:'გადაამოწმე საბოლოო თანხა'}).click();
  await page.locator('.se-co-total').getByText(/48[.,]29/).waitFor();
  await page.locator('.se-pay-eta').getByText(/1–2 სამუშაო დღე/).waitFor();
+ assert.equal(await recipient.inputValue(),'Fixture Pilot Recipient','quote rerender retains unsaved address');
+ await confirm.click();
+ await page.locator('[data-delivery-address-error]').getByText(/7–15/).waitFor();
+ assert.deepEqual(demoCalls.map(x=>x.action),['quote']);
+ await fillAddress();
+ await noSavedAddress();
  await confirm.click();
  const failed=page.getByRole('dialog',{name:'შეკვეთა ვერ დადასტურდა'});
  const retry=page.getByRole('button',{name:'შეკვეთის სტატუსის შემოწმება',exact:true});
@@ -154,6 +180,8 @@ try{
  await failed.getByRole('button',{name:'დახურვა'}).click();
  await retry.click();
  await page.getByText('შეკვეთა დადასტურდა',{exact:true}).waitFor();
+ assert.equal(await recipient.count(),0);
+ await noSavedAddress();
  assert.equal(demoCalls[2].id,demoCalls[3].id,'retry reused exact request id after a lost response');
  assert.equal(demoCalls.filter(x=>x.action==='create').length,1,'retry does not create a second order');
  await page.getByText('Fixture item B · 1 ცალი',{exact:true}).waitFor();
@@ -183,6 +211,10 @@ try{
  const batchStart=demoCalls.length;
  await page.locator('[data-act="checkout-marketplace"]').click();
  await page.getByText('ერთი დადასტურება',{exact:true}).waitFor();
+ assert.equal(await recipient.count(),0,'pickup orders do not show address fields');
+ await page.getByLabel('მიწოდების მეთოდი',{exact:true}).selectOption('courier');
+ await page.getByLabel('მიწოდების ქალაქი',{exact:true}).selectOption('tbilisi');
+ await fillAddress();
  await page.getByRole('button',{name:'გადაამოწმე საბოლოო თანხა'}).click();
  await page.getByText(/პირველი მაღაზია/).waitFor();
  await page.getByRole('button',{name:'შეკვეთის დადასტურება',exact:true}).click();
@@ -191,6 +223,7 @@ try{
  await page.getByText('მეორე მაღაზია',{exact:true}).waitFor();
  assert.equal(await page.getByRole('link',{name:'შეკვეთის დეტალები',exact:true}).count(),2);
  assert.deepEqual(demoCalls.slice(batchStart).map(x=>x.action),['quote','create','pay']);
+ await noSavedAddress();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
  // Side trip to a separate store must not replace the already paid batch intent.
  await page.goto(host+'/#/cart');

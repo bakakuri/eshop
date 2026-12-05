@@ -89,3 +89,9 @@
 .se-pay-actions .btn{width:100%;min-height:44px;margin:0}
 .se-pay-card>a.se-pay-secondary{padding:7px 0 3px;text-align:center}
 @media(min-width:640px){.se-pay-workflow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.se-pay-workflow .se-pay-final{grid-column:1/-1}.se-pay-actions{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}}
+.se-pay-address{min-inline-size:0;margin:9px 0 0;padding:10px;border:1px solid #e6d6ef;border-radius:11px}
+.se-pay-address legend{padding:0 6px;color:#452061;font-weight:700}
+.se-pay-address p{margin:0 0 8px;color:var(--co-copy);font-size:.77rem;line-height:1.55}
+.se-pay-address-street{grid-column:1/-1}
+.se-pay-address [data-delivery-address-error]{margin:8px 0 0;color:#932d4e}
+.se-pay-address [data-delivery-address-error]:empty{display:none}

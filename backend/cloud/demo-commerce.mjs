@@ -127,7 +127,7 @@ const unwrap=r=>{
  return r;
 };
 
-export async function demoCommerce(pool,user,query,body=null,{localPayment=false}={}){
+export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null}={}){
  if(!uuid(user?.id))throw fail(401,'demo_commerce_unauthorized');
  const role=query.get('role'),id=query.get('id'),before=query.get('before'),beforeId=query.get('beforeId');
  if(role!==null&&!roles.includes(role)||id!==null&&!uuid(id)||
@@ -140,17 +140,26 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
  if(localPayment&&body&&['quote','create'].includes(body.action))await pool.query('SELECT shop.expire_local_checkout_inventory()');
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
+  const withDestination=async(result)=>{
+   if(!localPayment||!result.order?.id||!['buyer','seller'].includes(result.viewer))return result;
+   const addressId=result.order.kind==='marketplace_batch'&&result.viewer==='buyer'?result.order.children?.[0]?.id:result.order.id;
+   if(!addressId)return result;
+   const {rows:[row]}=await c.query('SELECT shop.local_checkout_get_destination($1,$2) AS destination',[addressId,result.viewer]);
+   if(row?.destination)result.order={...result.order,deliveryAddress:row.destination};
+   return result;
+  };
+  const saveDestination=()=>destination?c.query('SELECT shop.local_checkout_save_destination($1,$2::jsonb)',[body.id,JSON.stringify(destination)]):null;
   if(!body){
    if(id&&(role===null||role==='buyer')){
     const batch=await batchOf(c,'get',id);
-    if(!batch?.missing)return unwrap(batch);
+    if(!batch?.missing)return withDestination(unwrap(batch));
    }
    const answer=unwrap(await resultOf(c,id?'get':'list',id,{role:role||'buyer',before,beforeId}));
    if(id&&answer.viewer==='buyer'){
     const parent=await batchOf(c,'parent',id);
     if(parent?.checkoutId)answer.order.checkoutId=parent.checkoutId;
    }
-   return answer;
+   return withDestination(answer);
   }
   if(['quote','create'].includes(body.action)){
    const selection=parseDemoCheckout(body);
@@ -158,21 +167,23 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
     if(localPayment)await c.query("SELECT set_config('eshop.local_checkout','physical-v1',true)");
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended('easyshop:marketplace-checkout:'||$1::text,0))",[body.id]);
     const batch=await batchOf(c,'get',body.id);
-    if(!batch?.missing)return unwrap(batch);
+    if(!batch?.missing){const record=unwrap(batch);await saveDestination();return withDestination(record);}
     const prior=await resultOf(c,'get',body.id,{role:'buyer'});
-    if(prior?.mode==='demo')return prior;
+    if(prior?.mode==='demo'){await saveDestination();return withDestination(prior);}
     if(prior?.error!=='not_found')return unwrap(prior);
    }
    const q=await quote(c,selection,{localPayment});
    if(body.action==='quote')return {mode:'demo',quote:publicQuote(q)};
    if(q.token!==body.expected)throw fail(409,'demo_commerce_price_changed');
-   return q.groups?unwrap(await batchOf(c,'create',body.id,{groups:q.groups,outcome:body.outcome})):
+   const record=q.groups?unwrap(await batchOf(c,'create',body.id,{groups:q.groups,outcome:body.outcome})):
     unwrap(await resultOf(c,'create',body.id,{...q,outcome:body.outcome}));
+   await saveDestination();
+   return withDestination(record);
   }
   const normalized=normalizeAction(body);
   if(['pay','cancel'].includes(normalized.action)){
    const batch=await batchOf(c,normalized.action,normalized.id);
-   if(!batch?.missing)return unwrap(batch);
+   if(!batch?.missing)return withDestination(unwrap(batch));
    if((await batchOf(c,'parent',normalized.id))?.checkoutId)throw fail(409,'demo_commerce_batch_required');
   }
   const response=unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
@@ -180,6 +191,6 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    const parent=await batchOf(c,'parent',normalized.id);
    if(parent?.checkoutId)response.order.checkoutId=parent.checkoutId;
   }
-  return response;
+  return withDestination(response);
  });
 }

@@ -220,6 +220,44 @@ function fill(){
 }
 const eligibleDemo=q=>q?.currency==='GEL'&&Number.isSafeInteger(q.totalMinor)&&q.totalMinor>=1&&q.totalMinor<=10000000;
 const commerceUrl='/api/v1/account/local-commerce';
+const addressFields=Object.freeze({
+ recipient:['მიმღების სახელი და გვარი','text','shipping name',80],
+ street:['ქუჩა, სახლისა და ბინის ნომერი','text','shipping street-address',160],
+ phone:['მიმღების ტელეფონი','tel','shipping tel',32],
+ postalCode:['საფოსტო ინდექსი (არასავალდებულო)','text','shipping postal-code',4]
+});
+function deliveryDetails(c){
+ const draftAddress=c.shippingDraft||{};
+ const recipient=String(draftAddress.recipient||'').trim(),street=String(draftAddress.street||'').trim(),
+  tel=String(draftAddress.phone||'').trim(),postalCode=String(draftAddress.postalCode||'').trim();
+ const phone=tel.replace(/[ ()-]/g,'');
+ const textOk=(v,min,max)=>[...v].length>=min&&[...v].length<=max&&!/[\u0000-\u001f\u007f-\u009f]/u.test(v);
+ if(!textOk(recipient,2,80))return {field:'recipient',message:'მიუთითე მიმღების სახელი და გვარი.'};
+ if(!textOk(street,5,160))return {field:'street',message:'მიუთითე სრული მისამართი.'};
+ if(!/^\+?\d{7,15}$/.test(phone))return {field:'phone',message:'მიუთითე ტელეფონის ნომერი, 7–15 ციფრით.'};
+ if(postalCode&&!/^\d{4}$/.test(postalCode))return {field:'postalCode',message:'საფოსტო ინდექსი 4 ციფრი უნდა იყოს.'};
+ return {address:{recipient,street,phone,postalCode}};
+}
+function shippingFields(c,disabled){
+ const values=c.shippingDraft||{};
+ const inputs=Object.entries(addressFields).map(([field,[label,type,autocomplete,max]])=>
+  '<label'+(field==='street'?' class="se-pay-address-street"':'')+'>'+label+
+  '<input type="'+type+'" autocomplete="'+autocomplete+'" data-delivery-address-field="'+field+'"'+
+  (field==='postalCode'?' inputmode="numeric"':' required')+' maxlength="'+max+'"'+disabled+
+  ' value="'+safe(String(values[field]||''))+'"></label>').join('');
+ return '<fieldset class="se-pay-address"><legend>საკურიერო მისამართი</legend>'+
+  '<p>მისამართს შეკვეთის მიწოდებისთვის ვიყენებთ. ფასის შემოწმებისას ეს მონაცემები არ იგზავნება.</p>'+
+  '<div class="se-pay-fields-grid">'+inputs+'</div><p data-delivery-address-error role="alert"></p></fieldset>';
+}
+function captureShipping(c){
+ const value={};
+ for(const input of root.querySelectorAll('[data-delivery-address-field]')){
+  const field=input.dataset.deliveryAddressField;
+  if(Object.hasOwn(addressFields,field))value[field]=input.value.slice(0,addressFields[field][3]);
+ }
+ if(Object.keys(value).length)c.shippingDraft=value;
+}
+
 const localResponse=r=>r?.mode==='demo'&&r.paymentProvider==='local';
 const cities={tbilisi:'თბილისი',kutaisi:'ქუთაისი',batumi:'ბათუმი'};
 const demoOptions=d=>{
@@ -245,6 +283,9 @@ const getDemoError=e=>({
  demo_commerce_shipping_unavailable:'ამ ქალაქისთვის ყველა მაღაზიას მიწოდების ტარიფი არ აქვს. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
  shipping_unavailable:'ამ ქალაქში კურიერის ტარიფი მიუწვდომელია. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
  local_commerce_shipping_unavailable:'ამ ქალაქისთვის ყველა მაღაზიას მიწოდების ტარიფი არ აქვს. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
+ local_commerce_address_required:'საკურიერო მიწოდებისთვის საჭიროა მიმღების მისამართი.',
+ local_commerce_address_invalid:'გადაამოწმე სახელი, მისამართი, ტელეფონი და საფოსტო ინდექსი.',
+ local_commerce_address_conflict:'მისამართი უკვე შენახულ შეკვეთას არ ემთხვევა. გადაამოწმე იგივე მონაცემები.',
  local_commerce_inventory_conflict:'მარაგის ჩანაწერი ვერ განახლდა. შეკვეთა აღარ დაადასტურო, სანამ მონაცემები არ განახლდება.',
  local_commerce_stock_unverified:'ამ ნივთის მარაგი ჯერ არ დადასტურებულა. აირჩიე სხვა ნივთი ან მოგვიანებით სცადე.',
  local_commerce_invalid:'ეს არჩევანი აღარ მოქმედებს. გადაამოწმე შეკვეთის პირობები.',
@@ -310,6 +351,7 @@ function fillCard(){
   (options.delivery==='courier'?'<label>მიწოდების ქალაქი<select aria-label="მიწოდების ქალაქი" data-demo-option="city"'+disable+'>'+
    '<option value=""'+selected(options.city,'')+'>აირჩიე ქალაქი</option>'+
    Object.entries(cities).map(([v,n])=>'<option value="'+v+'"'+selected(options.city,v)+'>'+n+'</option>').join('')+'</select></label>':'')+'</div>'+
+  (options.delivery==='courier'&&!demo?.created?shippingFields(c,busy?' disabled':''):'')+
   '</section>';
  const payment='<section class="se-pay-fields se-pay-section se-pay-local">'+step(2,'ანგარიშსწორება')+
   '<div class="se-pay-local-status"><span aria-hidden="true">✓</span><div><strong>ადგილობრივი დადასტურება</strong>'+
@@ -341,6 +383,7 @@ function demoLines(lines){
  return '<ul class="se-pay-selection" aria-label="არჩეული ნივთები">'+lines.map(l=>'<li>'+safe(l.title)+' · '+safe(String(l.quantity))+' ცალი</li>').join('')+'</ul>';
 }
 function eta(q){
+ if(q.delivery==='pickup')return '<p class="se-pay-eta">გატანის ადგილსა და დროს მაღაზია დაადასტურებს.</p>';
  const {minDays,maxDays}=q;
  if(!Number.isInteger(minDays)||!Number.isInteger(maxDays)||minDays<0||maxDays<minDays||maxDays>90)return '';
  const label=minDays===0&&maxDays===1?'დღეს ან მომდევნო სამუშაო დღეს':minDays===0&&maxDays===0?'დღეს':
@@ -360,6 +403,7 @@ function demoTotals(q){
 async function quoteDemo(c){
  if(!demoLive(c)||!c.actor||c.busy||c.demoQuoting||draftPending(c.d))return;
  const options=demoOptions(c.d);if(options.delivery==='courier'&&!options.city)return;
+ captureShipping(c);
  c.demoQuoting=true;c.demoQuote=null;c.demoQuoteError='';api.render();
  try{
   const result=await request({action:'quote',items:c.d.items,...options},AbortSignal.any([c.controller.signal,AbortSignal.timeout(10000)]),commerceUrl);
@@ -379,6 +423,19 @@ async function quoteDemo(c){
 async function payDemo(c){
  const old=draftPending(c.d)?c.d.demo:null,q=old?.quote||c.demoQuote;
  if(!demoLive(c)||!c.actor||!quoteOk(q)||c.busy||c.demoQuoting||c.d.demo?.state==='paid'&&c.d.demo.protocol===2)return;
+ const options=demoOptions(c.d);
+ let deliveryAddress;
+ if(!old?.created&&options.delivery==='courier'){
+  captureShipping(c);
+  const fields=deliveryDetails(c);
+  if(!fields.address){
+   const el=root.querySelector('[data-delivery-address-error]');
+   if(el)el.textContent=fields.message;
+   root.querySelector('[data-delivery-address-field="'+fields.field+'"]')?.focus();
+   return;
+  }
+  deliveryAddress=fields.address;
+ }
  c.busy=true;c.demoError='';
  const id=old?.id||crypto.randomUUID();
  const demo=c.d.demo={protocol:2,id,quote:q,state:old?.state||'pending',created:old?.created===true};
@@ -386,9 +443,9 @@ async function payDemo(c){
  const signal=AbortSignal.any([c.controller.signal,AbortSignal.timeout(14000)]);
  try{
   if(!demo.created){
-   const initial=await request({action:'create',id,items:c.d.items,...demoOptions(c.d),expected:q.token},signal,commerceUrl);
+   const initial=await request({action:'create',id,items:c.d.items,...options,expected:q.token,...(deliveryAddress?{deliveryAddress}:{})},signal,commerceUrl);
    if(!localResponse(initial)||initial.order?.id!==id)throw Error('request_failed');
-   demo.created=true;save();
+   demo.created=true;c.shippingDraft=null;deliveryAddress=undefined;save();
   }
   if(!demoLive(c))return;
   const result=await request({action:'pay',id},signal,commerceUrl);
@@ -398,7 +455,7 @@ async function payDemo(c){
   if(['declined','expired'].includes(state)){
    c.d.demo=null;c.demoError=state;if(state==='expired')c.demoQuote=null;
   }else if(state==='paid'){
-   demo.state='paid';c.d.at=Date.now();
+   demo.state='paid';c.shippingDraft=null;c.d.at=Date.now();
   }else{demo.state=state;}
   save();
  }catch(e){
@@ -437,12 +494,18 @@ root.addEventListener('click',e=>{
   const el=button.closest('dialog');el?.close();el?.remove();(root.querySelector('[data-checkout-action="pay-demo"]:not(:disabled)')||root.querySelector('[data-checkout-action="quote-demo"]'))?.focus();
  }
 });
+root.addEventListener('input',e=>{
+ const c=context,field=e.target.dataset?.deliveryAddressField;
+ if(!c||!field||!Object.hasOwn(addressFields,field)||!demoLive(c)||c.busy)return;
+ (c.shippingDraft??={})[field]=e.target.value.slice(0,addressFields[field][3]);
+ const status=root.querySelector('[data-delivery-address-error]');if(status)status.textContent='';
+});
 root.addEventListener('change',e=>{
  const c=context,el=e.target;
  if(!el.matches?.('[data-demo-option]')||!demoLive(c)||c.busy||c.demoQuoting||draftPending(c.d))return;
  const key=el.dataset.demoOption, options=demoOptions(c.d);
  switch(key){
-  case 'delivery':if(!['courier','pickup'].includes(el.value))return;options.delivery=el.value;if(el.value==='pickup')options.city='';break;
+  case 'delivery':if(!['courier','pickup'].includes(el.value))return;options.delivery=el.value;if(el.value==='pickup'){options.city='';c.shippingDraft=null;}break;
   case 'city':options.city=Object.hasOwn(cities,el.value)?el.value:'';break;
   default:return;
  }
