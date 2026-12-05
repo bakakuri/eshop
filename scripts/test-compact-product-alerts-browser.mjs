@@ -48,7 +48,8 @@ try {
  const alerts=page.locator('details[data-detail-panel="product-alerts"]');
  const trust=page.getByRole('link',{name:/გამყიდველის პროფილი/});
  await trust.waitFor();
- assert.ok(await trust.evaluate(el=>el.offsetWidth < el.parentElement.clientWidth*.85));
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-seller-trust-link]')).display==='inline-flex');
+ assert.ok(await trust.evaluate(el=>el.offsetWidth < el.parentElement.clientWidth&&el.offsetHeight>=44));
  assert.equal(await alerts.getAttribute('open'),null);
  await alerts.locator('summary').click();
  const variant=alerts.getByLabel('ზომა, ფერი ან სხვა ვარიანტი');
