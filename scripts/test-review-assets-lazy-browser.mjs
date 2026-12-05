@@ -7,7 +7,8 @@ const root=new URL('../public/',import.meta.url), origin='https://review-assets.
 const actor='11111111-1111-4111-8111-111111111111', reviewId='22222222-2222-4222-8222-222222222222';
 const p={id:'fixture-keyboard',title:'Fixture keyboard',category:'keyboard',categoryId:'keyboard',images:['brand-bags.png'],image:'brand-bags.png',price:89,stock:10,currency:'GEL',status:'active'};
 const categories=[{id:'keyboard',root_id:'keyboard',parent_id:null,title:'კლავიატურები',enabled:true}];
-const focusedAssets=['/demo-product-reviews.css','/demo-product-reviews.js','/review-votes-ui.js','/review-votes.css'].sort();
+const focusedAssets=['/review-votes-ui.js','/review-votes.css'].sort();
+const retiredAssets=['/demo-product-reviews.css','/demo-product-reviews.js'];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];
 async function fixture(signedIn){
@@ -24,9 +25,9 @@ async function fixture(signedIn){
    if(u.searchParams.get('view')==='review-votes')return route.fulfill({json:{votes:[{reviewId,up:2,down:1,mine:null}]}});
    return route.fulfill({json:{total:1,rating:4,reviews:[{id:reviewId,rating:4,text:'Sample review',createdAt:'2026-12-01'}]}});
   }
-  if(path==='/api/v1/account/demo-product-reviews')return route.fulfill({json:{mode:'demo',eligible:true,review:null}});
+  if(path==='/api/v1/account/demo-product-reviews')errors.push('Private simulation review fetched by public storefront');
   if(path.startsWith('/api/'))return route.fulfill({status:404,json:{error:'fixture_only'}});
-  if(focusedAssets.includes(path))assets.push(path);
+  if(focusedAssets.includes(path)||retiredAssets.includes(path))assets.push(path);
   const asset=path==='/'?'index.html':path.slice(1);
   try{
    return await route.fulfill({body:await readFile(new URL(asset,root)),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.woff2':'font/woff2'}[extname(asset)]||'application/octet-stream'});
@@ -47,7 +48,8 @@ try{
 
  const buyer=await fixture(true);
  await buyer.page.goto(origin+'/#/reviews?id='+p.id+'&demoReview=1');
- await buyer.page.locator('#se-demo-product-review').getByRole('heading',{name:'სატესტო შეფასება და კომენტარი'}).waitFor();
+ await buyer.page.getByText('Sample review',{exact:true}).waitFor();
+ assert.equal(await buyer.page.locator('#se-demo-product-review').count(),0,'legacy deep link cannot open simulated feedback on the public store');
  await buyer.page.locator('button[data-vote-choice=up]').waitFor();
  assert.deepEqual(buyer.assets.sort(),focusedAssets);
  await buyer.page.evaluate(id=>location.hash='/detail?id='+id,p.id);
@@ -55,5 +57,5 @@ try{
  assert.deepEqual(buyer.assets.sort(),focusedAssets,'no repeated asset download during navigation');
  await buyer.page.close();
  assert.deepEqual(errors,[]);
- console.log('PASS production review assets: excluded from mobile Home; vote controls on detail; signed-in demo review deep link; shared assets loaded once.');
+ console.log('PASS production review assets: excluded from mobile Home; vote controls on detail; retired simulator absent even on legacy links; shared assets loaded once.');
 }finally{await browser.close();}
