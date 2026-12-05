@@ -90,9 +90,15 @@ pickup (without a tracking code), and the buyer can confirm collection.
 ## Pre-launch sign-off: delivery, returns, and data
 
 Run `node backend/test/prelaunch-delivery-smoke.mjs` for pickup and courier
-logic; add `--main-read-only` to check the published Tbilisi quote and verify
-that payment mode remains off. The public check performs two GETs and never
-records a checkout.
+logic; add `--main-read-only` to check that the unconfirmed Tbilisi courier
+option is not offered for the pilot listing and payment mode remains off.
+Use `--main-read-only --expect-courier` only after a confirmed courier rate is
+enabled. The public check performs two GETs and never records a checkout.
+
+For the initial pickup pilot, retain the courier rate settings for later
+confirmation, but leave that rate disabled for the pilot store. This does
+not add pickup slots or publish a collection address; record the seller's
+agreed point and availability before accepting the first pickup order.
 
 | Item | Require before accepting real orders | Evidence for the isolated rehearsal |
 | --- | --- | --- |

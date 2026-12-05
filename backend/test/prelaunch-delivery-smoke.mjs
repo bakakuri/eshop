@@ -32,10 +32,15 @@ if(process.argv.includes('--main-read-only')){
  const search=new URLSearchParams({country:'GE',city:'თბილისი',productId:'product-easyshop-iphone-18-pro-max-256'});
  const [quote,checkout]=await Promise.all([read('/api/v1/marketplace/delivery-quote?'+search),read('/api/v1/stripe/mode')]);
  assert.equal(checkout.mode,'off','Main must remain off for real payments during this check');
- assert.equal(quote.status,'available');
- const rate=quote.options.find(r=>r.method==='courier'&&r.currency==='GEL');
- assert.ok(rate&&Number.isFinite(rate.fee)&&rate.fee>=0&&Number.isInteger(rate.minDays)&&
-  Number.isInteger(rate.maxDays)&&rate.maxDays>=rate.minDays&&rate.minDays>=0&&rate.maxDays<=365,
-  'Expected a well-formed configured rate and delivery window');
- console.log('PASS Main configured courier: ₾'+rate.fee+', '+rate.minDays+'–'+rate.maxDays+' days; payment mode off; no orders touched');
+ if(process.argv.includes('--expect-courier')){
+  assert.equal(quote.status,'available');
+  const rate=quote.options.find(r=>r.method==='courier'&&r.currency==='GEL');
+  assert.ok(rate&&Number.isFinite(rate.fee)&&rate.fee>=0&&Number.isInteger(rate.minDays)&&
+   Number.isInteger(rate.maxDays)&&rate.maxDays>=rate.minDays&&rate.minDays>=0&&rate.maxDays<=365,
+   'Expected a well-formed configured rate and delivery window');
+  console.log('PASS Main configured courier: ₾'+rate.fee+', '+rate.minDays+'–'+rate.maxDays+' days; payment mode off; no orders touched');
+ }else{
+  assert.deepEqual(quote,{status:'unavailable',options:[]},'Do not offer unconfirmed courier during the pickup pilot');
+  console.log('PASS Main pickup pilot: unconfirmed courier unavailable; payment mode off; no orders touched');
+ }
 }
