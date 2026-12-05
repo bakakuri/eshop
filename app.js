@@ -1873,7 +1873,9 @@
       state.catalogStatus==='loading'?'კატეგორიები იტვირთება…':'კატეგორიები ჯერ არ არის დამატებული.';
     return '<main class="screen has-nav ref-screen ref-categories">'+
       referenceCompactHeading('კატეგორიები')+
-      referenceSearchBox()+(cloud?carouselSlot('კატეგორიების ბანერები'):
+      referenceSearchBox()+(window.ShopEasyCloudBackend&&display.some(([,label])=>label==='ელექტრონიკა')?
+        '<a class="ref-primary" href="/model-catalog.html">ელექტრონიკის მოდელების ცნობარი →</a>':'')+
+      (cloud?carouselSlot('კატეგორიების ბანერები'):
       '<button type="button" class="ref-category-promo" data-act="browse-all">'+
       '<div><span>⚡ ShopEasy არჩევანი</span><strong>ყველაფერი შენთვის</strong><small>იპოვე სასურველი ერთ სივრცეში</small>'+
       '<b class="ref-cta-small">დათვალიერება →</b></div>'+photo('shopping-bags.png')+'</button>')+
