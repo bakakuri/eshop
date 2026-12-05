@@ -2,6 +2,9 @@
  'use strict';
  const api=window.ShopEasyStudio;
  if(!api||!window.ShopEasyPublicStore)return;
+ const cardOrders=window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
+ const legacyPaymentAction=body=>['offer_terms','confirm_terms','renew_hold'].includes(body.action)||
+  body.action==='milestone'&&['awaiting_payment','paid'].includes(body.status);
  const s=api.safe,endpoint='/api/v1/account/purchase-chats',intentKey='se_purchase_intent_v1';
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const listCursor=/^[A-Za-z0-9_-]{1,180}$/;
@@ -104,8 +107,9 @@
  async function afterLogin(){
   const intent=takeIntent();
   if(window.ShopEasyCheckout?.resumeAfterLogin())return;
-  if(intent?.type==='cart'){api.go('cart');api.toast('გადაამოწმე კალათა და ისევ მონიშნე ის ნივთები, რომლებიც ერთად გინდა განიხილო');return;}
+  if(!cardOrders&&intent?.type==='cart'){api.go('cart');api.toast('გადაამოწმე კალათა და ისევ მონიშნე ის ნივთები, რომლებიც ერთად გინდა განიხილო');return;}
   if(intent?.type==='inbox'){api.go('purchase-chats');return;}
+  if(cardOrders){api.go('profile');return;}
   if(intent?.type==='product'){
    let target=api.restorePurchaseDetail(intent);
    if(!target){try{await api.reloadLocalCatalog();target=api.restorePurchaseDetail(intent);}catch{}}
@@ -246,6 +250,7 @@
  const safeDateOnly=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')&&Number.isFinite(Date.parse(value))?dateOnly.format(new Date(value)):'';
  const usesTerms=t=>t.orderTools&&(t.product?.termsVersion===2||t.proposal||t.canOfferTerms);
  function allowedOrderAction(t,kind){
+  if(cardOrders&&['terms','quote','renew'].includes(kind))return false;
   return kind==='terms'?t.canOfferTerms===true:
    kind==='line-return'?t.canCreatePartialReturn===true&&returnLines(t).some(row=>row.remaining>0):
    kind==='complaint'?t.canCreateComplaint===true:kind==='complaint-review'?t.canReviewComplaint===true:
@@ -297,7 +302,7 @@
    dataRow('გაგზავნის ბოლო დღე',safeDateOnly(a.dispatchBy))+
    dataRow('გამყიდველის საგარანტიო პირობები',p.warranty||'გამყიდველს საგარანტიო პირობები არ მიუთითებია')+dataRow('გადახდის პირობები',a.paymentTerms)+dataRow('გამყიდველმა დაადასტურა',date(p.sellerConfirmedAt))+
    dataRow('მყიდველი',p.buyerConfirmedAt?'დაადასტურა: '+date(p.buyerConfirmedAt):'დადასტურების მოლოდინშია')+'</dl>'+
-   (t.canConfirmTerms?btn('ვეთანხმები ამ პირობებს','purchase-chat-confirm-terms'):'')+'</section>';
+   (!cardOrders&&t.canConfirmTerms?btn('ვეთანხმები ამ პირობებს','purchase-chat-confirm-terms'):'')+'</section>';
  }
  function returnLines(t){
   return (Array.isArray(t.items)?t.items:[]).map((x,line)=>{
@@ -386,20 +391,20 @@
   const t=c.data?.thread||{},ix=purchaseStages.findIndex(([state])=>state===t.milestone);if(ix<0)return '';
   const next=Object.hasOwn(purchaseActions,t.nextMilestone)?t.nextMilestone:'';
   const isExpired=t.milestone==='awaiting_payment'&&(t.holdState==='expired'||(t.holdExpiresAt&&Date.parse(t.holdExpiresAt)<=Date.now()));
-  const stage=(isExpired||t.cancellation?.status==='approved'||(usesTerms(t)&&next==='awaiting_payment'))?'':next;
+  const stage=(isExpired||t.cancellation?.status==='approved'||(usesTerms(t)&&next==='awaiting_payment')||(cardOrders&&['awaiting_payment','paid'].includes(next)))?'':next;
   const formKind=allowedOrderAction(t,c.orderForm)?c.orderForm:'';
   const cancelled=t.cancellation?.status==='approved';
   return '<section class="se-chat-milestones" aria-labelledby="se-chat-milestone-title"><header><h2 id="se-chat-milestone-title" tabindex="-1">შეკვეთის ეტაპები</h2>'+
    '<small>'+(cancelled?'გაუქმებულია':'ეტაპი '+(ix+1)+' / '+purchaseStages.length)+'</small></header>'+
    '<ol class="se-order-timeline">'+purchaseStages.map(([id,label],i)=>'<li'+(!cancelled&&i===ix?' aria-current="step"':'')+
     ' data-step="'+(i<ix?'done':i===ix&&!cancelled?'active':'later')+'"><span aria-hidden="true">'+(i<ix?'✓':i+1)+'</span>'+s(label)+'</li>').join('')+'</ol>'+
-   holdRecord(t)+termsCard(t)+orderRecord(t)+
+   (cardOrders?'<p>ეს ადრინდელი შეკვეთის მიმოწერაა. გადახდა ჩათში არ ხდება.</p>':'')+holdRecord(t)+termsCard(t)+orderRecord(t)+
    '<div class="se-chat-order-actions">'+
    (stage?'<button type="button" class="se-chat-button main" data-act="purchase-chat-milestone" data-milestone="'+s(stage)+'"'+(c.send?' disabled':'')+'>'+s(purchaseActions[stage])+'</button>':'')+
-   (t.canOfferTerms===true?btn(t.proposal?'პირობების შეცვლა':'პირობების გაგზავნა','purchase-chat-order-open:terms'):'')+
+   (!cardOrders&&t.canOfferTerms===true?btn(t.proposal?'პირობების შეცვლა':'პირობების გაგზავნა','purchase-chat-order-open:terms'):'')+
    (allowedOrderAction(t,'line-return')?btn('ზოგი ნივთის დაბრუნება','purchase-chat-order-open:line-return','soft'):'')+
    (t.canCreateComplaint===true?btn('შეკვეთაზე საჩივარი','purchase-chat-order-open:complaint','soft'):'')+
-   (t.canRenewHold===true?btn('ჯავშნის განახლება','purchase-chat-order-renew'):'')+(t.canCancel===true?btn('გაუქმება','purchase-chat-order-open:cancel','soft'):'')+
+   (!cardOrders&&t.canRenewHold===true?btn('ჯავშნის განახლება','purchase-chat-order-renew'):'')+(t.canCancel===true?btn('გაუქმება','purchase-chat-order-open:cancel','soft'):'')+
    (t.canReturn===true?btn('დაბრუნების მოთხოვნა','purchase-chat-order-open:return','soft'):'')+'</div>'+
    (formKind?orderForm(c,formKind):'')+(c.milestoneError?'<p role="alert">'+s(c.milestoneError)+'</p>':'')+
    requestCard('cancel',t.cancellation,t.canResolveCancellation===true)+requestCard('return',t.returnRequest,t.canResolveReturn===true)+partialCards(t)+complaintCard(t)+'</section>';
@@ -413,7 +418,7 @@
   field?.focus({preventScroll:true});
  }
  async function mutateOrder(c,body,button,confirmation){
-  if(!alive(c)||c.send||!confirm(confirmation))return;
+  if(!alive(c)||c.send||(cardOrders&&legacyPaymentAction(body))||!confirm(confirmation))return;
   const previous=c.request;c.request=null;previous?.abort();
   const control=new AbortController();c.send=control;c.milestoneError='';if(button)button.disabled=true;
   const timeout=setTimeout(()=>control.abort(),10000);
@@ -476,7 +481,7 @@
    '<strong role="status">'+s(progress)+'</strong><p>'+s(hint)+'</p></div>'+
    '<dl class="se-order-totals">'+dataRow('ნივთების ფასი',subtotal||'დასაზუსტებელია')+dataRow('მიწოდება',shipping||'დასაზუსტებელია')+
    (total?dataRow('შეთანხმებული ჯამი',total):'')+'</dl>'+
-   (t.canConfirmTerms?btn('შეთავაზების ნახვა','purchase-chat-jump:terms','soft'):'')+
+   (!cardOrders&&t.canConfirmTerms?btn('შეთავაზების ნახვა','purchase-chat-jump:terms','soft'):'')+
    '<small class="se-order-payment-note">გადახდა ამ გვერდზე არ ხდება.</small></section>';
  }
  function routeView(room){

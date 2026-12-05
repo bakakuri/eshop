@@ -177,6 +177,7 @@
  ];
  const disabledPages=new Set(menu.filter(([p])=>p!=='admin-dashboard'&&!groups.some(g=>g[2].includes(p))).map(([p])=>p));
  const publicMode=()=>window.ShopEasyPublicStore;
+ const stripeOrdersOnly=()=>publicMode()&&window.ShopEasyStripeOrdersOnly===true;
  const visibleAdminLink=id=>['business-tools','admin-promotions','admin-catalog-ops','admin-banners','admin-helpdesk','admin-seller-offers','admin-taxonomy-requests','admin-requests'].includes(id)?publicMode()&&api.state.publicFounder===true:permitted(id);
  const canEditTaxonomy=()=>!publicMode()||api.state.publicFounder===true;
  const catalogCreateLinks={
@@ -184,7 +185,9 @@
   'admin-brands':{route:'admin-brands?new=1',title:'ბრენდის დამატება'}
  };
  const nav=(title,glyph,ids)=>'<section class="se-admin-group"><h2><img alt="" src="/assets/icons/'+glyph+'-purple.png">'+s(title)+'</h2><div>'+ids.filter(visibleAdminLink).map(id=>{
-  const regular='<button type="button" class="se-admin-link" '+(api.state.page===id?'aria-current="page"':'')+' data-act="route:'+id+'">'+s(menu.find(x=>x[0]===id)?.[1]||'პანელი')+' <span aria-hidden="true">›</span></button>';
+  if(stripeOrdersOnly()&&id==='admin-orders'&&founderInboxActive())return '';
+  const label=stripeOrdersOnly()&&id==='admin-orders'?'ძველი შეკვეთების არქივი':menu.find(x=>x[0]===id)?.[1]||'პანელი';
+  const regular='<button type="button" class="se-admin-link" '+(api.state.page===id?'aria-current="page"':'')+' data-act="route:'+id+'">'+s(label)+' <span aria-hidden="true">›</span></button>';
   const create=catalogCreateLinks[id];
   return regular+(founderInboxActive()&&create?'<button type="button" class="se-admin-link" data-act="route:'+s(create.route)+'">'+s(create.title)+' <span aria-hidden="true">+</span></button>':'');
  }).join('')+'</div></section>';
@@ -359,10 +362,13 @@
   const back=btn(hub?'პროფილი':'პანელი',hub?'route:profile':'route:admin-dashboard');
   const bar='<div class="se-admin-bar">'+back+(isPublicHub?'<span class="se-dash-brand"><span class="se-dash-brand-mark"><img alt="" src="/assets/icons/grid-white.png"></span><span><strong>ShopEasy</strong><small>ადმინისტრაცია</small></span></span>':'<span>ShopEasy <b>მართვა</b></span>')+requests+'</div>';
   const intro='<header class="se-admin-intro"><div><p>'+ (api.state.publicFounder?'დამაარსებლის სივრცე':'მართვის სივრცე')+'</p><h1>'+s(title)+'</h1>'+(isPublicHub?'<span>მაღაზიის მართვა ერთ სივრცეში</span>':'')+'</div><img alt="" src="/assets/img/37_analytics_3d.png"></header>';
-  const orderActions=isPublicHub&&api.state.publicFounder===true?'<section class="se-dash-order-workspace" aria-labelledby="se-dash-orders"><header><h2 id="se-dash-orders">ადგილობრივი შეკვეთები</h2><p>შეკვეთები ადგილობრივად დასტურდება. საბარათე გადახდა გამორთულია.</p></header>'+
+  const orderActions=isPublicHub&&founderInboxActive()?'<section class="se-dash-order-workspace" aria-labelledby="se-dash-orders"><header><h2 id="se-dash-orders">'+
+   (stripeOrdersOnly()?'ონლაინ შეკვეთები':'ადგილობრივი შეკვეთები')+'</h2><p>'+
+   (stripeOrdersOnly()?(window.ShopEasyStripeSandbox===true?'Stripe Checkout-ის სატესტო რეჟიმი. რეალური თანხა არ ჩამოიჭრება.':'საბარათე გადახდა ჯერ არ არის ჩართული. ახალი შეკვეთები დროებით ვერ დადასტურდება.'):'შეკვეთები ადგილობრივად დასტურდება. საბარათე გადახდა გამორთულია.')+'</p></header>'+
    '<nav aria-label="შეკვეთების მალსახმობები"><a href="#/demo-order-queue">სამუშაო რიგი <span aria-hidden="true">›</span></a>'+
-   '<a href="#/demo-admin-orders">ყველა შეკვეთა <span aria-hidden="true">›</span></a>'+
-   '<a href="#/order-notifications" data-demo-notice-link>შეტყობინებები <span aria-hidden="true">›</span></a></nav></section>':'';
+   '<a href="#/demo-admin-orders">'+(stripeOrdersOnly()?'ონლაინ შეკვეთების სია':'ყველა შეკვეთა')+' <span aria-hidden="true">›</span></a>'+
+   '<a href="#/order-notifications" data-demo-notice-link>შეტყობინებები <span aria-hidden="true">›</span></a></nav>'+
+   (stripeOrdersOnly()?'<details><summary>ძველი შეკვეთების არქივი</summary><nav aria-label="ძველი შეკვეთების ჩანაწერები"><a href="#/admin-orders">ძველი შეკვეთები <span aria-hidden="true">›</span></a><a href="#/purchase-chats">წინა მიმოწერა <span aria-hidden="true">›</span></a></nav></details>':'')+'</section>':'';
   const links=hub&&menus?(isPublicHub?'<section class="se-dash-directory" aria-labelledby="se-dash-modules"><header class="se-dash-section-head"><div><p>სამუშაო ხელსაწყოები</p><h2 id="se-dash-modules">მართვის მოდულები</h2></div></header><div class="se-admin-groups">'+menus+'</div></section>':'<div class="se-admin-groups">'+menus+'</div>'):'';
   return '<main class="screen p4-screen p4-admin-screen has-nav se-admin'+(isPublicHub?' se-dash':'')+'">'+bar+intro+orderActions+'<div class="se-admin-content">'+body+'</div>'+links+tail+(hub&&publicMode()&&api.state.publicFounder?pending:'')+(hub&&!publicMode()?nav('დამატებითი მოდულები','grid',[...disabledPages]):'')+'</main>';
  };
@@ -466,7 +472,7 @@
   const items=[
    permitted('admin-products')?shortcut('plus','პროდუქტის დამატება','ახალი პროდუქტის ფორმა','local-admin-new-product',true):'',
    permitted('admin-sellers')?shortcut('package','მაღაზიების განაცხადები',pending?pending+' განსახილველი':'ახალი განაცხადი არ არის','route:'+inboxPath):'',
-   permitted('admin-orders')?shortcut('truck','შეკვეთები',(data.orders?.length||0)+' შეკვეთა','route:admin-orders'):''
+   permitted('admin-orders')&&!stripeOrdersOnly()?shortcut('truck','შეკვეთები',(data.orders?.length||0)+' შეკვეთა','route:admin-orders'):''
   ].join('');
   return items?'<section class="se-admin-quick" aria-label="სწრაფი მოქმედებები">'+items+'</section>':'';
  };
@@ -482,7 +488,7 @@
  const queues=()=>{
   const cards=[
    permitted('admin-sellers')&&Array.isArray(data.sellers)?shortcut('package','განსახილველი განაცხადები',data.sellers.filter(storeNeedsReview).length+' განაცხადი','route:admin-sellers?filter=pending'):'',
-   permitted('admin-orders')&&Array.isArray(data.orders)?shortcut('truck','მოსამზადებელი ან გასაგზავნი',data.orders.filter(orderNeedsAction).length+' შეკვეთა','route:admin-orders?filter=attention'):'',
+   !stripeOrdersOnly()&&permitted('admin-orders')&&Array.isArray(data.orders)?shortcut('truck','მოსამზადებელი ან გასაგზავნი',data.orders.filter(orderNeedsAction).length+' შეკვეთა','route:admin-orders?filter=attention'):'',
    permitted('admin-inventory')&&Array.isArray(data.products)?shortcut('grid','დაბალი მარაგი',data.products.filter(productLow).length+' პროდუქტი · 0–9 ხელმისაწვდომი','route:admin-inventory?filter=low'):''
   ].join('');
   return cards?'<section aria-labelledby="admin-queues-heading"><div class="se-admin-section-head"><h2 id="admin-queues-heading">საჭირო მოქმედებები</h2></div><div class="se-admin-quick">'+cards+'</div></section>':'';
@@ -496,11 +502,11 @@
  const dashboardSection=(key,kicker,title,body,extra='')=>'<section class="se-dash-section '+extra+'" aria-labelledby="se-dash-'+key+'"><header class="se-dash-section-head"><div><p>'+s(kicker)+'</p><h2 id="se-dash-'+key+'">'+s(title)+'</h2></div></header>'+body+'</section>';
  function dashboard(){
   const founder=founderInboxActive();
-  const metrics=[['პროდუქტები','package','admin-products',data.products],['კატეგორიები','grid','admin-categories',data.categories],['შეკვეთები','truck','admin-orders',data.orders],['მომხმარებლები','user','admin-customers',data.users]].map(x=>dashboardTile(...x)).join('');
+  const metrics=[['პროდუქტები','package','admin-products',data.products],['კატეგორიები','grid','admin-categories',data.categories],['შეკვეთები','truck','admin-orders',stripeOrdersOnly()?null:data.orders],['მომხმარებლები','user','admin-customers',data.users]].map(x=>dashboardTile(...x)).join('');
   const forms=founder?shortcut('package','განაცხადების ერთიანი რიგი',unifiedInboxNote(),'route:'+inboxPath,true,true)+
    (permitted('admin-products')?shortcut('plus','პროდუქტის დამატება','ახალი ჩანაწერი','local-admin-new-product'):'')+(api.founderTaxonomyShortcut?.()||'')+
    shortcut('bell','მხარდაჭერა','მიმართვები და პასუხები','route:admin-helpdesk')+
-   shortcut('mail','ყიდვის ჩატები','შეკვეთის მიმოწერა','route:purchase-chats'):'';
+   (stripeOrdersOnly()?'':shortcut('mail','ყიდვის ჩატები','შეკვეთის მიმოწერა','route:purchase-chats')):'';
   const top=founder?dashboardSection('inbox','მართვის ცენტრი','განაცხადები და სწრაფი მოქმედებები','<div class="se-dash-shortcuts">'+forms+'</div>','se-dash-primary'):(shortcuts()+queues());
   const stats=metrics?dashboardSection('metrics','სურათი ახლა','მიმოხილვა','<div class="se-dash-metrics">'+metrics+'</div><button class="se-dash-refresh" type="button" data-act="local-admin-refresh"><img alt="" src="/assets/icons/refresh-purple.png"> განახლება</button>','se-dash-overview'):'';
   return top+stats+(founder?'<div class="se-dash-today" data-founder-today role="region" aria-label="დღის დავალებები"></div>':'');
@@ -545,7 +551,8 @@
    const currency=record.currency||api.state.catalogCurrency||'GBP';
    const sellers=(data.sellers||[]).filter(shop=>shop.status==='approved'||shop.id===record.sellerId);
    const specs=Object.entries(record.specifications||{}).map(([key,value])=>key+': '+value).join('\n');
-   const sellerField=api.state.publicFounder?select('sellerId','პასუხისმგებელი მაღაზია',[['','მაღაზიის გარეშე'],...sellers.map(shop=>[shop.id,shop.name+(shop.status==='approved'?'':' (არ არის აქტიური)')])],record.sellerId||'')+'<p>ყიდვის ჩატი ხელმისაწვდომია შესაბამისი დამტკიცებული მაღაზიის პროდუქტებისთვის.</p>':'';
+   const sellerField=api.state.publicFounder?select('sellerId','პასუხისმგებელი მაღაზია',[['','მაღაზიის გარეშე'],...sellers.map(shop=>[shop.id,shop.name+(shop.status==='approved'?'':' (არ არის აქტიური)')])],record.sellerId||'')+
+    '<p>'+(stripeOrdersOnly()?'ონლაინ შესაკვეთად პროდუქტს დამტკიცებული მაღაზია და ხელმისაწვდომი მარაგი სჭირდება.':'ყიდვის ჩატი ხელმისაწვდომია შესაბამისი დამტკიცებული მაღაზიის პროდუქტებისთვის.')+'</p>':'';
 
    fields='<h2 class="se-admin-form-title">'+(existing?'პროდუქტის რედაქტირება':'ახალი პროდუქტი')+'</h2>'+input('title','დასახელება',record.title||'','text','required')+input('sku','SKU',record.sku||'','text',publicMode()&&record.sellerId?'required readonly':'required')+input('price','ფასი '+currency,record.price??0,'number','min="0" step="0.01" required')+input('stock','სრული მარაგი',record.stock??0,'number','min="0" step="1" required')+input('weightGrams','წონა (გრამი, სურვილისამებრ)',record.weightGrams??'','number','min="1" max="10000000" step="1"')+select('categoryId','კატეგორია',productCategoryChoices(),record.categoryId)+(publicMode()&&api.state.publicFounder?'<small>„დამალულია“ მონიშნულ კატეგორიაში მომზადებული პროდუქტი გამოჩნდება კატეგორიის გამოქვეყნების შემდეგ.</small>':'')+(publicMode()?'<div data-admin-brand-picker><b>ბრენდი</b>'+adminBrandPicturePicker(adminProductBrandOptions(record.categoryId??data.categories.find(c=>c.enabled)?.id,record),record.brandId??'none')+'</div>':select('brandId','ბრენდი',data.brands.filter(b=>b.enabled).map(b=>[b.id,b.name]),record.brandId))+select('status','სტატუსი',[['draft','მონახაზი'],['active','აქტიური'],['archived','არქივი']],record.status||'draft')+sellerField+input('description','აღწერა',record.description||'')+'<details class="se-admin-form-details"><summary>ფოტოები და დამატებითი მონაცემები</summary><div>'+input('id','ID',record.id||'','text',existing?'readonly':'placeholder="ავტომატური ID"')+input('oldPrice','ძველი ფასი '+currency,record.oldPrice??record.price??'','number','min="0" step="0.01"')+'<label class="phase-label">მახასიათებლები<textarea class="phase-input" rows="4" name="specText" maxlength="9500" placeholder="მასალა: ბამბა">'+s(specs)+'</textarea><small>თითო ხაზზე სახელი: მნიშვნელობა. მაქსიმუმ 30.</small></label>'+jsonField('images','ფოტოგალერეა — PNG მისამართები, რიგითობით',record.images?.length?record.images:[record.image||'brand-bags.png'])+'<label class="phase-label">მედიათეკიდან დამატება<select class="phase-input" name="galleryPick"><option value="">აირჩიე PNG</option>'+data.media.filter(m=>!m.archived&&(!m.sellerStoreId||m.sellerStoreId===record.sellerId)).map(m=>'<option value="'+s(m.path)+'">'+s(m.filename)+'</option>').join('')+'</select></label>'+btn('გალერეაში დამატება','local-admin-gallery-add')+'</div></details><details class="se-admin-form-details"><summary>ვარიანტები: ზომა, ფერი და სხვა</summary><div>'+jsonField('optionGroups','ვარიანტების ჯგუფები (ID, label, values)',record.optionGroups||[])+jsonField('variants','კომბინაციები (options, price, oldPrice, stock, images)',record.variants||[])+btn('კომბინაციების გენერირება','local-admin-generate')+'<div style="padding:8px;border:1px solid #c8b0de;border-radius:12px"><b>ჯგუფების სწრაფი რედაქტორი</b>'+input('groupKey','ID (color, size, memory)')+input('groupLabel','დასახელება')+input('groupValues','მნიშვნელობები — მძიმით გამოყოფილი')+btn('ჯგუფის დამატება / განახლება','local-admin-group-save')+btn('ჯგუფის წაშლა ID-ით','local-admin-group-remove')+'</div><div style="padding:8px;border:1px solid #c8b0de;border-radius:12px"><b>კომბინაციის რედაქტორი</b><label>კომბინაცია<select class="phase-input" name="variantPick"></select></label>'+input('variantPrice','ფასი '+currency,0,'number','step="0.01" min="0"')+input('variantOld','ძველი ფასი '+currency,0,'number','step="0.01" min="0"')+input('variantStock','მარაგი',0,'number','step="1" min="0"')+input('variantImages','PNG მისამართები — მძიმით გამოყოფილი')+btn('ჩატვირთვა','local-admin-variant-load')+btn('კომბინაციის შენახვა','local-admin-variant-save')+btn('კომბინაციის წაშლა','local-admin-variant-remove')+'</div>'+'<p>გენერირებული ვარიანტები მიიღებს 0 მარაგს; მიუთითე რეალური რაოდენობა. დაუკონფიგურირებელი კომბინაციები საერთო მარაგს იყენებს.</p>'+'</div></details>';
   }else if(entity==='category'){
@@ -624,6 +631,12 @@
   if(page==='admin-orders'){
    const focus=new URLSearchParams(location.hash.split('?')[1]||'').get('focus');
    const orders=(data.orders||[]).filter(o=>!focus||o.id===focus), attention=queueFilter(page,'attention');
+   if(stripeOrdersOnly())return shell('ძველი შეკვეთების არქივი',
+    '<p>აქ მხოლოდ წინა სისტემის ჩანაწერებია. ახალი შეკვეთები ცალკე პანელში იმართება.</p>'+
+    (founderInboxActive()?btn('ონლაინ შეკვეთები','route:demo-admin-orders'):'')+
+    (focus?btn('არქივის ყველა შეკვეთა','route:admin-orders'):'')+searchBox()+
+    section('ძველი შეკვეთები',filter(orders,o=>o.id+' '+o.email+' '+o.status).map(o=>row(o.id,(o.email?o.email+' · ':'')+pound(Number(o.total_pence)/100,o.currency||'GBP')+' · '+(statusNames[o.status]||o.status))).join('')||
+    '<p class="se-panel-warning" role="status">არქივში შეკვეთა ვერ მოიძებნა.</p>'));
    return shell('შეკვეთები',(focus?btn('ყველა შეკვეთა','route:admin-orders'):'')+queueTabs(page,'attention','მოსამზადებელი ან გასაგზავნი')+searchBox()+section(attention?'მოსამზადებელი ან გასაგზავნი':'შეკვეთების ისტორია',filter(attention?orders.filter(orderNeedsAction):orders,o=>o.id+' '+o.email+' '+o.status).map(o=>row(o.id,(o.email?o.email+' · ':'')+pound(Number(o.total_pence)/100,o.currency||'GBP')+' · '+statusNames[o.status],({processing:['prepared','cancelled'],prepared:['shipped','cancelled'],shipped:['delivered']}[o.status]||[]).filter(t=>t!=='cancelled'||!publicMode()||api.state.localRole==='admin').map(t=>btn(statusNames[t],'local-admin-order:'+o.id+':'+t)).join(''))).join('')||'<p class="se-panel-warning" role="status">შეკვეთები ვერ მოიძებნა.</p>'));
   }
   if(page==='admin-customers'||page==='admin-customer')return shell('მომხმარებლები',searchBox()+section('ანგარიშები',filter(data.users||[],u=>u.email+' '+u.display_name).map(u=>row(u.display_name,u.email+' · '+u.role+' · '+(u.blocked?'დაბლოკილია':'აქტიური'),u.role==='customer'?btn(u.blocked?'განბლოკვა':'დაბლოკვა','local-admin-block:'+u.id+':'+(!u.blocked)):'' )).join('')));
@@ -734,7 +747,7 @@
    }else if(!confirm(b==='rejected'?'უარყოფ ამ განაცხადს?':'შეაჩერებ ამ მაღაზიას?'))return;
    change({entity:'seller',action:'review',data:{id:a,status:b,commissionBps}});return;
   }
-  if(action==='local-admin-order'&&confirm('დავადასტუროთ შეკვეთის სტატუსის ცვლილება?'))change({entity:'order',action:'status',data:{id:a,status:b}});
+  if(action==='local-admin-order'&&!stripeOrdersOnly()&&confirm('დავადასტუროთ შეკვეთის სტატუსის ცვლილება?'))change({entity:'order',action:'status',data:{id:a,status:b}});
  },true);
  document.addEventListener('submit',async e=>{
   if(e.target.id==='se-store-review-form'){

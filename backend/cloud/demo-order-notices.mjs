@@ -8,7 +8,7 @@ const event=v=>{
  return /^[1-9]\d{0,18}$/.test(s)&&BigInt(s)<=9007199254740991n?s:null;
 };
 const statuses={unauthorized:401,forbidden:403,invalid:400,not_found:404,conflict:409};
-export async function demoOrderNotices(pool,user,query,body=null){
+export async function demoOrderNotices(pool,user,query,body=null,{providerScope=null}={}){
  if(!uuid(user?.id))throw error(401,'demo_notice_unauthorized');
  const view=query.get('view')||'notices';let kind=view,data={};
  if(!['notices','summary','queue'].includes(view))throw error(400,'demo_notice_invalid');
@@ -26,9 +26,31 @@ export async function demoOrderNotices(pool,user,query,body=null){
    WHERE shop.public_auth_rate_limits.attempts<60 RETURNING attempts`,[bucket])).rowCount)throw error(429,'try_again_later');
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
-  const r=(await c.query('SELECT shop.demo_order_notices($1,$2::jsonb) AS result',[kind,JSON.stringify(data)])).rows[0]?.result;
-  if(r?.error)throw error(Object.hasOwn(statuses,r.error)?statuses[r.error]:409,'demo_notice_'+r.error);
-  if(!r||r.mode!=='demo')throw error(503,'demo_notice_unavailable');
-  return r;
+  const load=async(action,input={})=>{
+   const r=(await c.query('SELECT shop.demo_order_notices($1,$2::jsonb) AS result',[action,JSON.stringify(input)])).rows[0]?.result;
+   if(r?.error)throw error(Object.hasOwn(statuses,r.error)?statuses[r.error]:409,'demo_notice_'+r.error);
+   if(!r||r.mode!=='demo')throw error(503,'demo_notice_unavailable');
+   return r;
+  };
+  if(!providerScope)return load(kind,data);
+  if(kind==='queue'&&!user.founder)throw error(403,'demo_notice_forbidden');
+  if(['read','read_all'].includes(kind)&&(providerScope==='off'||kind==='read_all'))throw error(409,'demo_notice_conflict');
+  if(providerScope==='off')return kind==='queue'?{mode:'demo',queue:[],counts:{}}:{mode:'demo',notices:[],unreadReplies:0,seenThrough:null};
+  const source=await load(kind==='queue'?'queue':'notices');
+  const records=kind==='queue'?source.queue:source.notices;
+  const {rows}=records.length?await c.query(`SELECT x.id,x.role,shop.stripe_order_aftercare(x.id,x.role) IS NOT NULL AS stripe
+    FROM unnest($1::uuid[],$2::text[]) x(id,role)`,[records.map(x=>x.orderId),records.map(x=>kind==='queue'?'admin':x.role)]):{rows:[]};
+  const matches=new Set(rows.filter(x=>x.stripe===(providerScope==='stripe')).map(x=>x.id+':'+x.role));
+  const result=records.filter(x=>matches.has(x.orderId+':'+(kind==='queue'?'admin':x.role)));
+  if(kind==='read'){
+   if(!result.some(x=>String(x.eventId)===data.eventId))throw error(404,'demo_notice_not_found');
+   return load(kind,data);
+  }
+  if(kind==='queue'){
+   const counts={};for(const x of result)counts[x.kind]=(counts[x.kind]||0)+1;
+   return {mode:'demo',queue:result,counts};
+  }
+  return {mode:'demo',notices:kind==='summary'?[]:result,unreadReplies:result.filter(x=>x.kind==='message'&&!x.read).length,seenThrough:null};
+
  });
 }

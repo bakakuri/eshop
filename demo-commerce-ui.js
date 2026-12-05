@@ -2,6 +2,9 @@
  'use strict';
  const api=window.ShopEasyStudio;
  if(!api||!window.ShopEasyPublicStore)return;
+ const cardOrders=window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
+ const archived=()=>cardOrders&&args().get('view')==='local-history';
+ const currentCopy=()=>window.ShopEasyStripeSandbox===true?'Stripe Sandbox · რეალური თანხა არ ჩამოიჭრება.':'ონლაინ გადახდა ჯერ არ არის ჩართული.';
  const endpoint='/api/v1/account/local-commerce',safe=api.safe;
  const routes={buyer:'demo-orders',seller:'demo-seller-orders',admin:'demo-admin-orders'};
  const titles={buyer:'ჩემი შეკვეთები',seller:'მაღაზიის შეკვეთები',admin:'შეკვეთების მართვა'};
@@ -18,7 +21,7 @@
  const stripeLabel=j=>j&&refundProgress[j.status]?'<p role="status">'+safe(refundProgress[j.status])+'</p>':'';
  const stripeLink=o=>'<a class="btn btn-purple" href="#/stripe-return?order='+safe(o.stripeAftercare.checkoutId||o.id)+'">Stripe-ის სტატუსი</a>';
  const returns={requested:'განხილვაშია',pending:'განხილვაშია',approved:'დადასტურდა',rejected:'უარყოფილია'};
- const errors={unauthorized:'გასაგრძელებლად შედი საკუთარ ანგარიშში.',forbidden:'ამ შეკვეთაზე ამ მოქმედების უფლება არ გაქვს.',not_found:'შეკვეთა ვერ მოიძებნა.',conflict:'ამ ეტაპზე ეს მოქმედება შეუძლებელია. განაახლე შეკვეთა.',invalid:'შეყვანილი მონაცემები გადაამოწმე.',stock:'ხელმისაწვდომი რაოდენობა აღარ არის საკმარისი.',limit:'შეკვეთების ლიმიტი ამოიწურა.',tracking_required:'კურიერისთვის მიუთითე ტრეკინგის კოდი.',return_pending:'ამ შეკვეთაზე ერთ დაბრუნებას უკვე განვიხილავთ.',try_again_later:'დაელოდე და სცადე ხელახლა.'};
+ const errors={stripe_provider_required:'ეს ძველი გადახდის მეთოდი აღარ გამოიყენება.',unauthorized:'გასაგრძელებლად შედი საკუთარ ანგარიშში.',forbidden:'ამ შეკვეთაზე ამ მოქმედების უფლება არ გაქვს.',not_found:'შეკვეთა ვერ მოიძებნა.',conflict:'ამ ეტაპზე ეს მოქმედება შეუძლებელია. განაახლე შეკვეთა.',invalid:'შეყვანილი მონაცემები გადაამოწმე.',stock:'ხელმისაწვდომი რაოდენობა აღარ არის საკმარისი.',limit:'შეკვეთების ლიმიტი ამოიწურა.',tracking_required:'კურიერისთვის მიუთითე ტრეკინგის კოდი.',return_pending:'ამ შეკვეთაზე ერთ დაბრუნებას უკვე განვიხილავთ.',try_again_later:'დაელოდე და სცადე ხელახლა.'};
  Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთზე დასაბრუნებელი ოდენობა არ არის.',batch_required:'დადასტურება საერთო შეკვეთის გვერდიდან მართე.',settlement_not_ready:'წილი ჯერ ვერ აღირიცხება. გადაამოწმე ჩაბარება, დავა და დაბრუნებები.'});
  const lookup=(dictionary,key,fallback)=>Object.hasOwn(dictionary,key)?dictionary[key]:fallback;
  const failText=error=>lookup(errors,String(error||'').replace(/^demo_commerce_/,''),'ვერ შესრულდა. სცადე ხელახლა.');
@@ -46,14 +49,15 @@
  }
  function marks(o){
   const stripePayment={paid:'Stripe-ზე დადასტურებულია',pending:'Stripe-ის გადახდას ელოდება',partially_refunded:'Stripe-ზე ნაწილობრივ დაბრუნებულია',refunded:'Stripe-ზე სრულად დაბრუნებულია'};
-  const label=o.stripeAftercare&&stripePayment[o.paymentStatus]||lookup(payment,o.paymentStatus,'დადასტურების სტატუსი უცნობია');
+  const label=(o.stripeAftercare||o.stripeMode)&&stripePayment[o.paymentStatus]||lookup(payment,o.paymentStatus,'დადასტურების სტატუსი უცნობია');
   return '<div class="se-dco-badges">'+badge(label,o.paymentStatus)+
    (o.fulfillmentStatus?badge(lookup(fulfillment,o.fulfillmentStatus,'მიწოდების სტატუსი უცნობია'),o.fulfillmentStatus):'')+'</div>';
  }
  function shell(title,body,back='profile'){
   return '<main class="screen has-nav se-demo-commerce">'+api.referenceCompactHeading(title,back)+'<div class="se-dco-wrap">'+body+'</div></main>';
  }
- const intro=()=>'<aside class="se-dco-info" aria-label="ანგარიშსწორების რეჟიმი"><span>ადგილობრივი</span><p>'+subject+'</p></aside>';
+ const intro=(legacy=false)=>'<aside class="se-dco-info" aria-label="ანგარიშსწორების რეჟიმი"><span>'+(cardOrders?(legacy?'არქივი':'ონლაინ შეკვეთები'):'ადგილობრივი')+'</span><p>'+
+  (cardOrders&&!legacy?currentCopy():subject)+'</p></aside>';
  const dateTag=v=>localTime(v)?'<time datetime="'+safe(v)+'">'+safe(localTime(v))+'</time>':'';
  let live=null;
  const valid=c=>c&&c===live&&api.state.localUserId===c.actor&&c.key===location.hash;
@@ -61,6 +65,7 @@
  async function request(c,body,cursor){
   const query=new URLSearchParams(c.id?{id:c.id,role:c.role}:{role:c.role});
   if(cursor){query.set('before',cursor.before);query.set('beforeId',cursor.beforeId);}
+  if(!c.id&&!body&&archived())query.set('view','archive');
   const signal=AbortSignal.any([c.controller.signal,AbortSignal.timeout(15000)]);
   const r=await fetch(endpoint+(body?'':'?'+query),{credentials:'same-origin',cache:'no-store',signal,...(body?{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -133,12 +138,12 @@
   return '<li class="se-dco-document"><a href="'+dest+'" class="se-dco-order-link"><img class="se-dco-order-image" src="'+thumbnail(items[0]?.image)+'" alt="" loading="lazy" decoding="async">'+
    '<div><strong>'+safe(first||'შეკვეთა')+'</strong><small>'+
    (items.length>1?num(items.length)+' პოზიცია · ':'')+safe(orderNo(o.id).slice(0,13))+'</small></div><b>'+money(o.totalMinor,o.currency)+'</b></a>'+
-   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+(role!=='buyer'&&o.settlementStatus==='ready'?badge('წილი აღსარიცხია','approved'):'')+dateTag(o.createdAt)+'</div>'+
-   '<footer class="se-dco-card-footer"><span>თანხა არ ჩამოჭრილა</span><a href="'+dest+'">შეკვეთის დეტალები <span aria-hidden="true">→</span></a></footer></li>';
+   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+(!cardOrders&&role!=='buyer'&&o.settlementStatus==='ready'?badge('წილი აღსარიცხია','approved'):'')+dateTag(o.createdAt)+'</div>'+
+   '<footer class="se-dco-card-footer"><span>'+(o.stripeMode==='sandbox'?'Stripe Sandbox':o.stripeMode==='live'?'Stripe':cardOrders?'ადგილობრივი ჩანაწერი':'თანხა არ ჩამოჭრილა')+'</span><a href="'+dest+'">შეკვეთის დეტალები <span aria-hidden="true">→</span></a></footer></li>';
  }
  const panelHeadings={
   seller:{eyebrow:'მაღაზიის სამუშაო სივრცე',title:'მომზადება და გაგზავნა',summary:'იმუშავე მხოლოდ შენი მაღაზიის შეკვეთებზე. ჩაწერე ტრეკინგი და განაახლე მიწოდების სტატუსი.',focus:['to_prepare','to_ship','disputes']},
-  admin:{eyebrow:'ადმინისტრაცია',title:'დავები, დაბრუნებები და წილები',summary:'განიხილე დავები, დაადასტურე დაბრუნებები და აღრიცხე გამყიდველის შესაბამისი წილი.',focus:['disputes','returns','settlement_ready']}
+  admin:{eyebrow:'ადმინისტრაცია',title:cardOrders?'გადახდები, დავები და დაბრუნებები':'დავები, დაბრუნებები და წილები',summary:cardOrders?'გადაამოწმე Stripe-ის სტატუსი, განიხილე დავები და დაბრუნებები.':'განიხილე დავები, დაადასტურე დაბრუნებები და აღრიცხე გამყიდველის შესაბამისი წილი.',focus:cardOrders?['disputes','returns','awaiting']:['disputes','returns','settlement_ready']}
  };
  function panelHeader(c,role){
   const copy=panelHeadings[role];
@@ -154,11 +159,16 @@
   const c=ensure('',role);
   const rows=arr(c.data).filter(x=>isMatch(x,c.filter));
   const actualCount=arr(c.data).length;
-  return shell(title,(integrated?orderModeTabs(false):'')+
-   (role==='buyer'?'<header class="se-order-hub"><img src="/assets/icons/package-purple.png" alt=""><div><span>ადგილობრივი დადასტურება</span><h2>შენი შეკვეთების სია</h2><p>მიწოდება, მიმოწერა და დაბრუნებები ერთ გვერდზე.</p></div></header>':panelHeader(c,role))+
-   '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).filter(([v])=>role!=='buyer'||!v.startsWith('settlement_')&&!v.startsWith('to_')).map(([v,label])=>
+  const archive=archived(),listPath=integrated?'orders':routes[role];
+  const archiveLink=cardOrders?'<nav class="se-order-mode" aria-label="შეკვეთების რეჟიმი">'+
+   '<a href="#/'+listPath+'"'+(!archive?' aria-current="page"':'')+'>ონლაინ შეკვეთები</a>'+
+   '<a href="#/'+listPath+'?view=local-history"'+(archive?' aria-current="page"':'')+'>ადგილობრივი შეკვეთების არქივი</a>'+
+   (integrated?'<a href="#/orders?view=legacy">ძველი მიმოწერის შეკვეთები</a>':'')+'</nav>':'';
+  return shell(title,(cardOrders?archiveLink:integrated?orderModeTabs(false):'')+
+   (archive?intro(true):role==='buyer'?'<header class="se-order-hub"><img src="/assets/icons/package-purple.png" alt=""><div><span>'+(cardOrders?'ონლაინ შეკვეთები':'ადგილობრივი დადასტურება')+'</span><h2>შენი შეკვეთების სია</h2><p>მიწოდება, მიმოწერა და დაბრუნებები ერთ გვერდზე.</p></div></header>'+(cardOrders?intro():''):panelHeader(c,role))+
+   '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).filter(([v])=>(!cardOrders||!v.startsWith('settlement_'))&&(role!=='buyer'||!v.startsWith('settlement_')&&!v.startsWith('to_'))).map(([v,label])=>
     '<option value="'+v+'"'+(c.filter===v?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-   btn('განახლება','white','refresh')+'</div>'+status(c)+listFinance(c.finance,role)+
+   btn('განახლება','white','refresh')+'</div>'+status(c)+(!cardOrders?listFinance(c.finance,role):'')+
    (!c.data&&!c.error?'<p role="status">იტვირთება…</p>': c.error&&!c.data?'':
     rows.length?'<ul class="se-dco-documents">'+rows.map(o=>listRow(o,role)).join('')+'</ul>':
     section(actualCount?'ამ ფილტრით შეკვეთები არ არის':'ჯერ შეკვეთა არ არის',
@@ -218,7 +228,7 @@
    (typeof o.points==='number'?cleanRow('ადგილობრივად აღრიცხული ქულები',num(o.points)):'')+'</dl>'+
    (parent?'<p><a class="btn btn-white" href="'+parent+'">საერთო შეკვეთა</a></p>':'')+
    ((processing||pending)&&o.stripeAftercare?stripeLink(o):'')+
-   (processing&&!o.stripeAftercare?'<form data-dco-form="pay"><p>ახალი შეკვეთა არ შეიქმნება. მოწმდება იმავე დადასტურების სტატუსი.</p>'+
+   (processing&&!o.stripeAftercare&&!cardOrders?'<form data-dco-form="pay"><p>ახალი შეკვეთა არ შეიქმნება. მოწმდება იმავე დადასტურების სტატუსი.</p>'+
     btn('დადასტურების სტატუსის შემოწმება','purple')+'<p data-dco-status-line role="status"></p></form>':'')+
    (pending&&!o.stripeAftercare?'<form data-dco-form="cancel"><p>თუ შეკვეთას აღარ ადასტურებ, შეგიძლია მოთხოვნა გააუქმო.</p>'+
     btn('მოთხოვნის გაუქმება','white')+'<p data-dco-status-line role="status"></p></form>':''));
@@ -347,10 +357,10 @@
  function combinedOrder(o,c){
   const pending=['pending','processing'].includes(o.paymentStatus);
   const control=(name,label,style)=>'<form data-dco-form="'+name+'">'+btn(label,style)+'<p data-dco-status-line role="status"></p></form>';
-  return shell('საერთო შეკვეთა',(o.stripeAftercare?stripeIntro(o):intro())+status(c)+section('შეკვეთის შეჯამება',
+  return shell('საერთო შეკვეთა',(o.stripeAftercare?stripeIntro(o):intro(cardOrders))+status(c)+section('შეკვეთის შეჯამება',
    '<p>ერთი დადასტურებით რამდენიმე დამოუკიდებელი შეკვეთა იქმნება. მიწოდებას, დაბრუნებასა და დავებს შესაბამისი მაღაზიის შეკვეთაში მართავ.</p>'+
    '<div>'+marks(o)+'</div><dl class="se-dco-costs">'+cleanRow('შეკვეთების ჯამი',money(o.totalMinor))+destinationRows(o.deliveryAddress)+'</dl>'+
-   (pending&&o.stripeAftercare?stripeLink(o):'')+(pending&&!o.stripeAftercare?control('pay',o.paymentStatus==='processing'?'დადასტურების სტატუსის შემოწმება':'შეკვეთის დადასტურება','purple'):'')+
+   (pending&&o.stripeAftercare?stripeLink(o):'')+(pending&&!o.stripeAftercare&&!cardOrders?control('pay',o.paymentStatus==='processing'?'დადასტურების სტატუსის შემოწმება':'შეკვეთის დადასტურება','purple'):'')+
    (o.paymentStatus==='pending'&&!o.stripeAftercare?control('cancel','ყველა მოთხოვნის გაუქმება','white'):'')+
    (o.paymentStatus==='declined'||o.paymentStatus==='expired'?'<a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a>':''))+
    section('შეკვეთები მაღაზიების მიხედვით','<ul class="se-dco-returns">'+arr(o.children).filter(x=>uuid(x.id)).map((x,i)=>
@@ -365,9 +375,11 @@
   if(o?.kind==='marketplace_batch'&&o.role==='buyer')return combinedOrder(o,c);
   // URL role is only context for the back link and GET request; do not infer permissions from it.
   const actual=['buyer','seller','admin','founder'].includes(o?.role)?(o.role==='founder'?'admin':o.role):'';
-  return shell(title,(o?.stripeAftercare?stripeIntro(o):intro())+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
+  return shell(title,(o?.stripeAftercare?stripeIntro(o):intro(cardOrders&&!!o))+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
    btn('განახლება','white','refresh')+'</div>'+status(c)+
-   (o?'<div class="se-dco-detail-grid"><div>'+receipt(o,actual)+delivery(o,actual)+settlement(o,actual)+financial(o,actual)+'</div><div>'+chat(o,actual)+aftercare(o,actual,c)+dispute(o,actual)+'</div></div>':
+   (o?'<div class="se-dco-detail-grid"><div>'+receipt(o,actual)+delivery(o,cardOrders&&!o.stripeAftercare?'':actual)+
+     (cardOrders&&!o.stripeAftercare?'':settlement(o,actual))+financial(o,actual)+'</div><div>'+chat(o,actual)+
+     (cardOrders&&!o.stripeAftercare?'':aftercare(o,actual,c)+dispute(o,actual))+'</div></div>':
     c.error?'':'<p role="status">იტვირთება…</p>'),back);
  }
  function hear(c,form,body){

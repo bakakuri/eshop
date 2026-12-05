@@ -3,6 +3,7 @@
  const api=window.ShopEasyStudio;
  if(!api||!window.ShopEasyPublicStore)return;
  const s=api.safe;
+ const cardOrders=()=>window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
  const button=(title,act,primary=false)=>'<button type="button" class="btn '+(primary?'btn-purple':'btn-white')+'" data-act="'+s(act)+'">'+s(title)+'</button>';
  const icons={addresses:'pin',notifications:'bell',tracking:'truck',help:'mail',seller:'package'};
  const title={addresses:'მისამართები',notifications:'შეტყობინებები',tracking:'ამანათები',help:'მხარდაჭერა',seller:'გამყიდველის სივრცე','delivery-pickup':'მიწოდება','admin-logistics':'ლოგისტიკა'};
@@ -72,13 +73,13 @@
  const noticeArt=(icon)=>'<img src="/assets/icons/'+icon+'-purple.png" alt="" width="24" height="24">';
  function renderNotice(n){
   const tracking=n.thread_id&&/^[a-f0-9-]{36}$/i.test(n.thread_id)&&purchaseKind[n.purchase_state];
-  const open=tracking?'<a class="btn btn-white se-notice-open" data-se-notice-open="'+s(n.id)+'" href="#/purchase-chat?id='+s(n.thread_id)+'">ჩატის გახსნა</a>':'';
+  const open=tracking?'<a class="btn btn-white se-notice-open" data-se-notice-open="'+s(n.id)+'" href="#/purchase-chat?id='+s(n.thread_id)+'">'+(cardOrders()?'ძველი ჩატის გახსნა':'ჩატის გახსნა')+'</a>':'';
   const fresh=!n.read_at&&!archive;
   const icon=n.kind==='shipment'?'truck':tracking||n.kind==='order'?'package':n.kind==='message'||n.kind==='ticket'?'mail':'bell';
   const timestamp=new Date(n.created_at);
   const date=Number.isFinite(timestamp.getTime())?'<time datetime="'+timestamp.toISOString()+'">'+s(timestamp.toLocaleString('ka-GE'))+'</time>':'';
   return '<article class="se-account-row se-notices-v2-row'+(fresh?' is-fresh':'')+'"><div class="se-notices-v2-type">'+noticeArt(icon)+'</div><div class="se-notices-v2-copy"><h3>'+
-   s(purchaseKind[n.purchase_state]||kind[n.kind]||'განახლება')+'</h3><div class="se-notices-v2-meta">'+date+(fresh?'<span class="se-notices-v2-new">ახალი</span>':'')+'</div><div class="se-notices-v2-row-actions">'+
+   (tracking&&cardOrders()?'ძველი შეკვეთა · ':'')+s(purchaseKind[n.purchase_state]||kind[n.kind]||'განახლება')+'</h3><div class="se-notices-v2-meta">'+date+(fresh?'<span class="se-notices-v2-new">ახალი</span>':'')+'</div><div class="se-notices-v2-row-actions">'+
    open+(fresh?button('წაკითხულად მონიშვნა','se-account-notice:read:'+n.id):'')+button(archive?'აღდგენა':'არქივში გადატანა','se-account-notice:'+(archive?'restore':'archive')+':'+n.id)+'</div></div></article>';
  }
  function noticeQuick(icon,label,act){
@@ -88,8 +89,10 @@
   const founder=api.state.publicFounder===true&&api.state.localRole==='admin';
   const owner=founder?'<section class="se-founder-notices se-notices-v2-owner" aria-labelledby="se-founder-notices-title"><h2 id="se-founder-notices-title">დამაარსებლის შეტყობინებები</h2><p>მაღაზიებისა და კატალოგის განაცხადები</p>'+
    '<div class="se-notices-v2-owner-grid">'+(api.founderTaxonomyNotice?.()||'')+(api.founderStoreInbox?.()||'')+'</div></section>':'';
-  const quick='<div class="se-account-actions se-notices-v2-quick">'+noticeQuick('mail','ყიდვის ჩატები','route:purchase-chats')+noticeQuick('info','მხარდაჭერა','route:support')+
-   '<a class="se-notices-v2-quick-button" href="#/order-notifications" data-demo-notice-link>'+noticeArt('bell')+'<span>შეკვეთების შეტყობინებები</span><span class="se-notices-v2-arrow" aria-hidden="true">→</span></a></div>';
+  const orderAlerts='<a class="se-notices-v2-quick-button" href="#/order-notifications" data-demo-notice-link>'+noticeArt('bell')+'<span>შეკვეთების შეტყობინებები</span><span class="se-notices-v2-arrow" aria-hidden="true">→</span></a>';
+  const support=noticeQuick('info','მხარდაჭერა','route:support');
+  const quick='<div class="se-account-actions se-notices-v2-quick">'+(cardOrders()?orderAlerts+support:noticeQuick('mail','ყიდვის ჩატები','route:purchase-chats')+support+orderAlerts)+'</div>'+
+   (cardOrders()?'<details class="se-notices-v2-list"><summary>ძველი მიმოწერა</summary><p>აქ ინახება ადრე გახსნილი ჩატები. ახალი შეკვეთა ჩატიდან არ იწყება.</p>'+noticeQuick('mail','ძველი ჩატების ნახვა','route:purchase-chats')+'</details>':'');
   if(!result)return owner+quick+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">შეტყობინებები იტვირთება…</p>');
   const notices=result.notices.filter(n=>!!n.archived_at===archive);
   const hasUnread=result.notices.some(n=>!n.archived_at&&!n.read_at);
@@ -148,7 +151,7 @@
   if(!result)return shell(title[k],k,warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">იტვირთება…</p>');
   const store=result.store;
   const statusText={pending:'განაცხადი განხილვაშია',approved:'მაღაზია დამტკიცებულია',rejected:'განაცხადი არ დამტკიცდა',suspended:'მაღაზია შეჩერებულია'};
-  const notes={pending:'დამაარსებელი განიხილავს. გადაწყვეტილება აქვე განახლდება; მაღაზია მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ.',approved:'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სივრცეში ნახავ პროდუქტებს და ყიდვის ჩატებს.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
+  const notes={pending:'დამაარსებელი განიხილავს. გადაწყვეტილება აქვე განახლდება; მაღაზია მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ.',approved:cardOrders()?'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სივრცეში მართავ პროდუქტებს და შეკვეთებს.':'მაღაზია პარტნიორი მაღაზიების სიაშია. გამყიდველის სივრცეში ნახავ პროდუქტებს და ყიდვის ჩატებს.',rejected:'განაცხადს დამაარსებელი არ დაეთანხმა.',suspended:'შეჩერებული მაღაზია საჯარო სიაში არ ჩანს.'};
   const card=store?empty(k,statusText[store.status]||'განაცხადის სტატუსი',store.name+' · '+(notes[store.status]||'სტატუსის გადამოწმება შეგიძლია განახლების ღილაკით.'),store.status==='approved'?button('ჩემი მაღაზია','route:seller-dashboard',true):button('სტატუსის განახლება','se-account-refresh')):'';
   const reason=store?.status==='rejected'&&store.rejectionReason?'<article class="se-account-row"><div><h2>უარის მიზეზი</h2><p>'+s(store.rejectionReason)+'</p></div></article>':'';
   const form=!store?'<form id="se-store-form" class="se-address-form"><h2>განაცხადი</h2><p>სახელი და აღწერა მხოლოდ დამტკიცების შემდეგ გამოჩნდება საჯაროდ. აღწერაში პირადი მონაცემები არ მიუთითო.</p><label>მაღაზიის სახელი<input class="phase-input" name="name" required minlength="2" maxlength="100" value="'+s(storeDraft.name||'')+'"></label><label>მოკლე აღწერა<textarea class="phase-input" name="description" maxlength="500" rows="4">'+s(storeDraft.description||'')+'</textarea></label><button class="btn btn-purple" type="submit">განაცხადის გაგზავნა</button></form>':'';
@@ -179,7 +182,10 @@
 
  }
  for(const p of ['addresses','notifications','notification-settings'])api.views[p]=()=>render(p==='addresses'?'addresses':'notifications');
- for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>blocked(p,k,msg,label,act);
+ for(const [p,[k,msg,label,act]] of Object.entries(paused))api.views[p]=()=>{
+  if(cardOrders()&&p==='payment-methods')return shell(title[p],k,empty(k,'ბარათის მონაცემები აქ არ ინახება',window.ShopEasyStripeSandbox===true?'Stripe-ის სატესტო გვერდზე მხოლოდ სატესტო ბარათი გამოიყენე.':'საბარათე გადახდის ჩართვის შემდეგ ბარათს მხოლოდ Stripe Checkout-ზე მიუთითებ.',button('ჩემი შეკვეთები','route:demo-orders',true)));
+  return blocked(p,k,msg,label,cardOrders()&&act==='route:orders'?'route:demo-orders':act);
+ };
  for(const p of Object.keys(api.views).filter(p=>p.startsWith('b2b-')))api.views[p]=()=>blocked(p,'b2b','კორპორაციული ანგარიშები ჯერ არ არის ჩართული.','პროფილი','route:profile');
  const adminPause=['logistics','warehouses','delivery-rates','couriers','return-inspection','b2b','analytics','marketing','coupons','loyalty','gift-cards','finance','refunds','tax','payouts'];
  for(const key of adminPause){const p='admin-'+key;const old=api.views[p];if(old)api.views[p]=()=>api.state.localRole==='admin'&&api.state.publicFounder?blocked(p,key==='helpdesk'?'help':'tracking','ეს მოდული საჯარო საიტზე ჯერ არ არის ჩართული.','პანელზე დაბრუნება','route:admin-dashboard',true):'<main class="screen"><div class="se-panel-empty"><h1>წვდომა შეზღუდულია</h1>'+button('პროფილი','route:profile')+'</div></main>';}

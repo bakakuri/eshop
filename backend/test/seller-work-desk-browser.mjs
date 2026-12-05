@@ -10,8 +10,9 @@ const store={id,name:'Fixture Seller',status:'approved'};
 let session={id:actor,name:'Seller',role:'customer'},fail=true;
 const requests=[],errors=[];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined, args:['--no-sandbox']});
-async function open(hash){
+async function open(hash,{cardOrders=false}={}){
  const context=await browser.newContext({viewport:{width:Number(process.env.WORK_DESK_VIEWPORT||360),height:800},reducedMotion:'reduce',isMobile:true,hasTouch:true}),page=await context.newPage();
+ await context.addInitScript(cardOrders=>{Object.defineProperty(window,'ShopEasyStripeOrdersOnly',{get:()=>cardOrders,set:()=>{}});},cardOrders);
  page.on('pageerror',err=>errors.push(err.message));
  await page.route(host+'/**',async route=>{
   const request=route.request(),p=new URL(request.url()).pathname;
@@ -23,6 +24,8 @@ async function open(hash){
   if(p==='/api/v1/account/commerce')return json({cart:[],wishlist:[]});
   if(p==='/api/v1/account/orders')return json({orders:[]});
   if(p==='/api/v1/banners')return json({banners:[]});
+  if(p==='/api/v1/account/local-commerce')return json({mode:'demo',orders:[]});
+  if(p==='/api/v1/account/demo-order-notices')return json({notices:[],unreadReplies:0});
   if(p==='/api/v1/seller/status')return json({store});
   if(p==='/api/v1/seller/catalog')return json({store,products:[],categories:[],brands:[]});
   if(p==='/api/v1/seller/offers')return json({offers:[]});
@@ -75,11 +78,25 @@ try{
  assert.ok(!requests.some(p=>/^(POST|PATCH|DELETE) /.test(p)),'desk must never mutate account state');
  await context.close();
 
+ ({page,context}=await open('seller-dashboard',{cardOrders:true}));
+ const workspace=page.locator('.se-workspace');
+ await workspace.waitFor();
+ assert.equal(await workspace.locator('[data-seller-worklist-slot]').count(),0);
+ assert.equal(await workspace.getByRole('button',{name:/ყიდვის ჩატები/}).count(),0);
+ await workspace.locator('[data-seller-fold="archive"] summary').tap();
+ await workspace.getByRole('button',{name:/ძველი მიმოწერები/}).tap();
+ await page.waitForURL(/seller-messages$/);
+ await page.getByText('აქ არის ადრინდელი მიმოწერები, რომლებშიც მონაწილეობ. ახალი მიმოწერა შესაბამის შეკვეთაში გახსენი.').waitFor();
+ await page.getByRole('button',{name:'ახალი შეკვეთები',exact:true}).tap();
+ await page.waitForURL(/demo-seller-orders$/);
+ await page.getByRole('heading',{name:'მაღაზიის შეკვეთები',exact:true}).waitFor();
+ await context.close();
+
  session=null;
  ({page,context}=await open('seller-dashboard'));
  await page.getByRole('button',{name:'შესვლა',exact:true}).waitFor();
  assert.equal(await page.locator('[data-purchase-worklist]').count(),0);
  await context.close();
  assert.deepEqual(errors,[]);
- console.log('Seller work desk: mobile taps and layout, read-only queues, retry, safe text, navigation and signed-out boundary passed.');
+ console.log('Seller work desk: mobile layout, read-only legacy queues, retry, safe text, card-order navigation and archive, signed-out boundary passed.');
 }finally{await browser.close();}

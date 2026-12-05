@@ -13,9 +13,9 @@ try {
  await page.route(root+'/**',async(route)=>{
   const req=route.request(),p=new URL(req.url()).pathname;
   if(p==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="app"></div><script>
-    window.ShopEasyPublicStore=true;window.ShopEasyStripeSandbox=true;
+    window.ShopEasyPublicStore=true;window.ShopEasyStripeOrdersOnly=true;window.ShopEasyStripeSandbox=!location.search.includes("provider=off");
     const views={},user='fixture-buyer', product={id:'fixture-product',title:'iPhone fixture',currency:'GEL',price:4500,image:'none'};
-    if(!sessionStorage.getItem('se_checkout_intent_v1'))sessionStorage.setItem('se_checkout_intent_v1',JSON.stringify({items:[{productId:product.id,quantity:1,options:[]}],marketplace:true,at:Date.now(),back:'cart',actor:user}));
+    if(window.ShopEasyStripeSandbox&&!sessionStorage.getItem('se_checkout_intent_v1'))sessionStorage.setItem('se_checkout_intent_v1',JSON.stringify({items:[{productId:product.id,quantity:1,options:[]}],marketplace:true,at:Date.now(),back:'cart',actor:user}));
     function render(){const hash=location.hash.slice(2).split('?')[0];document.getElementById('app').innerHTML=views[hash]?.()||'';}
     window.ShopEasyStudio={state:{localUserId:user,items:[product]},views,safe:s=>String(s??''),pound:n=>'₾'+n.toFixed(2),referenceCompactHeading:t=>'<h1>'+t+'</h1>',render};
     window.ShopVariants={resolve:()=>({price:4500,images:[]})};
@@ -53,6 +53,11 @@ try {
  await page.getByRole('button',{name:'სტატუსის განახლება'}).click();
  await page.getByRole('heading',{name:'Stripe-მა სატესტო გადახდა დაადასტურა'}).waitFor();
  assert.equal(await page.getByRole('link',{name:'შეკვეთის ნახვა'}).getAttribute('href'),'#/demo-order?id='+orderId+'&role=buyer');
+ for(const path of ['checkout','checkout-card','stripe-return']){
+  await page.goto(root+'/?provider=off#/'+path);
+  await page.getByRole('heading',{name:'ონლაინ გადახდა ჯერ არ არის ჩართული'}).waitFor();
+  assert.equal(await page.locator('[data-checkout-action="pay-demo"],[data-checkout-action="submit"]').count(),0);
+ }
  assert.equal(localPay,false);assert.deepEqual(errors,[]);
  console.log('PASS mobile cart → Stripe host → pending return → verified order; no local-pay fallback.');
 }finally{await browser.close();}

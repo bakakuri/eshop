@@ -206,7 +206,7 @@
  async function hydrateAux(){
   observed=false;
   const user=api.state.localUserId;if(lastUser!==user){replyLists.clear();lastUser=user;closeSlip();stopCamera();}
-  const profile=!window.ShopEasyRouteFeatures&&api.state.page==='profile'&&user?document.querySelector('.phone > .screen'):null;
+  const profile=!window.ShopEasyStripeOrdersOnly&&!window.ShopEasyRouteFeatures&&api.state.page==='profile'&&user?document.querySelector('.phone > .screen'):null;
   if(profile&&!profile.querySelector('[data-sops-profile]')){
    const el=document.createElement('div');el.dataset.sopsProfile='';el.className='se-sops-entry';el.innerHTML=route('მაღაზიის ოპერაციები','shop-operations');profile.append(el);
   }

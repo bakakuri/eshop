@@ -29,14 +29,14 @@ export function localCommerceRequest(body){
  return {...body,useCredit:false,...(body.action==='create'?{outcome:'approve'}:{})};
 }
 
-export async function localCommerce(pool,user,query,body=null,{stripeMode=null,stripeAftercare=false}={}){
+export async function localCommerce(pool,user,query,body=null,{stripeMode=null,stripeAftercare=false,stripeScopedWrites=false}={}){
  const addressProvided=body&&Object.hasOwn(body,'deliveryAddress');
  const courierCreate=body?.action==='create'&&body?.delivery==='courier';
  if(addressProvided&&!courierCreate)throw addressError('invalid');
  const destination=courierCreate?normalizeLocalDeliveryAddress(body.deliveryAddress):null;
  const normalized=localCommerceRequest(addressProvided?Object.fromEntries(Object.entries(body).filter(([key])=>key!=='deliveryAddress')):body);
  try {
-  const result=await demoCommerce(pool,user,query,normalized,{localPayment:true,destination,stripeMode,stripeAftercare});
+  const result=await demoCommerce(pool,user,query,normalized,{localPayment:true,destination,stripeMode,stripeAftercare,stripeScopedWrites});
   return {...result,paymentProvider:'local',moneyMoved:false};
  } catch(error) {
   if(error.code==='PT427')throw Object.assign(Error('stripe_provider_required'),{status:409});

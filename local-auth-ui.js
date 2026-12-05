@@ -4,6 +4,7 @@
  window.ShopEasyAccountLoading=true;
  const escape=api.safe;
  const publicMode=()=>window.ShopEasyPublicStore;
+ const cardOrders=()=>window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
  const originalProfile=api.views.profile;
  const profileIcon=(icon,shade='purple')=>'<img alt="" aria-hidden="true" src="/assets/icons/'+icon+'-'+shade+'.png">';
  const profileTile=(icon,title,action,options={})=>'<button class="se-profile-tile" type="button" data-act="'+action+'"'+(options.operations?' data-sops-profile':'')+'><span class="se-profile-tile-icon">'+profileIcon(icon)+'</span><span class="se-profile-tile-copy"><b>'+title+'</b>'+
@@ -14,12 +15,15 @@
   const founder=!!account&&api.state.publicFounder===true&&api.state.localRole==='admin';
   const staff=!!account&&!founder&&['admin','catalog_manager','order_manager'].includes(api.state.localRole);
   const title=account?(account.name||'ჩემი პროფილი'):'სტუმრის ანგარიში';
+  const cardOnly=cardOrders();
   const accountTiles=[
-   ...(account?[profileTile('mail','ყიდვის ჩატები','route:purchase-chats'),profileTile('gift','ჩემი შეკვეთები','route:orders'),profileTile('info','მხარდაჭერა','route:support')]:[profileTile('gift','ჩემი შეკვეთები','route:orders')]),
+   ...(!cardOnly&&account?[profileTile('mail','ყიდვის ჩატები','route:purchase-chats')]:[]),
+   profileTile('gift','ჩემი შეკვეთები',cardOnly?'route:demo-orders':'route:orders'),
+   ...(account?[profileTile('info','მხარდაჭერა','route:support')]:[]),
    profileTile('heart','რჩეულები','route:favorites'),
    profileTile('bell','შეტყობინებები','route:notifications'),
    profileTile('pin','მისამართები','route:addresses'),
-   ...(account?[profileTile('user','პროფილის რედაქტირება','route:edit-profile'),profileTile('grid','ბიზნესისა და შეკვეთების ინსტრუმენტები','route:business-tools'),profileTile('gift','მაღაზიის ქულები და კრედიტი','route:store-rewards')]:[]),
+   ...(account?[profileTile('user','პროფილის რედაქტირება','route:edit-profile'),...(!cardOnly||founder||staff?[profileTile('grid','ბიზნესისა და შეკვეთების ინსტრუმენტები','route:business-tools')]:[]),profileTile('gift','მაღაზიის ქულები და კრედიტი','route:store-rewards')]:[]),
    '<span class="se-profile-compare" data-se-compare-entry>'+profileTile('filter','შედარება','route:comparison',{compare:true})+'</span>'
   ].join('');
   const storeTiles=[
@@ -41,6 +45,9 @@
     'se-profile-management'):'')+
    profileGroup('account','ჩემი ანგარიში','<div class="ref-profile-links se-profile-tiles">'+accountTiles+'</div>')+
    profileGroup('shops','მაღაზიები','<div class="se-profile-tiles">'+storeTiles+'</div>','se-profile-market')+
+   (account&&cardOnly?profileGroup('order-history','ძველი შეკვეთები და მიმოწერა',
+    '<details><summary>არქივის გახსნა</summary><p>აქ არის ადრე გაფორმებული შეკვეთები და მათი მიმოწერა.</p><div class="se-profile-tiles">'+
+    profileTile('gift','ძველი შეკვეთები','route:orders?view=legacy')+profileTile('mail','ძველი ჩატები','route:purchase-chats')+'</div></details>'):'')+
    (window.ShopEasyReadability?.preferences()||'')+
    (account?'<div class="se-profile-session"><button class="se-profile-signout" type="button" data-act="logout"><span class="se-profile-tile-icon">'+profileIcon('arrow-right')+'</span><span>ანგარიშიდან გამოსვლა</span></button></div>':'')+
    '</main>';
@@ -92,9 +99,12 @@
   if(!publicMode()||!account)return html;
   const t=document.createElement('template');t.innerHTML=html;
   const remark=t.content.querySelector('.phase-remark');
-  if(remark)remark.textContent='აქ ჩანს შეკვეთები, გაგზავნის მონაცემები და დადასტურებული მიღებები.';
+  if(cardOrders()){
+   const heading=t.content.querySelector('h1');if(heading)heading.textContent='ძველი შეკვეთები';
+   if(remark)remark.textContent='აქ ინახება ადრე გაფორმებული შეკვეთები და მათი მიღების ჩანაწერები.';
+  }else if(remark)remark.textContent='აქ ჩანს შეკვეთები, გაგზავნის მონაცემები და დადასტურებული მიღებები.';
   if(api.state.localUserId&&remark)remark.insertAdjacentHTML('afterend',
-   '<a class="btn btn-white" href="#/demo-orders">სატესტო შეკვეთების ნახვა</a>');
+   '<a class="btn btn-white" href="#/demo-orders">'+(cardOrders()?'მიმდინარე შეკვეთები':'სატესტო შეკვეთების ნახვა')+'</a>');
   const visible=receivedOrders.filter(o=>api.state.orderTab==='all'||o.milestone===api.state.orderTab);
   for(const card of t.content.querySelectorAll('.order-card[data-act^="order-open:"]')){
    const id=card.dataset.act.slice('order-open:'.length);
@@ -122,7 +132,7 @@
     '<a href="#/purchase-chat?id='+encodeURIComponent(o.threadId)+'">შეძენის მიმოწერა</a>'+download+'</div></article>';
   }).join('');
   if(!api.state.orders.some(o=>api.state.orderTab==='all'||o.status===api.state.orderTab))stack.querySelector('.phase-empty')?.remove();
-  stack.insertAdjacentHTML('beforebegin','<section class="se-chat-order-records" aria-labelledby="se-chat-received"><h2 id="se-chat-received">ჩატიდან გაფორმებული შეკვეთები</h2>'+rows+'</section>');
+  stack.insertAdjacentHTML('beforebegin','<section class="se-chat-order-records" aria-labelledby="se-chat-received"><h2 id="se-chat-received">'+(cardOrders()?'ძველი ჩატიდან გაფორმებული შეკვეთები':'ჩატიდან გაფორმებული შეკვეთები')+'</h2>'+rows+'</section>');
   return t.innerHTML;
  };
  function refreshReceivedOrders(){

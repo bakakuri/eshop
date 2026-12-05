@@ -126,6 +126,21 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
   await assertStock(1);
 
   const first=detail.children[0].id,secondChild=detail.children[1].id;
+  const buyerList=await req(local+'?role=buyer',buyer);
+  assert.ok([first,secondChild].every(id=>buyerList.orders.some(x=>x.id===id&&x.stripeMode==='sandbox')));
+  assert.ok(buyerList.orders.every(x=>x.stripeMode==='sandbox'));
+  const sellerList=await req(local+'?role=seller',other);
+  assert.equal(sellerList.orders.length,1,'seller only sees its own Stripe order');
+  assert.equal(sellerList.orders[0].stripeMode,'sandbox');
+  assert.equal(sellerList.orders[0].paymentStatus,'paid');
+  const adminList=await req(local+'?role=admin',founder);
+  assert.ok([first,secondChild].every(id=>adminList.orders.some(x=>x.id===id&&x.stripeMode==='sandbox')));
+  const currentNotices=await req('/api/v1/account/demo-order-notices?view=notices',other);
+  assert.ok(currentNotices.notices.some(n=>n.orderId===sellerList.orders[0].id&&n.kind==='payment_paid'));
+  assert.ok(currentNotices.notices.every(n=>n.orderId===sellerList.orders[0].id));
+  const archiveList=await req(local+'?role=buyer&view=archive',buyer);
+  assert.ok(archiveList.orders.every(x=>!x.stripeMode));
+
   const lines=[{line:0,quantity:1}];
   const estimate=(await req(local,buyer,{action:'return_quote',id:first,lines})).quote;
   const pendingReturn=(await req(local,buyer,{action:'return_lines',id:first,lines,expected:estimate.token,reason:'Disposable Stripe refund fixture'})).order.returns[0];

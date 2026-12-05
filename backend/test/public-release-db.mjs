@@ -1004,6 +1004,34 @@ try{
  assert.deepEqual(localReplay.order.children,localCreated.order.children);
  const localPaid=await strictReq(localPath,other,{action:'pay',id:orderId});
  assert.equal(localPaid.order.paymentStatus,'paid');assert.equal(localPaid.moneyMoved,false);
+ // This is the production cutover configuration: no provider is enabled.
+ const cutoverHosts=[];
+ const cutover=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:cutoverHosts,stripeOrdersOnly:true});
+ await new Promise(resolve=>cutover.listen(0,'127.0.0.1',resolve));
+ cutoverHosts.push('127.0.0.1:'+cutover.address().port);
+ const cardsReq=(path,actor,body,code=200)=>req(path,actor,body,false,code,cutoverHosts[0]);
+ try{
+  assert.equal((await cardsReq('/api/v1/stripe/mode')).mode,'off');
+  for(const [path,actor,body] of [
+   [chats,other,{action:'checkout_preview',items:localSelect.items}],
+   [chats,other,{action:'open_group',items:localSelect.items}],
+   [chats,founder,{action:'milestone',id:postOpen.id,status:'paid'}],
+   [localPath,other,{...localCreate,id:randomUUID()}],
+   [localPath,other,{action:'pay',id:orderId}]
+  ])assert.equal((await cardsReq(path,actor,body,409)).error,'stripe_provider_required');
+  for(const path of ['/api/v1/account/orders','/api/v1/account/finance'])
+   await cardsReq(path,other,{userId:other.user.id,action:'pay'},403);
+  for(const [role,actor] of [['buyer',other],['seller',buyer],['admin',founder]]){
+   const current=await cardsReq(localPath+'?role='+role,actor);
+   assert.deepEqual(current.orders,[]);assert.equal(current.finance,undefined);
+   const archive=await cardsReq(localPath+'?role='+role+'&view=archive',actor);
+   assert.ok(archive.orders.length>0,role+' legacy archive remains accessible');
+  }
+  assert.equal((await cardsReq(localPath+'?id='+orderId+'&role=buyer',other)).order.paymentStatus,'paid');
+  assert.deepEqual((await cardsReq('/api/v1/account/demo-order-notices?view=queue',founder)).queue,[]);
+  await cardsReq('/api/v1/account/demo-order-notices?view=queue',other,undefined,403);
+ }finally{await new Promise(resolve=>cutover.close(resolve));}
+
  const ownLocal=localPaid.order.children.find(x=>x.storeId===fresh.id);
  const otherLocal=localPaid.order.children.find(x=>x.storeId!==fresh.id);
  await strictReq(localPath+'?id='+otherLocal.id+'&role=seller',buyer,undefined,false,404);

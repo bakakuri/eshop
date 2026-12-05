@@ -117,7 +117,7 @@ function allowedRequestQuery(search,transport,fields){
  }
  return out;
 }
-export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null,requireOrderTerms=publicCloud,allowLegacyOrderCreation=false,stripeCheckout=null}={}){
+export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null,requireOrderTerms=publicCloud,allowLegacyOrderCreation=false,stripeCheckout=null,stripeOrdersOnly=Boolean(stripeCheckout)}={}){
  if(stripeCheckout&&(!publicCloud||!stripeCheckout.provider||stripeCheckout.provider.mode!=='sandbox'||!ownerPool))
   throw Error('Only isolated Stripe sandbox checkout is enabled in this phase.');
  const stripe=state=>createStripeOrderService({provider:stripeCheckout.provider,
@@ -169,6 +169,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      }
      const body=await readJson(req,user.assignedRole==='order_manager'?8192:4*1024*1024);
      if(!body||body.userId!==user.id)return json(res,409,{error:'account_changed'});
+     if(stripeOrdersOnly&&body.entity==='order')return json(res,409,{error:'stripe_provider_required'},privateResponse);
      return json(res,200,await ownerAdmin.change(user.id,body,false,user.assignedRole));
     }
     if(!user?.founder)return json(res,403,{error:'founder_required'});
@@ -207,6 +208,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      await assignOwnerRole(ownerPool,user.id,body.data);
      return json(res,200,await ownerAdmin.get(user.id,'admin'));
     }
+    if(stripeOrdersOnly&&body.entity==='order')return json(res,409,{error:'stripe_provider_required'},privateResponse);
     return json(res,200,await ownerAdmin.change(user.id,body,false,'admin'));
    }
    if(publicCloud&&['/api/v1/account/support','/api/v1/admin/support'].includes(path)){
@@ -565,6 +567,8 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const q=allowedRequestQuery(url.searchParams,req.query,['id','before','summary','cursor','q','complaints']);
     const query={id:q.get('id'),before:q.get('before'),summary:q.get('summary')==='1',cursor:q.get('cursor'),q:q.get('q'),complaintsOnly:q.get('complaints')==='1'};
     // The production transport requires confirmed terms for newly opened chats, even on an old client.
+    if(stripeOrdersOnly&&body&&(['checkout_preview','open','open_group','offer_terms','confirm_terms','renew_hold'].includes(body.action)||
+      body.action==='milestone'&&['awaiting_payment','paid'].includes(body.status)))return json(res,409,{error:'stripe_provider_required'},privateResponse);
     if(requireOrderTerms&&body&&['open','open_group'].includes(body.action)&&body.termsVersion===undefined)body.termsVersion=2;
     if(body)traceArea='order';
     return json(res,200,await purchaseChats(pool,user.id,query,body),privateResponse);
@@ -631,7 +635,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
     const body=req.method==='POST'?await readJson(req,32768):null;
     if(req.method==='POST'&&(!body||typeof body!=='object'||Array.isArray(body)))return json(res,400,{error:'demo_commerce_invalid'},privateResponse);
-    if(stripeCheckout&&['create','pay','cancel','settle_seller'].includes(body?.action))
+    if((stripeOrdersOnly&&['create','pay','settle_seller'].includes(body?.action))||(stripeCheckout&&body?.action==='cancel'))
      return json(res,409,{error:'stripe_provider_required'},privateResponse);
     if(stripeCheckout&&['refund','adjudicate_dispute','resolve_dispute'].includes(body?.action)&&!path.endsWith('/local-commerce'))
      return json(res,409,{error:'stripe_provider_required'},privateResponse);
@@ -640,14 +644,30 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      const order=await localCommerce(pool,user,new URLSearchParams({id:body.id,role:'admin'}),null,{stripeAftercare:true});
      return json(res,200,{...order,providerOutcome},privateResponse);
     }
-    if(stripeCheckout&&path.endsWith('/local-commerce')){
-     const checkoutQuery=allowedRequestQuery(url.searchParams,req.query,['id','role','before','beforeId']);
-     return json(res,200,await localCommerce(pool,user,checkoutQuery,body,{stripeAftercare:true}),privateResponse);
+    if(stripeOrdersOnly&&path.endsWith('/local-commerce')){
+     if(!stripeCheckout&&body&&!['quote','message','cancel'].includes(body.action))
+      return json(res,409,{error:'stripe_provider_required'},privateResponse);
+     const checkoutQuery=allowedRequestQuery(url.searchParams,req.query,['id','role','before','beforeId','view']);
+     const view=checkoutQuery.get('view');checkoutQuery.delete('view');
+     if(view!==null&&view!=='archive')return json(res,400,{error:'invalid_order_view'},privateResponse);
+     const result=await localCommerce(pool,user,checkoutQuery,body,{stripeAftercare:Boolean(stripeCheckout),stripeScopedWrites:Boolean(stripeCheckout)});
+     if(!body&&!checkoutQuery.has('id')&&Array.isArray(result.orders)){
+      result.orders=result.orders.filter(o=>view==='archive'?!o.stripeMode:['sandbox','live'].includes(o.stripeMode)&&
+        (checkoutQuery.get('role')!=='seller'||['paid','partially_refunded','refunded'].includes(o.paymentStatus)));
+      if(view!=='archive')delete result.finance;
+     }
+     return json(res,200,result,privateResponse);
     }
     if(!allowLegacyOrderCreation&&path.endsWith('/demo-commerce')&&['quote','create'].includes(body?.action))
      return json(res,410,{error:'local_commerce_required'},privateResponse);
     const notices=path.endsWith('/demo-order-notices'),review=path.endsWith('/demo-product-reviews');
-    const query=allowedRequestQuery(url.searchParams,req.query,review?['productId']:notices?['view']:['id','role','before','beforeId']);
+    const query=allowedRequestQuery(url.searchParams,req.query,review?['productId']:notices?['view','archive']:['id','role','before','beforeId']);
+    if(notices&&stripeOrdersOnly){
+     const isArchive=query.get('archive')==='1';query.delete('archive');
+     return json(res,200,await demoOrderNotices(pool,user,query,body,
+       {providerScope:isArchive?(stripeCheckout?'archive':null):(stripeCheckout?'stripe':'off')}),privateResponse);
+    }
+    query.delete('archive');
     return json(res,200,await (review?demoProductReviews:notices?demoOrderNotices:path.endsWith('/local-commerce')?localCommerce:demoCommerce)(pool,user,query,body),privateResponse);
    }
    // Hosted business tools use the verified account, never an identity from the request body.
@@ -710,6 +730,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      return json(res,200,{orders:ordinaryOrders,...(publicCloud?{chatOrders:await deliveredPurchaseChats(pool,user.id,{includeShipped:true})}:{})});
     }
     if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
+    if(stripeOrdersOnly&&!path.endsWith('/cancel'))return json(res,409,{error:'stripe_provider_required'},privateResponse);
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
     if(publicCloud)traceArea='order';
     return json(res,200,await (path.endsWith('/quote')?orders.quote(user.id,body):path.endsWith('/cancel')?orders.cancel(user.id,body):orders.place(user.id,body)));
@@ -734,6 +755,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     if(req.method==='GET'){if(url.searchParams.get('userId')!==user.id)return json(res,409,{error:'account_changed'});return json(res,200,await (staff?finance.admin(user.id):finance.account(user.id)));}
     if(req.method!=='POST'||req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'});
     const body=await readJson(req);if(body.userId!==user.id)return json(res,409,{error:'account_changed'});
+    if(stripeOrdersOnly)return json(res,409,{error:'stripe_provider_required'},privateResponse);
     return json(res,200,await (staff?finance.review(user.id,body):finance.change(user.id,body)));
    }
    if(['/api/v1/account/logistics','/api/v1/seller/logistics','/api/v1/admin/logistics'].includes(path)){
@@ -828,7 +850,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    const type=types[extname(file)];if(!type)return json(res,404,{error:'not_found'});
    let body=await readFile(file);
    if(name==='index.html'){
-    if(stripeCheckout&&!cloud)body=Buffer.from((await readFile(resolve(root,'public','index.html'),'utf8')).replace('<head>','<head><script>window.ShopEasyStripeSandbox=true;</script>'));
+    if(stripeCheckout&&!cloud)body=Buffer.from((await readFile(resolve(root,'public','index.html'),'utf8')).replace('<head>','<head><script>window.ShopEasyStripeSandbox=true;window.ShopEasyStripeOrdersOnly=true;</script>'));
     else body=Buffer.from(body.toString('utf8').replace('<head>','<head><script>window.ShopEasyLocalBackend=true;</script>'));
    }
    res.writeHead(200,{'Content-Type':type,'Content-Length':body.length,'X-Content-Type-Options':'nosniff','Cache-Control':'no-cache'});

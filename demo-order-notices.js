@@ -3,6 +3,8 @@
  const api=window.ShopEasyStudio,root=document.getElementById('app');
  if(!api||!root||!window.ShopEasyPublicStore)return;
  const endpoint='/api/v1/account/demo-order-notices',safe=api.safe;
+ const cardOrders=window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
+ const archive=()=>cardOrders&&new URLSearchParams(location.hash.split('?')[1]||'').get('view')==='archive';
  const path=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
  const notice='order-notifications',queue='demo-order-queue';
  const labels={
@@ -54,7 +56,7 @@
   }
  }
  async function call(view,{body,signal}={}){
-  const r=await fetch(endpoint+(body?'':'?view='+view),{cache:'no-store',credentials:'same-origin',signal,
+  const r=await fetch(endpoint+(body?(archive()?'?archive=1':''):'?view='+view+(archive()&&view!=='summary'?'&archive=1':'')),{cache:'no-store',credentials:'same-origin',signal,
    ...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
   const data=await r.json().catch(()=>({}));
   if(!r.ok||data.mode!=='demo')throw Error(r.status===403?'forbidden':r.status===401?'unauthorized':'error');
@@ -79,7 +81,7 @@
    if(!matching(c))return;
    if(c.view==='queue'&&!Array.isArray(data.queue)||c.view==='notices'&&!Array.isArray(data.notices))throw Error('error');
    c.data=data;
-   if(c.view==='notices'){syncActor();summary=count(data.unreadReplies);showBadge();}
+   if(c.view==='notices'&&!archive()){syncActor();summary=count(data.unreadReplies);showBadge();}
   }catch(e){if(matching(c))c.error=e.message;}
   finally{c.busy=false;if(matching(c))api.render();}
  }
@@ -106,7 +108,9 @@
  function view(name){
   const title=name==='queue'?'შეკვეთების სამუშაო რიგი':'შეკვეთების შეტყობინებები';
   const base=(content)=>'<main class="screen has-nav se-demo-notices">'+api.referenceCompactHeading(title,name==='queue'?'demo-admin-orders':'notifications')+
-   '<div class="se-don-wrap"><aside class="se-don-intro"><strong>შეკვეთები</strong><span>შეკვეთების მიმდინარეობა და ახალი პასუხები.</span></aside>'+content+'</div></main>';
+   '<div class="se-don-wrap"><aside class="se-don-intro"><strong>'+(cardOrders?(archive()?'არქივი':'ონლაინ შეკვეთები'):'შეკვეთები')+'</strong><span>'+
+   (cardOrders&&!archive()&&window.ShopEasyStripeSandbox!==true?'ონლაინ გადახდა ჯერ არ არის ჩართული.':'შეკვეთების მიმდინარეობა და ახალი პასუხები.')+'</span></aside>'+
+   (cardOrders?'<nav class="se-order-mode" aria-label="შეტყობინებების რეჟიმი"><a href="#/'+path()+'">მიმდინარე</a><a href="#/'+path()+'?view=archive">არქივი</a></nav>':'')+content+'</div></main>';
   if(window.ShopEasyAccountLoading)return base('<p role="status">ანგარიში მოწმდება…</p>');
   if(!api.state.localUserId)return base('<p>შეკვეთების შეტყობინებები პირადია.</p><a class="btn btn-purple" href="#/login">შესვლა</a>');
   if(ui?.key!==location.hash||ui?.actor!==api.state.localUserId){

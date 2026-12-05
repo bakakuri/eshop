@@ -2,6 +2,8 @@
  'use strict';
  const api=window.ShopEasyStudio;if(!api)return;
  const {safe:s,pound}=api;
+ const cardOrders=()=>window.ShopEasyStripeOrdersOnly===true;
+ const cardOrderRoute='route:demo-seller-orders';
  const states={pending:'განხილვაში',approved:'დამტკიცებული',rejected:'უარყოფილი',suspended:'შეჩერებული',processing:'მიმდინარე',prepared:'გამზადებული',shipped:'გაგზავნილი',delivered:'მიწოდებული',cancelled:'გაუქმებული'};
  let data=null,owner=null,error='',busy=false,edit=null,publicData=null,publicKey='';
  const btn=(t,a)=>'<button type="button" class="btn btn-white" data-act="'+s(a)+'">'+s(t)+'</button>';
@@ -529,7 +531,7 @@
  function sellerCatalogPanel(){
   const actor=api.state.localUserId;
   if((!catalog||catalogActor!==actor)&&!catalogRequest&&!catalogError)queueMicrotask(()=>readSellerCatalog());
-  const toolbar='<div class="se-seller-actions">'+btn('ჩემი მაღაზია','route:seller-dashboard')+btn('ყიდვის ჩატები','route:purchase-chats')+(window.ShopEasyGrowth?btn('შეთავაზებები და მოთხოვნები','route:growth-seller'):'')+(!catalogEdit&&catalog?catalogButton('განახლება','reload','','soft'):'')+'</div>';
+  const toolbar='<div class="se-seller-actions">'+btn('ჩემი მაღაზია','route:seller-dashboard')+(cardOrders()?btn('შეკვეთები',cardOrderRoute):btn('ყიდვის ჩატები','route:purchase-chats'))+(window.ShopEasyGrowth?btn('შეთავაზებები და მოთხოვნები','route:growth-seller'):'')+(!catalogEdit&&catalog?catalogButton('განახლება','reload','','soft'):'')+'</div>';
   if(!catalog||catalogActor!==actor)return toolbar+(catalogError?'<p role="alert">'+s(catalogMessage(catalogError))+'</p>'+catalogButton('ხელახლა ცდა','reload'):'<p role="status">პროდუქტები იტვირთება…</p>');
   if(new URLSearchParams(location.hash.split('?')[1]||'').get('new')==='1'&&!workspaceNewIntent&&!catalogEdit&&!catalogRequest){
    workspaceNewIntent=true;
@@ -939,18 +941,21 @@
    '<section class="se-workspace-block" aria-labelledby="se-workspace-actions"><h2 id="se-workspace-actions">მაღაზიის მართვა</h2>'+
    '<nav aria-label="მაღაზიის მართვა">'+
    tile('ჩემი პროდუქტები','ფასები და მონახაზები','route:seller-products','package')+
-   tile('შეკვეთები','გადახდა, გაგზავნა და მიმოწერა','route:demo-seller-orders','truck')+
+   tile('შეკვეთები',cardOrders()?'გადახდის სტატუსი, მომზადება და გაგზავნა':'გადახდა, გაგზავნა და მიმოწერა',cardOrderRoute,'truck')+
    '<a class="se-seller-dash-tile" href="#/order-notifications" data-demo-notice-link><span class="se-workspace-icon">'+glyph('mail')+'</span><span><strong>შეკვეთების შეტყობინებები</strong><small>ახალი შეკვეთები და პასუხები</small></span><i aria-hidden="true">›</i></a>'+
-   tile('შეკვეთები და მარაგი','შეფუთვა და ნაშთები','route:shop-operations','truck')+
-   tile('ყიდვის ჩატები','მყიდველებთან მიმოწერა','route:purchase-chats','mail')+
-   tile('საჯარო მაღაზია','მყიდველის ხედით','local-seller-public:'+store.id,'eye')+'</nav></section>'+
-   '<div data-seller-worklist-slot></div>'+
+   (cardOrders()?'':tile('შეკვეთები და მარაგი','შეფუთვა და ნაშთები','route:shop-operations','truck')+
+   tile('ყიდვის ჩატები','მყიდველებთან მიმოწერა','route:purchase-chats','mail'))+
+   tile('საჯარო მაღაზია','მყიდველის ხედით','local-seller-public:'+store.id,'eye')+'</nav>'+
+   (cardOrders()?'<p>ახალი შეკვეთა მოამზადე მხოლოდ მას შემდეგ, რაც Stripe გადახდას დაადასტურებს. შეკვეთასთან დაკავშირებული მიმოწერა მის დეტალებშია.</p>':'')+'</section>'+
+   (cardOrders()?'':'<div data-seller-worklist-slot></div>')+
    (window.ShopEasySellerPause?.panel()||'')+
    '<section class="se-workspace-block" aria-labelledby="se-workspace-settings"><h2 id="se-workspace-settings">მიწოდება და პარამეტრები</h2>'+
    fold('pickup','ადგილზე გატანის დროები','pin','<div data-seller-pickup-slot></div>')+
    (window.ShopEasyCityDelivery?.manage(false,same&&!!previous.querySelector('[data-city-rates]')?.open)||'')+
    (api.sellerTaxonomyHistory?.()||'')+
    fold('guide','როგორ გამოვაქვეყნო პროდუქტი?','info','<p>შეავსე დეტალები, დაამატე ფოტოები და შეინახე მონახაზი. შემდეგ გახსენი პროდუქტი და აირჩიე „გამოქვეყნება“.</p>')+
+   (cardOrders()?fold('archive','წინა შეკვეთების არქივი','mail','<p>ძველი შეკვეთები და მიმოწერები შენახულია. ახალი შეკვეთები იხსნება „შეკვეთებიდან“.</p>'+
+    tile('ძველი მიმოწერები','ადრინდელი შეკვეთებისა და მიმოწერის ნახვა','route:seller-messages','mail')):'')+
    '</section>'+
    '<section class="se-workspace-block" aria-labelledby="se-workspace-offers"><h2 id="se-workspace-offers">შეთავაზებები მაღაზიებისთვის</h2>'+
    (api.sellerOfferBanner?.()||'')+'</section></section>';
@@ -963,7 +968,8 @@
   if(!deskData||deskKey!==api.state.localUserId){queueMicrotask(()=>loadDesk());return wrap('ჩემი მაღაზია','<p role="status">მაღაზია იტვირთება…</p>');}
   if(deskData.error)return wrap('ჩემი მაღაზია','<p role="alert">მაღაზიის მონაცემები ვერ ჩაიტვირთა.</p>'+btn('ხელახლა ცდა','local-seller-live-refresh'));
   const {store}=deskData;
-  if(page==='seller-messages')return wrap('ყიდვის ჩატები','<p>ნახე მიმოწერები, რომლებშიც მონაწილეობ.</p>'+btn('მიმოწერების გახსნა','route:purchase-chats'));
+  if(page==='seller-messages')return cardOrders()?wrap('ძველი მიმოწერები','<p>აქ არის ადრინდელი მიმოწერები, რომლებშიც მონაწილეობ. ახალი მიმოწერა შესაბამის შეკვეთაში გახსენი.</p>'+btn('ძველი მიმოწერების გახსნა','route:purchase-chats')+btn('ახალი შეკვეთები',cardOrderRoute)):
+   wrap('ყიდვის ჩატები','<p>ნახე მიმოწერები, რომლებშიც მონაწილეობ.</p>'+btn('მიმოწერების გახსნა','route:purchase-chats'));
   if(store?.status!=='approved')return wrap('ჩემი მაღაზია','<p role="status">'+s(states[store?.status]||'ამ ანგარიშზე მაღაზიის განაცხადი ვერ მოიძებნა.')+'</p><div class="se-account-actions">'+btn('სტატუსის განახლება','local-seller-live-refresh')+btn('მაღაზიის განაცხადი','route:store-application')+'</div>');
   if(page==='seller-products')return wrap('პროდუქტების მართვა',sellerCatalogPanel());
   return wrap(null,sellerWorkspace(store));

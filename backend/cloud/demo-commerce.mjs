@@ -127,7 +127,7 @@ const unwrap=r=>{
  return r;
 };
 
-export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null,stripeMode=null,stripeAftercare=false}={}){
+export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null,stripeMode=null,stripeAftercare=false,stripeScopedWrites=false}={}){
  if(!uuid(user?.id))throw fail(401,'demo_commerce_unauthorized');
  const role=query.get('role'),id=query.get('id'),before=query.get('before'),beforeId=query.get('beforeId');
  if(role!==null&&!roles.includes(role)||id!==null&&!uuid(id)||
@@ -165,6 +165,12 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
     const parent=await batchOf(c,'parent',id);
     if(parent?.checkoutId)answer.order.checkoutId=parent.checkoutId;
    }
+   if(stripeAftercare&&!id&&Array.isArray(answer.orders)&&answer.orders.length){
+    const {rows}=await c.query(`SELECT x.id, shop.stripe_order_aftercare(x.id,$2)->>'mode' AS mode
+     FROM unnest($1::uuid[]) AS x(id)`,[answer.orders.map(o=>o.id),role||'buyer']);
+    const modes=new Map(rows.map(r=>[r.id,r.mode]));
+    answer.orders=answer.orders.map(o=>({...o,stripeMode:modes.get(o.id)||null}));
+   }
    return withDestination(answer);
   }
   if(['quote','create'].includes(body.action)){
@@ -188,6 +194,12 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    return withDestination(record);
   }
   const normalized=normalizeAction(body);
+  if(stripeScopedWrites&&normalized.action!=='message'){
+   const {rows:[match]}=await c.query(`SELECT EXISTS(SELECT 1 FROM unnest(ARRAY['buyer','seller','admin']) AS roles(role)
+     WHERE shop.stripe_order_aftercare($1,roles.role) IS NOT NULL) AS stripe`,[normalized.id]);
+   if(!match?.stripe)throw fail(404,'demo_commerce_not_found');
+  }
+
   if(['pay','cancel'].includes(normalized.action)){
    const batch=await batchOf(c,normalized.action,normalized.id);
    if(!batch?.missing)return withDestination(unwrap(batch));

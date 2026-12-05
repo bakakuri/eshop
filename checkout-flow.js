@@ -8,6 +8,9 @@ const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}
 const money=(n,c)=>api.pound(n/100,c);
 const demoRoute='checkout-card', stripeRoute='stripe-return';
 const useStripe=window.ShopEasyStripeSandbox===true;
+const cardOrders=useStripe||window.ShopEasyStripeOrdersOnly===true;
+const paymentOff=()=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading('შეკვეთის გაფორმება','cart')+
+ '<section class="se-co-card"><h2>ონლაინ გადახდა ჯერ არ არის ჩართული</h2><p>კალათაში დამატებული ნივთები შენახულია.</p><a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a></section></main>';
 const route=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
 let draft=null,context=null,lastActor=null;
 function cleanIntent(x){
@@ -31,6 +34,7 @@ function read(){
 }
 function stop(){context?.controller.abort();context=null;}
 function begin(intent,back='cart',split=null,marketplace=false){
+ if(cardOrders&&!useStripe){api.go(demoRoute);return;}
  const items=cleanIntent(intent);
  if(!items){api.toast('გადაამოწმე არჩეული პროდუქტი და რაოდენობა.');return;}
  const campaign=items.length===1?window.ShopEasyGrowth?.campaign?.(items[0].productId):null;
@@ -164,7 +168,7 @@ function localPreview(d){
 }
 async function preview(c){
  if(c.loading||!c.actor||!current(c))return;
- if(c.d.marketplace){
+ if(cardOrders||c.d.marketplace){
   const local=localPreview(c.d);
   c.quote=local?{...local,orderable:true}:null;
   if(!local)c.error='purchase_chat_invalid_selection';
@@ -303,6 +307,7 @@ const getDemoError=e=>({
 })[e]||'დადასტურება ვერ მივიღეთ. ხელახლა ცდისას იგივე მოთხოვნა მოწმდება.';
 const stateLoading=()=>api.state.catalogStatus==='loading';
 async function submit(c,button){
+ if(cardOrders)return;
  if(!current(c)||c.busy||!c.actor||!c.quote?.orderable||c.quote.demoOnly)return;
  c.busy=true;button.disabled=true;
  try{
@@ -322,11 +327,13 @@ async function submit(c,button){
  }finally{c.busy=false;if(button.isConnected)button.disabled=false;}
 }
 function fillCard(){
+ if(cardOrders&&!useStripe)return paymentOff();
  const heading=api.referenceCompactHeading('შეკვეთის დადასტურება','checkout');
  const shell=body=>'<main class="screen has-nav se-real-checkout">'+heading+'<div class="se-pay-layout">'+body+'</div></main>';
  if(window.ShopEasyAccountLoading)return shell('<p class="se-co-note" role="status">ანგარიში მოწმდება…</p>');
- const d=read();
- if(!d)return shell('<section class="se-co-card"><h2>შეკვეთა ვერ მოიძებნა</h2><a class="btn btn-white" href="#/checkout">შეკვეთის გაფორმება</a></section>');
+ let d=read();
+ if(!d&&cardOrders){const items=cleanIntent(api.checkoutFromCart?.());if(items){draft=d={items,at:Date.now(),back:'cart',actor:api.state.localUserId||null};save();}}
+ if(!d)return shell('<section class="se-co-card"><h2>შეკვეთა ვერ მოიძებნა</h2><a class="btn btn-white" href="#/'+(cardOrders?'cart':'checkout')+'">'+(cardOrders?'კალათაში დაბრუნება':'შეკვეთის გაფორმება')+'</a></section>');
  const c=checkoutContext(d), q=c.quote, demo=d.demo, options=demoOptions(d), pending=draftPending(d)&&!!d.demo?.stripe===useStripe;
  if(demo?.protocol===2&&!!demo.stripe===useStripe&&demo.state==='paid'&&c.actor&&uuid(demo.id)&&amountsOk(demo.quote)){
   const lines=demo.quote.items,combined=demo.quote.kind==='marketplace_batch';
@@ -378,7 +385,7 @@ function fillCard(){
    !pending&&q.demoOnly?'<p role="alert">'+safe(getDemoError('local_commerce_stock_unverified'))+'</p>':
    !pending&&(!eligibleDemo(q)||!q.orderable)?'<p role="alert">ამ არჩევანის დადასტურება ამჟამად შეუძლებელია.</p>':
     '<div class="se-pay-workflow">'+delivery+payment+total+'</div>')+
-  (d.marketplace?'<a class="se-pay-secondary" href="#/cart">კალათაში დაბრუნება</a>':'<a class="se-pay-secondary" href="#/checkout">მაღაზიასთან შეთანხმება</a>')+'</section>'+dialog);
+  (cardOrders||d.marketplace?'<a class="se-pay-secondary" href="#/'+(d.back==='detail'&&d.items[0]?.productId?'detail?id='+encodeURIComponent(d.items[0].productId):'cart')+'">უკან დაბრუნება</a>':'<a class="se-pay-secondary" href="#/checkout">მაღაზიასთან შეთანხმება</a>')+'</section>'+dialog);
 }
 function demoLines(lines){
  if(!Array.isArray(lines))return '';
@@ -481,6 +488,7 @@ async function payDemo(c){
 }
 let stripeReturn;
 function stripeReturnView(){
+ if(cardOrders&&!useStripe)return paymentOff();
  const id=new URLSearchParams(location.hash.split('?')[1]||'').get('order');
  const actor=api.state.localUserId;
  const frame=x=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading('Stripe Checkout','orders')+
@@ -518,19 +526,20 @@ async function refreshStripeReturn(r,operation){
  }catch{if(active())r.error=true;}
  finally{r.busy=false;if(active())api.render();}
 }
-if(useStripe){
+if(cardOrders){
  api.views[stripeRoute]=stripeReturnView;
  root.addEventListener('click',e=>{
   const button=e.target.closest?.('[data-stripe-return]');
   if(button)void refreshStripeReturn(stripeReturn,button.dataset.stripeReturn);
  });
 }
-api.views.checkout=fill;
+api.views.checkout=cardOrders?fillCard:fill;
 api.views[demoRoute]=fillCard;
 window.ShopEasyCheckout={begin,resumeAfterLogin};
 root.addEventListener('click',e=>{
- const button=e.target.closest('[data-checkout-action],[data-act^="checkout-product:"],[data-act^="checkout-group:"],[data-act="checkout-selected"],[data-act="checkout-marketplace"]');if(!button)return;
+ const button=e.target.closest('[data-checkout-action],[data-act^="checkout-product:"],[data-act^="checkout-group:"],[data-act="checkout-selected"],[data-act="checkout-marketplace"],[data-act="checkout-detail"]');if(!button)return;
  e.preventDefault();e.stopPropagation();
+ if(button.dataset.act==='checkout-detail'){begin(api.purchaseDetailSelection?.(),'detail');return;}
  if(button.dataset.act?.startsWith('checkout-product:')){begin(api.checkoutFromCard(button.dataset.act.slice('checkout-product:'.length)),'detail');return;}
  if(button.dataset.act?.startsWith('checkout-group:')){startCartGroup(Number(button.dataset.act.slice('checkout-group:'.length)));return;}
  if(button.dataset.act==='checkout-marketplace'){startMarketplace();return;}

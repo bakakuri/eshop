@@ -15,9 +15,10 @@
   const stalled=Array.isArray(data.stalled)?data.stalled:[];
   el.innerHTML='<section class="se-dash-section" aria-labelledby="se-dash-today"><header class="se-dash-section-head"><div><p>დღის პრიორიტეტები</p><h2 id="se-dash-today">დღეს მოსაგვარებელი</h2></div>'+btn('refresh','განახლება')+'</header>'+
    '<div class="se-dash-today-links">'+link('#/admin-sellers?filter=pending','მაღაზიების განსახილველი განაცხადები',data.pendingApplications,'package')+link('#/notifications?panel=listing-reports','განუხილველი განცხადებების შეტყობინებები',data.pendingReports,'bell')+'</div>'+
+   (window.ShopEasyStripeOrdersOnly===true?'<a class="se-dash-history" href="#/demo-order-queue">ონლაინ შეკვეთების სამუშაო რიგი <span aria-hidden="true">→</span></a>':
    '<div class="se-dash-stalled"><div><span class="se-dash-menu-icon"><img alt="" src="/assets/icons/clock-purple.png"></span><h3>შეფერხებული შეკვეთები</h3><strong>'+esc(count(data.stalledCount))+'</strong></div>'+
    (Number.isSafeInteger(data.stallHours)?'<p>ბოლო ეტაპიდან '+esc(data.stallHours)+' საათზე მეტია გასული.</p>':'')+
-   (stalled.length?'<ul>'+stalled.map(r=>'<li><a href="'+(r.kind==='chat'?'#/purchase-chat?id=':'#/admin-orders?focus=')+encodeURIComponent(r.id)+'">'+esc(stage[r.stage]||r.stage)+' · '+esc(date(r.lastProgressAt))+'</a></li>').join('')+'</ul>':typeof data.stalledCount==='number'?'<p>შეფერხებული შეკვეთა ვერ მოიძებნა.</p>':'')+'</div>'+
+   (stalled.length?'<ul>'+stalled.map(r=>'<li><a href="'+(r.kind==='chat'?'#/purchase-chat?id=':'#/admin-orders?focus=')+encodeURIComponent(r.id)+'">'+esc(stage[r.stage]||r.stage)+' · '+esc(date(r.lastProgressAt))+'</a></li>').join('')+'</ul>':typeof data.stalledCount==='number'?'<p>შეფერხებული შეკვეთა ვერ მოიძებნა.</p>':'')+'</div>')+
    '<a class="se-dash-history" href="#/admin-audit">ცვლილებების ისტორია <span aria-hidden="true">→</span></a></section>';
  }
  function showHistory(el,data,status=''){
