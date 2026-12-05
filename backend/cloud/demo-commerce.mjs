@@ -127,7 +127,7 @@ const unwrap=r=>{
  return r;
 };
 
-export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null}={}){
+export async function demoCommerce(pool,user,query,body=null,{localPayment=false,destination=null,stripeMode=null,stripeAftercare=false}={}){
  if(!uuid(user?.id))throw fail(401,'demo_commerce_unauthorized');
  const role=query.get('role'),id=query.get('id'),before=query.get('before'),beforeId=query.get('beforeId');
  if(role!==null&&!roles.includes(role)||id!==null&&!uuid(id)||
@@ -141,6 +141,10 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
   const withDestination=async(result)=>{
+   if(stripeAftercare&&result.order?.id&&['buyer','seller','admin'].includes(result.viewer)){
+    const {rows:[row]}=await c.query('SELECT shop.stripe_order_aftercare($1,$2) AS stripe',[result.order.id,result.viewer]);
+    if(row?.stripe)result.order={...result.order,stripeAftercare:row.stripe};
+   }
    if(!localPayment||!result.order?.id||!['buyer','seller'].includes(result.viewer))return result;
    const addressId=result.order.kind==='marketplace_batch'&&result.viewer==='buyer'?result.order.children?.[0]?.id:result.order.id;
    if(!addressId)return result;
@@ -148,6 +152,8 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    if(row?.destination)result.order={...result.order,deliveryAddress:row.destination};
    return result;
   };
+  if(stripeMode&&(!localPayment||body?.action!=='create'||!['sandbox','live'].includes(stripeMode)))
+   throw fail(400,'stripe_invalid_reservation');
   const saveDestination=()=>destination?c.query('SELECT shop.local_checkout_save_destination($1,$2::jsonb)',[body.id,JSON.stringify(destination)]):null;
   if(!body){
    if(id&&(role===null||role==='buyer')){
@@ -178,6 +184,7 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    const record=q.groups?unwrap(await batchOf(c,'create',body.id,{groups:q.groups,outcome:body.outcome})):
     unwrap(await resultOf(c,'create',body.id,{...q,outcome:body.outcome}));
    await saveDestination();
+   if(stripeMode)await c.query('SELECT shop.stripe_reserve_order($1,$2)',[body.id,stripeMode]);
    return withDestination(record);
   }
   const normalized=normalizeAction(body);

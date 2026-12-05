@@ -29,16 +29,17 @@ export function localCommerceRequest(body){
  return {...body,useCredit:false,...(body.action==='create'?{outcome:'approve'}:{})};
 }
 
-export async function localCommerce(pool,user,query,body=null){
+export async function localCommerce(pool,user,query,body=null,{stripeMode=null,stripeAftercare=false}={}){
  const addressProvided=body&&Object.hasOwn(body,'deliveryAddress');
  const courierCreate=body?.action==='create'&&body?.delivery==='courier';
  if(addressProvided&&!courierCreate)throw addressError('invalid');
  const destination=courierCreate?normalizeLocalDeliveryAddress(body.deliveryAddress):null;
  const normalized=localCommerceRequest(addressProvided?Object.fromEntries(Object.entries(body).filter(([key])=>key!=='deliveryAddress')):body);
  try {
-  const result=await demoCommerce(pool,user,query,normalized,{localPayment:true,destination});
+  const result=await demoCommerce(pool,user,query,normalized,{localPayment:true,destination,stripeMode,stripeAftercare});
   return {...result,paymentProvider:'local',moneyMoved:false};
  } catch(error) {
+  if(error.code==='PT427')throw Object.assign(Error('stripe_provider_required'),{status:409});
   if(error.code==='PT423')throw addressError('conflict');
   if(error.code==='PT424')throw addressError('required');
   if(error.code==='PT421')throw Object.assign(Error('local_commerce_stock_unverified'),{status:409});
