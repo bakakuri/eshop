@@ -281,7 +281,7 @@
    '<form data-dco-form="confirm_receipt"><p>თუ შენი შეკვეთა უკვე მიიღე, დაადასტურე მიღება.</p>'+btn('ნივთი მივიღე','purple')+'<p data-dco-status-line role="status"></p></form>':'';
   const destination=o.delivery==='courier'&&['buyer','seller'].includes(role)?o.deliveryAddress:null;
   const daysValid=o.delivery==='courier'&&Number.isSafeInteger(o.minDays)&&Number.isSafeInteger(o.maxDays)&&o.minDays>=0&&o.maxDays>=o.minDays;
-  const label=role==='buyer'?'ნივთი მივიღე':stripeDelivery?.method==='pickup'&&next==='shipped'?'მზადაა გასატანად':lookup({preparing:'მომზადების დაწყება',shipped:'გაგზავნის მონიშვნა',delivered:'ჩაბარების მონიშვნა'},next,'განახლება');
+  const label=role==='buyer'?(stripeDelivery?'ნივთი მივიღე':'ჩაბარების დადასტურება'):stripeDelivery?.method==='pickup'&&next==='shipped'?'მზადაა გასატანად':lookup({preparing:'მომზადების დაწყება',shipped:'გაგზავნის მონიშვნა',delivered:'ჩაბარების მონიშვნა'},next,'განახლება');
   return section('მიწოდება','<p>სტატუსის შეცვლა მხოლოდ ჩანაწერს ანახლებს და კურიერს არ იძახებს.</p><dl class="se-dco-costs">'+cleanRow('მეთოდი',o.delivery==='pickup'?'ადგილზე გატანა':'კურიერი')+
    (o.city?cleanRow('ქალაქი',safe(o.city)):'')+destinationRows(destination)+
    (stripeDelivery?.stage==='ready_for_pickup'?cleanRow('სტატუსი','მზადაა გასატანად'):'')+
