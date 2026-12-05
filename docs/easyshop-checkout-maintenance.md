@@ -59,3 +59,30 @@ data. Check a controlled sample in staging and review aggregate counts only.
 Set `retention_days=NULL` and deactivate the job to prevent further deletion.
 Already-removed contacts are not recovered by disabling the job; retain them
 only where separately justified and never in general job logs.
+
+### Stripe and launch delivery checks
+
+Before enabling delivered-contact retention on a Stripe-enabled database,
+apply migration 136 after the Stripe schema. It adds provider dispute and
+refund safeguards to the existing policy; it does not enable that policy.
+Orders with active Stripe disputes or refunds are skipped. A recent provider
+dispute or refund update restarts the safe window. If Stripe currently holds
+the payment-attempt lock, the next run can retry without waiting on it.
+Agree separately how long to hold data for cases yet to be filed, and on
+retention of independent backups. Do not copy addresses to general logs.
+
+Before the first order, verify the sample product's public courier quote
+using the same city label as the store's configured rate:
+`GET /api/v1/marketplace/delivery-quote?productId=...&country=GE&city=თბილისი`.
+The checkout sends the `tbilisi` selector code and the backend maps it to
+`თბილისი`; a direct public quote takes the actual city label. On the main
+storefront on 5 December 2026, the iPhone listing returned a configured
+₾10 courier rate and a 1–7 day window. This checks storefront configuration,
+not that the courier or dispatch commitment is operational. Do not use the
+sandbox's separate courier rate for real orders.
+
+Without confirmed courier coverage, use an agreed pickup for the first
+purchase. The Stripe checkout supports pickup at no delivery charge, does
+not collect a street address for pickup, and asks the shop to confirm pickup
+time/place. After payment the seller prepares the order, marks it ready for
+pickup (without a tracking code), and the buyer can confirm collection.

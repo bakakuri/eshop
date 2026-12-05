@@ -98,15 +98,32 @@ export async function assertLocalPhysicalInventory({root,req,buyer,other,seller,
  await post(founder,refundAfterDispatch);
  assert.deepEqual(await stock(),expected(0,0,2,0),'no double mutation on refund retry');
  await post(actors[loser],{action:'quote',...single},409);
- // Expiry releases held inventory on the next authenticated quote, even if it is never paid.
- const peerChoice=choice([peer]),expired=attempt(peerChoice,await quote(other,peerChoice));
- await post(other,expired);
- assert.deepEqual(await stock(),expected(0,0,2,1));
- await root.query("UPDATE shop.demo_commerce_orders SET held_until=now()-interval '1 second' WHERE id=$1",[expired.id]);
- await quote(other,peerChoice);
- assert.deepEqual(await stock(),expected(0,0,2,0));
- const lost=(await req(path+'?id='+expired.id,other)).order;
- assert.equal(lost.paymentStatus,'expired');
+ // Exercise the scheduled command independently of the quote-triggered fallback.
+ const peerChoice=choice([peer]);
+ const catalogPeer=async()=>{
+  const {products}=await req('/data.json',null);
+  const row=products.find(product=>product.id===peer);
+  assert.ok(row,'inventory fixture must be visible in the public catalog');
+  return row.stock;
+ };
+ for(const release of ['scheduled','quote']){
+  const expired=attempt(peerChoice,await quote(other,peerChoice));
+  await post(other,expired);
+  assert.deepEqual(await stock(),expected(0,0,2,1));
+  assert.equal(await catalogPeer(),1);
+  await root.query("UPDATE shop.demo_commerce_orders SET held_until=now()-interval '1 second' WHERE id=$1",[expired.id]);
+  if(release==='scheduled'){
+   await Promise.all([
+    root.query('SELECT shop.expire_local_checkout_inventory()'),
+    root.query('SELECT shop.expire_local_checkout_inventory()')
+   ]);
+  }else await quote(other,peerChoice);
+  assert.deepEqual(await stock(),expected(0,0,2,0));
+  assert.equal(await catalogPeer(),2,'catalog requests see recovered stock immediately after a sweep');
+  const lost=(await req(path+'?id='+expired.id,other)).order;
+  assert.equal(lost.paymentStatus,'expired');
+  assert.equal((await root.query("SELECT count(*)::int AS n FROM shop.demo_commerce_events WHERE order_id=$1 AND kind='payment_expired'",[expired.id])).rows[0].n,1);
+ }
 
  // A partial cancellation before dispatch releases exactly the cancelled line quantity.
  const doublePeer={...peerChoice,items:[{...peerChoice.items[0],quantity:2}]};

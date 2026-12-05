@@ -68,6 +68,8 @@ jobs:
           node --test test/{public-auth-guard,public-founder,public-route-allowlist,owner-admin-auth,storefront-launch-baseline,catalog-decoration,catalog-taxonomy,local-commerce-provider,stripe-local-startup}.test.mjs
           node test/public-release-db.mjs
         working-directory: backend
+      - name: Verify the private backup operator guard
+        run: bash scripts/test-private-backup.sh
       - name: Rehearse a logical database restore
         timeout-minutes: 3
         env:

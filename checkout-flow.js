@@ -568,8 +568,8 @@ async function refreshStripeReturn(r,operation){
   }
  }
 }
+api.views[stripeRoute]=stripeReturnView;
 if(cardOrders){
- api.views[stripeRoute]=stripeReturnView;
  root.addEventListener('click',e=>{
   const button=e.target.closest?.('[data-stripe-return]');
   if(button)void refreshStripeReturn(stripeReturn,button.dataset.stripeReturn);

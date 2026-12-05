@@ -72,7 +72,12 @@
  const featureStage=new Map();
  // Route hooks that generate markup must settle before the page is painted.
  // A page may need several independent groups in addition to its view owner.
- const requirements=page=>Object.entries(groups).filter(([,group])=>group.requiredOn?.includes(page)).map(([name])=>name);
+ // The retired flow (and any separate Stripe Sandbox) can start checkout
+ // from product cards anywhere. Keep that compatibility without making the
+ // main site, where cards open details instead, pay the startup cost.
+ const quickCheckout=window.ShopEasyStripeOrdersOnly!==true||window.ShopEasyStripeSandbox===true;
+ const requirements=page=>Object.entries(groups).filter(([,group])=>
+  group.requiredOn?.includes(page)||(group.legacyAlways===true&&quickCheckout)).map(([name])=>name);
  const failedFor=page=>[routeGroups.get(page),...requirements(page)].find(name=>featureStage.get(name)==='failed');
  function startFeature(name){
   if(featureStage.has(name))return;
@@ -85,7 +90,7 @@
    const page=window.ShopEasyStudio?.state.page;
    // Store hours use a render-time hook; reply templates hydrate in place so
    // arrival cannot replace the buyer/seller's active chat composer.
-   if(routeGroups.get(page)===name||groups[name].requiredOn?.includes(page)||(name==='sellerOperations'&&page==='marketplace-store'&&featureStage.get(name)==='ready'))window.ShopEasyStudio.render();
+   if(routeGroups.get(page)===name||requirements(page).includes(name)||(name==='sellerOperations'&&page==='marketplace-store'&&featureStage.get(name)==='ready'))window.ShopEasyStudio.render();
   });
  }
  window.ShopEasyRouteFeatures={

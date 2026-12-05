@@ -42,3 +42,28 @@ These are proposed initial thresholds, **not configured production alerts**. Adj
 | Email failure | Once email is actually enabled, alert on repeated queue/provider failures or a backlog exceeding 15 minutes; do not log addresses or message contents. |
 | Storage/database capacity | Warn at 75% of each confirmed quota, urgent at 90%; check upload backlog and object archive coverage, not just SQL usage. Do not delete media automatically. |
 | Backup/restore | Alert on missed scheduled backup, restore comparison failure or an archive older than the agreed RPO; treat coverage as unverified until revalidated. |
+
+## EasyShop hosted export without a plan upgrade
+
+Use a private operator computer with PostgreSQL 17 or newer client tools, `age`,
+and a recovery key held by the project owner. The operator needs the approved
+project database-owner connection and a private destination outside any Git
+checkout. Use the Supabase session pooler (not the transaction pooler) if a
+direct connection is unavailable, an appropriately protected password file, and
+verified TLS. Do not copy connection secrets or an age identity into chat, GitHub,
+CI, public drives, or release environments.
+
+For this project, the read-only export command is
+`ESHOP_BACKUP_APPROVED=yes bash scripts/backup-easyshop-private.sh /absolute/private-dir/easyshop-YYYY-MM-DD.dump.age`.
+Supply the PostgreSQL settings and the public `ESHOP_AGE_RECIPIENT` in the
+operator environment first. The helper does not upload the archive. It refuses to
+produce a shop-only archive if managed Auth users or external media are found;
+that case needs a separate Auth data and object-storage export. The `shop`
+archive includes the application's own accounts, orders, chats, migration records,
+and inline media. It does not contain project secrets or recreate hosted settings.
+Supply those separately using the recovery inventory above.
+
+The recovery owner should authenticate the checksum, use their private identity
+to decrypt in isolation, verify the archive with `pg_restore --list`, then rehearse
+a full restore to a non-production target as described above. An existing checksum
+or a successful upload is not evidence that the owner can decrypt or restore.
