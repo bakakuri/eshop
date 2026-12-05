@@ -323,3 +323,10 @@ body:has(.shop-gallery-dialog[open]) .se-detail-polished{overflow:hidden}
 .phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>.se-purchase-cart .icon{width:18px;height:18px}
 .phone>.ref-detail-bar.se-purchase-bar.se-detail-dock-inline>small{grid-column:1/-1;grid-row:2}
 .phone .se-detail-streamlined .shop-detail-sections{grid-template-columns:minmax(0,1fr)}
+
+/* Compact confirmed pilot terms, not a courier or pickup booking control. */
+.se-detail-pickup{display:flex;align-items:center;gap:.7rem;border:1px solid #e8def5;background:#fbf8ff;border-radius:1rem;padding:.7rem .85rem;color:#362049;margin-block:0 .65rem}
+.se-detail-pickup img,.se-detail-pickup svg{inline-size:1.55rem;block-size:1.55rem;flex:none}
+.se-detail-pickup strong,.se-detail-pickup small{display:block}
+.se-detail-pickup strong{font-size:.875rem;line-height:1.35}
+.se-detail-pickup small{font-size:.74rem;line-height:1.55;color:#654f79}

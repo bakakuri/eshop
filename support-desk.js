@@ -7,16 +7,22 @@
   unauthorized:'ხელახლა შედი ანგარიშში.',support_ticket_closed:'მიმართვა დახურულია.',support_ticket_missing:'მიმართვა ვერ მოიძებნა.',
   invalid_support_text:'შეავსე ველები და გადაამოწმე ტექსტის სიგრძე.',support_rate_limit:'მოთხოვნების ზღვარი ამოიწურა. სცადე მოგვიანებით.',
   support_thread_limit:'ეს მიმოწერა შევსებულია. საჭიროების შემთხვევაში შექმენი ახალი მიმართვა.',
+  invalid_support_order:'შეკვეთის ნომერი არასწორია.',support_order_missing:'ეს შეკვეთა შენს ანგარიშზე ვერ მოიძებნა.',
+  support_order_context_unavailable:'შეკვეთაზე მიბმული დახმარება დროებით მიუწვდომელია. მოგვიანებით სცადე.',
   support_archive_requires_closed:'არქივში გადატანამდე დახურე მიმართვა.'
  };
  const btn=(label,action,primary=false)=>'<button type="button" class="btn '+(primary?'btn-purple':'btn-white')+'" data-act="'+safe(action)+'">'+safe(label)+'</button>';
  const isFounder=()=>state.publicFounder===true&&state.localRole==='admin'&&!!state.localUserId;
+ const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+ const orderNo=id=>'ES-'+id.toUpperCase();
+ const orderLink=(id,admin=false)=>'<a href="#/demo-order?id='+encodeURIComponent(id)+'&role='+(admin?'admin':'buyer')+'">შეკვეთა '+safe(orderNo(id))+'</a>';
  const current=()=>{
   const [page,search]=location.hash.replace(/^#\/?/,'').split('?');const query=new URLSearchParams(search||'');
-  return {page,id:query.get('id')||null,archive:query.get('archive')==='1'};
+  const id=query.get('id')||null,archive=query.get('archive')==='1',order=query.get('order');
+  return {page,id,archive,orderId:page==='support'&&!id&&!archive&&uuid(order)?order:null};
  };
  const route=(r,id=null,archive=r.archive)=>r.page+(id?'?id='+encodeURIComponent(id)+(archive?'&archive=1':''):archive?'?archive=1':'');
- const key=r=>route(r,r.id);
+ const key=r=>route(r,r.id)+(!r.id&&!r.archive&&r.orderId?'?order='+encodeURIComponent(r.orderId):'');
  const scope=r=>r.page==='admin-helpdesk'?'founder':'customer';
  const label=r=>scope(r)==='founder'?'მხარდაჭერის მიმართვები':'დახმარება';
  const date=value=>new Date(value).toLocaleString('ka-GE',{dateStyle:'short',timeStyle:'short'});
@@ -86,7 +92,7 @@
   if(!open&&r.archive)return '';
   const c=pendingDrafts.get(key(r))||{};
   return '<form id="support-form" class="se-address-form p4-white-list"><h2>'+(open?'უპასუხე':'ახალი მიმართვა')+'</h2>'+
-   (!open?'<label>თემა<input id="se-support-subject" name="subject" required maxlength="120" value="'+safe(c.subject||'')+'"></label><p>მიმართვას ნახავ შენ და მაღაზიის დამაარსებელი. არ მიუთითო პაროლი ან გადახდის მონაცემები.</p>':'')+
+   (!open?'<label>თემა<input id="se-support-subject" name="subject" required maxlength="120" value="'+safe(c.subject??(r.orderId?'დახმარება შეკვეთაზე':''))+'"></label>'+(r.orderId?'<p>'+orderLink(r.orderId)+' · ნომერი ავტომატურად დაერთვება.</p>':'')+'<p>მიმართვას ნახავ შენ და დამაარსებელი. არ მიუთითო პაროლი ან გადახდის მონაცემები.</p>':'')+
    '<label>შეტყობინება<textarea id="se-support-message" name="message" rows="4" maxlength="2000" required>'+safe(c.message||'')+'</textarea></label><button class="btn btn-purple" type="submit">'+(open?'პასუხის გაგზავნა':'მიმართვის გაგზავნა')+'</button></form>';
  }
  function screen(r){
@@ -100,7 +106,7 @@
   if(r.id){
    const t=data.ticket,closed=t.status==='closed',archived=t.archived===true;
    const messages=data.messages.map(m=>'<li class="se-support-message '+(m.author===scope(r)?'is-own':'')+'"><strong>'+safe(m.author===scope(r)?'შენ':m.author==='founder'?'მხარდაჭერა':'მომხმარებელი')+'</strong><time>'+safe(date(m.createdAt))+'</time><p>'+safe(m.body)+'</p></li>').join('');
-   return shell(r,'<div class="se-account-actions">'+btn('სია','route:'+route(r,null,archived))+refresh+'</div>'+warning(r)+'<section class="se-support-thread"><h2>'+safe(t.subject)+'</h2><p>'+(closed?'მიმართვა დახურულია.':'მიმართვა ღიაა.')+'</p><ol aria-label="მიმოწერა">'+messages+'</ol></section>'+
+   return shell(r,'<div class="se-account-actions">'+btn('სია','route:'+route(r,null,archived))+refresh+'</div>'+warning(r)+'<section class="se-support-thread"><h2>'+safe(t.subject)+'</h2>'+(uuid(t.orderId)?'<p>'+orderLink(t.orderId,scope(r)==='founder')+'</p>':'')+'<p>'+(closed?'მიმართვა დახურულია.':'მიმართვა ღიაა.')+'</p><ol aria-label="მიმოწერა">'+messages+'</ol></section>'+
     (closed?btn(archived?'არქივიდან აღდგენა':'არქივში გადატანა','support-archive'):compose(r,true)+btn('მიმართვის დახურვა','support-close')));
   }
   return shell(r,warning(r)+'<div class="se-account-actions">'+btn(r.archive?'შემოსულები':'არქივი','route:'+route(r,null,!r.archive))+refresh+'</div>'+
@@ -118,7 +124,7 @@
   event.preventDefault();event.stopImmediatePropagation();
   if(!event.target.reportValidity())return;
   const r=current(),values=new FormData(event.target);
-  void change(r,r.id?{action:'reply',id:r.id,message:values.get('message')}:{action:'create',subject:values.get('subject'),message:values.get('message')});
+  void change(r,r.id?{action:'reply',id:r.id,message:values.get('message')}:{action:'create',subject:values.get('subject'),message:values.get('message'),...(r.orderId?{orderId:r.orderId}:{})});
  },true);
  document.addEventListener('click',event=>{
   const action=event.target.closest('[data-act]')?.dataset.act;

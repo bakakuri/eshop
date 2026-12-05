@@ -98,6 +98,10 @@
   invalid_specifications:'შეამოწმე მახასიათებლების ფორმატი.',
   invalid_option_group:'შეამოწმე ვარიანტების ჯგუფები და მნიშვნელობები.',
   invalid_variant:'შეამოწმე ვარიანტების ფასი და მარაგი.',
+  seller_variant_price:'ვარიანტს სწორი, დადებითი ფასი აკლია. გადახედე მის მონაცემებს.',
+  seller_variant_stock:'ვარიანტის მარაგი ვერ მოწმდება. შეავსე სრული რაოდენობა.',
+  seller_variant_photo:'ვარიანტს ფოტო აკლია. მიუბი შესაბამისი ვარიანტის ან მისი ფერის ფოტო.',
+  seller_variant_photo_invalid:'ვარიანტის ფოტო მიუწვდომელია. შეცვალე და ისევ გადაამოწმე.',
   invalid_gallery:'პროდუქტს უნდა ჰქონდეს 1–5 განსხვავებული ფოტო.',
   gallery_full:'ერთ პროდუქტზე მაქსიმუმ 5 ფოტოა. ახლისთვის ჯერ არსებული მოხსენი.',
   source_size:'საწყისი ფაილი მაქსიმუმ 25 მბ უნდა იყოს.',
@@ -501,7 +505,7 @@
   if(!list.length)return '<p class="se-seller-panel">შენს მაღაზიაში პროდუქტები ჯერ არ არის. დასაწყებად შექმენი მონახაზი.</p>';
   return '<ul class="se-seller-products">'+list.map(p=>'<li><div class="se-seller-product-head">'+sellerPhoto(p.image||p.images?.[0])+
    '<div><h3>'+s(p.title)+'</h3><p>'+s(p.sku||'')+' · '+s(pound(p.price,p.currency))+' · მარაგი: '+s(p.stock??0)+'</p>'+
-   sellerStatusChip(p.status)+(p.schedule&&p.status==='draft'?'<p class="se-seller-schedule-state" role="status">'+(p.schedule.state==='pending'?'დაგეგმილია: '+s(new Date(p.schedule.publishAt).toLocaleString('ka-GE')):'ავტომატურად ვერ გამოქვეყნდა. გადაამოწმე მონაცემები და ხელახლა დაგეგმე.')+'</p>':'')+'</div></div>'+
+   sellerStatusChip(p.status)+(p.schedule&&p.status==='draft'?'<p class="se-seller-schedule-state" role="status">'+(p.schedule.state==='pending'?'დაგეგმილია: '+s(new Date(p.schedule.publishAt).toLocaleString('ka-GE')):('ავტომატურად ვერ გამოქვეყნდა. '+s(Object.hasOwn(qualityLabels,p.schedule.error)?qualityLabels[p.schedule.error]:'გადაამოწმე მონაცემები და ხელახლა დაგეგმე.')))+'</p>':'')+'</div></div>'+
    (p.status==='archived'?'<p>არქივშია. აღდგენა მხოლოდ დამაარსებელს შეუძლია.</p>':
     '<div class="se-seller-actions">'+catalogButton('რედაქტირება','edit',p.id,'soft')+
     (p.status==='draft'?catalogButton('გადახედვა და გამოქვეყნება','preview',p.id,'primary'):catalogButton('საჯარო გვერდი','view',p.id,'soft'))+
@@ -704,11 +708,19 @@
   if(sellerNumber(p.stock)===null||!Number.isInteger(Number(p.stock)))issues.push('მარაგი');
   if(!sellerLeaf(category||p.categoryId||p.taxonomyNodeId))issues.push('კატეგორიის ბოლო დონე');
   if(!(p.images?.length||p.image))issues.push('მინიმუმ ერთი ფოტო');
+  for(const v of p.variants||[]){
+   const label=Object.values(v.options||{}).join(' / ')||'ვარიანტი';
+   if(!(sellerNumber(v.price)>0))issues.push(label+': მიუთითე დადებითი ფასი');
+   if(sellerNumber(v.stock)===null||!Number.isInteger(Number(v.stock)))issues.push(label+': მიუთითე მარაგი');
+   if(!v.images?.length&&!(p.optionGroups||[]).some(g=>g.imagesByValue?.[v.options?.[g.id]]?.length))issues.push(label+': მიუბი შესაბამისი ფოტო');
+  }
   return issues;
  }
  const qualityLabels={state:'მხოლოდ მონახაზი ქვეყნდება',title:'შეავსე დასახელება',price:'გაასწორე ფასი',stock:'გადაამოწმე სრული და დაჯავშნილი მარაგი',
   category:'აირჩიე მოქმედი კატეგორიის ბოლო დონე',brand:'აირჩიე მოქმედი ბრენდი ან დატოვე ბრენდის გარეშე',photo_missing:'ატვირთე მინიმუმ ერთი ფოტო',
-  specifications_invalid:'გაასწორე დამატებული მახასიათებლების სახელები და მნიშვნელობები',photo_invalid:'შეცვალე მიუწვდომელი ან არასწორი ფოტო',variant_invalid:'შეამოწმე ვარიანტების კომბინაციები, ფასი და მარაგი'};
+  specifications_invalid:'გაასწორე დამატებული მახასიათებლების სახელები და მნიშვნელობები',photo_invalid:'შეცვალე მიუწვდომელი ან არასწორი ფოტო',variant_invalid:'შეამოწმე ვარიანტების კომბინაციები, ფასი და მარაგი',
+  variant_price:'მიუთითე ვარიანტის სწორი დადებითი ფასი',variant_stock:'შეავსე ვარიანტის სრული მარაგი',
+  variant_photo:'მიუბი ვარიანტს შესაბამისი ფოტო',variant_photo_invalid:'შეცვალე ვარიანტის მიუწვდომელი ფოტო'};
  function showSellerReview(p,productId,category){
   const actor=api.state.localUserId,shop=catalog?.store?.id;
   document.getElementById('seSellerPreview')?.close();
@@ -758,6 +770,7 @@
    const section=dialog.querySelector('[data-quality-summary]'), quality=result?.quality;
    if(!quality){section.textContent=catalogMessage(catalogError);return;}
    section.innerHTML=(quality.issues.length?'<section class="se-seller-warning"><h3>გამოქვეყნებამდე გაასწორე</h3><ul>'+quality.issues.map(key=>'<li>'+s(qualityLabels[key]||'გადაამოწმე პროდუქტის მონაცემები')+'</li>').join('')+'</ul></section>':'<p class="se-seller-success">გამოქვეყნების შემოწმება გავლილია.</p>')+
+    (quality.variantIssues?.length?'<h4>რომელი ვარიანტებია შესავსები</h4><ul>'+quality.variantIssues.map(row=>'<li><strong>'+s(Object.values(row.options||{}).join(' / '))+'</strong>: '+row.issues.map(k=>s(qualityLabels[k]||k)).join('; ')+'</li>').join('')+'</ul>':'')+
     (quality.suggestions?.length?'<p>სურვილისამებრ დაამატე: '+quality.suggestions.map(k=>k==='description'?'აღწერა':'მახასიათებლები').map(s).join(', ')+'.</p>':'');
    if(!quality.issues.length)dialog.querySelector('[data-quality-controls]').innerHTML=
     '<button type="button" class="se-seller-button primary" data-review-publish>პროდუქტის გამოქვეყნება</button><form data-schedule-form><label><span>გამოქვეყნების თარიღი და დრო (შენი მოწყობილობის დროით)</span><input type="datetime-local" name="publishAt" required></label><p>შეგიძლია დაგეგმო 2 წუთიდან 180 დღემდე. თუ მონახაზს შეცვლი, თარიღი ხელახლა დაადასტურე.</p><button class="se-seller-button soft" type="submit">გამოქვეყნების დაგეგმვა</button></form>';

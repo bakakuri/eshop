@@ -9,6 +9,7 @@
  const notice='order-notifications',queue='demo-order-queue';
  const labels={
   message:'ახალი პასუხი შეკვეთის ჩათში',payment_paid:'ახალი დადასტურებული შეკვეთა',
+  pickup_proposed:'ახალი შეთავაზება გატანაზე',pickup_confirmed:'გატანის დრო და ადგილი შეთანხმდა',pickup_overdue:'გატანის 24-საათიანი ვადა გავიდა',
   fulfillment_shipped:'შეკვეთა გაიგზავნა',fulfillment_delivered:'შეკვეთა ჩაბარდა',
   return_requested:'დაბრუნების ახალი მოთხოვნა',return_approved:'დაბრუნება დადასტურდა',return_rejected:'დაბრუნება უარყოფილია',
   dispute_opened:'შეკვეთაზე დავა გაიხსნა',dispute_resolved:'დავაზე გადაწყვეტილება მიღებულია'

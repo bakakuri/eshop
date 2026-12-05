@@ -132,7 +132,10 @@ export function localAdmin(pool,{mediaMaxBytes=8388608,hostedSellerMedia=false}=
       if(old.status!=='draft'||old.demo===true||oldRow.is_demo===true)throw fail(409,'seller_listing_state');
       await c.query('SELECT product_id FROM shop.product_inventory WHERE product_id=$1 FOR UPDATE',[id]);
       const {issues}=await inspectSellerListing(c,sellerId,id,old);
-      if(issues.includes('photo_missing'))throw fail(400,'invalid_gallery');
+      for(const code of ['variant_price','variant_stock','variant_photo','variant_photo_invalid']){
+      if(issues.includes(code))throw fail(409,'seller_'+code);
+     }
+     if(issues.includes('photo_missing'))throw fail(400,'invalid_gallery');
       if(issues.includes('stock'))throw fail(409,'stock_reserved');
       if(issues.includes('category')||issues.includes('brand'))throw fail(400,'invalid_category_or_brand');
       if(issues.length)throw fail(409,'seller_quality_failed');

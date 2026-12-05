@@ -13,6 +13,7 @@
  const fulfillment={pending:'დადასტურებას ელოდება',unfulfilled:'მომზადებას ელოდება',awaiting_payment:'დადასტურებას ელოდება',new:'ახალი შეკვეთა',confirmed:'შეკვეთა მიღებულია',preparing:'მზადდება',shipped:'გაიგზავნა',delivered:'ჩაბარებულია',cancelled:'გაუქმებულია'};
  const events={created:'შეკვეთა შეიქმნა',payment_pending:'დადასტურება დაიწყო',payment_processing:'დადასტურება მოწმდება',payment_paid:'შეკვეთა ადგილობრივად დადასტურდა',payment_declined:'შეკვეთა ვერ დადასტურდა',payment_expired:'დადასტურების ვადა ამოიწურა',payment_cancelled:'დადასტურება გაუქმდა',fulfillment_preparing:'შეკვეთა მზადდება',fulfillment_shipped:'შეკვეთა გაიგზავნა',fulfillment_delivered:'შეკვეთა ჩაბარდა',return_approved:'დაბრუნება დადასტურდა',return_rejected:'დაბრუნებაზე უარი ითქვა',pending:'ელოდება დადასტურებას',processing:'დადასტურება მოწმდება',paid:'ადგილობრივად დადასტურებულია',declined:'შეკვეთა ვერ დადასტურდა',expired:'დადასტურების ვადა ამოიწურა',return_requested:'დაბრუნება მოითხოვეს',refund_approved:'დაბრუნება დადასტურდა',refund_rejected:'დაბრუნებაზე უარი ითქვა',refunded:'დაბრუნება აღირიცხა',partially_refunded:'ნაწილობრივი დაბრუნება აღირიცხა',preparing:'შეკვეთა მზადდება',shipped:'შეკვეთა გაიგზავნა',delivered:'შეკვეთა ჩაბარდა'};
  Object.assign(events,{stripe_refund_queued:'დაბრუნება Stripe-ს გადაეცა',stripe_refund_failed:'Stripe-მა დაბრუნება ვერ შეასრულა',stripe_card_dispute_opened:'ბარათის დავა Stripe-ში გაიხსნა',stripe_card_dispute_updated:'Stripe-ის დავის სტატუსი განახლდა',dispute_opened:'დავა გაიხსნა',dispute_resolved:'დავა გადაწყდა',receipt_confirmed:'მყიდველმა მიღება დაადასტურა',seller_settlement_recorded:'გამყიდველის წილი ადგილობრივად აღირიცხა'});
+ Object.assign(events,{pickup_proposed:'გატანის დრო და ადგილი შემოთავაზებულია',pickup_confirmed:'გატანის დრო და ადგილი შეთანხმებულია',pickup_overdue:'გატანისთვის 24-საათიანი ვადა გავიდა'});
  const refundProgress={queued:'Stripe-ს ელოდება',pending:'Stripe ამუშავებს დაბრუნებას',requires_action:'Stripe დამატებით მოქმედებას ითხოვს',succeeded:'Stripe-მა თანხის დაბრუნება დაადასტურა',failed:'Stripe-მა თანხა ვერ დააბრუნა',canceled:'Stripe-ის დაბრუნება გაუქმდა',reconciliation_required:'დაბრუნება დამატებით გადამოწმებას საჭიროებს'};
  const disputeProgress={warning_needs_response:'Stripe ითხოვს პასუხს',warning_under_review:'Stripe ამოწმებს',warning_closed:'Stripe-ის მოკვლევა დაიხურა',needs_response:'Stripe ითხოვს პასუხს',under_review:'ბარათის დავა განხილვაშია',won:'ბარათის დავა მოგებულია',lost:'ბარათის დავა წაგებულია',prevented:'ბარათის დავა არ დაწყებულა'};
  const pendingRefund=r=>r&&['queued','pending','requires_action'].includes(r.status);
@@ -27,6 +28,8 @@
  const returns={requested:'განხილვაშია',pending:'განხილვაშია',approved:'დადასტურდა',rejected:'უარყოფილია'};
  const errors={stripe_delivery_unconfirmed:'მიწოდების შეცვლა მხოლოდ გადახდის დადასტურების შემდეგ შეგიძლია.',stripe_delivery_tracking_invalid:'გადაამოწმე კურიერის ტრეკინგის კოდი.',stripe_provider_required:'ეს ძველი გადახდის მეთოდი აღარ გამოიყენება.',unauthorized:'გასაგრძელებლად შედი საკუთარ ანგარიშში.',forbidden:'ამ შეკვეთაზე ამ მოქმედების უფლება არ გაქვს.',not_found:'შეკვეთა ვერ მოიძებნა.',conflict:'ამ ეტაპზე ეს მოქმედება შეუძლებელია. განაახლე შეკვეთა.',invalid:'შეყვანილი მონაცემები გადაამოწმე.',stock:'ხელმისაწვდომი რაოდენობა აღარ არის საკმარისი.',limit:'შეკვეთების ლიმიტი ამოიწურა.',tracking_required:'კურიერისთვის მიუთითე ტრეკინგის კოდი.',return_pending:'ამ შეკვეთაზე ერთ დაბრუნებას უკვე განვიხილავთ.',try_again_later:'დაელოდე და სცადე ხელახლა.'};
  Object.assign(errors,{legacy_amount_refund:'ამ შეკვეთაზე ძველი დაბრუნებაა. დახმარებისთვის გახსენი დავა.',return_quote_changed:'თანხა შეიცვალა. თავიდან გამოთვალე.',return_quantity:'არჩეული რაოდენობა აღარ არის დასაბრუნებელი. განაახლე შეკვეთა.',return_no_amount:'ამ ნივთზე დასაბრუნებელი ოდენობა არ არის.',batch_required:'დადასტურება საერთო შეკვეთის გვერდიდან მართე.',settlement_not_ready:'წილი ჯერ ვერ აღირიცხება. გადაამოწმე ჩაბარება, დავა და დაბრუნებები.'});
+ Object.assign(errors,{pickup_changed:'შეთანხმება შეიცვალა ან დრო გავიდა. განაახლე შეკვეთა.',pickup_time:'აირჩიე მომავალი დრო მითითებულ ვადაში (საქართველოს დროით).',pickup_receipt_required:'ჩაბარება მხოლოდ მყიდველმა უნდა დაადასტუროს შეთანხმების შემდეგ.'});
+ Object.assign(errors,{stripe_return_evidence_invalid:'ფოტოს ფორმატი ან ზომა არ არის მხარდაჭერილი.',stripe_return_evidence_conflict:'ფოტო ვერ დაერთო. მოთხოვნა არ გაგზავნილა; განაახლე შეკვეთა.'});
  const lookup=(dictionary,key,fallback)=>Object.hasOwn(dictionary,key)?dictionary[key]:fallback;
  const failText=error=>lookup(errors,String(error||'').replace(/^demo_commerce_/,''),'ვერ შესრულდა. სცადე ხელახლა.');
  const uuid=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
@@ -54,8 +57,10 @@
  function marks(o){
   const stripePayment={paid:'Stripe-ზე დადასტურებულია',pending:'Stripe-ის გადახდას ელოდება',partially_refunded:'Stripe-ზე ნაწილობრივ დაბრუნებულია',refunded:'Stripe-ზე სრულად დაბრუნებულია'};
   const label=(o.stripeAftercare||o.stripeMode)&&stripePayment[o.paymentStatus]||lookup(payment,o.paymentStatus,'დადასტურების სტატუსი უცნობია');
+  const fulfillmentLabel=o.delivery==='pickup'&&o.fulfillmentStatus==='shipped'?'მზადაა გასატანად':
+   lookup(fulfillment,o.fulfillmentStatus,'მიწოდების სტატუსი უცნობია');
   return '<div class="se-dco-badges">'+badge(label,o.paymentStatus)+
-   (o.fulfillmentStatus?badge(lookup(fulfillment,o.fulfillmentStatus,'მიწოდების სტატუსი უცნობია'),o.fulfillmentStatus):'')+'</div>';
+   (o.fulfillmentStatus?badge(fulfillmentLabel,o.fulfillmentStatus):'')+'</div>';
  }
  function shell(title,body,back='profile'){
   return '<main class="screen has-nav se-demo-commerce">'+api.referenceCompactHeading(title,back)+'<div class="se-dco-wrap">'+body+'</div></main>';
@@ -118,10 +123,12 @@
   if(!api.state.localUserId)return shell(title,intro()+section('შედი ანგარიშში','<p>შეკვეთები პირადია.</p><a class="btn btn-purple" href="#/login">შესვლა</a>'),back);
   return '';
  }
- const filters={all:'ყველა',paid:'დადასტურებული',awaiting:'მოლოდინში',to_prepare:'მოსამზადებელი',to_ship:'გასაგზავნი',problem:'ვერ შესრულდა',returns:'დაბრუნებები',disputes:'ღია დავები',settlement_ready:'წილი აღსარიცხია',settlement_hold:'აღრიცხვა შეჩერებულია'};
+ const filters={all:'ყველა',paid:'დადასტურებული',awaiting:'მოლოდინში',to_prepare:'მოსამზადებელი',to_ship:'გასაგზავნი',pickup_waiting:'შესათანხმებელი გატანა',pickup_overdue:'ვადაგასული გატანა',problem:'ვერ შესრულდა',returns:'დაბრუნებები',disputes:'ღია დავები',settlement_ready:'წილი აღსარიცხია',settlement_hold:'აღრიცხვა შეჩერებულია'};
  function isMatch(o,x){
   if(x==='to_prepare')return ['paid','partially_refunded'].includes(o.paymentStatus)&&['unfulfilled','pending','new','confirmed','not_started'].includes(o.fulfillmentStatus);
   if(x==='to_ship')return ['paid','partially_refunded'].includes(o.paymentStatus)&&o.fulfillmentStatus==='preparing';
+  if(x==='pickup_waiting')return ['awaiting_proposal','awaiting_confirmation'].includes(o.stripePickup?.state);
+  if(x==='pickup_overdue')return o.stripePickup?.state==='overdue';
   if(x==='paid')return ['paid','partially_refunded'].includes(o.paymentStatus);
   if(x==='problem')return ['declined','expired','cancelled'].includes(o.paymentStatus);
   if(x==='awaiting')return ['pending','processing'].includes(o.paymentStatus);
@@ -142,17 +149,18 @@
   return '<li class="se-dco-document"><a href="'+dest+'" class="se-dco-order-link"><img class="se-dco-order-image" src="'+thumbnail(items[0]?.image)+'" alt="" loading="lazy" decoding="async">'+
    '<div><strong>'+safe(first||'შეკვეთა')+'</strong><small>'+
    (items.length>1?num(items.length)+' პოზიცია · ':'')+safe(orderNo(o.id).slice(0,13))+'</small></div><b>'+money(o.totalMinor,o.currency)+'</b></a>'+
-   '<div class="se-dco-document-meta">'+marks(o)+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+(!cardOrders&&role!=='buyer'&&o.settlementStatus==='ready'?badge('წილი აღსარიცხია','approved'):'')+dateTag(o.createdAt)+'</div>'+
+   '<div class="se-dco-document-meta">'+marks(o)+(o.stripePickup?.state==='overdue'?badge('გატანის ვადა გავიდა','pending'):'')+(o.disputeStatus==='open'?badge('ღია დავა','pending'):'')+(!cardOrders&&role!=='buyer'&&o.settlementStatus==='ready'?badge('წილი აღსარიცხია','approved'):'')+dateTag(o.createdAt)+'</div>'+
    '<footer class="se-dco-card-footer"><span>'+(o.stripeMode==='sandbox'?'Stripe Sandbox':o.stripeMode==='live'?'Stripe':cardOrders?'ადგილობრივი ჩანაწერი':'თანხა არ ჩამოჭრილა')+'</span><a href="'+dest+'">შეკვეთის დეტალები <span aria-hidden="true">→</span></a></footer></li>';
  }
  const panelHeadings={
-  seller:{eyebrow:'მაღაზიის სამუშაო სივრცე',title:'მომზადება და გაგზავნა',summary:'იმუშავე მხოლოდ შენი მაღაზიის შეკვეთებზე. ჩაწერე ტრეკინგი და განაახლე მიწოდების სტატუსი.',focus:['to_prepare','to_ship','disputes']},
+  seller:{eyebrow:'მაღაზიის სამუშაო სივრცე',title:cardOrders?'შეკვეთების ყოველდღიური სამუშაო':'მომზადება და გაგზავნა',summary:cardOrders?'მოამზადე შეკვეთები, შეათანხმე გატანა, განაახლე მიწოდება და გადაამოწმე დაბრუნებები.':'მოამზადე შეკვეთები და განაახლე მიწოდების სტატუსი.',focus:['to_prepare','to_ship','disputes']},
   admin:{eyebrow:'ადმინისტრაცია',title:cardOrders?'გადახდები, დავები და დაბრუნებები':'დავები, დაბრუნებები და წილები',summary:cardOrders?'ნახე დადასტურებული შესყიდვები, განიხილე დავები და დაბრუნებები.':'განიხილე დავები, დაადასტურე დაბრუნებები და აღრიცხე გამყიდველის შესაბამისი წილი.',focus:cardOrders?['paid','disputes','returns']:['disputes','returns','settlement_ready']}
  };
  function panelHeader(c,role){
   const copy=panelHeadings[role];
   if(!copy)return '';
-  const cells=copy.focus.map(key=>'<button type="button" class="se-dco-queue-cell" data-dco-focus="'+key+'" aria-pressed="'+(c.filter===key)+'">'+
+  const focus=role==='seller'&&cardOrders&&!archived()?['to_prepare','to_ship','pickup_waiting','pickup_overdue','returns']:copy.focus;
+  const cells=focus.map(key=>'<button type="button" class="se-dco-queue-cell" data-dco-focus="'+key+'" aria-pressed="'+(c.filter===key)+'">'+
    '<strong>'+(Array.isArray(c.data)?num(c.data.filter(o=>isMatch(o,key)).length):'…')+'</strong><span>'+safe(filters[key])+'</span></button>').join('');
   return '<header class="se-order-hub se-dco-role-hub" data-role="'+role+'"><img src="/assets/icons/package-purple.png" alt=""><div><span>'+safe(copy.eyebrow)+'</span><h2>'+safe(copy.title)+'</h2><p>'+safe(copy.summary)+'</p></div></header>'+
    (Array.isArray(c.data)?'<div class="se-dco-queue" aria-label="ჩატვირთული შეკვეთების ამოცანები">'+cells+'</div><p class="se-dco-queue-caption">რაოდენობა ითვლება ჩატვირთულ შეკვეთებზე.</p>':'')+intro();
@@ -170,7 +178,7 @@
    (integrated?'<a href="#/orders?view=legacy">ძველი მიმოწერის შეკვეთები</a>':'')+'</nav>':'';
   return shell(title,(cardOrders?archiveLink:integrated?orderModeTabs(false):'')+
    (archive?intro(true):role==='buyer'?'<header class="se-order-hub"><img src="/assets/icons/package-purple.png" alt=""><div><span>'+(cardOrders?'ონლაინ შეკვეთები':'ადგილობრივი დადასტურება')+'</span><h2>შენი შეკვეთების სია</h2><p>მიწოდება, მიმოწერა და დაბრუნებები ერთ გვერდზე.</p></div></header>'+(cardOrders?intro():''):panelHeader(c,role))+
-   '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).filter(([v])=>(!cardOrders||!v.startsWith('settlement_'))&&(role!=='buyer'||!v.startsWith('settlement_')&&!v.startsWith('to_'))).map(([v,label])=>
+   '<div class="se-dco-toolbar"><label>ფილტრი<select data-dco-filter>'+Object.entries(filters).filter(([v])=>(!cardOrders||!v.startsWith('settlement_'))&&(!v.startsWith('pickup_')||cardOrders&&!archive&&role!=='buyer')&&(role!=='buyer'||!v.startsWith('settlement_')&&!v.startsWith('to_'))).map(([v,label])=>
     '<option value="'+v+'"'+(c.filter===v?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
    btn('განახლება','white','refresh')+(cardOrders&&!archive?'<a class="btn btn-white" href="#/order-notifications" data-demo-notice-link>შეკვეთების შეტყობინებები</a>'+financeLink(role)+(role==='buyer'?'<a class="btn btn-white" href="#/stripe-store-rewards">ქულები და კრედიტი</a>':role==='seller'?'<a class="btn btn-white" href="#/seller-stripe-store-rewards">კუპონები და კრედიტი</a>':''):'')+'</div>'+status(c)+(!cardOrders?listFinance(c.finance,role):'')+
    (!c.data&&!c.error?'<p role="status">იტვირთება…</p>': c.error&&!c.data?'':
@@ -209,16 +217,17 @@
    stage=confirmed?5:delivered?4:out?3:o.fulfillmentStatus==='preparing'?2:paid?1:0;
   const bounced=['expired','declined','cancelled','refunded'].includes(o.paymentStatus);
   const openCase=o.disputeStatus==='open'||arr(o.returns).some(x=>x.status==='pending');
-  const steps=['გადახდა','მომზადება',pickup?'გატანა':'გაგზავნა','ჩაბარება','დადასტურება'];
+  const steps=['გადახდა','მომზადება',pickup?'გასატანად მზად':'გაგზავნა','ჩაბარება','დადასტურება'];
   const guidance=bounced?
    (o.paymentStatus==='refunded'?['თანხა დაბრუნებულია','შეკვეთის ჩანაწერი ისტორიაში რჩება.']:['გადახდა არ დასრულებულა','ეს შეკვეთა აღარ არის გასაგზავნი.']):
    openCase?['შეკვეთა განხილვაშია','დაბრუნების ან დავის მდგომარეობა დეტალებში ნახე.']:
    confirmed?['მიღება დადასტურებულია',role==='buyer'?'შეგიძლია მიღებული ნივთი შეაფასო და კომენტარი დაწერო.':'მყიდველმა შეკვეთის მიღება დაადასტურა.']:
    delivered?['მიღების დადასტურებას ელოდება','მყიდველმა შეკვეთის მიღება უნდა დაადასტუროს.']:
-   out?[pickup?'მზადაა გასატანად':'შეკვეთა გზაშია',pickup?'გატანის დრო და ადგილი შეკვეთის მიმოწერაში შეათანხმეთ.':'ტრეკინგის კოდი მიწოდების დეტალებშია.']:
+   out?[pickup?'მზადაა გასატანად':'შეკვეთა გზაშია',pickup?(o.stripeDelivery?.pickup?'გატანის შეთანხმება მიწოდების დეტალებშია.':'გატანის დრო და ადგილი შეკვეთის მიმოწერაში შეათანხმეთ.'):'ტრეკინგის კოდი მიწოდების დეტალებშია.']:
    stage===2?['მაღაზია ამზადებს შეკვეთას',role==='seller'?(pickup?'როცა მზად იქნება, მონიშნე რომ ნივთი გასატანია.':'გაგზავნისას ჩაწერე კურიერის ტრეკინგის კოდი.'):'მიწოდების განახლება აქ გამოჩნდება.']:
    paid?['Stripe-მა გადახდა დაადასტურა',role==='seller'?'დაიწყე შეკვეთის მომზადება.':'შეკვეთას მაღაზია მიიღებს მოსამზადებლად.']:
    ['გადახდის დადასტურებას ელოდება','მიწოდება არ იწყება, სანამ Stripe გადახდას არ დაადასტურებს.'];
+  const history=arr(o.events).filter(e=>e.kind!=='message');
   const badgeLabel=role==='seller'?'მაღაზიის შეკვეთა':role==='admin'?'შეკვეთის ზედამხედველობა':'ჩემი შეკვეთა';
   return '<section class="se-dco-journey" data-stage="'+(bounced||openCase?'attention':confirmed?'complete':'active')+'" aria-label="შეკვეთის მიმდინარეობა">'+
     '<div class="se-dco-journey-head"><div><span class="se-dco-journey-kicker">'+badgeLabel+'</span><h2>'+safe(guidance[0])+'</h2><p>'+safe(guidance[1])+'</p></div>'+
@@ -226,7 +235,10 @@
     (!bounced?'<ol class="se-dco-journey-steps" aria-label="შეკვეთის ეტაპები">'+steps.map((label,i)=>{
      const completed=stage>i,current=!completed&&stage===i;
      return '<li data-step="'+(completed?'done':current?'current':'future')+'"'+(current?' aria-current="step"':'')+'><span aria-hidden="true">'+(completed?'✓':i+1)+'</span><b>'+label+'</b></li>';
-    }).join('')+'</ol>':'')+'</section>';
+    }).join('')+'</ol>':'')+
+    (role==='buyer'&&o.stripeAftercare&&o.returnEvidenceEnabled!==false&&uuid(o.id)?'<a class="btn btn-white" href="#/support?order='+encodeURIComponent(o.id)+'">დახმარება ამ შეკვეთაზე</a>':'')+
+   (history.length?'<details><summary>ეტაპების ისტორია · '+num(history.length)+'</summary><ol class="se-dco-history">'+
+      history.map(e=>'<li>'+safe(labelByKind(e,o))+dateTag(e.at)+'</li>').join('')+'</ol></details>':'')+'</section>';
  }
  function receipt(o,role){
   const preDispatch=['unfulfilled','preparing'].includes(o.fulfillmentStatus);
@@ -271,6 +283,34 @@
     (destination.postalCode?cleanRow('საფოსტო ინდექსი',safe(destination.postalCode)):'')+
     cleanRow('ტელეფონი კურიერისთვის',safe(destination.phone));
  }
+ const georgiaTime=value=>{
+  const date=new Date(value);
+  return value&&Number.isFinite(date.getTime())?new Intl.DateTimeFormat('ka-GE',{timeZone:'Asia/Tbilisi',dateStyle:'medium',timeStyle:'short'}).format(date):'';
+ };
+ function pickupAgreement(o,role,p){
+  if(!p)return '';
+  const pair=['buyer','seller'].includes(role);
+  const active=!['closed','received'].includes(p.state);
+  const canEdit=pair&&active&&paidOrder(o)&&o.disputeStatus!=='open'&&!o.pendingReturn;
+  const waiting=p.state==='awaiting_confirmation'||p.state==='overdue'&&!p.confirmedAt;
+  const showConfirm=canEdit&&waiting&&uuid(p.revision)&&role!==p.proposedBy&&Date.parse(p.appointmentAt)>Date.now();
+  const statusText=lookup({awaiting_proposal:'ჯერ დრო და ადგილი არ შემოუთავაზებიათ.',awaiting_confirmation:'ელოდება მეორე მხარის დადასტურებას.',confirmed:'ორივე მხარემ დაადასტურა.',overdue:'გატანის ვადა გავიდა. შეკვეთა არ გაუქმებულა.',received:'ნივთი ჩაბარებულია.',closed:'გატანის შეთანხმება დახურულია.'},p.state,'გატანის შეთანხმება');
+  const end=Date.parse(p.deadlineAt);
+  const now=Date.now();
+  if(!Number.isFinite(end))return '';
+  const inputMax=new Date((end>now?end:now+86400000)+14400000).toISOString().slice(0,16);
+  const inputMin=new Date(now+14400000+60000).toISOString().slice(0,16);
+  return '<section class="se-dco-pickup" aria-label="გატანის შეთანხმება" data-pickup-state="'+safe(p.state)+'"><h3>გატანის შეთანხმება</h3>'+
+   '<p role="status">'+safe(statusText)+'</p><dl class="se-dco-costs">'+cleanRow('პირველი ვადა',safe(georgiaTime(p.deadlineAt)))+
+   (p.appointmentAt?cleanRow('შეთავაზებული დრო',safe(georgiaTime(p.appointmentAt))):'')+
+   (pair&&p.location?cleanRow('შეხვედრის ადგილი',safe(p.location)):'')+'</dl>'+
+   (showConfirm?'<form data-dco-form="pickup_confirm" data-pickup-revision="'+safe(p.revision)+'">'+btn('დრო და ადგილი მაწყობს','purple')+'<p data-dco-status-line role="status"></p></form>':'')+
+   (canEdit&&inputMin<=inputMax?'<details'+(!p.revision?' open':'')+'><summary>'+(p.revision?'სხვა დროის შეთავაზება':'დროისა და ადგილის შეთავაზება')+'</summary>'+
+    '<form data-dco-form="pickup_propose" data-pickup-revision="'+safe(p.revision||'')+'"><label>თარიღი და დრო (საქართველოს დროით)<input type="datetime-local" name="appointment" min="'+inputMin+'" max="'+inputMax+'" required></label>'+
+    '<label>შეხვედრის ადგილი ახალ რუსთავში<input name="location" minlength="5" maxlength="180" required autocomplete="off"></label>'+
+    '<p>შეხვედრის ადგილი მხოლოდ შენ და მეორე მხარეს გიჩანთ. პირადი მისამართის ნაცვლად მიუთითე შეთანხმებისთვის შესაფერისი საჯარო ადგილი.</p>'+
+    btn('შეთავაზების გაგზავნა','white')+'<p data-dco-status-line role="status"></p></form></details>':'')+'</section>';
+ }
  function delivery(o,role){
   const timeline=arr(o.events);
   const stripeDelivery=o.stripeAftercare&&o.stripeDelivery&&o.stripeDelivery.method===o.delivery?o.stripeDelivery:null;
@@ -286,7 +326,7 @@
    (o.city?cleanRow('ქალაქი',safe(o.city)):'')+destinationRows(destination)+
    (stripeDelivery?.stage==='ready_for_pickup'?cleanRow('სტატუსი','მზადაა გასატანად'):'')+
    (stripeDelivery?.window?cleanRow('მაღაზიის მითითებული ვადა',num(stripeDelivery.window.minDays)+(stripeDelivery.window.maxDays===stripeDelivery.window.minDays?'':'–'+num(stripeDelivery.window.maxDays))+' დღე'):!stripeDelivery&&daysValid?cleanRow('სავარაუდო ვადა',num(o.minDays)+(o.maxDays===o.minDays?'':'–'+num(o.maxDays))+' დღე'):'')+(tracking?cleanRow('ტრეკინგის კოდი',safe(tracking)):'')+
-   '</dl>'+(o.delivery==='pickup'?'<p>გატანის ადგილსა და დროს მაღაზიასთან შეათანხმე.</p>':'')+(((role==='seller'||role==='admin')&&next||role==='buyer'&&next==='delivered')&&ready?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+
+   '</dl>'+pickupAgreement(o,role,stripeDelivery?.pickup)+(o.delivery==='pickup'&&!stripeDelivery?.pickup?'<p>გატანის ადგილსა და დროს მაღაზიასთან შეათანხმე.</p>':'')+(((role==='seller'||role==='admin')&&next||role==='buyer'&&next==='delivered')&&ready?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+
    (next==='shipped'&&(!stripeDelivery||stripeDelivery.requiresTracking)?'<label>ტრეკინგის კოდი <input name="tracking" maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9 ._\\/\\-]{0,79}" autocomplete="off"'+(o.delivery==='courier'?' required':'')+'></label>':'')+btn(label,'purple')+'<p data-dco-status-line role="status"></p></form>':'')+confirm);
  }
  function labelByKind(e,o){
@@ -296,7 +336,7 @@
  }
  function chat(o,role){
   const history=arr(o.events).filter(e=>e.kind!=='message');
-  const log=arr(o.events);
+  const log=o.stripeAftercare?arr(o.events).filter(e=>e.kind==='message'):arr(o.events);
   const participant=Object.hasOwn(labels,role);
   const readState=['paid','partially_refunded','refunded'].includes(o.paymentStatus);
   const bubbles=log.map(e=>'<li class="se-dco-message'+(e.kind==='message'?'':' se-dco-auto')+'"><header><b>'+
@@ -306,8 +346,38 @@
    (log.length?'<ol class="se-dco-messages" aria-label="მიმოწერა და სტატუსები">'+bubbles+'</ol>':'<p>მიმოწერა ჯერ არ დაწყებულა.</p>')+
    (participant&&readState?'<form data-dco-form="message"><label>შეტყობინება<textarea name="text" maxlength="1000" rows="3" required placeholder="დაწერე შეკვეთის შესახებ"></textarea></label>'+
     btn('გაგზავნა','purple')+'<p data-dco-status-line role="status"></p></form>': '')+
-   (history.length?'<details><summary>ეტაპების ისტორია · '+num(history.length)+'</summary><ol class="se-dco-history">'+
+   (!o.stripeAftercare&&history.length?'<details><summary>ეტაპების ისტორია · '+num(history.length)+'</summary><ol class="se-dco-history">'+
     history.map(e=>'<li>'+safe(labelByKind(e,o))+dateTag(e.at)+'</li>').join('')+'</ol></details>':''));
+ }
+ // Canvas discards the original metadata, though browsers may add a new color
+ // profile; discard JPEG application/comment segments from the generated header.
+ function bareJpeg(photo){
+  if(!photo.startsWith('data:image/jpeg;base64,'))return '';
+  const ascii=atob(photo.slice(23));let pos=2,out=ascii.slice(0,2);
+  while(pos+4<ascii.length&&ascii.charCodeAt(pos)===0xff){
+   const marker=ascii.charCodeAt(pos+1);
+   if(marker===0xda)return btoa(out+ascii.slice(pos));
+   const n=ascii.charCodeAt(pos+2)*256+ascii.charCodeAt(pos+3);
+   if(n<2||pos+2+n>ascii.length)return '';
+   if(!(marker>=0xe0&&marker<=0xef)&&marker!==0xfe)out+=ascii.slice(pos,pos+2+n);
+   pos+=2+n;
+  }
+  return '';
+ }
+ async function prepareReturnPhoto(file){
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('stripe_return_evidence_invalid');
+  const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas');
+  try{
+   const scale=Math.min(1,1280/Math.max(bitmap.width,bitmap.height));
+   canvas.width=Math.max(1,Math.floor(bitmap.width*scale));canvas.height=Math.max(1,Math.floor(bitmap.height*scale));
+   const ctx=canvas.getContext('2d',{alpha:false,colorSpace:'srgb'});
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   for(const quality of [.84,.72,.60,.46,.32]){
+    const photo=bareJpeg(canvas.toDataURL('image/jpeg',quality));
+    if(photo&&photo.length<=256000)return photo;
+   }
+   throw Error('stripe_return_evidence_invalid');
+  }finally{bitmap.close();canvas.width=0;canvas.height=0;}
  }
  function returnForm(o,c){
   const eligibility=o.returnLineEligibility;
@@ -324,8 +394,13 @@
    (q.shippingMinor?'<p>მიწოდების ჩათვლით: '+money(q.shippingMinor,o.currency)+'</p>':'')+'</div>':'';
   return '<form data-dco-form="return_lines"><p>მიუთითე თითოეული დასაბრუნებელი ნივთის რაოდენობა. თანხას სისტემა დაითვლის ფასდაკლებისა და კრედიტის გათვალისწინებით.</p>'+
    lines+summary+'<label>დაბრუნების მიზეზი<textarea aria-label="დაბრუნების მიზეზი" name="reason" rows="2" minlength="3" maxlength="500">'+safe(c.returnReason||'')+'</textarea></label>'+
+   (o.stripeAftercare&&o.returnEvidenceEnabled!==false?'<div class="se-dco-return-photo"><label>ნივთის ფოტო (სურვილისამებრ)<input type="file" accept="image/jpeg,image/png,image/webp" data-dco-evidence aria-describedby="se-dco-return-photo-help"></label>'+
+    '<small id="se-dco-return-photo-help">JPG, PNG ან WebP · მაქს. 12 მბ. ფოტოს მხოლოდ შენ, ამ შეკვეთის მაღაზია და დამაარსებელი ნახავთ. არ გადაიღო დოკუმენტები ან გადახდის მონაცემები.</small>'+
+    (c.returnEvidence?'<img alt="დაბრუნების ფოტოს წინასწარი ნახვა" src="data:image/jpeg;base64,'+safe(c.returnEvidence)+'">':'')+
+    (c.returnEvidence||c.evidenceError||c.evidenceLoading?'<button type="button" class="btn btn-white" data-dco-action="remove-evidence">ფოტოს მოხსნა</button>':'')+
+    '<p role="status">'+safe(c.evidenceStatus||'')+'</p></div>':'')+
    '<button type="submit" class="btn btn-white" data-dco-quote>თანხის გამოთვლა</button>'+
-   '<button type="submit" class="btn btn-purple" data-dco-confirm'+(q?'':' disabled')+'>დაბრუნების მოთხოვნა</button><p data-dco-status-line role="status"></p></form>';
+   '<button type="submit" class="btn btn-purple" data-dco-confirm'+(q&&!c.evidenceLoading&&!c.evidenceError?'':' disabled')+'>დაბრუნების მოთხოვნა</button><p data-dco-status-line role="status"></p></form>';
  }
  function aftercare(o,role,c){
   const entries=arr(o.returns);
@@ -343,6 +418,7 @@
     (arr(r.lines).length?'<ul>'+r.lines.map(x=>'<li>'+safe(x.title||'ნივთი')+' · '+num(x.quantity)+' ც. · '+money(x.amountMinor,o.currency)+'</li>').join('')+
     (r.shippingMinor?'<li>მიწოდება · '+money(r.shippingMinor,o.currency)+'</li>':'')+'</ul>':'')+
     (r.reason?'<p>'+safe(r.reason)+'</p>':'')+(r.resolution||r.decisionReason?'<small>'+safe(r.resolution||r.decisionReason)+'</small>':'')+
+    (r.hasEvidence&&uuid(r.id)?'<div class="se-dco-return-photo"><button type="button" class="btn btn-white" data-dco-action="show-evidence" data-dco-evidence-id="'+safe(r.id)+'">თანდართული ფოტოს ნახვა</button><div data-dco-evidence-view role="status"></div></div>':'')+
     stripeLabel(stripeJob(o,'return',r.id))+(role==='admin'&&['pending','requested'].includes(r.status)?decisionForm(r):'')+'</li>').join('')+'</ul>':'<p>დაბრუნების მოთხოვნა ჯერ არ არის.</p>')+
    (role==='buyer'?returnForm(o,c):''));
  }
@@ -436,8 +512,8 @@
      if(JSON.stringify(chosen)!==JSON.stringify(body.lines)){row.textContent='რაოდენობა შეიცვალა. თანხა თავიდან გამოთვალე.';return;}
      c.returnQuote=result;c.returnSignature=JSON.stringify(body.lines);api.render();return;
     }
-    if(body.action==='return_lines'){c.returnQuote=null;c.returnDraft=null;c.returnReason='';}
-    c.data=result;c.error='';c.notice=refundProgress[result.stripeProviderOutcome?.state]||{message:'შეტყობინება გაიგზავნა.',fulfill:'მიწოდების სტატუსი განახლდა.',return_lines:'მოთხოვნა გაიგზავნა.',refund:'გადაწყვეტილება შენახულია.',pay:result.paymentStatus==='processing'?'დადასტურება ჯერ მოწმდება.':'დადასტურების სტატუსი განახლდა.',cancel:'მოთხოვნა გაუქმდა.',dispute:'დავა გაიხსნა.',resolve_dispute:'დავის გადაწყვეტილება შენახულია.',adjudicate_dispute:'დავის გადაწყვეტილება შენახულია.',confirm_receipt:'მიღება დადასტურდა.',settle_seller:'წილი ადგილობრივად აღირიცხა.'}[body.action];
+    if(body.action==='return_lines'){c.returnQuote=null;c.returnDraft=null;c.returnReason='';c.returnEvidence=null;c.evidenceStatus='';c.evidenceError=false;}
+    c.data=result;c.error='';c.notice=refundProgress[result.stripeProviderOutcome?.state]||{pickup_propose:'წინადადება გაიგზავნა.',pickup_confirm:'გატანის დრო და ადგილი შეთანხმებულია.',message:'შეტყობინება გაიგზავნა.',fulfill:'მიწოდების სტატუსი განახლდა.',return_lines:'მოთხოვნა გაიგზავნა.',refund:'გადაწყვეტილება შენახულია.',pay:result.paymentStatus==='processing'?'დადასტურება ჯერ მოწმდება.':'დადასტურების სტატუსი განახლდა.',cancel:'მოთხოვნა გაუქმდა.',dispute:'დავა გაიხსნა.',resolve_dispute:'დავის გადაწყვეტილება შენახულია.',adjudicate_dispute:'დავის გადაწყვეტილება შენახულია.',confirm_receipt:'მიღება დადასტურდა.',settle_seller:'წილი ადგილობრივად აღირიცხა.'}[body.action];
     if(body.action==='message')form.reset();
     api.render();
    }catch(e){
@@ -461,6 +537,13 @@
   if(action==='message'){
    body.text=get('text');body.role=c.data.role;
    if(!body.text){f.querySelector('[data-dco-status-line]').textContent='დაწერე შეტყობინება.';return;}
+  }else if(action==='pickup_propose'||action==='pickup_confirm'){
+   body.role=c.data.role;
+   body.revision=f.dataset.pickupRevision||null;
+   if(action==='pickup_propose'){
+    body.location=get('location');
+    body.appointmentAt=get('appointment')+':00+04:00';
+   }
   }else if(action==='fulfill'){
    body.status=f.dataset.dcoStatus;body.role=c.data.role;
    if(get('tracking'))body.tracking=get('tracking');
@@ -476,7 +559,9 @@
     if(!c.returnQuote||c.returnSignature!==JSON.stringify(body.lines)){
      f.querySelector('[data-dco-status-line]').textContent='ჯერ გამოთვალე დაბრუნებად აღსარიცხი ოდენობა.';return;
     }
+    if(c.evidenceLoading||c.evidenceError)return;
     body.expected=c.returnQuote.token;body.reason=c.returnReason;
+    if(c.returnEvidence)body.evidenceJpeg=c.returnEvidence;
    }else{body.action='return_quote';}
   }else if(action==='refund'){
    body.returnId=f.dataset.dcoReturn;body.decision=get('decision');body.reason=get('reason');
@@ -496,6 +581,21 @@
   const b=e.target.closest?.('[data-dco-action]');if(!b||!valid(c))return;
   if(b.dataset.dcoAction==='refresh')void load(c,true);
   else if(b.dataset.dcoAction==='more'&&c.cursor)void load(c,false,true);
+  else if(b.dataset.dcoAction==='remove-evidence'){
+   c.evidenceSequence=(c.evidenceSequence||0)+1;c.returnEvidence=null;c.evidenceLoading=false;c.evidenceError=false;c.evidenceStatus='';api.render();
+  }else if(b.dataset.dcoAction==='show-evidence'&&uuid(b.dataset.dcoEvidenceId)){
+   const box=b.nextElementSibling;
+   if(box.firstElementChild){box.replaceChildren();b.textContent='თანდართული ფოტოს ნახვა';return;}
+   const q=new URLSearchParams({id:c.id,role:c.role,returnEvidence:b.dataset.dcoEvidenceId});
+   b.disabled=true;box.textContent='იტვირთება…';
+   void fetch(endpoint+'?'+q,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.any([c.controller.signal,AbortSignal.timeout(15000)])}).then(async res=>{
+    const d=await res.json();
+    if(!res.ok||typeof d.jpeg!=='string'||d.jpeg.length>256000||!/^[A-Za-z0-9+/]+={0,2}$/.test(d.jpeg))throw Error();
+    if(!valid(c)||!box.isConnected)return;
+    const image=document.createElement('img');image.alt='დაბრუნების მოთხოვნის ფოტო';image.src='data:image/jpeg;base64,'+d.jpeg;
+    box.replaceChildren(image);b.textContent='ფოტოს დამალვა';
+   }).catch(()=>{if(valid(c)&&box.isConnected)box.textContent='ფოტო ვერ ჩაიტვირთა. სცადე ხელახლა.';}).finally(()=>{b.disabled=false;});
+  }
  });
  document.addEventListener('input',e=>{
   const field=e.target,c=live,f=field.closest?.('[data-dco-form="return_lines"]');
@@ -509,6 +609,22 @@
  });
  document.addEventListener('change',e=>{
   const input=e.target,c=live;
+  if(input.matches?.('[data-dco-evidence]')&&valid(c)){
+   const file=input.files?.[0];if(!file)return;
+   const seq=c.evidenceSequence=(c.evidenceSequence||0)+1;
+   c.returnEvidence=null;c.evidenceLoading=true;c.evidenceError=false;c.evidenceStatus='ფოტო მუშავდება…';api.render();
+   void prepareReturnPhoto(file).then(photo=>{
+    if(!valid(c)||c.evidenceSequence!==seq)return;
+    c.returnEvidence=photo;c.evidenceStatus='ფოტო მზადაა.';
+   }).catch(()=>{
+    if(!valid(c)||c.evidenceSequence!==seq)return;
+    c.evidenceError=true;c.evidenceStatus='ფოტო ვერ დამუშავდა. აირჩიე სხვა ფოტო ან გააგრძელე მის გარეშე.';
+   }).finally(()=>{
+    if(!valid(c)||c.evidenceSequence!==seq)return;
+    c.evidenceLoading=false;api.render();
+   });
+   return;
+  }
   if(!input.matches?.('[data-dco-filter]')||!valid(c)||!Object.hasOwn(filters,input.value))return;
   c.filter=input.value;api.render();document.querySelector('[data-dco-filter]')?.focus();
  });

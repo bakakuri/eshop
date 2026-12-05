@@ -203,12 +203,30 @@
      (window.ShopEasyPublicStore?'<label class="se-catalog-stock"><input type="checkbox" name="pickup"'+(f.pickup?' checked':'')+'> ადგილზე გატანა</label>':'')+
      '<div class="se-catalog-filter-actions"><button type="submit" class="se-category-button">გამოყენება</button><button type="button" class="se-category-button secondary" data-act="tree-filter-reset">გასუფთავება</button></div></form></details>';
  }
- function filteredResults(items,total,f){
+ function activeFilterOptions(f,facets,legacyBrand=''){
+   const criteria=[
+    ['q',f.search?'ძიება: '+f.search:''],
+    ['filterBrand',f.brand?'ბრენდი: '+(legacyBrand||f.brand):''],
+    ['minPrice',f.min!==null?'მინ. ფასი: '+f.min:''],
+    ['maxPrice',f.max!==null?'მაქს. ფასი: '+f.max:''],
+    ['inStock',f.stock?'მარაგშია':''],
+    ['under100',f.under?'100 ₾-ზე ნაკლები':''],
+    ['pickup',f.pickup?'ადგილზე გატანა':''],
+    ...f.selected.map(([key,value])=>['facet-'+key,(facetLabel.get(key)||key)+': '+(facets.find(x=>x.key===key)?.values.find(x=>x[0]===value)?.[1]||value)])
+   ];
+   return criteria.filter(([,label])=>label);
+ }
+ function removableFilters(criteria,scope){
+   if(!criteria.length)return '';
+   return '<div class="se-empty-filters" role="group" aria-label="მოქმედი ფილტრები">'+criteria.map(([key,label])=>
+    '<button type="button" class="se-category-button secondary" data-act="'+scope+':'+safe(key)+'" aria-label="'+safe('მოშორება: '+label)+'">'+safe(label)+' <b aria-hidden="true">×</b></button>').join('')+'</div>';
+ }
+ function filteredResults(items,total,filters){
    if(items.length)return '<div class="ref-product-grid">'+items.map((p,i)=>referenceProductCard(p,i)).join('')+'</div>';
    const action=(act,label)=>'<button type="button" class="se-category-button" data-act="'+act+'">'+label+'</button>';
    if(state.catalogStatus==='unavailable')return '<div class="tree-empty-products" role="status"><b>კატალოგთან კავშირი ვერ დამყარდა</b>'+action('tree-catalog-retry','ხელახლა ცდა')+'</div>';
    if(state.catalogStatus==='loading')return '<div class="tree-empty-products" role="status"><b>კატალოგი იტვირთება…</b></div>';
-   if(total&&f)return '<div class="tree-empty-products"><b>შესაბამისი პროდუქტები ვერ მოიძებნა</b><small>შეცვალე ძიება ან გაასუფთავე ფილტრები.</small>'+action('tree-filter-reset','ძიებისა და ფილტრების გასუფთავება')+'</div>';
+   if(total&&filters.length)return '<div class="tree-empty-products"><b>შესაბამისი პროდუქტები ვერ მოიძებნა</b><small>მოხსენი ერთი პირობა და დანარჩენი შენარჩუნდება.</small>'+removableFilters(filters,'tree-filter-remove')+action('tree-filter-reset','ძიებისა და ფილტრების გასუფთავება')+'</div>';
    return '<div class="tree-empty-products">'+photo('shopping-bags.png')+'<b>პროდუქტები მალე დაემატება</b><small>მანამდე შეგიძლია სხვა კატეგორია დაათვალიერო.</small>'+action('route:categories','კატეგორიების ნახვა')+'</div>';
  }
  const count=n=>window.ShopEasyPublicStore?productRows(n.rootId,n.id,'').length:tree.productCount(n.id);
@@ -252,7 +270,7 @@
    const legacyBrand=brand?tree.brands(id).find(b=>String(b.id)===brand):null;
    if(!f.brand&&legacyBrand)f.brand=String(legacyBrand.title).normalize('NFC').toLocaleLowerCase('ka');
    const items=filterProducts(base,f,facets.profiles);
-   const hasFilters=Boolean(f.search||f.brand||f.stock||f.under||f.pickup||f.min!==null||f.max!==null||f.selected.length);
+   const activeFilters=activeFilterOptions(f,facets.options,legacyBrand?.title);
    const trail=[{id:'',title:root?.[1]||cat},...path.map(n=>({id:n.id,title:n.title}))];
    const categoryArt=artFor(current||{rootId:cat,title:root?.[1],image:rootImage(cat),id:cat});
    const hasChildren=children.length>0;
@@ -279,7 +297,7 @@
        seeAll('categories')+'</div>'+api.referenceCategoryRail(children.map(cardFor),'სურათიანი ქვეკატეგორიები'):'')+
      assignedButtons+
      '<div class="tree-level-head tree-product-head"><h2>პროდუქტები</h2><span role="status">'+items.length+' პროდუქტი</span></div>'+
-     filteredResults(items,base.length,hasFilters)+
+     filteredResults(items,base.length,activeFilters)+
      '</main>';
  }
  function resolveFormPath(p,cat){
@@ -406,7 +424,14 @@
      facets.options.map(({key,title,values})=>'<label>'+safe(title)+'<select name="facet-'+key+'">'+
       option([['','ყველა'],...values],new Map(f.selected).get(key)||'')+'</select></label>').join('')+'</div>'+
      '<button type="submit" class="se-category-button">გამოყენება</button></form></details>':'');
-   return {products:filterProducts(rows,f,facets.profiles),markup:prefs};
+   const filters=activeFilterOptions(f,facets.options);
+   // A global price/stock filter can leave no facet options; still let the shopper remove a selected query filter.
+   for(const [key,value] of q)if(key.startsWith('facet-')&&value&&!filters.some(([k])=>k===key)&&facetLabel.has(key.slice(6)))
+    filters.push([key,facetLabel.get(key.slice(6))+': '+value]);
+   if(state.category!=='all')filters.unshift(['category','კატეგორია: '+(rootCat(state.category)?.[1]||state.category)]);
+   if(state.category==='all'&&state.query)filters.unshift(['query','ძიება: '+state.query]);
+   if(state.discounted)filters.push(['discounted','ფასდაკლებები']);
+   return {products:filterProducts(rows,f,facets.profiles),markup:prefs,emptyMarkup:removableFilters(filters,'tree-global-remove')};
  }
  api.globalCatalogDiscovery=globalDiscovery;
  api.clearGlobalDiscovery=clearGlobalDiscovery;
@@ -428,6 +453,21 @@
    const button=e.target.closest('[data-act^="tree-"]');if(!button)return;
    const raw=button.dataset.act;const colon=raw.indexOf(':'),act=colon<0?raw:raw.slice(0,colon),arg=colon<0?'':raw.slice(colon+1);
    if(act==='tree-filter-reset'){updateFilters({}, {reset:true});return;}
+   if(act==='tree-filter-remove'||act==='tree-global-remove'){
+     const key=arg,facet=key.startsWith('facet-')&&facetLabel.has(key.slice(6));
+     const standard=['q','filterBrand','minPrice','maxPrice','inStock','under100','pickup'].includes(key);
+     if(act==='tree-filter-remove'){
+       if(facet||standard)updateFilters({[key]:null});
+     }else{
+       if(facet||standard){const next={...state.globalDiscovery};delete next[key];state.globalDiscovery=next;}
+       else if(key==='query')state.query='';
+       else if(key==='category')state.category='all';
+       else if(key==='discounted')state.discounted=false;
+       else return;
+       render();
+     }
+     return;
+   }
    if(act==='tree-catalog-retry'){button.disabled=true;api.reloadLocalCatalog().then(()=>{state.catalogStatus='ready';render();}).catch(()=>{button.disabled=false;api.toast('კატალოგთან კავშირი ვერ დამყარდა');});return;}
    if(act==='tree-see-all'){openAll(arg);return;}
    if(act==='tree-all-back'){

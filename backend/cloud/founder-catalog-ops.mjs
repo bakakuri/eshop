@@ -1,3 +1,4 @@
+import {catalogStockEvidence} from './catalog-stock-evidence.mjs';
 import {founderCatalogSafety,safetyViews} from './founder-catalog-safety.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {stat} from 'node:fs/promises';
@@ -8,7 +9,7 @@ const id=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,159}$/i.test(v);
 const mediaPattern=/^media\/([a-f0-9]{64})[.]png$/;
 const assetPattern=/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+[.]png$/;
 const sha=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const PAGE=35, MAX_ROWS=12000, MAX_IMPACTS=150;
+const PAGE=35, MAX_ROWS=12000, MAX_IMPACTS=150, EVIDENCE_MAX_AGE_DAYS=30;
 const text=v=>typeof v==='string'?v:'';
 const normalizePath=v=>text(v).replace(/^\/?assets\/img\//,'');
 const shorten=(v,n=160)=>[...text(v)].slice(0,n).join('');
@@ -19,6 +20,15 @@ function rowLimit(rows){if(rows.length>MAX_ROWS)throw fail(409,'catalog_ops_repo
 const reportProducts=`SELECT p.id,p.title,p.status,p.payload->>'image' AS image,
  coalesce(p.payload->'images','[]'::jsonb) AS images,coalesce(p.payload->'variants','[]'::jsonb) AS variants,
  coalesce(p.payload->'optionGroups','[]'::jsonb) AS groups,d.sku,d.category_id AS "categoryId",
+ jsonb_build_array(p.payload->'modelNumber',p.payload->'modelCode',p.payload->'model',p.payload->'mpn',
+ p.payload->'manufacturerPartNumber',p.payload->'specifications'->'Model',
+ p.payload->'specifications'->'Model number',p.payload->'specifications'->'მოდელი',p.payload->'specifications'->'მოდელის ნომერი') AS models,
+ (NOT coalesce(d.is_demo,false)
+  AND p.payload->'demo' IS DISTINCT FROM 'true'::jsonb
+  AND NOT (p.payload ? 'testBatch')
+  AND p.payload->'catalogStarter' IS DISTINCT FROM 'true'::jsonb
+  AND p.payload->'catalogRetired' IS DISTINCT FROM 'true'::jsonb
+  AND btrim(p.title) !~* '^\\[(სატესტო|test|demo)\\]') AS "physicalListing",
  d.brand_id::text AS "brandId", d.seller_id::text AS "sellerId" FROM shop.catalog_products p
  LEFT JOIN shop.product_details d ON d.product_id=p.id WHERE p.status<>'archived' ORDER BY p.id LIMIT ${MAX_ROWS+1}`;
 
@@ -27,7 +37,8 @@ export function duplicateSignals(products){
  for(const p of products){
   if(p.status==='archived')continue;
   const image=normalizePath(p.image)||(Array.isArray(p.images)?normalizePath(p.images[0]):'');
-  const keys=[['name',simple(p.title)],['code',simple(p.sku).replaceAll(' ','')],['image',realPhoto(image)?image:'']];
+  const keys=[['name',simple(p.title)],['code',simple(p.sku).replaceAll(' ','')],['image',realPhoto(image)?image:''],
+   ...[...new Set((Array.isArray(p.models)?p.models:[]).map(x=>simple(x).replaceAll(' ','')))].map(code=>['model',code])];
   for(const [type,key] of keys)if(key&&key.length>=3){
    const code=type+':'+key;
    let g=signals.get(code);
@@ -80,9 +91,9 @@ async function mediaAudit(c,actor,offset,filter){
 }
 function linkedProductPhotos(p){
  const arr=value=>Array.isArray(value)?value:[];
- return [...new Set([p.image,...arr(p.images),...arr(p.variants).flatMap(v=>arr(v?.images)),...arr(p.groups).flatMap(g=>Object.values(g?.images||{}).flatMap(v=>Array.isArray(v)?v:[v]))].map(normalizePath).filter(Boolean))];
+ return [...new Set([p.image,...arr(p.images),...arr(p.variants).flatMap(v=>arr(v?.images)),...arr(p.groups).flatMap(g=>Object.values(g?.imagesByValue||g?.images||{}).flatMap(v=>Array.isArray(v)?v:[v]))].map(normalizePath).filter(Boolean))];
 }
-async function catalogHealth(c,offset,filter,exists){
+async function catalogHealth(c,actor,offset,filter,exists){
  const products=rowLimit((await c.query(reportProducts)).rows);
  const cats=rowLimit((await c.query('SELECT id,parent_id,root_id,title,image,enabled FROM shop.categories ORDER BY id LIMIT '+(MAX_ROWS+1))).rows);
  const edges=rowLimit((await c.query('SELECT category_id,brand_id::text AS "brandId" FROM shop.category_brands LIMIT '+(MAX_ROWS+1))).rows);
@@ -128,8 +139,23 @@ async function catalogHealth(c,offset,filter,exists){
   if(!checkCache.has(entry.value))checkCache.set(entry.value,Promise.resolve().then(()=>exists(entry.value)));
   if(!await checkCache.get(entry.value))broken.set(key,entry);
  }));
+ const listings=products.filter(p=>p.status==='active'&&p.physicalListing&&p.sellerId&&visible(p.categoryId));
+ const evidence=await catalogStockEvidence(c,actor,null,listings.map(x=>x.id));
+ if(evidence!==null&&listings.length){
+  const cutoff=Date.now()-EVIDENCE_MAX_AGE_DAYS*86400000;
+  const {rows:stock}=await c.query(`SELECT i.product_id,i.verified,
+   EXISTS (SELECT 1 FROM shop.variants v JOIN shop.variant_inventory vi ON vi.variant_id=v.id AND vi.product_id=v.product_id
+    WHERE v.product_id=i.product_id AND v.enabled AND vi.on_hand>0 AND NOT vi.verified) AS "unverifiedVariants"
+   FROM shop.product_inventory i WHERE i.product_id=ANY($1::text[])`,[listings.map(x=>x.id)]);
+  const byProduct=new Map(stock.map(row=>[row.product_id,row]));
+  for(const p of listings){
+   const at=evidence.get(p.id)?.at??null,item=byProduct.get(p.id);
+   const reason=!at?'missing':!item?.verified||item.unverifiedVariants?'changed':new Date(at).getTime()<cutoff?'aged':null;
+   if(reason)anomalies.push({type:'evidence',kind:'product',id:p.id,title:shorten(p.title),reason,verifiedAt:at,value:''});
+  }
+ }
  const all=[...anomalies,...broken.values()].sort((a,b)=>a.type.localeCompare(b.type)||a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id)||a.value.localeCompare(b.value));
- return {...pages(filter==='all'?all:all.filter(x=>x.type===filter),offset),stats:{images:all.filter(x=>x.type==='image').length,empty:all.filter(x=>x.type==='empty').length,brands:all.filter(x=>x.type==='brand').length}};
+ return {...pages(filter==='all'?all:all.filter(x=>x.type===filter),offset),stats:{images:all.filter(x=>x.type==='image').length,empty:all.filter(x=>x.type==='empty').length,brands:all.filter(x=>x.type==='brand').length,evidence:all.filter(x=>x.type==='evidence').length},evidenceAvailable:evidence!==null,evidenceMaxAgeDays:EVIDENCE_MAX_AGE_DAYS};
 }
 
 // Commercial evidence (supplier stock, image rights, policies) stays manual.
@@ -260,7 +286,7 @@ export async function founderCatalogOps(pool,actor,q=new URLSearchParams(),body=
  const view=q.get('view')||'media',filter=q.get('filter')||'all',rawOffset=q.get('offset')||'0';
  const safety=safetyViews.includes(view);
  if(!['media','duplicates','health','readiness','batch',...safetyViews].includes(view)||!/^(?:0|[1-9][0-9]{0,4})$/.test(rawOffset)||
-    !(safety?filter==='all':{media:['all','unused'],duplicates:['all','name','code','image'],health:['all','image','empty','brand'],readiness:['all','issues','clean'],batch:['all']}[view].includes(filter)))throw fail(400,'catalog_ops_invalid_query');
+    !(safety?filter==='all':{media:['all','unused'],duplicates:['all','name','code','model','image'],health:['all','image','empty','brand','evidence'],readiness:['all','issues','clean'],batch:['all']}[view].includes(filter)))throw fail(400,'catalog_ops_invalid_query');
  if(view==='readiness'&&body)throw fail(405,'catalog_ops_read_only');
  const offset=Number(rawOffset),edits=body&&!safety?cleanBatch(body):null,writing=!!(safety?body:body?.action==='apply');
  const c=await pool.connect();
@@ -274,7 +300,7 @@ export async function founderCatalogOps(pool,actor,q=new URLSearchParams(),body=
   else if(body)result=await batch(c,actor,body,edits);
   else if(view==='batch')result=await editableItems(c,q);
   else if(view==='media')result=await mediaAudit(c,actor,offset,filter);
-  else if(view==='health')result=await catalogHealth(c,offset,filter,exists);
+  else if(view==='health')result=await catalogHealth(c,actor,offset,filter,exists);
   else if(view==='readiness')result=await saleReadiness(c,offset,filter,exists);
   else{
    const groups=duplicateSignals(rowLimit((await c.query(reportProducts)).rows));

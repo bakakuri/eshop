@@ -85,7 +85,7 @@ try{
  await put(seller,{...matrix,rows:[{...matrix.rows[0],beforeReserved:0}]},409);
  await put(seller,{...matrix,rows:[{...matrix.rows[0],stock:3}]},409);
  result=await put(seller,matrix);
- assert.deepEqual(result.workspace.products[0].variants[0],{...variant,stock:8,reserved:4});
+ assert.deepEqual(result.workspace.products[0].variants[0],{...variant,stock:8,reserved:4,available:4});
  assert(result.workspace.movements.some(x=>x.variant_id===variant.id&&x.from_stock===9&&x.to_stock===8&&x.to_reserved===4));
  await assert.rejects(owners.query("DELETE FROM shop.seller_stock_movements"),{code:'42501'});
  await assert.rejects(publicPool.query("SELECT shop.seller_order_manifest($1)",[ownerId]),{code:'42501'});

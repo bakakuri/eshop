@@ -102,3 +102,16 @@
 .se-dco-journey-steps li[data-step=done] span{background:#e2f5e8;color:#205236}
 .se-dco-journey-steps li[data-step=current]{border-color:#a66bc7;background:#f8edff;color:#4f2474}
 .se-dco-journey-steps li[data-step=current] span{background:#6e3696;color:#fff}
+
+.se-dco-pickup{margin-block:1rem;padding:clamp(.65rem,3vw,1rem);border:1px solid #dcd0ff;border-radius:1rem;background:#f8f5ff;color:#302453;overflow-wrap:anywhere}
+.se-dco-pickup h3{margin:0 0 .45rem;font-size:1.04rem}
+.se-dco-pickup [role=status]{margin-block:.45rem}
+.se-dco-pickup[data-pickup-state=overdue]{border-color:#e4b760;background:#fff7e6;color:#60420d}
+.se-dco-pickup[data-pickup-state=confirmed]{border-color:#a5dabb;background:#f0fff4;color:#214b36}
+.se-dco-pickup input{max-width:100%;min-width:0;box-sizing:border-box}
+.se-dco-pickup dd{min-width:0;overflow-wrap:anywhere}
+.se-dco-pickup summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650}
+
+.se-dco-return-photo{display:grid;gap:.45rem;justify-items:start;min-width:0}
+.se-dco-return-photo input{max-width:100%}
+.se-dco-return-photo img{width:min(100%,22rem);max-height:22rem;object-fit:contain;display:block;border-radius:.9rem;background:#fff}

@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {inspectSellerListing} from './seller-listing-tools.mjs';
+import {catalogStockEvidence} from './catalog-stock-evidence.mjs';
 import {assertProductBrandCategory} from './category-brands.mjs';
 
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -124,20 +125,30 @@ export async function sellerOperations(pool,actor,body){
   let workspace=null;
   if(store){
    const sid=store.id;
-   const products=(await c.query(`SELECT p.id,p.payload->>'title' AS title,p.status,d.sku,i.on_hand,i.reserved,
+   const products=(await c.query(`SELECT p.id,p.payload->>'title' AS title,p.status,d.sku,i.on_hand,i.reserved,i.verified,
     COALESCE(h.threshold,5) AS threshold,h.barcode, q.target,
-    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v.id::text,'options',v.options,'stock',j.on_hand,'reserved',j.reserved) ORDER BY v.id)
+    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',v.id::text,'options',v.options,'stock',j.on_hand,'reserved',j.reserved,'verified',j.verified) ORDER BY v.id)
      FROM shop.variants v JOIN shop.variant_inventory j ON j.variant_id=v.id AND j.product_id=v.product_id
      WHERE v.product_id=p.id AND v.enabled),'[]'::jsonb) AS variants
     FROM shop.catalog_products p JOIN shop.product_details d ON d.product_id=p.id JOIN shop.product_inventory i ON i.product_id=p.id
     LEFT JOIN shop.seller_stock_settings h ON h.product_id=p.id AND h.store_id=$1 LEFT JOIN shop.seller_restock_queue q ON q.store_id=$1 AND q.product_id=p.id
     WHERE d.seller_id=$1 AND NOT d.is_demo AND p.payload->'demo' IS DISTINCT FROM 'true'::jsonb ORDER BY p.id LIMIT 250`,[sid])).rows;
+   const evidence=await catalogStockEvidence(c,actor,sid,products.map(x=>x.id));
+   for(const p of products){
+    const checked=evidence?.get(p.id);
+    p.available=p.on_hand-p.reserved;
+    p.lastVerifiedAt=checked?.at??null;
+    for(const v of p.variants){
+     v.available=v.stock-v.reserved;
+     v.lastVerifiedAt=checked?.variants.has(v.id)?checked.at:null;
+    }
+   }
    // A previous owner may see their own historical movements, never later activity from the new owner.
    const movements=(await c.query('SELECT product_id,variant_id::text,from_stock,to_stock,from_reserved,to_reserved,created_at FROM shop.seller_stock_movements WHERE store_id=$1 ORDER BY id DESC LIMIT 100',[sid])).rows;
    const templates=(await c.query('SELECT id,label,body FROM shop.seller_reply_templates WHERE store_id=$1 ORDER BY label,id',[sid])).rows;
    const staff=(await c.query('SELECT user_id AS id FROM shop.seller_order_staff WHERE store_id=$1 ORDER BY user_id',[sid])).rows;
    const hours=(await c.query('SELECT zone,days FROM shop.seller_business_hours WHERE store_id=$1',[sid])).rows[0]||null;
-   workspace={products,movements,templates,staff,hours};
+   workspace={products,movements,templates,staff,hours,evidenceAvailable:evidence!==null};
   }
   await c.query('COMMIT');return {manifest,workspace};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

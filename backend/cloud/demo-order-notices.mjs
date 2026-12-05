@@ -26,6 +26,9 @@ export async function demoOrderNotices(pool,user,query,body=null,{providerScope=
    WHERE shop.public_auth_rate_limits.attempts<60 RETURNING attempts`,[bucket])).rowCount)throw error(429,'try_again_later');
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
+  if(body===null&&(providerScope==='stripe'||!providerScope)&&
+    (await c.query("SELECT to_regprocedure('shop.stripe_pickup_remind()') IS NOT NULL AS enabled")).rows[0]?.enabled)
+    await c.query('SELECT shop.stripe_pickup_remind()');
   const load=async(action,input={})=>{
    const r=(await c.query('SELECT shop.demo_order_notices($1,$2::jsonb) AS result',[action,JSON.stringify(input)])).rows[0]?.result;
    if(r?.error)throw error(Object.hasOwn(statuses,r.error)?statuses[r.error]:409,'demo_notice_'+r.error);

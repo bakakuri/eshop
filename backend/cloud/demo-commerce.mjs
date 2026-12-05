@@ -1,3 +1,4 @@
+import {readReturnEvidence} from './stripe-return-evidence.mjs';
 import {createHash} from 'node:crypto';
 import {demoDeliveryRate} from './demo-delivery-rates.mjs';
 import {stripeDeliveryRate,stripeOrderDelivery} from './stripe-order-delivery.mjs';
@@ -112,6 +113,13 @@ function normalizeAction(body){
  if(role!==undefined&&!roles.includes(role))throw invalid();
  if(['pay','cancel','settle_seller','confirm_receipt'].includes(action)&&hasOnly(body,['action','id']))return {action,id,data:{}};
  if(action==='message'&&hasOnly(body,['action','id','text','role'])&&safeText(body.text,1000))return {action,id,data:{text:body.text.trim(),role}};
+ if(action==='pickup_propose'&&hasOnly(body,['action','id','role','revision','appointmentAt','location'])&&
+   ['buyer','seller'].includes(role)&&(body.revision===null||uuid(body.revision))&&
+   typeof body.appointmentAt==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\+04:00$/.test(body.appointmentAt)&&
+   safeText(body.location,180)&&body.location.trim().length>=5)
+  return {action,id,data:{role,revision:body.revision,appointmentAt:body.appointmentAt,location:body.location.trim()}};
+ if(action==='pickup_confirm'&&hasOnly(body,['action','id','role','revision'])&&['buyer','seller'].includes(role)&&uuid(body.revision))
+  return {action,id,data:{role,revision:body.revision}};
  if(action==='fulfill'&&hasOnly(body,['action','id','status','tracking','role'])&&['preparing','shipped','delivered'].includes(body.status)&&
    (body.tracking==null||body.tracking===''||typeof body.tracking==='string'&&/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,79}$/.test(body.tracking)))
   return {action,id,data:{status:body.status,tracking:body.tracking||'',role}};
@@ -122,7 +130,7 @@ function normalizeAction(body){
   return {action,id,data:{reason:body.reason.trim()}};
  if(action==='return_quote'||action==='return_lines'){
   const quoteOnly=action==='return_quote';
-  if(!hasOnly(body,quoteOnly?['action','id','lines']:['action','id','lines','expected','reason'])||
+  if(!hasOnly(body,quoteOnly?['action','id','lines']:['action','id','lines','expected','reason','evidenceJpeg'])||
    !Array.isArray(body.lines)||body.lines.length<1||body.lines.length>10||
    !quoteOnly&&(!safeText(body.reason,500)||body.reason.trim().length<3||typeof body.expected!=='string'||!/^[a-f0-9]{32}$/.test(body.expected)))throw invalid();
   const used=new Set();
@@ -131,7 +139,8 @@ function normalizeAction(body){
     !Number.isInteger(l.quantity)||l.quantity<1||l.quantity>99||used.has(l.line))throw invalid();
    used.add(l.line);return {line:l.line,quantity:l.quantity};
   }).sort((a,b)=>a.line-b.line);
-  return {action,id,data:{lines,...(!quoteOnly?{expected:body.expected,reason:body.reason.trim()}:{})}};
+  return {action,id,data:{lines,...(!quoteOnly?{expected:body.expected,reason:body.reason.trim()}:{})},
+   ...(Object.hasOwn(body,'evidenceJpeg')?{evidence:readReturnEvidence(body.evidenceJpeg)}:{})};
  }
  if(action==='refund'&&hasOnly(body,['action','id','returnId','decision','reason'])&&uuid(body.returnId)&&['approved','rejected'].includes(body.decision)&&safeText(body.reason,500))
   return {action,id,data:{id:body.returnId,decision:body.decision,reason:body.reason.trim()}};
@@ -153,19 +162,39 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
  if(body!==null&&(!body||typeof body!=='object'||Array.isArray(body)))throw invalid();
  if(body&&[...query.keys()].length)throw invalid();
  if(promotionMode==='sandbox'&&(!localPayment||body?.action==='create'&&stripeMode!=='sandbox'))throw fail(409,'stripe_provider_required');
+ const returnEvidence=query.get('returnEvidence');
+ if(returnEvidence!==null&&(!stripeAftercare||body||!uuid(id)||!uuid(returnEvidence)||!roles.includes(role)||
+   [...query.keys()].some(k=>!['id','role','returnEvidence'].includes(k))))throw invalid();
  const category=body&&['quote','create'].includes(body.action)?body.action:body?.action==='return_quote'?'quote':body?'write':'read';
  const rate=category==='read'?60:category==='quote'?24:category==='create'?12:30;
  if(!(await pool.query(rateSql,[hash(['demo-commerce',category,user.id]),rate])).rowCount)throw fail(429,'try_again_later');
  if(localPayment&&body&&['quote','create'].includes(body.action))await pool.query('SELECT shop.expire_local_checkout_inventory()');
  return actorTxn(pool,user.id,async c=>{
   await c.query("SELECT set_config('eshop.storefront_actor',$1,true),set_config('lock_timeout','3000',true)",[user.id]);
+  let evidenceSchema;
+  const hasEvidence=async()=>evidenceSchema??=(await c.query("SELECT to_regprocedure('shop.stripe_order_return_evidence(uuid,text,uuid)') IS NOT NULL AS enabled")).rows[0]?.enabled;
+  let pickupSchema;
+  const hasPickup=async()=>pickupSchema??=(await c.query("SELECT to_regprocedure('shop.stripe_pickup_view(uuid,text,boolean)') IS NOT NULL AS enabled")).rows[0]?.enabled;
   const withDestination=async(result)=>{
    if(stripeAftercare&&result.order?.id&&['buyer','seller','admin'].includes(result.viewer)){
     const {rows:[row]}=await c.query('SELECT shop.stripe_order_aftercare($1,$2) AS stripe',[result.order.id,result.viewer]);
     if(row?.stripe){
-     result.order={...result.order,stripeAftercare:row.stripe};
+     const returnEvidenceEnabled=await hasEvidence();
+     if(returnEvidenceEnabled&&Array.isArray(result.order.returns)&&result.order.returns.length){
+      const {rows:[evidence]}=await c.query('SELECT shop.stripe_order_return_evidence($1,$2,NULL) AS ids',[result.order.id,result.viewer]);
+      const withPhoto=new Set(evidence?.ids||[]);
+      result.order.returns=result.order.returns.map(r=>({...r,hasEvidence:withPhoto.has(r.id)}));
+     }
+     result.order={...result.order,stripeAftercare:row.stripe,returnEvidenceEnabled};
      const {rows:[windowRow]}=await c.query('SELECT shop.stripe_get_order_delivery_window($1,$2) AS window',[result.order.id,result.viewer]);
      const stripeDelivery=stripeOrderDelivery({...result.order,minDays:windowRow?.window?.minDays,maxDays:windowRow?.window?.maxDays},result.viewer);
+     if(stripeDelivery?.method==='pickup'&&await hasPickup()){
+      const {rows:[row]}=await c.query('SELECT shop.stripe_pickup_view($1,$2,true) AS pickup',[result.order.id,result.viewer]);
+      if(row?.pickup){
+       stripeDelivery.pickup=row.pickup;
+       if(stripeDelivery.next==='delivered'&&(result.viewer!=='buyer'||!row.pickup.confirmedAt||result.order.disputeStatus==='open'||result.order.pendingReturn))stripeDelivery.next=null;
+      }
+     }
      if(stripeDelivery)result.order={...result.order,stripeDelivery};
      if(row.stripe.mode==='sandbox'){
       const {rows:[reward]}=await c.query('SELECT shop.stripe_order_rewards_points($1,$2)::int AS points',[result.order.id,result.viewer]);
@@ -184,6 +213,12 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
   if(stripeMode&&(!localPayment||body?.action!=='create'||!['sandbox','live'].includes(stripeMode)))
    throw fail(400,'stripe_invalid_reservation');
   const saveDestination=()=>destination?c.query('SELECT shop.local_checkout_save_destination($1,$2::jsonb)',[body.id,JSON.stringify(destination)]):null;
+  if(returnEvidence!==null){
+   if(!await hasEvidence())throw fail(404,'demo_commerce_not_found');
+   const {rows:[row]}=await c.query('SELECT shop.stripe_order_return_evidence($1,$2,$3) AS photo',[id,role,returnEvidence]);
+   if(!row?.photo?.jpeg)throw fail(404,'demo_commerce_not_found');
+   return row.photo;
+  }
   if(!body){
    if(id&&(role===null||role==='buyer')){
     const batch=await batchOf(c,'get',id);
@@ -198,7 +233,12 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
     const {rows}=await c.query(`SELECT x.id, shop.stripe_order_aftercare(x.id,$2)->>'mode' AS mode
      FROM unnest($1::uuid[]) AS x(id)`,[answer.orders.map(o=>o.id),role||'buyer']);
     const modes=new Map(rows.map(r=>[r.id,r.mode]));
-    answer.orders=answer.orders.map(o=>({...o,stripeMode:modes.get(o.id)||null}));
+    const pickupIds=answer.orders.filter(o=>o.delivery==='pickup'&&modes.get(o.id)).map(o=>o.id);
+    const pickupViews=new Map(pickupIds.length&&await hasPickup()?(await c.query(
+     'SELECT x.id, shop.stripe_pickup_view(x.id,$2,false) AS pickup FROM unnest($1::uuid[]) x(id)',[pickupIds,role||'buyer']
+    )).rows.filter(r=>r.pickup).map(r=>[r.id,r.pickup]):[]);
+    answer.orders=answer.orders.map(o=>({...o,stripeMode:modes.get(o.id)||null,
+     ...(pickupViews.has(o.id)?{stripePickup:pickupViews.get(o.id)}:{})}));
    }
    return withDestination(answer);
   }
@@ -227,6 +267,7 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    return withDestination(record);
   }
   const normalized=normalizeAction(body);
+  if(normalized.evidence&&(!stripeScopedWrites||!stripeAftercare||!await hasEvidence()))throw fail(409,'stripe_provider_required');
   if(stripeScopedWrites&&normalized.action!=='message'){
    const {rows:[match]}=await c.query(`SELECT EXISTS(SELECT 1 FROM unnest(ARRAY['buyer','seller','admin']) AS roles(role)
      WHERE shop.stripe_order_aftercare($1,roles.role) IS NOT NULL) AS stripe`,[normalized.id]);
@@ -238,7 +279,21 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    if(!batch?.missing)return withDestination(unwrap(batch));
    if((await batchOf(c,'parent',normalized.id))?.checkoutId)throw fail(409,'demo_commerce_batch_required');
   }
-  let response=unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
+  let response;
+  if(['pickup_propose','pickup_confirm'].includes(normalized.action)){
+   if(!stripeAftercare||!stripeScopedWrites||!await hasPickup())throw fail(404,'demo_commerce_not_found');
+   const {rows:[row]}=await c.query('SELECT shop.stripe_pickup_change($1,$2,$3,$4::jsonb) AS result',
+    [normalized.id,normalized.data.role,normalized.action,JSON.stringify(normalized.data)]);
+   if(!row?.result||row.result.error)throw fail(row?.result?.error==='not_found'?404:row?.result?.error==='invalid'?400:409,
+    'demo_commerce_'+(row?.result?.error||'conflict'));
+   response=unwrap(await resultOf(c,'get',normalized.id,{role:normalized.data.role}));
+  }else response=unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
+  if(normalized.evidence){
+   const selected=response.order?.returns?.filter(r=>r.status==='pending');
+   if(response.viewer!=='buyer'||selected?.length!==1||!uuid(selected[0].id)||
+    !(await c.query('SELECT shop.stripe_attach_return_evidence($1,$2,$3) AS saved',[normalized.id,selected[0].id,normalized.evidence])).rows[0]?.saved)
+    throw fail(409,'stripe_return_evidence_conflict');
+  }
   // The buyer clicking "received" is also confirming receipt. Record it in
   // the same transaction so verified reviews and store points unlock together.
   if(stripeScopedWrites&&normalized.action==='fulfill'&&normalized.data.status==='delivered'&&response.viewer==='buyer'){

@@ -68,13 +68,17 @@
  function productEditor(p){
   let body='<p><strong>'+a(p.title||p.id)+'</strong> · '+a(p.sku)+' · '+a(statuses[p.status])+'</p>';
   if(p.status==='archived')return block('არქივიდან აღდგენა',body+'<p>იგივე ID და კოდი შენარჩუნდება. საიტი გამოქვეყნებამდე გადაამოწმებს კატეგორიას, ბრენდს, სურათებსა და ვარიანტებს.</p>'+btn('აღდგენა და გამოქვეყნება','restore',p.id));
+  const stockDate=x=>x.lastVerifiedAt?'ბოლო გადამოწმება: '+time(x.lastVerifiedAt)+(x.verified?'':' · ხელახლა გადასამოწმებელია'):
+   x.verified?'დადასტურებულია · თარიღი არ არის აღრიცხული':'დასტური არ არის აღრიცხული';
+  body+='<p>სულ: <strong>'+a(p.on_hand)+'</strong> · დაჯავშნილია: '+a(p.reserved)+' · თავისუფალია: '+a(p.available??(p.on_hand-p.reserved))+'</p>'+
+   '<p>'+a(stockDate(p))+'</p>';
   body+=form('stock_settings',number('threshold','დაბალი მარაგის ზღვარი',p.threshold)+input('barcode','შტრიხკოდი',p.barcode,80,'pattern="[A-Za-z0-9._\\-]{3,80}"'))+form('queue',number('target','შევსების შემდეგ სასურველი რაოდენობა',p.target||Math.min(1000000,Math.max(p.threshold+1,p.on_hand-p.reserved+1)),1),'შესავსებ რიგში დამატება');
   if(p.variants.length){
    const axis=k=>/size|ზომა/i.test(k)?0:/colou?r|ფერი/i.test(k)?1:2;
    const cols=[...new Set(p.variants.flatMap(v=>Object.keys(v.options||{})))].sort((a,b)=>axis(a)-axis(b)||a.localeCompare(b));
    body+='<h3>ზომისა და ფერის მატრიცა</h3><p>შეცვალე არსებული კომბინაციის რაოდენობა. ვარიანტის ID, ფასი და დაჯავშნილი რაოდენობა უცვლელი რჩება. საერთო მარაგი ცალკე იმართება პროდუქტის რედაქტორიდან.</p>'+
    form('matrix','<div class="se-sops-matrix"><table><thead><tr>'+cols.map(k=>'<th scope="col">'+a(axis(k)===0?'ზომა':axis(k)===1?'ფერი':k)+'</th>').join('')+
-    '<th scope="col">დაჯავშნილია</th><th scope="col">მარაგი</th></tr></thead><tbody>'+p.variants.map(v=>'<tr>'+cols.map(k=>'<td>'+a(v.options?.[k]||'—')+'</td>').join('')+'<td>'+v.reserved+'</td><td><input data-sops-variant value="'+v.stock+'" type="number" min="'+v.reserved+'" max="1000000" step="1" required name="v'+a(v.id)+'" aria-label="'+a('მარაგი: '+cols.map(k=>v.options?.[k]).filter(Boolean).join(', '))+'"></td></tr>').join('')+'</tbody></table></div>','შეცვლილი რაოდენობების შენახვა');
+    '<th scope="col">დაჯავშნილია</th><th scope="col">თავისუფალია</th><th scope="col">სრული მარაგი</th><th scope="col">დადასტურება</th></tr></thead><tbody>'+p.variants.map(v=>'<tr>'+cols.map(k=>'<td>'+a(v.options?.[k]||'—')+'</td>').join('')+'<td>'+v.reserved+'</td><td>'+a(v.available??(v.stock-v.reserved))+'</td><td><input data-sops-variant value="'+v.stock+'" type="number" min="'+v.reserved+'" max="1000000" step="1" required name="v'+a(v.id)+'" aria-label="'+a('მარაგი: '+cols.map(k=>v.options?.[k]).filter(Boolean).join(', '))+'"></td><td>'+a(stockDate(v))+'</td></tr>').join('')+'</tbody></table></div>','შეცვლილი რაოდენობების შენახვა');
   }
   return block('არჩეული პროდუქტი',body);
  }

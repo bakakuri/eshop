@@ -82,3 +82,8 @@
 @media(min-width:700px){.se-compare-hero,.se-compare-picker,.se-compare-results{padding:18px}.se-compare-table :is(td,th){padding:10px}.se-compare-table th img{height:68px}}
 .se-detail-compare-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .se-detail-compare-row :is(.se-extra-action,.se-extra-link){padding-inline:9px;font-size:.73rem}
+.se-variant-photo-note{line-height:1.35;color:#584b70;font-size:.75rem}
+.shop-detail-media .se-variant-photo-note{margin:.5rem .125rem 0}
+.ref-product-meta .se-variant-photo-note{display:block;margin:.25rem 0}
+.se-empty-filters{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin:.75rem 0;text-align:start}
+.se-empty-filters button{max-inline-size:100%;overflow-wrap:anywhere;white-space:normal;min-block-size:44px}

@@ -509,8 +509,38 @@
    (stripeOrdersOnly()?'':shortcut('mail','ყიდვის ჩატები','შეკვეთის მიმოწერა','route:purchase-chats')):'';
   const top=founder?dashboardSection('inbox','მართვის ცენტრი','განაცხადები და სწრაფი მოქმედებები','<div class="se-dash-shortcuts">'+forms+'</div>','se-dash-primary'):(shortcuts()+queues());
   const stats=metrics?dashboardSection('metrics','სურათი ახლა','მიმოხილვა','<div class="se-dash-metrics">'+metrics+'</div><button class="se-dash-refresh" type="button" data-act="local-admin-refresh"><img alt="" src="/assets/icons/refresh-purple.png"> განახლება</button>','se-dash-overview'):'';
-  return top+stats+(founder?'<div class="se-dash-today" data-founder-today role="region" aria-label="დღის დავალებები"></div>':'');
+  return top+stats+(founder?releaseReadinessCard():'')+(founder?'<div class="se-dash-today" data-founder-today role="region" aria-label="დღის დავალებები"></div>':'');
  }
+ const releaseReadinessCard=()=>'<details class="se-dash-report se-release-readiness" data-release-readiness><summary><span class="se-dash-menu-icon"><img alt="" src="/assets/icons/eye-purple.png"></span><span><b>გაშვების მზაობა</b><small>მარაგი, გატანა, დაბრუნება და შემოწმებები</small></span><i aria-hidden="true">⌄</i></summary><div class="se-dash-report-body" data-release-summary aria-live="polite"></div></details>';
+ const releaseLoading=new WeakSet();
+ document.addEventListener('toggle',async event=>{
+  const card=event.target;
+  if(!card.matches?.('[data-release-readiness]')||!card.open||!founderInboxActive()||releaseLoading.has(card))return;
+  const slot=card.querySelector('[data-release-summary]'),actor=api.state.localUserId;
+  const current=()=>card.isConnected&&founderInboxActive()&&actor===api.state.localUserId;
+  releaseLoading.add(card);
+  slot.textContent='მზაობა მოწმდება…';
+  try{
+   const res=await fetch('/api/v1/admin/release-readiness?'+new URLSearchParams({userId:actor}),{credentials:'same-origin',cache:'no-store'});
+   if(!res.ok)throw Error('release_readiness_unavailable');
+   const data=await res.json();
+   if(!current())return;
+   const count=Number(data.catalog?.availableListings);
+   if(!Number.isSafeInteger(count)||count<0)throw Error('release_readiness_unavailable');
+   const row=(title,copy,link)=>'<li><div><strong>'+s(title)+'</strong><span>'+s(copy)+'</span></div>'+link+'</li>';
+   const action=(path,label)=>'<a href="#/'+path+'">'+s(label)+'</a>';
+   const date=new Date(data.checkedAt);
+   slot.innerHTML='<ul class="se-release-checks">'+
+    row('მარაგი',metricLabels.format(count)+' ხელმისაწვდომი განცხადება აქტიურ კატეგორიებში',action('admin-inventory','მარაგი'))+
+    row('ნივთის გატანა',data.checkout?.hasPickupAgreementSchema?'შეთანხმების მოდული დაყენებულია. შეკვეთაზე უნდა შემოწმდეს.':'შეკვეთაზე გატანის შეთანხმება ამ ბაზაზე ჯერ არ არის ჩართული.',action('demo-admin-orders','შეკვეთები'))+
+    row('დაბრუნება',data.checkout?.hasReturnEvidenceSchema?'დაბრუნების ახალი მოდული დაყენებულია. შეკვეთაზე უნდა შემოწმდეს.':'დაბრუნების განახლებული მოდული ამ ბაზაზე ჯერ არ არის ჩართული.',action('demo-admin-orders','შეკვეთები'))+
+    row('სარეზერვო ასლი','მოქმედი ბაზის სრული ასლი არ არის დადასტურებული.','')+
+    row('მყიდველი · მაღაზია · დამაარსებელი','ამ ვერსიაზე სამივე როლის სრული პროცესი ცალკე უნდა დადასტურდეს.','')+
+    '</ul><footer>პანელი მხოლოდ ამოწმებს მდგომარეობას. გადახდას ვერ ჩართავს.'+
+    (Number.isFinite(date.getTime())?' <time datetime="'+s(date.toISOString())+'">'+s(date.toLocaleString('ka-GE'))+'</time>':'')+'</footer>';
+  }catch{if(current())slot.textContent='მზაობა ვერ შემოწმდა. დახურე და ხელახლა გახსენი.';}
+  finally{releaseLoading.delete(card);}
+ },true);
  let reportsOpen=false;
  const dashboardReports=()=>'<details class="se-dash-report" data-dash-report'+(reportsOpen?' open':'')+'><summary><span class="se-dash-menu-icon"><img alt="" src="/assets/icons/eye-purple.png"></span><span><b>ანალიტიკა და მიწოდება</b><small>გაყიდვები, ძიებები და მიწოდების პირობები</small></span><i aria-hidden="true">⌄</i></summary><div class="se-dash-report-body"><section data-founder-growth="funnel"></section><div data-admin-search-report></div>'+(window.ShopEasyCityDelivery?.manage(true)||'')+'</div></details>';
  document.addEventListener('toggle',event=>{if(event.target.matches?.('[data-dash-report]'))reportsOpen=event.target.open;},true);

@@ -43,6 +43,7 @@ export async function localCommerce(pool,user,query,body=null,{stripeMode=null,p
   const result=await demoCommerce(pool,user,query,normalized,{localPayment:true,destination,stripeMode,promotionMode,stripeAftercare,stripeScopedWrites});
   return {...result,paymentProvider:'local',moneyMoved:false};
  } catch(error) {
+  if(error.code==='PT432')throw Object.assign(Error('demo_commerce_pickup_receipt_required'),{status:409});
   if(error.code==='PT431')throw Object.assign(Error('demo_commerce_price_changed'),{status:409});
   if(error.code==='PT427')throw Object.assign(Error('stripe_provider_required'),{status:409});
   if(error.code==='PT428')throw Object.assign(Error('stripe_delivery_unconfirmed'),{status:409});

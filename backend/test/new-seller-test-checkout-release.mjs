@@ -9,7 +9,7 @@ export async function assertNewSellerTestCheckout({root,req,buyer,seller,outside
  const draft=await req(catalogPath,seller,{entity:'product',action:'save',data:{
   ...listing,title:'Fresh seller checkout fixture',stock:9,
   optionGroups:[{id:'color',label:'Color',values:['purple','yellow']}],
-  variants:[{options:{color:'purple'},price:19.97,stock:4},{options:{color:'yellow'},price:21.25,stock:5}],
+  variants:[{options:{color:'purple'},price:19.97,stock:4,images:[listing.images[0]]},{options:{color:'yellow'},price:21.25,stock:5,images:[listing.images[0]]}],
  }});
  const productId=draft.productId;
  const item=draft.products.find(p=>p.id===productId);

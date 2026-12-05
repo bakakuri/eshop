@@ -10,7 +10,7 @@ const products=[product];
 const categories=[{id:'fixture',title:'Fixture category',parent_id:null,terminal:true}];
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium', args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:360,height:800},reducedMotion:'reduce'}),errors=[],actions=[];
-let quality={issues:['photo_missing'],suggestions:['specifications']};
+let quality={issues:['photo_missing','variant_price','variant_stock','variant_photo'],suggestions:['specifications'],variantIssues:[{options:{color:'შავი'},issues:['variant_price','variant_stock','variant_photo']}]};
 page.on('pageerror',err=>errors.push(err.message));
 try{
  await page.route(host+'/**',async route=>{
@@ -43,6 +43,11 @@ try{
  const review=page.getByRole('button',{name:'გადახედვა და გამოქვეყნება'});
  await review.click();
  await page.getByText('ატვირთე მინიმუმ ერთი ფოტო',{exact:true}).waitFor();
+ await page.getByText('რომელი ვარიანტებია შესავსები',{exact:true}).waitFor();
+ await page.getByText('მიუთითე ვარიანტის სწორი დადებითი ფასი',{exact:true}).waitFor();
+ await page.getByText('შეავსე ვარიანტის სრული მარაგი',{exact:true}).waitFor();
+ await page.getByText('მიუბი ვარიანტს შესაბამისი ფოტო',{exact:true}).waitFor();
+ await page.getByText('შავი',{exact:true}).waitFor();
  assert.equal(await page.locator('[data-review-publish]').count(),0);
  await page.locator('[data-review-close]').click();
  quality={issues:[],suggestions:['specifications']};

@@ -3,7 +3,7 @@
  if(!api||!host||window.ShopEasyPublicStore!==true)return;
  const root='[data-founder-catalog-ops]',states=new WeakMap(),s=api.safe,
   titles={media:'მედიის მართვა',duplicates:'მსგავსი განცხადებები',batch:'მასობრივი რედაქტირება',health:'კატალოგის შემოწმება',readiness:'გასაყიდად მზადყოფნა'},
-  types={product:'პროდუქტი',category:'კატეგორია',brand:'ბრენდი',banner:'ბანერი',offer:'შეთავაზება',draft:'გამყიდველის მონახაზი',chat:'შეკვეთის ჩატი',order:'შეკვეთა',name:'სახელი',code:'კოდი',image:'ფოტო',empty:'ცარიელი კატეგორია'};
+  types={product:'პროდუქტი',category:'კატეგორია',brand:'ბრენდი',banner:'ბანერი',offer:'შეთავაზება',draft:'გამყიდველის მონახაზი',chat:'შეკვეთის ჩატი',order:'შეკვეთა',name:'სახელი',code:'SKU',model:'მოდელის კოდი',evidence:'მარაგის გადამოწმება',image:'ფოტო',empty:'ცარიელი კატეგორია'};
  const messages={catalog_ops_stale:'მონაცემები შეიცვალა. არაფერი შენახულა. თავიდან გადახედე.',catalog_ops_row_missing:'ერთი ან მეტი ID ვერ მოიძებნა.',catalog_ops_batch_too_large:'ცვლილება ზედმეტად ბევრ პროდუქტს ეხება. დაყავი მცირე ჯგუფებად.',catalog_ops_duplicate_rows:'თითო ID მხოლოდ ერთხელ ჩაწერე.',catalog_ops_no_changes:'ახალი სახელები არსებულს ემთხვევა.',catalog_ops_report_limit:'ანგარიშის მოცულობა აღემატება დამუშავების ლიმიტს.',catalog_ops_invalid_batch:'შეამოწმე ID და დასახელება: მაქსიმუმ 20 სტრიქონი და 120 სიმბოლო თითო სახელზე.'};
  const actor=()=>api.state.localUserId;
  const founder=()=>!!actor()&&api.state.publicFounder===true&&api.state.localRole==='admin';
@@ -14,7 +14,7 @@
  function nav(st){return '<nav class="se-ops-buttons" aria-label="კატალოგის ხელსაწყოები">'+Object.entries({...titles,...safety}).map(([v,n])=>button('view',v,n,v===st.view)).join('')+'</nav>';}
  const note=(v)=>'<p class="se-ops-note" role="status">'+s(v||'')+'</p>';
  function showReport(node,st){
-  const f={media:{all:'ყველა ფოტო',unused:'მიბმის გარეშე'},duplicates:{all:'ყველა სიგნალი',name:'სახელი',code:'კოდი',image:'ფოტო'},health:{all:'ყველა შემოწმება',image:'ფოტოები',empty:'ცარიელი კატეგორიები',brand:'ბრენდები'},readiness:{all:'ყველა პროდუქტი',issues:'აკლია მონაცემები',clean:'ტექნიკურად შევსებული'}}[st.view];
+  const f={media:{all:'ყველა ფოტო',unused:'მიბმის გარეშე'},duplicates:{all:'ყველა სიგნალი',name:'სახელი',code:'SKU',model:'მოდელის კოდი',image:'ფოტო'},health:{all:'ყველა შემოწმება',image:'ფოტოები',empty:'ცარიელი კატეგორიები',brand:'ბრენდები',evidence:'გადასამოწმებელი მარაგი'},readiness:{all:'ყველა პროდუქტი',issues:'აკლია მონაცემები',clean:'ტექნიკურად შევსებული'}}[st.view];
   const result=st.result, rows=result?.rows||[];
   const filters='<div class="se-ops-buttons" role="group" aria-label="ანგარიშის ფილტრი">'+Object.entries(f).map(([k,v])=>button('filter',k,v,k===st.filter)).join('')+'</div>';
   const list=rows.map(r=>{
@@ -33,11 +33,20 @@
       '<details class="se-ops-stock"><summary>ფიზიკური მარაგის დადასტურება</summary><p>შეადარე რაოდენობა საწყობის ჩანაწერს ან მომწოდებლის დასტურს. ეს მოქმედება რაოდენობას არ ცვლის.</p>'+
       '<button class="btn btn-white" type="button" data-stock-check="'+s(r.id)+'">მიმდინარე მარაგის ნახვა</button><div data-stock-evidence role="status"></div></details></article>';
    }
+   if(r.type==='evidence'){
+    const reason={missing:'ფიზიკური მარაგის დასტური არ არის',aged:'მარაგის დასტური მოძველდა',changed:'მარაგი ან ვარიანტი შეიცვალა და ხელახლა შესამოწმებელია'};
+    return '<article class="se-ops-row"><strong>'+s(r.title||r.id)+'</strong><p>'+s(reason[r.reason]||'მარაგი გადაამოწმე')+'</p>'+
+      '<code>'+s(r.id)+'</code>'+(r.verifiedAt?'<p>ბოლო გადამოწმება: '+s(new Date(r.verifiedAt).toLocaleString('ka-GE'))+'</p>':'')+
+      '<details class="se-ops-stock"><summary>ფიზიკური მარაგის გადამოწმება</summary><p>ახალი დასტური შეიტანე მარაგის გადათვლის შემდეგ. რაოდენობა არ იცვლება.</p>'+
+      '<button class="btn btn-white" type="button" data-stock-check="'+s(r.id)+'">მიმდინარე მარაგის ნახვა</button><div data-stock-evidence role="status"></div></details></article>';
+   }
    return '<article class="se-ops-row"><strong>'+s(r.title||r.id)+'</strong><p>'+s(r.type==='brand'?'ბრენდი კატეგორიას არ ემთხვევა':r.type==='empty'?'აქტიური პროდუქტი არ არის':'ფოტო აკლია ან არ იტვირთება')+' · '+s(types[r.kind]||r.kind)+'</p><code>'+s(r.id)+'</code>'+(r.value?'<p>'+s(r.value)+'</p>':'')+'</article>';
   }).join('');
   const summary=st.view==='media'&&result?(typeof result.externalWrites==='boolean'?'<p><strong>ახალი ფოტოების საცავი:</strong> '+(result.externalWrites?'დაცული ცალკე საცავი აქტიურია.':'ამ ეტაპზე მონაცემთა ბაზაა აქტიური.')+'</p>':'')+'<p>'+number(result.stats.count)+' ფოტო · '+s(size(result.stats.totalBytes))+' PNG</p><p>ადმინისტრაცია: '+s(size(result.stats.staffBytes))+' · გამყიდველები: '+s(size(result.stats.sellerBytes))+' · მონაცემთა ბაზის ზომა: '+s(size(result.stats.dbBytes))+'</p><p>მიბმის გარეშე: '+number(result.stats.unusedCount)+' · '+s(size(result.stats.unusedBytes))+'</p>':
-   st.view==='health'&&result?'<p>ფოტოები: '+number(result.stats.images)+' · ცარიელი კატეგორიები: '+number(result.stats.empty)+' · ბრენდები: '+number(result.stats.brands)+'</p>':st.view==='readiness'&&result?'<p>'+number(result.stats.listed)+' არასატესტო პროდუქტი · '+number(result.stats.issues)+' შესავსები · '+number(result.stats.demoExcluded)+' სატესტო გამორიცხულია</p>':'';
-  const description={media:'ნაჩვენებია გაზომილი ზომა და კატალოგში, მონახაზებსა თუ შეკვეთებში აღმოჩენილი მიბმები. არაფერი იშლება.',duplicates:'ჯგუფები სანახავია: ერთი და იგივე ნორმალიზებული სახელი, კოდი ან გამოსახულება არ ნიშნავს, რომ განცხადება ნამდვილად დუბლიკატია.',health:'მოწმდება კატალოგის PNG მისამართები, ჩართული კატეგორიების შიგთავსი და აქტიური პროდუქტების ბრენდები. გარე საიტებიდან მონაცემებს არ ვტვირთავთ.',readiness:'ეს დაფა ამოწმებს ტექნიკურ მონაცემებს. მომწოდებლის ფასი, ფიზიკური მარაგი, ფოტოზე უფლებები და გარანტია ცალკე დაადასტურე. დაფა არაფერს აქვეყნებს და არ ცვლის.'}[st.view];
+   st.view==='health'&&result?'<p>ფოტოები: '+number(result.stats.images)+' · ცარიელი კატეგორიები: '+number(result.stats.empty)+' · ბრენდები: '+number(result.stats.brands)+'</p>'+
+   (result.evidenceAvailable===true?'<p>გადასამოწმებელი მარაგი: '+number(result.stats.evidence)+' · დასტურის ასაკის ზღვარი: '+number(result.evidenceMaxAgeDays)+' დღე. ეს მხოლოდ შემოწმებაა.</p>':
+    result.evidenceAvailable===false?'<p>დადასტურების ისტორია ამჟამად ვერ მოწმდება.</p>':''):st.view==='readiness'&&result?'<p>'+number(result.stats.listed)+' არასატესტო პროდუქტი · '+number(result.stats.issues)+' შესავსები · '+number(result.stats.demoExcluded)+' სატესტო გამორიცხულია</p>':'';
+  const description={media:'ნაჩვენებია გაზომილი ზომა და კატალოგში, მონახაზებსა თუ შეკვეთებში აღმოჩენილი მიბმები. არაფერი იშლება.',duplicates:'ჯგუფები სანახავია: ერთი და იგივე ნორმალიზებული სახელი, SKU, მოდელის კოდი ან გამოსახულება არ ნიშნავს, რომ განცხადება ნამდვილად დუბლიკატია.',health:'მოწმდება კატალოგის PNG მისამართები, ჩართული კატეგორიების შიგთავსი და აქტიური პროდუქტების ბრენდები. გარე საიტებიდან მონაცემებს არ ვტვირთავთ.',readiness:'ეს დაფა ამოწმებს ტექნიკურ მონაცემებს. მომწოდებლის ფასი, ფიზიკური მარაგი, ფოტოზე უფლებები და გარანტია ცალკე დაადასტურე. დაფა არაფერს აქვეყნებს და არ ცვლის.'}[st.view];
   node.innerHTML=nav(st)+'<h2>'+s(titles[st.view])+'</h2><p>'+s(description)+'</p>'+filters+summary+note(st.status)+(list||(!st.busy&&result?'<p>ჩანაწერი არ არის.</p>':''))+
    '<div class="se-ops-buttons">'+(st.offset?button('offset',Math.max(0,st.offset-35),'წინა გვერდი'):'')+(Number.isInteger(result?.next)?button('offset',result.next,'შემდეგი გვერდი'):'')+button('reload',1,'განახლება')+'</div>';
  }

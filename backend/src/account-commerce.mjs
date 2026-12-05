@@ -28,14 +28,16 @@ export function accountCommerce(pool,{publicCloud=false}={}){
     await c.query('DELETE FROM shop.user_cart WHERE user_id=$1',[id]);
     return snapshot(c,id);
    }
-   if(typeof key!=='string'||!key.length||key.length>4096||!['add','inc','dec','remove','wish'].includes(action))throw fail(400,'invalid_action');
+   if(typeof key!=='string'||!key.length||key.length>4096||!['add','inc','dec','remove','restore-cart-line','wish'].includes(action))throw fail(400,'invalid_action');
    const current=await snapshot(c,id);
    if(action==='remove'||action==='dec'){
-    const n=current.cart[key]||0;
+    const n=Object.hasOwn(current.cart,key)?current.cart[key]:0;
     if(n){if(action==='remove'||n===1)await c.query('DELETE FROM shop.user_cart WHERE user_id=$1 AND line_key=$2',[id,key]);
     else await c.query('UPDATE shop.user_cart SET quantity=quantity-1 WHERE user_id=$1 AND line_key=$2',[id,key]);}
-    return snapshot(c,id);
+    const updated=await snapshot(c,id);
+    return action==='remove'?{...updated,removedQuantity:n}:updated;
    }
+   if(action==='restore-cart-line'&&Object.hasOwn(current.cart,key))throw fail(409,'cart_line_exists');
    if(action==='wish'&&current.wishes.includes(key)){
     await c.query('DELETE FROM shop.user_wishlist WHERE user_id=$1 AND product_id=$2',[id,key]);return snapshot(c,id);
    }
@@ -52,7 +54,7 @@ export function accountCommerce(pool,{publicCloud=false}={}){
    const pairs=groups.map(g=>[g.id,choices[g.id]]);
    if(decoded.length!==groups.length||!variants.valid(p,choices))throw fail(400,'invalid_variant');
    const canonical=groups.length?productId+'~variant~'+encodeURIComponent(JSON.stringify(pairs)):productId;
-   if(key!==canonical)throw fail(400,'invalid_variant');
+   if(key!==canonical||(action==='restore-cart-line'&&groups.length&&!variants.sharedOptions(p,JSON.stringify(pairs))))throw fail(400,'invalid_variant');
    const n=action==='inc'?1:body.quantity;
    if(!Number.isInteger(n)||n<1||n>1000000)throw fail(400,'invalid_quantity');
    if(variants.remaining(p,pairs,current.cart)<n)throw fail(409,'stock_limit');

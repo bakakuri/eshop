@@ -143,7 +143,12 @@
  window.addEventListener('hashchange',()=>{if(location.hash.split('?')[0]==='#/orders')refreshReceivedOrders();});
  window.addEventListener('eshop-purchase-milestone-changed',refreshReceivedOrders);
  const commerce=async body=>{const r=await fetch('/api/v1/account/commerce'+(body===undefined&&account?'?userId='+encodeURIComponent(account.id):''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});const d=await r.json();if(!r.ok)throw Error(d.error||'request_failed');return d;};
- const apply=d=>{api.state.cart=d.cart;api.state.wishes=new Set(d.wishes);api.state.cartSelected={};api.render();};
+ const apply=d=>{
+  api.state.cart=d.cart;api.state.wishes=new Set(d.wishes);
+  api.state.cartSelected=Object.fromEntries(Object.entries(api.state.cartSelected).filter(([id])=>Object.hasOwn(d.cart,id)));
+  for(const id of Object.keys(d.cart))api.rememberCartPrice?.(id);
+  api.render();
+ };
  const call=async(path,body)=>{
   const r=await fetch('/api/v1/auth/'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'same-origin'});
   const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');return data;
@@ -227,8 +232,9 @@
  document.addEventListener('click',async e=>{
   const raw=e.target.closest('[data-act]')?.dataset.act||'';
   const [action,arg,arg2]=raw.split(':');
-  if(!['add','inc','dec','remove','clear-cart','wish','compare-cart','place-order','local-order-cancel'].includes(action))return;
+  if(!['add','inc','dec','remove','cart-undo','clear-cart','wish','compare-cart','place-order','local-order-cancel'].includes(action))return;
   const clear=action==='clear-cart';
+  if(action==='cart-undo'&&api.state.page!=='cart')return;
   if(clear&&(api.state.page!=='cart'||!e.target.closest('.se-cart-clear-dialog[open]')))return;
   if(publicMode()&&(action==='place-order'||action==='local-order-cancel')){e.preventDefault();e.stopImmediatePropagation();api.toast('საჯარო საიტზე შეკვეთის გაფორმება და გაუქმება ჯერ არ არის ჩართული');return;}
   if(window.ShopEasyAccountLoading){e.preventDefault();e.stopImmediatePropagation();api.toast('ანგარიში იტვირთება');return;}
@@ -273,6 +279,20 @@
       button.focus();
      }
     }
+   }else if(action==='remove'&&api.state.page==='cart'){
+    const actor=account.id,turn=revision,selected=api.state.cartSelected[arg];
+    const title=api.state.items.find(p=>p.id===String(arg).split('~variant~')[0])?.title||'ნივთი';
+    const result=await commerce({userId:actor,action,key:arg,quantity:1});
+    if(revision!==turn||account?.id!==actor)return;
+    api.recordCartUndo?.(arg,result.removedQuantity,selected,title);
+    apply(result);document.querySelector('[data-act="cart-undo"]')?.focus({preventScroll:true});
+   }else if(action==='cart-undo'){
+    const undo=api.cartUndoCurrent?.();if(!undo)return;
+    const actor=account.id,turn=revision;
+    const result=await commerce({userId:actor,action:'restore-cart-line',key:undo.id,quantity:undo.n});
+    if(revision!==turn||account?.id!==actor)return;
+    api.state.cartSelected[undo.id]=undo.selected;
+    api.finishCartUndo?.(undo);apply(result);api.focusRestoredLine?.(undo.id);
    }else if(action==='compare-cart'){
     for(const id of api.state.compare){apply(await commerce({userId:account.id,action:'add',key:api.accountCartKey(id),quantity:1}));}
     api.go('cart');
@@ -281,7 +301,13 @@
     apply(await commerce({userId:account.id,action,key,quantity:action==='add'?Math.max(1,Number(arg2)||1):1}));
     api.toast('ცვლილება შენახულია');
    }
-  }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable','coupon_unavailable','points_unavailable','gift_unavailable','invalid_coupon','invalid_number'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{api.toast((e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა')+(e.trace?' · კოდი: '+e.trace:''));try{apply(await commerce());}catch{}}}
+  }catch(e){if(['cart_changed','price_changed','stock_limit','invalid_order','invalid_variant','product_unavailable','request_conflict','address_not_found','delivery_unavailable','coupon_unavailable','points_unavailable','gift_unavailable','invalid_coupon','invalid_number'].includes(e.message))pendingOrder=null;if(e.message==='account_changed'||e.message==='unauthorized'){await update(null);api.toast('ანგარიში შეიცვალა — თავიდან შედი');}else{
+    const actor=account?.id,turn=revision;
+    try{const result=await commerce();if(turn===revision&&account?.id===actor)apply(result);}catch{}
+    if(turn===revision&&account?.id===actor)api.toast((action==='cart-undo'&&['stock_limit','invalid_variant','product_not_found','cart_line_exists'].includes(e.message)?
+      (e.message==='cart_line_exists'?'ეს ნივთი უკვე კალათაშია':'ნივთი ვერ დაბრუნდა: ვარიანტი ან მარაგი შეიცვალა'):
+      e.message==='stock_limit'?'მარაგი არ არის საკმარისი':'ცვლილება ვერ შეინახა')+(e.trace?' · კოდი: '+e.trace:''));
+   }}
   finally{busy=false;}
  },true);
  call('me').then(({user})=>update(user)).catch(()=>update(null));

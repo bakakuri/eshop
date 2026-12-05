@@ -6,6 +6,10 @@ const p={id:'fixture',price:40,stock:2,image:'main.png',images:['main.png','fron
 assert.deepEqual(engine.resolve(p,{color:'წითელი',size:'M'}).images,['red.png','red-back.png']);
 assert.deepEqual(engine.resolve(p,{color:'ლურჯი',size:'XL'}).images,['blue.png']);
 assert.deepEqual(engine.resolve(p,{color:'მწვანე',size:'M'}).images,['main.png','front.png']);
+assert.equal(engine.resolve(p,{color:'წითელი',size:'M'}).colorPhotoMissing,false);
+assert.equal(engine.resolve(p,{color:'ლურჯი',size:'XL'}).colorPhotoMissing,false);
+assert.equal(engine.resolve(p,{color:'მწვანე',size:'M'}).colorPhotoMissing,true);
+assert.equal(engine.resolve({...p,optionGroups:[{id:'color',label:'ფერი',values:['ლურჯი']}]},{color:'ლურჯი'}).colorPhotoMissing,false);
 const token=x=>JSON.stringify(x);
 assert.deepEqual(engine.sharedOptions(p,token([['size','XL'],['color','ლურჯი']])),[['color','ლურჯი'],['size','XL']]);
 for(const raw of ['z'.repeat(4100),'<html>',token([['color','წითელი'],['color','ლურჯი']]),token([['color','წითელი']]),

@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 const window={};
 const file=new URL('../catalog-upgrades.js',import.meta.url);
 runInNewContext(await readFile(file,'utf8'),{window,document:{getElementById:()=>null}});
-const {rank,matches,readChart,chartFor,relatedTo}=window.ShopEasyCatalogUpgrades;
+const {rank,matches,readChart,chartFor,relatedTo,boxContents}=window.ShopEasyCatalogUpgrades;
 const p={id:'handset',title:'ყურსასმენი Laptop',brand:'Exact Lab',sellerId:'first',brandId:'1',taxonomyNodeId:'subcategory',sku:'X100',specifications:{Model:'X100'}};
 assert.ok(matches(p,'qursasmeni'));
 assert.ok(matches(p,'ყურსასმენი'));
@@ -14,6 +14,15 @@ assert.ok(rank(p,'laptop')>rank(p,'laptpo'));
 assert.ok(!matches(p,'X101'));
 assert.ok(!matches(p,'completely-unrelated'));
 assert.ok(!matches(p,'laptop andnonmatch'));
+const iphone={id:'iphone18',title:'Apple iPhone 18 Pro Max',sku:'A-1801'};
+const android={id:'android18',title:'Android Smartphone 18',sku:'A-1810'};
+for(const q of ['აიფონი','აიფონი 18 Pro','aifoni 18','ihpone 18','A-1801']){
+ assert.ok(matches(iphone,q),q);
+ assert.ok(!matches(android,q),q);
+}
+assert.equal(rank(iphone,'A-1801'),1000);
+assert.deepEqual([...boxContents({specifications:{'ყუთის შიგთავსი':'• ტელეფონი\n- კაბელი; ინსტრუქცია；კაბელი'}})],['ტელეფონი','კაბელი','ინსტრუქცია']);
+assert.deepEqual([...boxContents({description:'Cable shown in the promotional photograph'})],[]);
 assert.equal(readChart('Size | Chest; M | 90; L | lots'),null);
 assert.equal(readChart('Size | Chest; M | 90; M | 98'),null);
 assert.deepEqual(JSON.parse(JSON.stringify(readChart('Size | Chest; M | 89.5-90; L | 98'))),[['Size','Chest'],['M','89.5-90'],['L','98']]);

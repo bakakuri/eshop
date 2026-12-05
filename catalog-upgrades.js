@@ -22,7 +22,13 @@ const shortGeo={...colloquial,შ:'s',ჩ:'c',ჭ:'c',ღ:'g',ძ:'z'};
 const qGeo={...colloquial,ხ:'q'};
 const token=x=>fold(x).normalize('NFKD').replace(/\p{M}/gu,'').replace(/[’']/g,'').match(/[\p{L}\p{N}]+/gu)||[];
 const transliterate=(t,map)=>t.replace(/[ა-ჰ]/g,c=>map[c]||c);
-const aliases=t=>[...new Set([t,transliterate(t,ge),transliterate(t,colloquial),transliterate(t,shortGeo),transliterate(t,qGeo)])];
+// Product-family spellings are not generic category synonyms (აიფონი must not match Android).
+const familyAliases=Object.freeze({
+ 'აიფონი':'iphone','აიფონ':'iphone','aifoni':'iphone','aifon':'iphone','ayfoni':'iphone',
+ 'აიპადი':'ipad','აიპად':'ipad','aipadi':'ipad','aipad':'ipad',
+ 'მაკბუქი':'macbook','მაკბუქ':'macbook','makbuqi':'macbook','makbuki':'macbook'
+});
+const aliases=t=>[...new Set([t,...(Object.hasOwn(familyAliases,t)?[familyAliases[t]]:[]),transliterate(t,ge),transliterate(t,colloquial),transliterate(t,shortGeo),transliterate(t,qGeo)])];
 const lexical=Object.freeze({
  shoes:['ფეხსაცმელი','ფეხსაცმელები','shoe','shoes','sneaker','sneakers','trainer','trainers','boots','sandal','sandals'],
  smartphone:['სმარტფონი','სმარტფონები','smartphone','smartphones','ტელეფონი','ტელეფონები','iphone'],
@@ -160,7 +166,8 @@ function expandedRank(query,catalog){
  const conditionKeys={new:'new',ახალი:'new',sealed:'new',openbox:'openbox',გახსნილიშეფუთვა:'openbox',refurbished:'refurbished',განახლებული:'refurbished',used:'used',მეორადი:'used',preowned:'used',parts:'parts',forparts:'parts',ნაწილებისთვის:'parts'};
  const condition=x=>conditionLabels[Object.hasOwn(conditionKeys,code(x).replace(/[\s_-]+/g,''))?conditionKeys[code(x).replace(/[\s_-]+/g,'')]:null]||'';
  const conditionFor=p=>condition(p.condition??spec(p,['condition','მდგომარეობა']));
- const boxContents=p=>text(spec(p,['box contents','in the box','package contents','კომპლექტაცია','რა მოყვება','ყუთის შიგთავსი'])).split(/[;；]/).map(text).filter(Boolean).slice(0,20);
+ const boxKeys=['box contents','in the box','package contents','კომპლექტაცია','რა მოყვება','ყუთის შიგთავსი'];
+ const boxContents=p=>[...new Set(text(spec(p,boxKeys)).split(/[;；\r\n]+/).map(x=>text(x.replace(/^\s*[-•–]\s*/u,''))).filter(Boolean))].slice(0,20);
  const engine={rank,exactIdentifier,condition,conditionFor,boxContents,searchTopic,matches:(p,q)=>rank(p,q)>=0,readChart,chartFor,relatedTo};
  window.ShopEasyCatalogUpgrades=engine;
  const api=window.ShopEasyStudio,host=document.getElementById('app');

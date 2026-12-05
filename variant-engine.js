@@ -36,8 +36,11 @@ function resolve(p,choices){
   if(imgs.length){if(colorGroup(g)&&!colorImages.length)colorImages=imgs;else if(!optionImages.length)optionImages=imgs;}
  }
  if(match){if(number(match.price)){price=match.price;oldPrice=number(match.oldPrice)?match.oldPrice:price;}else if(number(match.oldPrice))oldPrice=match.oldPrice;}
+ // Public galleries must not present an unassigned product image as the selected color.
+ const hasMultipleColors=groups(p).some(g=>colorGroup(g)&&g.values.length>1&&g.values.includes(choices[g.id]));
  // Use only the most specific configured set, never mix in another color or base gallery.
  let images=photoList(match?.images);
+ const colorPhotoAvailable=images.length>0||colorImages.length>0;
  if(!images.length)images=colorImages.length?colorImages:optionImages;
  if(!images.length&&['headphones','black','pink'].includes(p.id)){
   const g=groups(p).find(colorGroup),tone=headphoneTone(g?choices[g.id]:choices.__legacyColor);if(tone)images=[realHeadphoneImages[tone]];
@@ -45,7 +48,7 @@ function resolve(p,choices){
  if(!images.length)images=photoList(p.images);
  if(!images.length&&typeof p.image==='string'&&p.image)images=[p.image];
  price=Math.max(0,Math.round(price*100)/100);oldPrice=Math.max(price,Math.round(oldPrice*100)/100);
- return {price,oldPrice,images,stock:Math.min(stock(p.stock),...groups(p).map(g=>valueStock(p,g,choices[g.id])),stock(match?.stock)),match};
+ return {price,oldPrice,images,colorPhotoMissing:hasMultipleColors&&!colorPhotoAvailable,stock:Math.min(stock(p.stock),...groups(p).map(g=>valueStock(p,g,choices[g.id])),stock(match?.stock)),match};
 }
 function remaining(p,pairs,cart,exclude=''){
  const choices=Object.fromEntries(pairs),r=resolve(p,choices);if(!valid(p,choices))return 0;

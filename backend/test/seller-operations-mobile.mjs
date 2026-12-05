@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const actor='12345678-1000-1000-1000-123456789012',store='12345678-2000-1000-1000-123456789012';
 const product={id:'fixture-product',sku:'SHOE',title:'ბოტასი',status:'active',on_hand:8,reserved:2,threshold:6,
- barcode:'404000000001',target:null,variants:[{id:'14',options:{size:'42',color:'purple'},stock:9,reserved:2}]};
+ barcode:'404000000001',target:null,variants:[{id:'14',options:{size:'42',color:'purple'},stock:9,reserved:2,available:7,verified:true,lastVerifiedAt:'2026-12-01T10:00:00Z'}]};
 const state={workspace:{products:[product],templates:[{id:store,label:'გაგზავნა',body:'შეკვეთა მზად არის.'}],hours:{zone:'Asia/Tbilisi',days:[['09:30','16:00'],null,null,null,null,null,null]},staff:[],movements:[]},
  manifest:{stores:[{id:store}],orders:[{id:actor,storeName:'EasyShop',status:'paid',updatedAt:'2026-12-01T12:00:00Z',items:[{sku:'SHOE',title:'ბოტასი',quantity:1,options:[{label:'ზომა',value:'42'}]}]}]}};
 const html=`<!doctype html><html lang="ka"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/seller-operations.css"><body><div id="app"></div><script>
@@ -29,7 +29,7 @@ const server=createServer(async(req,res)=>{
   if(req.method==='POST'){
    let buf='';for await(const chunk of req)buf+=chunk;
    const body=JSON.parse(buf);writes.push(body);
-   if(body.action==='variant_matrix')product.variants[0].stock=body.rows[0].stock;
+   if(body.action==='variant_matrix'){product.variants[0].stock=body.rows[0].stock;product.variants[0].available=body.rows[0].stock-product.variants[0].reserved;}
    if(body.action==='queue')product.target=body.target;
    if(body.action==='mark_packed')state.manifest.orders[0].packed=body.packed;
   }
@@ -63,6 +63,10 @@ try{
  await page.getByRole('status').getByText('კამერით სკანირება აქ არ მუშაობს. გამოიყენე ძებნის ველი.').waitFor();
  await page.getByLabel('შტრიხკოდი, SKU ან დასახელება').fill(product.barcode);
  await page.getByRole('button',{name:'ძებნა',exact:true}).click();
+ await page.getByRole('columnheader',{name:'თავისუფალია',exact:true}).waitFor();
+ await page.getByRole('columnheader',{name:'სრული მარაგი',exact:true}).waitFor();
+ await page.getByRole('cell',{name:'7',exact:true}).waitFor();
+ await page.getByRole('cell',{name:/ბოლო გადამოწმება:/}).waitFor();
  await page.getByLabel('მარაგი: 42, purple').fill('10');
  await page.getByRole('button',{name:'შეცვლილი რაოდენობების შენახვა'}).click();
  await page.getByText('შენახულია.',{exact:true}).waitFor();

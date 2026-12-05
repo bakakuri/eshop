@@ -8,7 +8,7 @@ const text=(value,n)=>{
  if(!str||[...str].length>n||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(str))throw fail(400,'invalid_support_text');
  return str;
 };
-const fields='id,subject,status,created_at AS "createdAt",updated_at AS "updatedAt"';
+const fields=`id,subject,status,created_at AS "createdAt",updated_at AS "updatedAt",to_jsonb(t)->>'order_id' AS "orderId"`;
 const idFilter=scope=>scope==='founder'?'':' AND owner_id=$2';
 export function helpdesk(pool,scope){
  const founder=scope==='founder',archived=founder?'founder_archived':'customer_archived',read=founder?'founder_read':'customer_read';
@@ -28,7 +28,7 @@ export function helpdesk(pool,scope){
  }
  async function ticket(c,actor,id,lock=false){
   if(!validId(id))throw fail(400,'invalid_support_ticket');
-  const {rows:[row]}=await c.query('SELECT '+fields+','+archived+' AS archived FROM shop.support_tickets WHERE id=$1'+idFilter(scope)+(lock?' FOR UPDATE':''),founder?[id]:[id,actor]);
+  const {rows:[row]}=await c.query('SELECT '+fields+','+archived+' AS archived FROM shop.support_tickets t WHERE id=$1'+idFilter(scope)+(lock?' FOR UPDATE':''),founder?[id]:[id,actor]);
   if(!row)throw fail(404,'support_ticket_missing');
   return row;
  }
@@ -57,7 +57,14 @@ export function helpdesk(pool,scope){
     const {rows:[limit]}=await c.query("SELECT count(*) FILTER (WHERE status='open')::int AS opened,count(*) FILTER (WHERE created_at>=now()-interval '1 day')::int AS today FROM shop.support_tickets WHERE owner_id=$1",[actor]);
     if(limit.opened>=8||limit.today>=20)throw fail(429,'support_rate_limit');
     const id=randomUUID();
-    await c.query('INSERT INTO shop.support_tickets(id,owner_id,subject) VALUES ($1,$2,$3)',[id,actor,subject]);
+    if(Object.hasOwn(b,'orderId')){
+     if(!validId(b.orderId))throw fail(400,'invalid_support_order');
+     if(!(await c.query("SELECT to_regprocedure('shop.support_order_is_owned(uuid)') IS NOT NULL AS enabled")).rows[0]?.enabled)
+      throw fail(503,'support_order_context_unavailable');
+     if(!(await c.query('SELECT shop.support_order_is_owned($1) AS allowed',[b.orderId])).rows[0]?.allowed)
+      throw fail(404,'support_order_missing');
+     await c.query('INSERT INTO shop.support_tickets(id,owner_id,subject,order_id) VALUES ($1,$2,$3,$4)',[id,actor,subject,b.orderId]);
+    }else await c.query('INSERT INTO shop.support_tickets(id,owner_id,subject) VALUES ($1,$2,$3)',[id,actor,subject]);
     await addMessage(c,id,message);
     return conversation(c,actor,id);
    }

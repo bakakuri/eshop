@@ -7,6 +7,33 @@ export function checkScheduleTime(value){
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString()!==value)throw fail(400,'seller_schedule_invalid');
  return value;
 }
+// Draft publication uses persisted enabled variants, not possibly stale payload copies.
+export async function draftVariantIssues(c,seller,id,old,validate=scopedSellerImages(seller,old)){
+ const {rows}=await c.query(`SELECT v.id::text,v.options,v.price,v.old_price,v.image_paths,i.on_hand,i.reserved,
+   ARRAY(SELECT DISTINCT path FROM shop.option_values ov CROSS JOIN LATERAL unnest(ov.image_paths) path
+    WHERE ov.product_id=v.product_id AND v.options->>ov.group_id=ov.value) AS value_images
+   FROM shop.variants v JOIN shop.product_details d ON d.product_id=v.product_id
+   LEFT JOIN shop.variant_inventory i ON i.variant_id=v.id AND i.product_id=v.product_id
+   WHERE v.product_id=$1 AND d.seller_id=$2 AND v.enabled ORDER BY v.id`,[id,seller]);
+ const photoChecks=new Map();
+ const validPhoto=path=>{
+  if(!photoChecks.has(path))photoChecks.set(path,validate(c,path).then(()=>true,error=>{
+   if(error?.status!==400)throw error;
+   return false;
+  }));
+  return photoChecks.get(path);
+ };
+ const checks=await Promise.all(rows.map(async v=>{
+  const issues=[],price=Number(v.price),previous=Number(v.old_price);
+  if(v.price===null||v.old_price===null||!Number.isFinite(price)||price<=0||price>1000000||!Number.isFinite(previous)||previous<price||previous>1000000)issues.push('variant_price');
+  if(!Number.isInteger(v.on_hand)||!Number.isInteger(v.reserved)||v.on_hand<v.reserved||v.on_hand<0||v.reserved<0)issues.push('variant_stock');
+  const paths=[...new Set(v.image_paths?.length?v.image_paths:v.value_images??[])];
+  if(!paths.length)issues.push('variant_photo');
+  else if(!(await Promise.all(paths.map(validPhoto))).every(Boolean))issues.push('variant_photo_invalid');
+  return {options:v.options,issues};
+ }));
+ return checks.filter(x=>x.issues.length);
+}
 export async function inspectSellerListing(c,seller,id,old){
  const {rows:[result]}=await c.query('SELECT shop.seller_listing_quality($1,$2) AS issues',[seller,id]);
  if(result?.issues===null||!result)throw fail(404,'not_found');
@@ -19,10 +46,12 @@ export async function inspectSellerListing(c,seller,id,old){
   (typeof old.specifications!=='object'||Array.isArray(old.specifications)||Object.keys(old.specifications).length>30||
    Object.entries(old.specifications).some(([k,v])=>!k.trim()||k.length>60||typeof v!=='string'||!v.trim()||v.length>250)))issues.push('specifications_invalid');
  if(old.oldPrice!==undefined&&(typeof old.oldPrice!=='number'||old.oldPrice<old.price||old.oldPrice>1000000||Math.abs(old.oldPrice*100-Math.round(old.oldPrice*100))>0.00001))issues.push('price');
+ const variantIssues=old.status==='draft'?await draftVariantIssues(c,seller,id,old,validate):[];
+ issues.push(...variantIssues.flatMap(row=>row.issues));
  const suggestions=[];
  if(!String(old.description??'').trim())suggestions.push('description');
  if(!old.specifications||!Object.keys(old.specifications).length)suggestions.push('specifications');
- return {issues:[...new Set(issues)],suggestions};
+ return {issues:[...new Set(issues)],suggestions,...(variantIssues.length?{variantIssues}: {})};
 }
 export async function copySellerListing(c,seller,id,old){
  if(!old||old.demo===true)throw fail(404,'not_found');

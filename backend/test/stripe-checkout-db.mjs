@@ -166,7 +166,37 @@ export async function assertStripeCheckoutDb({root,publicPool,providerPool,buyer
 
   const lines=[{line:0,quantity:1}];
   const estimate=(await req(local,buyer,{action:'return_quote',id:first,lines})).quote;
-  const pendingReturn=(await req(local,buyer,{action:'return_lines',id:first,lines,expected:estimate.token,reason:'Disposable Stripe refund fixture'})).order.returns[0];
+  const sellerOrderId=sellerList.orders[0].id;
+  const support='/api/v1/account/support',desk='/api/v1/admin/support';
+  const ask={action:'create',subject:'Fixture order support',message:'Please check this order',orderId:first,userId:buyer.user.id};
+  await req(support,other,{...ask,userId:other.user.id},404);
+  const {ticket}=await req(support,buyer,ask,201);
+  assert.equal(ticket.orderId,first);
+  await req(support+'?id='+ticket.id,other,undefined,404);
+  assert.equal((await req(desk+'?id='+ticket.id,founder)).ticket.orderId,first);
+  assert.equal((await req(support+'?id='+ticket.id,buyer)).ticket.orderId,first);
+
+  const evidenceJpeg='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCBAUBB/9k=';
+  const returnRequest={action:'return_lines',id:first,lines,expected:estimate.token,reason:'Disposable Stripe refund fixture'};
+  await req(local,buyer,{...returnRequest,evidenceJpeg:'AAA='},400);
+  const returned=(await req(local,buyer,{...returnRequest,evidenceJpeg})).order;
+  const pendingReturn=returned.returns[0];
+  assert.equal(pendingReturn.hasEvidence,true);
+  assert.ok(!JSON.stringify(returned).includes(evidenceJpeg),'the order response never includes image bytes');
+  assert.deepEqual(pendingReturn.lines.map(x=>[x.line,x.quantity]),[[0,1]]);
+  const evidencePath=(role,order=first)=>local+'?id='+order+'&role='+role+'&returnEvidence='+pendingReturn.id;
+  await req(evidencePath('buyer'),null,undefined,401);
+  await req(evidencePath('buyer'),other,undefined,404);
+  await req(evidencePath('admin'),other,undefined,404);
+  await req(evidencePath('buyer',secondChild),buyer,undefined,404);
+  assert.deepEqual(await req(evidencePath('buyer'),buyer),{jpeg:evidenceJpeg,paymentProvider:'local',moneyMoved:false});
+  assert.equal((await req(evidencePath('admin'),founder)).jpeg,evidenceJpeg);
+  if(sellerOrderId!==first)await req(evidencePath('seller'),other,undefined,404);
+  else assert.equal((await req(evidencePath('seller'),other)).jpeg,evidenceJpeg);
+  const evidenceResponse=await fetch('http://'+hosts[0]+evidencePath('buyer'),{headers:{cookie:'eshop_local_session='+buyer.token}});
+  assert.equal(evidenceResponse.headers.get('cache-control'),'private, no-store, max-age=0');
+  await evidenceResponse.text();
+  await assert.rejects(publicPool.query('SELECT jpeg FROM shop.stripe_return_evidence'),{code:'42501'});
   const decision={action:'refund',id:first,returnId:pendingReturn.id,decision:'approved',reason:'Approved scoped Stripe refund'};
   await req(local,other,decision,403);
   const started=await req(local,founder,decision);

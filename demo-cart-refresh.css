@@ -53,3 +53,10 @@
 .se-cart-clear:focus-visible,.se-cart-clear-actions button:focus-visible,.se-cart-unavailable button:focus-visible{outline:2px solid #802dc3;outline-offset:2px}
 .se-cart-clear-dialog .se-cart-clear-status{margin:8px 0 0;color:#8f2441}
 .se-cart-clear-dialog .se-cart-clear-status:empty{display:none}
+.se-cart-compact .se-cart-undo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;padding:4px 8px;border:1px solid #e4d7ed;border-radius:12px;background:#faf5ff;color:#4b285d}
+.se-cart-undo p{margin:0;min-width:0;overflow-wrap:anywhere;font-size:.78rem}
+.se-cart-undo button{min-height:44px;padding:4px 10px;border:0;border-radius:9px;background:#6c23a2;color:#fff;font:inherit;font-size:.8rem;font-weight:800}
+.se-cart-compact .se-cart-issues{grid-column:1/-1;display:grid;gap:4px;margin:4px 2px;padding:0;list-style:none}
+.se-cart-issues li{padding:4px 7px;border-radius:7px;background:#fff0d9;color:#644100;font-size:.72rem;line-height:1.35;overflow-wrap:anywhere}
+.se-cart-issues [data-cart-issue=price]{background:#f4e9fc;color:#572579}
+.se-cart-issues [data-cart-issue=unavailable]{background:#fcebf0;color:#7a233d}
