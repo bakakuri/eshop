@@ -65,7 +65,7 @@ export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool
  await root.query("UPDATE shop.product_details SET is_demo=false WHERE product_id=$1",[items[0]]);
  const {rows:[store]}=await root.query("SELECT id FROM shop.seller_stores WHERE owner_id=$1 AND status='approved'",[buyer.user.id]);
  assert.ok(store);
- const evidenceProduct='qa-ops-evidence',evidenceCategory='qa-stock-evidence-category';
+ const evidenceProduct='qa-stock-verification-evidence',evidenceCategory='qa-stock-evidence-category';
  await root.query("INSERT INTO shop.categories(id,parent_id,root_id,title,image,position,enabled) VALUES($1,NULL,$1,'Evidence fixtures','brand-bags.png',0,true)",[evidenceCategory]);
  await root.query(`INSERT INTO shop.catalog_products(id,payload) VALUES($1,$2)`,[evidenceProduct,
   {id:evidenceProduct,title:'Evidence QA',category:evidenceCategory,brand:'',price:8,stock:10,currency:'GEL',status:'active',image:'brand-bags.png'}]);
