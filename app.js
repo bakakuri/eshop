@@ -230,7 +230,7 @@
     categories:['search','results','browse-category','tree-all','subcategories','brands','brand-store','detail'],
     favorites:['comparison'],
     cart:['checkout','checkout-card','success'],
-    profile:['demo-order-notices','demo-order-queue','demo-orders','demo-seller-orders','demo-admin-orders','demo-order','purchase-chats','purchase-chat','addresses','payment-methods','payment-history','local-invoices','edit-profile','return-request','return-status','orders','order-details','tracking','notifications','notification-settings','support','help-center','communication-chat','loyalty','gift-cards','reviews','account-security','legal-center','login','register','store-application','marketplace','marketplace-store']
+    profile:['order-notifications','demo-order-notices','demo-order-queue','demo-orders','demo-seller-orders','demo-admin-orders','demo-order','purchase-chats','purchase-chat','addresses','payment-methods','payment-history','local-invoices','edit-profile','return-request','return-status','orders','order-details','tracking','notifications','notification-settings','support','help-center','communication-chat','loyalty','gift-cards','reviews','account-security','legal-center','login','register','store-application','marketplace','marketplace-store']
   };
   const activeTab = () => window.ShopEasyPublicStore&&publicSellerPages.has(state.page)?'profile':Object.keys(shopperTabs).find(tab=>tab===state.page||shopperTabs[tab].includes(state.page))||'home';
   const cartNavCount = () => Object.values(state.cart).reduce((a,b)=>a+Number(b||0),0);

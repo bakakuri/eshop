@@ -89,7 +89,7 @@
   const owner=founder?'<section class="se-founder-notices se-notices-v2-owner" aria-labelledby="se-founder-notices-title"><h2 id="se-founder-notices-title">დამაარსებლის შეტყობინებები</h2><p>მაღაზიებისა და კატალოგის განაცხადები</p>'+
    '<div class="se-notices-v2-owner-grid">'+(api.founderTaxonomyNotice?.()||'')+(api.founderStoreInbox?.()||'')+'</div></section>':'';
   const quick='<div class="se-account-actions se-notices-v2-quick">'+noticeQuick('mail','ყიდვის ჩატები','route:purchase-chats')+noticeQuick('info','მხარდაჭერა','route:support')+
-   '<a class="se-notices-v2-quick-button" href="#/demo-order-notices" data-demo-notice-link>'+noticeArt('bell')+'<span>სატესტო შეკვეთების ამბები</span><span class="se-notices-v2-arrow" aria-hidden="true">→</span></a></div>';
+   '<a class="se-notices-v2-quick-button" href="#/order-notifications" data-demo-notice-link>'+noticeArt('bell')+'<span>შეკვეთების შეტყობინებები</span><span class="se-notices-v2-arrow" aria-hidden="true">→</span></a></div>';
   if(!result)return owner+quick+(warning?warning+button('ხელახლა ცდა','se-account-refresh',true):'<p role="status">შეტყობინებები იტვირთება…</p>');
   const notices=result.notices.filter(n=>!!n.archived_at===archive);
   const hasUnread=result.notices.some(n=>!n.archived_at&&!n.read_at);

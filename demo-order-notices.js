@@ -4,20 +4,20 @@
  if(!api||!root||!window.ShopEasyPublicStore)return;
  const endpoint='/api/v1/account/demo-order-notices',safe=api.safe;
  const path=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
- const notice='demo-order-notices',queue='demo-order-queue';
+ const notice='order-notifications',queue='demo-order-queue';
  const labels={
-  message:'ახალი პასუხი შეკვეთის ჩათში',payment_paid:'ახალი გადახდილი შეკვეთა',
+  message:'ახალი პასუხი შეკვეთის ჩათში',payment_paid:'ახალი დადასტურებული შეკვეთა',
   fulfillment_shipped:'შეკვეთა გაიგზავნა',fulfillment_delivered:'შეკვეთა ჩაბარდა',
   return_requested:'დაბრუნების ახალი მოთხოვნა',return_approved:'დაბრუნება დადასტურდა',return_rejected:'დაბრუნება უარყოფილია',
   dispute_opened:'შეკვეთაზე დავა გაიხსნა',dispute_resolved:'დავაზე გადაწყვეტილება მიღებულია'
  };
  const groups=[
   ['dispute','ღია დავები','განსახილველი შეკვეთის დავები.'],
-  ['return','დაბრუნებები','თანხის დაბრუნების მოთხოვნები, რომლებიც პასუხს ელოდება.'],
-  ['payment','გადახდა მოწმდება','გადახდა ჯერ არ დასრულებულა.'],
-  ['shipping','დაგვიანებული გაგზავნა','გადახდილი შეკვეთა დროულად არ გაგზავნილა.']
+  ['return','დაბრუნებები','დაბრუნების მოთხოვნები, რომლებიც პასუხს ელოდება.'],
+  ['payment','დადასტურება მოწმდება','შეკვეთის დადასტურება ჯერ არ დასრულებულა.'],
+  ['shipping','დაგვიანებული გაგზავნა','დადასტურებული შეკვეთა დროულად არ გაგზავნილა.']
  ];
- const kinds={dispute:'დავის განხილვა',return:'დაბრუნების განხილვა',payment:'გადახდის სტატუსის ნახვა',shipping:'გაგზავნის სტატუსის ნახვა'};
+ const kinds={dispute:'დავის განხილვა',return:'დაბრუნების განხილვა',payment:'დადასტურების სტატუსის ნახვა',shipping:'გაგზავნის სტატუსის ნახვა'};
  const roles={buyer:'მყიდველი',seller:'მაღაზია',admin:'ადმინი'};
  const uuid=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
  const positive=x=>Number.isSafeInteger(x)&&x>0;
@@ -106,9 +106,9 @@
  function view(name){
   const title=name==='queue'?'შეკვეთების სამუშაო რიგი':'შეკვეთების შეტყობინებები';
   const base=(content)=>'<main class="screen has-nav se-demo-notices">'+api.referenceCompactHeading(title,name==='queue'?'demo-admin-orders':'notifications')+
-   '<div class="se-don-wrap"><aside class="se-don-intro"><strong>შეკვეთები</strong><span>გადახდა აღირიცხება ადგილობრივად. თანხა არ მოძრაობს.</span></aside>'+content+'</div></main>';
+   '<div class="se-don-wrap"><aside class="se-don-intro"><strong>შეკვეთები</strong><span>შეკვეთების მიმდინარეობა და ახალი პასუხები.</span></aside>'+content+'</div></main>';
   if(window.ShopEasyAccountLoading)return base('<p role="status">ანგარიში მოწმდება…</p>');
-  if(!api.state.localUserId)return base('<p>სატესტო შეტყობინებები პირადია.</p><a class="btn btn-purple" href="#/login">შესვლა</a>');
+  if(!api.state.localUserId)return base('<p>შეკვეთების შეტყობინებები პირადია.</p><a class="btn btn-purple" href="#/login">შესვლა</a>');
   if(ui?.key!==location.hash||ui?.actor!==api.state.localUserId){
    stop();
    const c=ui={key:location.hash,actor:api.state.localUserId,view:name,ctrl:new AbortController(),busy:false,data:null,error:''};
@@ -149,7 +149,7 @@
  window.addEventListener('eshop-account-changed',()=>{stop();syncActor();repaint();});
  window.addEventListener('focus',()=>void badge());
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void badge();else clearTimeout(poll);});
- api.views[notice]=()=>view('notices');
+ api.views[notice]=api.views['demo-order-notices']=()=>view('notices');
  api.views[queue]=()=>view('queue');
  repaint();
 })();

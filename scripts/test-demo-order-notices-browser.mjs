@@ -12,7 +12,7 @@ try {
  await page.route(origin+'/**',async route=>{
   const req=route.request(),u=new URL(req.url());
   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/css"><div id="app"></div><script>
-    window.ShopEasyPublicStore=true;const views={'demo-order':()=>'<h1>Order fixture</h1>'};function render(){document.querySelector('#app').innerHTML='<a href="#/demo-order-notices" data-demo-notice-link>ჩათები</a>'+(views[location.hash.split('?')[0].slice(2)]?.()||'')}window.ShopEasyStudio={state:{localUserId:'fixture'},views,safe:s=>String(s??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[k]),referenceCompactHeading:t=>'<h1>'+t+'</h1>',render,go:p=>{location.hash='/'+p}};window.addEventListener('hashchange',render);
+    window.ShopEasyPublicStore=true;const views={'demo-order':()=>'<h1>Order fixture</h1>'};function render(){document.querySelector('#app').innerHTML='<a href="#/order-notifications" data-demo-notice-link>ჩათები</a>'+(views[location.hash.split('?')[0].slice(2)]?.()||'')}window.ShopEasyStudio={state:{localUserId:'fixture'},views,safe:s=>String(s??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[k]),referenceCompactHeading:t=>'<h1>'+t+'</h1>',render,go:p=>{location.hash='/'+p}};window.addEventListener('hashchange',render);
   </script><script src="/js"></script><script>render()</script>`});
   if(u.pathname==='/css')return route.fulfill({contentType:'text/css',body:css});
   if(u.pathname==='/js')return route.fulfill({contentType:'text/javascript',body:js});
@@ -25,13 +25,17 @@ try {
   if(u.searchParams.get('view')==='queue')return route.fulfill({json:{mode:'demo',queue:[{orderId:id,kind:'dispute',at:now}],counts:{dispute:1}}});
   return route.fulfill({json:{mode:'demo',notices:u.searchParams.get('view')==='summary'?[]:notes,seenThrough:2,unreadReplies:notes.filter(n=>!n.read&&n.kind==='message').length}});
  });
- await page.goto(origin+'/#/demo-order-notices');
+ await page.goto(origin+'/#/order-notifications');
+ await page.getByRole('heading',{name:'შეკვეთების შეტყობინებები'}).waitFor();
+ a.equal(await page.getByText('სატესტო',{exact:false}).count(),0);
  await page.getByText('შეკვეთა გაიგზავნა').waitFor();
  await page.locator('.se-don-count').getByText('1').waitFor();
  a.equal(await page.locator('.se-don-list [data-unread]').count(),2);
  await page.getByRole('button',{name:'ყველას წაკითხულად მონიშვნა'}).click();
  await page.locator('.se-don-count').waitFor({state:'detached'});
  a.equal(await page.locator('.se-don-list [data-unread]').count(),0);
+ await page.goto(origin+'/#/demo-order-notices');
+ await page.getByRole('heading',{name:'შეკვეთების შეტყობინებები'}).waitFor();
  await page.goto(origin+'/#/demo-order-queue');
  await page.getByRole('link',{name:/დავის განხილვა/}).click();
  await page.waitForURL('**/#/demo-order?id='+id+'&role=admin');
