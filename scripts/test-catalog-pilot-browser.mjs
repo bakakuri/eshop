@@ -104,7 +104,7 @@ try{
   const card=p.locator('#refHomeProductGrid .se-luxe-card').first();
   await card.waitFor();
   assert.ok(layout.requests.some(path=>path.startsWith('/storefront-ui.css?')));
-  assert.equal(await p.locator('.ref-home-intro').evaluate(el=>getComputedStyle(el).borderTopLeftRadius),'16px');
+  await p.waitForFunction(()=>{const el=document.querySelector('.ref-home-intro');return el&&getComputedStyle(el).borderTopLeftRadius==='16px';});
   const photo=card.locator('.ref-product-png');
   assert.equal(await photo.evaluate(el=>getComputedStyle(el).objectFit),'contain');
   const buttons=await card.locator('.se-card-actions button').evaluateAll(nodes=>nodes.map(el=>{
