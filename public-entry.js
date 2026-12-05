@@ -64,6 +64,10 @@
  }
  const routeGroups=new Map(Object.entries(groups).flatMap(([name,value])=>value.routes.map(route=>[route,name])));
  const featureStage=new Map();
+ // Route hooks that generate markup must settle before the page is painted.
+ // A page may need several independent groups in addition to its view owner.
+ const requirements=page=>Object.entries(groups).filter(([,group])=>group.requiredOn?.includes(page)).map(([name])=>name);
+ const failedFor=page=>[routeGroups.get(page),...requirements(page)].find(name=>featureStage.get(name)==='failed');
  function startFeature(name){
   if(featureStage.has(name))return;
   featureStage.set(name,'loading');
@@ -75,18 +79,22 @@
    const page=window.ShopEasyStudio?.state.page;
    // Store hours use a render-time hook; reply templates hydrate in place so
    // arrival cannot replace the buyer/seller's active chat composer.
-   if(routeGroups.get(page)===name||(name==='sellerOperations'&&page==='marketplace-store'&&featureStage.get(name)==='ready'))window.ShopEasyStudio.render();
+   if(routeGroups.get(page)===name||groups[name].requiredOn?.includes(page)||(name==='sellerOperations'&&page==='marketplace-store'&&featureStage.get(name)==='ready'))window.ShopEasyStudio.render();
   });
  }
  window.ShopEasyRouteFeatures={
   claims:page=>routeGroups.has(page),
   view(page){
    for(const [name,group] of Object.entries(groups))if(group.alsoOn?.includes(page))startFeature(name);
+   const required=requirements(page);
+   if(required.some(name=>featureStage.get(name)==='failed'))return featureFailure();
+   for(const name of required)startFeature(name);
+   if(required.some(name=>featureStage.get(name)!=='ready'))return markup('იტვირთება','<p role="status">გვერდი იტვირთება…</p>');
    const name=routeGroups.get(page);
    if(!name)return;
    const status=featureStage.get(name);
    if(status==='ready')return;
-   if(status==='failed')return markup('გვერდი ვერ ჩაიტვირთა','<p role="alert">საჭირო ფაილების ჩატვირთვა ვერ მოხერხდა.</p><button class="btn btn-purple" type="button" data-feature-retry>ხელახლა ცდა</button>');
+   if(status==='failed')return featureFailure();
    startFeature(name);
    // Chat itself is already eager to handle the Buy CTA and login redirect;
    // only its supplemental sections wait until the chat is actually opened.
@@ -96,7 +104,7 @@
  };
  document.addEventListener('click',e=>{
   if(!e.target.closest?.('[data-feature-retry]'))return;
-  const name=routeGroups.get(window.ShopEasyStudio?.state.page);
+  const name=failedFor(window.ShopEasyStudio?.state.page);
   if(featureStage.get(name)!=='failed')return;
   featureStage.delete(name);
   window.ShopEasyStudio?.render();
@@ -116,6 +124,7 @@
   }).then(()=>{stage='ready';window.ShopEasyStudio?.render();},()=>{stage='failed';window.ShopEasyStudio?.render();});
  }
  const markup=(heading,body)=>'<main class="screen p4-screen has-nav"><div class="p4-heading"><h1>'+heading+'</h1>'+body+'</div></main>';
+ const featureFailure=()=>markup('გვერდი ვერ ჩაიტვირთა','<p role="alert">საჭირო ფაილების ჩატვირთვა ვერ მოხერხდა.</p><button class="btn btn-purple" type="button" data-feature-retry>ხელახლა ცდა</button>');
  const link=(route,title)=>'<button class="btn btn-purple" type="button" data-act="route:'+route+'">'+title+'</button>';
  window.ShopEasyManagementLoader={
   claims:page=>extraRoutes.has(page),
