@@ -70,11 +70,11 @@ try{
  const other=await publicAuth.login({email:'other@example.invalid',password});
  const allow=[];
  // This server covers historical clients; production's default is enforced by strictServer below.
- server=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:allow,requireOrderTerms:false});
+ server=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:allow,requireOrderTerms:false,allowLegacyOrderCreation:true});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  allow.push('127.0.0.1:'+server.address().port);
  const strictHosts=[];
- strictServer=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:strictHosts});
+ strictServer=createLocalServer(publicPool,{cloud:true,publicCloud:true,ownerPool:owners,hosts:strictHosts,allowLegacyOrderCreation:true});
  await new Promise(resolve=>strictServer.listen(0,'127.0.0.1',resolve));
  strictHosts.push('127.0.0.1:'+strictServer.address().port);
  const strictReq=(path,actor=null,body,crossOrigin=false,status=200)=>req(path,actor,body,crossOrigin,status,strictHosts[0]);
@@ -983,6 +983,38 @@ try{
  for(const [i,product] of products.entries()) await taxonomyChange(founder,'product','save',
   {...data,id:product,title:'Multi-store fixture '+(i+1),sku:product,status:'active',stock:10,brandId:null,sellerId:i?mine.id:fresh.id});
  await assertDemoMarketplaceCheckout({root,req:strictReq,buyer:other,seller:buyer,founder,products,sellerStore:fresh.id});
+ await root.query('UPDATE shop.product_inventory SET verified=true WHERE product_id=ANY($1)',[products]);
+ const localPath='/api/v1/account/local-commerce';
+ const localSelect={items:products.map(productId=>({productId,quantity:1,options:[]})),delivery:'pickup',useCredit:false};
+ await strictReq(localPath,null,undefined,false,401);
+ await strictReq(localPath,other,{action:'quote',...localSelect},true,403);
+ await strictReq(localPath,other,{action:'quote',...localSelect,coupon:'DEMO5'},false,400);
+ await strictReq(localPath,other,{action:'quote',...localSelect,delivery:'courier',city:'tbilisi'},false,409);
+ const {quote:localQuote,paymentProvider,moneyMoved}=await strictReq(localPath,other,{action:'quote',...localSelect});
+ assert.equal(paymentProvider,'local');assert.equal(moneyMoved,false);assert.equal(localQuote.groups.length,2);
+ const orderId=randomUUID(),localCreate={action:'create',...localSelect,id:orderId,expected:localQuote.token};
+ await strictReq(localPath,other,{...localCreate,outcome:'approve'},false,400);
+ await strictReq(localPath,other,{...localCreate,expected:'0'.repeat(64)},false,409);
+ const localCreated=await strictReq(localPath,other,localCreate);
+ const localReplay=await strictReq(localPath,other,localCreate);
+ assert.deepEqual(localReplay.order.children,localCreated.order.children);
+ const localPaid=await strictReq(localPath,other,{action:'pay',id:orderId});
+ assert.equal(localPaid.order.paymentStatus,'paid');assert.equal(localPaid.moneyMoved,false);
+ const ownLocal=localPaid.order.children.find(x=>x.storeId===fresh.id);
+ const otherLocal=localPaid.order.children.find(x=>x.storeId!==fresh.id);
+ await strictReq(localPath+'?id='+otherLocal.id+'&role=seller',buyer,undefined,false,404);
+ for(const status of ['preparing','shipped','delivered'])
+  await strictReq(localPath,buyer,{action:'fulfill',id:ownLocal.id,status,role:'seller',...(status==='shipped'?{tracking:'LOCAL-FIXTURE'}:{})});
+ await strictReq(localPath,other,{action:'confirm_receipt',id:ownLocal.id});
+ await strictReq(localPath,other,{action:'dispute',id:otherLocal.id,reason:'Wrong item'});
+ await strictReq(localPath,founder,{action:'settle_seller',id:otherLocal.id},false,409);
+ const resolution=await strictReq(localPath,founder,{action:'adjudicate_dispute',id:otherLocal.id,decision:'full_refund',reason:'Resolve in the local ledger'});
+ assert.equal(resolution.moneyMoved,false);
+ await root.query('UPDATE shop.product_inventory SET verified=false WHERE product_id=$1',[products[0]]);
+ const unavailable=await strictReq(localPath,other,{action:'quote',...localSelect},false,409);
+ assert.equal(unavailable.error,'local_commerce_stock_unverified');
+ console.log('PASS local checkout: verified stock, store shipping, deterministic confirmation, replay, independent seller handling and no real money movement');
+
  await root.query('TRUNCATE shop.public_auth_rate_limits');
  await assertNewSellerTestCheckout({root,req:strictReq,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,catalogPath:sellerCatalog,
   listing:{...listing,categoryId:'qa-move-brand',brandId:null},storeId:fresh.id});

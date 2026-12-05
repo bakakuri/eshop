@@ -73,7 +73,7 @@
   // Keep legacy QA fixtures out of public discovery. Curated starter samples
   // can appear in both catalogs, but retain the test-product disclosure.
   const isTestListing=p=>Boolean(p&&(p.testBatch!=null||/^\[(?:სატესტო|test|demo)\]/iu.test(String(p.title||p.name||'').trim())));
-  const isHiddenTestListing=p=>isTestListing(p)&&p.catalogStarter!==true;
+  const isHiddenTestListing=p=>isTestListing(p);
   function enabledCatalogProducts(testOnly=false){
     if(window.ShopEasyPublicStore&&state.catalogStatus!=='ready')return [];
     const enabled=new Set(enabledRootCategories().map(([id])=>id));
@@ -226,7 +226,7 @@
   const total = () => Math.max(0,subtotal()-sale()+shipping());
   const publicSellerPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages','seller-taxonomy-requests']);
   const shopperTabs = {
-    home:['welcome','offers','popular','promotions','collections','demo-catalog'],
+    home:['welcome','offers','popular','promotions','collections'],
     categories:['search','results','browse-category','tree-all','subcategories','brands','brand-store','detail'],
     favorites:['comparison'],
     cart:['checkout','checkout-card','success'],
@@ -1590,7 +1590,7 @@
     return '<header class="ref-header" aria-label="ShopEasy ჰედერი">'+
       '<button class="ref-logo" type="button" data-act="route:home" aria-label="ShopEasy მთავარი">'+
       '<span class="ref-logo-figure">'+photo('brand-bags.png')+'</span>'+
-      '<span class="ref-logo-name"><strong>shop<span>easy</span><i>.</i></strong><small'+(window.ShopEasyPublicStore?' class="se-public-demo-label">დემო რეჟიმი · თანხა არ ჩამოგეჭრება':'>შენი ყოველდღიური ონლაინ მაღაზია')+'</small></span></button>'+
+      '<span class="ref-logo-name"><strong>shop<span>easy</span><i>.</i></strong><small>შენი ყოველდღიური ონლაინ მაღაზია</small></span></button>'+
       '<div class="ref-header-buttons">'+
       ('<button type="button" class="ref-header-icon" data-act="route:notifications" aria-label="შეტყობინებები">'+icon('bell')+'</button>'+
       '<button type="button" class="ref-header-icon" data-act="route:favorites" aria-label="რჩეულები">'+icon('heart')+'</button>')+
@@ -2056,7 +2056,7 @@
   }
   function referenceDetail(previewProduct=null){
     const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('id');
-    const p=previewProduct||(window.ShopEasyPublicStore?(requested?state.items.find(row=>row.id===requested):null):baseItem(state.product)||state.items[0]);
+    const p=previewProduct||(window.ShopEasyPublicStore?(requested?state.items.find(row=>row.id===requested&&!isHiddenTestListing(row)):null):baseItem(state.product)||state.items[0]);
     if(!p)return '<main class="screen ref-screen has-nav">'+referenceCompactHeading('პროდუქტი','categories')+
       '<div class="ref-empty" role="status"><h2>'+(state.catalogStatus==='loading'?'პროდუქტი იტვირთება…':'პროდუქტი მიუწვდომელია')+'</h2>'+
       '<button class="ref-primary" type="button" data-act="route:categories">კატეგორიების ნახვა</button></div></main>';
@@ -2239,7 +2239,7 @@
     const links=[
       ...(state.loggedIn&&window.ShopEasyPublicStore?[['user','პროფილის რედაქტირება','route:edit-profile']]:[]),
       ['gift','ჩემი შეკვეთები','route:orders'],
-      ...(state.loggedIn&&window.ShopEasyPublicStore?[['package','სატესტო შეკვეთები','route:demo-orders']]:[]),['heart','რჩეულები','route:favorites'],
+      ['heart','რჩეულები','route:favorites'],
       ['pin','მისამართები','route:addresses'],['bell','შეტყობინებები','route:notifications'],['info','მხარდაჭერა','route:support'],['gift','გამყიდველთან მიმოწერა','route:seller-messages'],['grid','კორპორაციული ანგარიში','route:b2b-dashboard'],
       ['shield','უსაფრთხოება','route:account-security'],['grid',window.ShopEasyLocalBackend?'ადმინისტრაციის პანელი':'ადმინისტრატორის დემო','route:admin-dashboard'],['gift','გამყიდველის პანელი','route:seller-dashboard'],['grid','მაღაზიები','route:marketplace'],
       ...(!cloud?[['user','გამყიდველის დემო','route:seller-dashboard']]:[])].filter(([, ,route])=>!window.ShopEasyPublicStore||!['route:seller-messages','route:seller-dashboard','route:b2b-dashboard'].includes(route)).filter(([, ,route])=>!cloud||route!=='route:admin-dashboard'||(!state.publicFounder&&['admin','catalog_manager','order_manager'].includes(state.localRole))||!window.ShopEasyPublicStore&&state.localRole==='admin');
@@ -2281,7 +2281,7 @@
       '<p class="ref-demo">'+(state.loggedIn?'ლოკალური შეკვეთა — თანხა არ ჩამოგეჭრება და ნივთი არ გაიგზავნება.':'თანხა არ ჩამოგეჭრება — ეს მხოლოდ საიტის დემო პროცესია.')+'</p></main>';
   }
 
-  const views={welcome,home:referenceHome,categories:referenceCategories,...(window.ShopEasyPublicStore?{'demo-catalog':referenceDemoCatalog}:{}),search:referenceSearch,results:referenceResults,detail:referenceDetail,cart:referenceCart,checkout:referenceCheckout,login,register,favorites:referenceFavorites,profile:referenceProfile,success,orders,'order-details':orderDetails,tracking,comparison,reviews,support,notifications,loyalty,subcategories:p3Subcategories,brands:p3BrandsPage,'brand-store':p3BrandStore,promotions:p3Promotions,collections:p3Collections,addresses:p3Addresses,'payment-methods':p3PaymentMethods,'edit-profile':p3EditProfile,'return-request':p3ReturnRequest,'return-status':p3ReturnStatus,'notification-settings':p4NotificationSettings,'account-security':p4AccountSecurity,'gift-cards':p4GiftCards,'help-center':p4HelpCenter,'delivery-pickup':p4DeliveryPickup,'legal-center':p4LegalCenter,'admin-dashboard':p4AdminDashboard,'admin-orders':p4AdminOrders,'admin-products':p4AdminProducts,'admin-inventory':p4AdminInventory,'admin-menu':p4AdminMenu,'admin-theme':p5CMS,'admin-roles':p5Roles,'admin-marketing':p5Marketing,'admin-customers':p5Customers,'admin-coupons':p5Coupons,'admin-refunds':p5Refunds,'admin-sellers':p5Sellers,'admin-analytics':p5Analytics,'admin-finance':p5Finance,'admin-customer':p5CustomerProfile,'admin-helpdesk':p6Helpdesk,'admin-suppliers':p6Suppliers,'admin-transfers':p6Transfers,'admin-logistics':p6Logistics,'admin-media':p6Media,'admin-automation':p6Automation,'admin-ai':p6Ai,'admin-seo':p6Seo,'admin-security':p6Security,'admin-backups':p6Backups,'admin-tax':p7Tax,'admin-b2b':p7B2B,'admin-subscriptions':p7Subscriptions,'admin-omnichannel':p7Omnichannel,'admin-pos':p7POS,'admin-team':p7Team,'admin-payouts':p7Payouts,'admin-audit':p7Audit,'admin-devops':p7Devops,'admin-qa':p7QA,'admin-localization':p8Localization,'admin-moderation':p8Moderation,'admin-pricing':p8Pricing,'admin-abandoned':p8Abandoned,'admin-loyalty':p8Loyalty,'admin-import-export':p8ImportExport,'admin-privacy':p8Privacy,'admin-integrations':p8Integrations,'seller-dashboard':p8SellerDashboard,'seller-products':p8SellerProducts,'seller-editor':p9Editor,'seller-orders':p9Orders,'seller-order-detail':p9OrderDetail,'seller-inventory':p9Inventory,'seller-finances':p9Finances,'seller-commissions':p9Commissions,'seller-returns':p9Returns,'seller-messages':p9Messages,'seller-analytics':p9Analytics,'seller-store':p9Store,'b2b-dashboard':p10Dashboard,'b2b-catalog':p10Catalog,'b2b-rfqs':p10Rfqs,'b2b-orders':p10Orders,'b2b-approvals':p10Approvals,'b2b-invoices':p10Invoices};
+  const views={welcome,home:referenceHome,categories:referenceCategories,search:referenceSearch,results:referenceResults,detail:referenceDetail,cart:referenceCart,checkout:referenceCheckout,login,register,favorites:referenceFavorites,profile:referenceProfile,success,orders,'order-details':orderDetails,tracking,comparison,reviews,support,notifications,loyalty,subcategories:p3Subcategories,brands:p3BrandsPage,'brand-store':p3BrandStore,promotions:p3Promotions,collections:p3Collections,addresses:p3Addresses,'payment-methods':p3PaymentMethods,'edit-profile':p3EditProfile,'return-request':p3ReturnRequest,'return-status':p3ReturnStatus,'notification-settings':p4NotificationSettings,'account-security':p4AccountSecurity,'gift-cards':p4GiftCards,'help-center':p4HelpCenter,'delivery-pickup':p4DeliveryPickup,'legal-center':p4LegalCenter,'admin-dashboard':p4AdminDashboard,'admin-orders':p4AdminOrders,'admin-products':p4AdminProducts,'admin-inventory':p4AdminInventory,'admin-menu':p4AdminMenu,'admin-theme':p5CMS,'admin-roles':p5Roles,'admin-marketing':p5Marketing,'admin-customers':p5Customers,'admin-coupons':p5Coupons,'admin-refunds':p5Refunds,'admin-sellers':p5Sellers,'admin-analytics':p5Analytics,'admin-finance':p5Finance,'admin-customer':p5CustomerProfile,'admin-helpdesk':p6Helpdesk,'admin-suppliers':p6Suppliers,'admin-transfers':p6Transfers,'admin-logistics':p6Logistics,'admin-media':p6Media,'admin-automation':p6Automation,'admin-ai':p6Ai,'admin-seo':p6Seo,'admin-security':p6Security,'admin-backups':p6Backups,'admin-tax':p7Tax,'admin-b2b':p7B2B,'admin-subscriptions':p7Subscriptions,'admin-omnichannel':p7Omnichannel,'admin-pos':p7POS,'admin-team':p7Team,'admin-payouts':p7Payouts,'admin-audit':p7Audit,'admin-devops':p7Devops,'admin-qa':p7QA,'admin-localization':p8Localization,'admin-moderation':p8Moderation,'admin-pricing':p8Pricing,'admin-abandoned':p8Abandoned,'admin-loyalty':p8Loyalty,'admin-import-export':p8ImportExport,'admin-privacy':p8Privacy,'admin-integrations':p8Integrations,'seller-dashboard':p8SellerDashboard,'seller-products':p8SellerProducts,'seller-editor':p9Editor,'seller-orders':p9Orders,'seller-order-detail':p9OrderDetail,'seller-inventory':p9Inventory,'seller-finances':p9Finances,'seller-commissions':p9Commissions,'seller-returns':p9Returns,'seller-messages':p9Messages,'seller-analytics':p9Analytics,'seller-store':p9Store,'b2b-dashboard':p10Dashboard,'b2b-catalog':p10Catalog,'b2b-rfqs':p10Rfqs,'b2b-orders':p10Orders,'b2b-approvals':p10Approvals,'b2b-invoices':p10Invoices};
 
   // Change only the banner content; keep scroll position, inputs and other UI intact.
   let promoClock;

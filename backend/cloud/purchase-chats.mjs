@@ -234,7 +234,7 @@ function normalizedGroupItems(items,min=2){
 
 export async function inquiryLine(c,{productId,quantity,options}){
  const selection=normalizeInquiryOptions(options??[]);
- const {rows:[row]}=await c.query(`SELECT p.payload,d.sku,category.title AS category_label,d.seller_id AS store_id,s.owner_id AS seller_id,s.name AS store_name,(i.on_hand-i.reserved) AS available_stock
+ const {rows:[row]}=await c.query(`SELECT p.payload,d.sku,category.title AS category_label,d.seller_id AS store_id,s.owner_id AS seller_id,s.name AS store_name,i.verified AS stock_verified,(i.on_hand-i.reserved) AS available_stock
  FROM shop.catalog_products p JOIN shop.product_details d ON d.product_id=p.id
  JOIN shop.product_inventory i ON i.product_id=p.id
  JOIN shop.categories category ON category.id=d.category_id

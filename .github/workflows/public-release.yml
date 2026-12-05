@@ -65,7 +65,7 @@ jobs:
       - run: |
           node src/migrate.mjs
           node src/local-migrate.mjs
-          node --test test/{public-auth-guard,public-founder,public-route-allowlist,owner-admin-auth,storefront-launch-baseline,catalog-decoration,catalog-taxonomy}.test.mjs
+          node --test test/{public-auth-guard,public-founder,public-route-allowlist,owner-admin-auth,storefront-launch-baseline,catalog-decoration,catalog-taxonomy,local-commerce-provider}.test.mjs
           node test/public-release-db.mjs
         working-directory: backend
       - name: Rehearse a logical database restore

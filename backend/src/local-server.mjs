@@ -6,6 +6,7 @@ import {businessReporting} from '../cloud/business-reporting.mjs';
 import {storeRewards} from '../cloud/store-rewards.mjs';
 import {demoPayment} from '../cloud/demo-payment.mjs';
 import {demoCommerce} from '../cloud/demo-commerce.mjs';
+import {localCommerce} from '../cloud/local-commerce.mjs';
 import {demoOrderNotices} from '../cloud/demo-order-notices.mjs';
 import {demoProductReviews} from '../cloud/demo-product-reviews.mjs';
 import {safeFailureEvent} from '../cloud/safe-failure-events.mjs';
@@ -99,7 +100,7 @@ function allowedRequestQuery(search,transport,fields){
  }
  return out;
 }
-export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null,requireOrderTerms=publicCloud}={}){
+export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null,requireOrderTerms=publicCloud,allowLegacyOrderCreation=false}={}){
  const guard=publicCloud?publicAuthGuard(pool,process.env):null;
  const ownerAdmin=publicCloud&&ownerPool?localAdmin(ownerPool,{mediaMaxBytes:2900000,hostedSellerMedia:true}):null;
  const ownerStoreInbox=publicCloud&&ownerPool?founderStoreInbox(ownerPool):null;
@@ -558,19 +559,22 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     res.writeHead(204,{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
     return res.end();
    }
-   if(publicCloud&&['/api/v1/account/demo-commerce','/api/v1/account/demo-order-notices','/api/v1/account/demo-product-reviews'].includes(path)){
+   if(publicCloud&&['/api/v1/account/local-commerce','/api/v1/account/demo-commerce','/api/v1/account/demo-order-notices','/api/v1/account/demo-product-reviews'].includes(path)){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
     const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
     const body=req.method==='POST'?await readJson(req,32768):null;
     if(req.method==='POST'&&(!body||typeof body!=='object'||Array.isArray(body)))return json(res,400,{error:'demo_commerce_invalid'},privateResponse);
+    if(!allowLegacyOrderCreation&&path.endsWith('/demo-commerce')&&['quote','create'].includes(body?.action))
+     return json(res,410,{error:'local_commerce_required'},privateResponse);
     const notices=path.endsWith('/demo-order-notices'),review=path.endsWith('/demo-product-reviews');
     const query=allowedRequestQuery(url.searchParams,req.query,review?['productId']:notices?['view']:['id','role','before','beforeId']);
-    return json(res,200,await (review?demoProductReviews:notices?demoOrderNotices:demoCommerce)(pool,user,query,body),privateResponse);
+    return json(res,200,await (review?demoProductReviews:notices?demoOrderNotices:path.endsWith('/local-commerce')?localCommerce:demoCommerce)(pool,user,query,body),privateResponse);
    }
    // Hosted business tools use the verified account, never an identity from the request body.
    if(publicCloud&&['/api/v1/admin/business-logistics','/api/v1/account/business-b2b','/api/v1/account/business-rewards','/api/v1/account/business-finance','/api/v1/admin/business-reporting','/api/v1/account/store-rewards','/api/v1/account/demo-payment'].includes(path)){
+    if(!allowLegacyOrderCreation&&path.endsWith('/demo-payment'))return json(res,410,{error:'local_commerce_required'},privateResponse);
     const readOnly=path.endsWith('/business-finance')||path.endsWith('/business-reporting');
     if(req.method!=='GET'&&(req.method!=='POST'||readOnly))return json(res,405,{error:'method_not_allowed'},{Allow:readOnly?'GET':'GET, POST',...privateResponse});
     if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);

@@ -38,7 +38,7 @@ export function parseDemoCheckout(body){
  });
  return {rows,delivery:body.delivery,city:body.city||'',coupon:body.coupon||'',useCredit:body.useCredit};
 }
-async function quote(c,parts){
+async function quote(c,parts,{localPayment=false}={}){
  const {rows,delivery,city,coupon,useCredit}=parts,byStore=new Map();
  function reserve(stock,key,available,quantity){
   if(!Number.isSafeInteger(available)||available<0)throw fail(409,'demo_commerce_stock');
@@ -47,6 +47,8 @@ async function quote(c,parts){
  }
  for(const item of rows){
   const {row,snapshot:p}=await inquiryLine(c,item);
+  if(localPayment&&(row.stock_verified!==true||row.payload?.testBatch!=null||row.payload?.catalogStarter===true||
+    /^\[(?:სატესტო|test|demo)\]/iu.test(p.title.trim())))throw fail(409,'local_commerce_stock_unverified');
   if(p.currency!=='GEL')throw fail(409,'demo_commerce_currency');
   if(p.quantity>p.availableStock)throw fail(409,'demo_commerce_stock');
   if(!byStore.has(row.store_id))byStore.set(row.store_id,{items:[],stock:new Map(),storeName:row.store_name||''});
@@ -61,6 +63,7 @@ async function quote(c,parts){
  for(const [storeId,{items,stock,storeName}] of [...byStore].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   for(const s of stock.values())if(s.quantity>s.available)throw fail(409,'demo_commerce_stock');
   const {shippingMinor,minDays,maxDays,shippingSource}=await demoDeliveryRate(c,{productId:items[0].id,delivery,city:cityLabel});
+  if(localPayment&&delivery==='courier'&&shippingSource!=='store_rate')throw fail(409,'local_commerce_shipping_unavailable');
   const subtotalMinor=items.reduce((sum,p)=>sum+p.unitMinor*p.quantity,0);
   if(!amount(subtotalMinor))throw invalid();
   const discountMinor=coupon?Math.floor(subtotalMinor*5/100):0;
@@ -124,7 +127,7 @@ const unwrap=r=>{
  return r;
 };
 
-export async function demoCommerce(pool,user,query,body=null){
+export async function demoCommerce(pool,user,query,body=null,{localPayment=false}={}){
  if(!uuid(user?.id))throw fail(401,'demo_commerce_unauthorized');
  const role=query.get('role'),id=query.get('id'),before=query.get('before'),beforeId=query.get('beforeId');
  if(role!==null&&!roles.includes(role)||id!==null&&!uuid(id)||
@@ -158,7 +161,7 @@ export async function demoCommerce(pool,user,query,body=null){
     if(prior?.mode==='demo')return prior;
     if(prior?.error!=='not_found')return unwrap(prior);
    }
-   const q=await quote(c,selection);
+   const q=await quote(c,selection,{localPayment});
    if(body.action==='quote')return {mode:'demo',quote:publicQuote(q)};
    if(q.token!==body.expected)throw fail(409,'demo_commerce_price_changed');
    return q.groups?unwrap(await batchOf(c,'create',body.id,{groups:q.groups,outcome:body.outcome})):

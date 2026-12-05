@@ -61,15 +61,12 @@
   const products=publicData.products||[],publicStore=window.ShopEasyPublicStore;
   const hiddenTest=api.isHiddenTestListing||api.isTestListing;
   const regular=publicStore?products.filter(p=>!hiddenTest(p)):products;
-  const demo=publicStore?products.filter(hiddenTest):[];
-  const productRows=entries=>entries.map(p=>row(p.title,pound(p.price,p.currency)+' · '+(publicStore&&api.isTestListing(p)?'სატესტო პროდუქტი':p.stock+' ცალი'),btn('ნახვა','local-seller-product:'+p.id))).join('');
+  const productRows=entries=>entries.map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('');
   return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(publicStore?
    (window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+
    (window.ShopEasyCommunity?.store(publicData.store.id)||'')+
    (window.ShopEasySellerOperations?.hours(publicData.store.id)||''):'')+
-   section('პროდუქტები',productRows(regular)||'<p>პროდუქტები არ არის.</p>')+
-   (demo.length?'<details class="se-demo-shop-fold"><summary>სატესტო პროდუქტები ('+demo.length+')</summary>'+
-    '<p>დემო შეკვეთაზე რეალური თანხა არ ჩამოგეჭრება.</p>'+productRows(demo)+'</details>':''),true);
+   section('პროდუქტები',productRows(regular)||'<p>პროდუქტები არ არის.</p>'),true);
  }
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
@@ -942,8 +939,8 @@
    '<section class="se-workspace-block" aria-labelledby="se-workspace-actions"><h2 id="se-workspace-actions">მაღაზიის მართვა</h2>'+
    '<nav aria-label="მაღაზიის მართვა">'+
    tile('ჩემი პროდუქტები','ფასები და მონახაზები','route:seller-products','package')+
-   tile('სატესტო შეკვეთები','გადახდა, გაგზავნა და მიმოწერა','route:demo-seller-orders','truck')+
-   '<a class="se-seller-dash-tile" href="#/demo-order-notices" data-demo-notice-link><span class="se-workspace-icon">'+glyph('mail')+'</span><span><strong>სატესტო შეტყობინებები</strong><small>ახალი შეკვეთები და პასუხები</small></span><i aria-hidden="true">›</i></a>'+
+   tile('შეკვეთები','გადახდა, გაგზავნა და მიმოწერა','route:demo-seller-orders','truck')+
+   '<a class="se-seller-dash-tile" href="#/demo-order-notices" data-demo-notice-link><span class="se-workspace-icon">'+glyph('mail')+'</span><span><strong>შეკვეთების შეტყობინებები</strong><small>ახალი შეკვეთები და პასუხები</small></span><i aria-hidden="true">›</i></a>'+
    tile('შეკვეთები და მარაგი','შეფუთვა და ნაშთები','route:shop-operations','truck')+
    tile('ყიდვის ჩატები','მყიდველებთან მიმოწერა','route:purchase-chats','mail')+
    tile('საჯარო მაღაზია','მყიდველის ხედით','local-seller-public:'+store.id,'eye')+'</nav></section>'+

@@ -91,7 +91,7 @@
     orderLink(n.orderId,n.role)+'" class="se-don-main"'+(!n.read?' data-don-open="'+n.eventId+'"':'')+'><strong>'+labels[n.kind]+
     '</strong><span>'+roles[n.role]+' · <span class="se-don-order">#'+safe(n.orderId.slice(0,8))+'</span></span></a>'+
     '<div class="se-don-meta">'+date(n.at)+(!n.read?button('წაკითხულად მონიშვნა','read',n.eventId):'')+'</div></li>').join('')+'</ul>':
-    '<p class="se-don-empty">ბოლო 90 დღეში სატესტო შეტყობინება არ გაქვს.</p>');
+    '<p class="se-don-empty">ბოლო 90 დღეში შეკვეთის შეტყობინება არ გაქვს.</p>');
  }
  function queueBox(data){
   return '<div class="se-don-queue">'+groups.map(([k,label,desc])=>{
@@ -104,9 +104,9 @@
   }).join('')+'</div>';
  }
  function view(name){
-  const title=name==='queue'?'სატესტო შეკვეთების სამუშაო რიგი':'სატესტო შეკვეთების შეტყობინებები';
+  const title=name==='queue'?'შეკვეთების სამუშაო რიგი':'შეკვეთების შეტყობინებები';
   const base=(content)=>'<main class="screen has-nav se-demo-notices">'+api.referenceCompactHeading(title,name==='queue'?'demo-admin-orders':'notifications')+
-   '<div class="se-don-wrap"><aside class="se-don-intro"><strong>DEMO</strong><span>რეალურ შეკვეთებზე გავლენა არ აქვს.</span></aside>'+content+'</div></main>';
+   '<div class="se-don-wrap"><aside class="se-don-intro"><strong>შეკვეთები</strong><span>გადახდა აღირიცხება ადგილობრივად. თანხა არ მოძრაობს.</span></aside>'+content+'</div></main>';
   if(window.ShopEasyAccountLoading)return base('<p role="status">ანგარიში მოწმდება…</p>');
   if(!api.state.localUserId)return base('<p>სატესტო შეტყობინებები პირადია.</p><a class="btn btn-purple" href="#/login">შესვლა</a>');
   if(ui?.key!==location.hash||ui?.actor!==api.state.localUserId){

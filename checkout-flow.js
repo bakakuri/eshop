@@ -104,7 +104,7 @@ function startMarketplace(){
  const {groups,unavailable}=api.checkoutCartGroups?.()||{};
  if(!Array.isArray(groups)||groups.length<2||unavailable?.length||groups.some(g=>g.currency!=='GEL'))return;
  const items=groups.flatMap(g=>g.items);
- if(items.length>10){api.toast('ერთ სატესტო გადახდაზე მაქსიმუმ 10 პოზიცია შეგიძლია აირჩიო.');return;}
+ if(items.length>10){api.toast('ერთ შეკვეთაზე მაქსიმუმ 10 პოზიცია შეგიძლია აირჩიო.');return;}
  begin({items},'cart',null,true);
 }
 function unfinished(x,d){
@@ -135,7 +135,7 @@ const current=c=>context===c&&['checkout',demoRoute].includes(route())&&c.actor=
 const errText=e=>({
  unauthorized:'გასაგრძელებლად შედი ანგარიშში.',
  purchase_checkout_price_changed:'ფასი ან ვარიანტი შეიცვალა. გადაამოწმე ახალი მონაცემები და თავიდან დაადასტურე.',
- purchase_checkout_demo_only:'ეს სატესტო პროდუქტია. შეგიძლია მხოლოდ გადახდის სიმულაცია სცადო.',
+ purchase_checkout_demo_only:'ამ პროდუქტზე ჩვეულებრივი შეკვეთის მოთხოვნა მიუწვდომელია.',
  purchase_chat_stock_limit:'ამ რაოდენობისთვის მარაგი საკმარისი აღარ არის.',
  purchase_chat_seller_unavailable:'მაღაზია ამჟამად ვერ იღებს შეკვეთას.',
  purchase_chat_product_unavailable:'პროდუქტი აღარ არის ხელმისაწვდომი.',
@@ -214,40 +214,41 @@ function fill(){
   '<p>მიწოდების ღირებულებასა და ვადას მაღაზია დაადასტურებს. შეკვეთის გაგზავნისას თანხა არ ჩამოგეჭრება.</p>'+
   (c.notice?'<p class="se-co-note" role="status">'+safe(c.notice)+'</p>':'')+
   (c.error?'<p class="se-co-note" role="alert">'+safe(errText(c.error))+'</p>'+action('ხელახლა შემოწმება','retry'):!actor?action('შესვლა და გაგრძელება','login'):
-   !checked?'<p role="status">ფასი და მარაგი მოწმდება…</p>':checked.demoOnly?'<p class="se-co-note">ეს სატესტო პროდუქტია და რეალურ შეკვეთად არ იგზავნება.</p>':
+   !checked?'<p role="status">ფასი და მარაგი მოწმდება…</p>':checked.demoOnly?'<p class="se-co-note">ამ პროდუქტზე ჩვეულებრივი შეკვეთის მოთხოვნა მიუწვდომელია.</p>':
    !checked.orderable?'<p class="se-co-note">არჩეული რაოდენობა მარაგში აღარ არის.</p>':action('შეკვეთის მოთხოვნის გაგზავნა','submit'))+
-  '</section><section class="se-co-card se-co-demo"><span>DEMO · რეალური თანხის გარეშე</span><h2>გადახდის სიმულაცია</h2><p>სცადე შეძენა სატესტო ბარათით. რეალური შეკვეთა არ შეიქმნება.</p>'+(eligibleDemo(q)?'<a class="btn btn-purple" href="#/checkout-card">ბარათით გადახდა · DEMO</a>':'<p>სიმულაცია ხელმისაწვდომია შესაბამისი თანხისთვის ლარში.</p>')+'</section></div>');
+  '</section><section class="se-co-card se-co-demo"><span>ჩამოჭრის გარეშე</span><h2>შეკვეთის ადგილობრივი დადასტურება</h2><p>ბარათის მონაცემები არ გჭირდება და თანხა არ ჩამოგეჭრება.</p>'+(eligibleDemo(q)?'<a class="btn btn-purple" href="#/checkout-card">შეკვეთის დადასტურებაზე გადასვლა</a>':'<p>ეს მეთოდი ხელმისაწვდომია შესაბამისი თანხისთვის ლარში.</p>')+'</section></div>');
 }
 const eligibleDemo=q=>q?.currency==='GEL'&&Number.isSafeInteger(q.totalMinor)&&q.totalMinor>=1&&q.totalMinor<=10000000;
-const testCards={
- approve:{number:'4242 4242 4242 4242',label:'წარმატებული ტესტი'},
- decline:{number:'4000 0000 0000 0002',label:'უარყოფილი ტესტი'},
- delay:{number:'4000 0000 0000 3220',label:'დაგვიანებული დადასტურება'}
-};
-const demoUrl='/api/v1/account/demo-commerce';
+const commerceUrl='/api/v1/account/local-commerce';
+const localResponse=r=>r?.mode==='demo'&&r.paymentProvider==='local';
 const cities={tbilisi:'თბილისი',kutaisi:'ქუთაისი',batumi:'ბათუმი'};
 const demoOptions=d=>{
  const options=d.demoOptions||{};
  const delivery=options.delivery==='courier'?'courier':'pickup';
- return {delivery,city:delivery==='courier'&&Object.hasOwn(cities,options.city)?options.city:'',...(options.coupon==='DEMO5'?{coupon:'DEMO5'}:{}),useCredit:options.useCredit===true};
+ return {delivery,city:delivery==='courier'&&Object.hasOwn(cities,options.city)?options.city:'',useCredit:false};
 };
 const amountsOk=q=>eligibleDemo(q)&&['subtotalMinor','shippingMinor','discountMinor','creditMinor'].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0)
  &&q.subtotalMinor+q.shippingMinor-q.discountMinor-q.creditMinor===q.totalMinor;
 const quoteOk=q=>amountsOk(q)&&typeof q.token==='string'&&/^[a-zA-Z0-9._:-]{1,160}$/.test(q.token);
-const draftPending=d=>d.demo?.protocol===2&&uuid(d.demo.id)&&['pending','processing'].includes(d.demo.state)&&quoteOk(d.demo.quote)&&Object.hasOwn(testCards,d.demo.outcome);
+const draftPending=d=>d.demo?.protocol===2&&uuid(d.demo.id)&&['pending','processing'].includes(d.demo.state)&&quoteOk(d.demo.quote);
 const demoLive=c=>current(c)&&route()===demoRoute;
 const fmtDemo=n=>safe(money(n,'GEL'));
 const getDemoError=e=>({
- declined:'სატესტო ბარათი უარყოფილია. შეგიძლია აირჩიო სხვა სატესტო ბარათი.',
- limit:'ამ ანგარიშზე სატესტო შეკვეთების ლიმიტი ამოიწურა.',
- demo_commerce_limit:'ამ ანგარიშზე სატესტო შეკვეთების ლიმიტი ამოიწურა.',
+ declined:'შეკვეთა ვერ დადასტურდა. გადაამოწმე მონაცემები და ხელახლა სცადე.',
+ limit:'ამ ანგარიშზე შეკვეთების ლიმიტი ამოიწურა.',
+ demo_commerce_limit:'ამ ანგარიშზე შეკვეთების ლიმიტი ამოიწურა.',
  expired:'მარაგის დროებითი დაჯავშნა გაუქმდა. გადაამოწმე შეკვეთა და ისევ სცადე.',
- stock:'სატესტო მარაგში არჩეული რაოდენობა აღარ არის.',
- demo_commerce_stock:'სატესტო მარაგში არჩეული რაოდენობა აღარ არის.',
- demo_commerce_stock_unavailable:'სატესტო მარაგი დაკავებულია. შეცვალე რაოდენობა ან მოგვიანებით სცადე.',
+ stock:'მარაგში არჩეული რაოდენობა აღარ არის.',
+ demo_commerce_stock:'მარაგში არჩეული რაოდენობა აღარ არის.',
+ demo_commerce_stock_unavailable:'მარაგის ნაწილი უკვე დაჯავშნილია. შეცვალე რაოდენობა ან მოგვიანებით სცადე.',
  demo_commerce_store_unavailable:'მაღაზია ამჟამად ვერ იღებს შეკვეთას.',
+ demo_commerce_shipping_unavailable:'ამ ქალაქისთვის ყველა მაღაზიას მიწოდების ტარიფი არ აქვს. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
+ shipping_unavailable:'ამ ქალაქში კურიერის ტარიფი მიუწვდომელია. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
+ local_commerce_shipping_unavailable:'ამ ქალაქისთვის ყველა მაღაზიას მიწოდების ტარიფი არ აქვს. აირჩიე სხვა ქალაქი ან ადგილზე გატანა.',
+ local_commerce_stock_unverified:'ამ ნივთის მარაგი ჯერ არ დადასტურებულა. აირჩიე სხვა ნივთი ან მოგვიანებით სცადე.',
+ local_commerce_invalid:'ეს არჩევანი აღარ მოქმედებს. გადაამოწმე შეკვეთის პირობები.',
  demo_commerce_conflict:'ამ შეკვეთაზე მოქმედება ვერ შესრულდა. გადაამოწმე შეკვეთის მდგომარეობა.',
- demo_commerce_not_found:'ეს სატესტო შეკვეთა ვერ მოიძებნა. გადაამოწმე პირობები და თავიდან სცადე.',
+ demo_commerce_not_found:'ეს შეკვეთა ვერ მოიძებნა. გადაამოწმე პირობები და თავიდან სცადე.',
  demo_commerce_unauthorized:'ანგარიშის სესია დასრულდა. შედი ანგარიშში და გადაამოწმე შეკვეთა.',
  try_again_later:'დაელოდე ცოტა ხანს და სცადე ხელახლა.',
  purchase_chat_stock_limit:'არჩეული რაოდენობა მარაგში აღარ არის.',
@@ -278,23 +279,22 @@ async function submit(c,button){
  }finally{c.busy=false;if(button.isConnected)button.disabled=false;}
 }
 function fillCard(){
- const heading=api.referenceCompactHeading('ბარათით გადახდა','checkout');
+ const heading=api.referenceCompactHeading('შეკვეთის დადასტურება','checkout');
  const shell=body=>'<main class="screen has-nav se-real-checkout">'+heading+'<div class="se-pay-layout">'+body+'</div></main>';
  if(window.ShopEasyAccountLoading)return shell('<p class="se-co-note" role="status">ანგარიში მოწმდება…</p>');
  const d=read();
  if(!d)return shell('<section class="se-co-card"><h2>შეკვეთა ვერ მოიძებნა</h2><a class="btn btn-white" href="#/checkout">შეკვეთის გაფორმება</a></section>');
  const c=checkoutContext(d), q=c.quote, demo=d.demo, options=demoOptions(d), pending=draftPending(d);
- const pick=pending?demo.outcome:(c.card||'');
  if(demo?.protocol===2&&demo.state==='paid'&&c.actor&&uuid(demo.id)&&amountsOk(demo.quote)){
   const lines=demo.quote.items,combined=demo.quote.kind==='marketplace_batch';
-  return shell('<section class="se-co-card se-pay-receipt" role="status"><span>DEMO · წარმატებული</span><h2>სატესტო შეძენა დადასტურდა</h2><p>თანხა არ ჩამოჭრილა და ნივთები რეალურ შეკვეთად არ ითვლება.</p>'+
-   '<div class="se-co-total"><span>სატესტო თანხა</span><strong>'+fmtDemo(demo.quote.totalMinor)+'</strong></div>'+
+  return shell('<section class="se-co-card se-pay-receipt" role="status"><span>ადგილობრივი დადასტურება</span><h2>შეკვეთა დადასტურდა</h2><p>თანხა არ ჩამოჭრილა და საბანკო გადახდა არ დაწყებულა. გადაამოწმე შეკვეთის სტატუსი შენს ანგარიშში.</p>'+
+   '<div class="se-co-total"><span>შეკვეთის ჯამი</span><strong>'+fmtDemo(demo.quote.totalMinor)+'</strong></div>'+
    (Array.isArray(lines)?demoLines(lines):'')+(combined?demoBreakdown(demo.quote):'')+splitSummary(d,true)+
-   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">'+(combined?'შეკვეთებისა და გადახდის ნახვა':'ჩემი სატესტო შეკვეთა')+'</a>'+(combined?action('ახალი სატესტო შეძენის დაწყება','repeat-marketplace'):'')+'<a class="btn btn-white" href="#/'+(combined?'cart':'checkout')+'">'+(combined?'კალათაში დაბრუნება':'შეკვეთის გაფორმებაზე დაბრუნება')+'</a></section>');
+   '<a class="btn btn-purple" href="#/demo-order?id='+demo.id+'">'+(combined?'შეკვეთების ნახვა':'ჩემი შეკვეთის ნახვა')+'</a>'+(combined?action('ახალი შეკვეთის დაწყება','repeat-marketplace'):'')+'<a class="btn btn-white" href="#/'+(combined?'cart':'checkout')+'">'+(combined?'კალათაში დაბრუნება':'შეკვეთის გაფორმებაზე დაბრუნება')+'</a></section>');
  }
- const test=pick?testCards[pick]:null,summary=q||localPreview(d),quote=pending?demo.quote:c.demoQuote;
+ const summary=q||localPreview(d),quote=pending?demo.quote:c.demoQuote;
  const busy=c.busy||c.demoQuoting,locked=busy||pending,disable=locked?' disabled':'',selected=(a,b)=>a===b?' selected':'';
- const dialog=c.demoError?'<dialog class="se-pay-error" aria-labelledby="se-pay-error-title"><h2 id="se-pay-error-title">გადახდა ვერ შესრულდა</h2><p>'+
+ const dialog=c.demoError?'<dialog class="se-pay-error" aria-labelledby="se-pay-error-title"><h2 id="se-pay-error-title">შეკვეთა ვერ დადასტურდა</h2><p>'+
   safe(getDemoError(c.demoError))+'</p>'+action('დახურვა','close-demo-error',true)+'</dialog>':'';
  if(c.demoError)requestAnimationFrame(()=>{
   const el=root.querySelector('.se-pay-error');if(!demoLive(c)||!el||el.open)return;
@@ -304,43 +304,36 @@ function fillCard(){
  const quoteButton=pending?'':'<button type="button" class="btn btn-white se-pay-quote" data-checkout-action="quote-demo"'+(busy||options.delivery==='courier'&&!options.city?' disabled':'')+'>'+(!quote?'გადაამოწმე საბოლოო თანხა':'ჯამის ხელახლა შემოწმება')+'</button>';
  const delivery='<section class="se-pay-fields se-pay-section">'+step(1,'მიწოდება')+
   '<div class="se-pay-fields-grid"><label>მიწოდების მეთოდი<select aria-label="მიწოდების მეთოდი" data-demo-option="delivery"'+disable+'>'+
-   '<option value="pickup"'+selected(options.delivery,'pickup')+'>ადგილზე გატანა (ტესტი)</option>'+
-   '<option value="courier"'+selected(options.delivery,'courier')+'>კურიერი (ტესტი)</option></select></label>'+
-  (options.delivery==='courier'?'<label>სატესტო ქალაქი<select aria-label="სატესტო ქალაქი" data-demo-option="city"'+disable+'>'+
+   '<option value="pickup"'+selected(options.delivery,'pickup')+'>ადგილზე გატანა</option>'+
+   '<option value="courier"'+selected(options.delivery,'courier')+'>კურიერი</option></select></label>'+
+  (options.delivery==='courier'?'<label>მიწოდების ქალაქი<select aria-label="მიწოდების ქალაქი" data-demo-option="city"'+disable+'>'+
    '<option value=""'+selected(options.city,'')+'>აირჩიე ქალაქი</option>'+
    Object.entries(cities).map(([v,n])=>'<option value="'+v+'"'+selected(options.city,v)+'>'+n+'</option>').join('')+'</select></label>':'')+'</div>'+
-  '<details class="se-pay-perks"'+(c.perksOpen??Boolean(options.coupon||options.useCredit)?' open':'')+'><summary>კუპონი და კრედიტი'+(options.coupon||options.useCredit?'<span>არჩეულია</span>':'')+'</summary>'+
-  '<div class="se-pay-fields-grid"><label>სატესტო კუპონი<select aria-label="სატესტო კუპონი" data-demo-option="coupon"'+disable+'>'+
-  '<option value=""'+selected('',options.coupon||'')+'>კუპონის გარეშე</option><option value="DEMO5"'+selected('DEMO5',options.coupon)+'>DEMO5</option></select></label>'+
-  '<label class="se-pay-check"><input type="checkbox" data-demo-option="useCredit"'+disable+(options.useCredit?' checked':'')+'><span>სატესტო კრედიტის გამოყენება</span></label></div></details></section>';
- const payment='<section class="se-pay-fields se-pay-section">'+step(2,'სატესტო ბარათი')+
-  '<div class="se-pay-bank-preview" data-card-state="'+(pick||'empty')+'"><div class="se-pay-bank-head"><span class="se-pay-chip" aria-hidden="true">▰</span><strong>EasyShop Test</strong><span>DEMO</span></div>'+
-  '<label class="se-pay-bank-number"><span>ბარათის ნომერი</span><input type="text" readonly autocomplete="off" tabindex="-1" aria-label="ბარათის ნომერი" value="'+(test?test.number:'')+'" placeholder="•••• •••• •••• ••••"></label>'+
-  '<small>'+(!test?'აირჩიე სცენარი ქვემოთ':test.label)+'</small></div>'+
-  '<label class="se-pay-picker">სცენარი<select aria-label="სატესტო ბარათი" data-checkout-card'+disable+
-   '><option value=""'+(!pick?' selected':'')+' disabled>აირჩიე სატესტო სცენარი</option>'+
-   Object.entries(testCards).map(([v,t])=>'<option value="'+v+'"'+selected(pick,v)+'>'+t.label+'</option>').join('')+
-   '</select></label></section>';
+  '</section>';
+ const payment='<section class="se-pay-fields se-pay-section se-pay-local">'+step(2,'ანგარიშსწორება')+
+  '<div class="se-pay-local-status"><span aria-hidden="true">✓</span><div><strong>ადგილობრივი დადასტურება</strong>'+
+  '<p>თანხა არ ჩამოგეჭრება. ბარათი და საბანკო მონაცემები არ არის საჭირო.</p></div></div></section>';
  const total='<section class="se-pay-fields se-pay-section se-pay-final">'+step(3,'შეჯამება და დადასტურება')+
    (quote?demoTotals(quote):eligibleDemo(summary)?'<div class="se-co-total se-pay-estimate"><span>ნივთების წინასწარი ჯამი</span><strong>'+fmtDemo(summary.totalMinor)+'</strong></div>':'')+
    (c.demoQuoting?'<p role="status">ჯამი მოწმდება…</p>':'')+
    (c.demoQuoteError?'<p class="se-pay-processing" role="alert">'+safe(getDemoError(c.demoQuoteError))+'</p>':'')+
-   (pending?'<p class="se-pay-processing" role="status">ვამოწმებთ ამავე შეკვეთის სტატუსს. ახალი გადახდა არ იქმნება.</p>':'')+
+   (pending?'<p class="se-pay-processing" role="status">ვამოწმებთ ამავე შეკვეთის სტატუსს. ახალი შეკვეთა არ იქმნება.</p>':'')+
    '<div class="se-pay-actions">'+(!quote||c.demoQuoting||c.demoQuoteError?quoteButton:'')+
-   '<button type="button" class="btn btn-purple se-pay-confirm" data-checkout-action="pay-demo"'+(!test||busy||!quote?' disabled':'')+'>'+
-   (c.busy?'დადასტურებას ველოდებით…':pending?'გადახდის სტატუსის შემოწმება':'სატესტო გადახდის დადასტურება')+'</button></div>'+
-   (!quote&&!busy?'<p class="se-pay-helper">ჯერ გადაამოწმე ჯამი, შემდეგ დაადასტურე სატესტო გადახდა.</p>':'')+'</section>';
+   '<button type="button" class="btn btn-purple se-pay-confirm" data-checkout-action="pay-demo"'+(busy||!quote?' disabled':'')+'>'+
+   (c.busy?'დადასტურებას ველოდებით…':pending?'შეკვეთის სტატუსის შემოწმება':'შეკვეთის დადასტურება')+'</button></div>'+
+   (!quote&&!busy?'<p class="se-pay-helper">ჯერ გადაამოწმე ჯამი, შემდეგ დაადასტურე შეკვეთა.</p>':'')+'</section>';
  const hasLines=Array.isArray(summary?.lines)&&summary.lines.length>0;
- return shell('<section class="se-co-card se-pay-card"><header class="se-pay-mast"><span class="se-pay-demo">DEMO · რეალური თანხის გარეშე</span>'+
-  '<h2>შეკვეთის გაფორმება</h2><p>გამოიყენე მხოლოდ სატესტო ბარათი. ნამდვილ მონაცემებს არ ვითხოვთ.</p>'+
+ return shell('<section class="se-co-card se-pay-card"><header class="se-pay-mast"><span class="se-pay-demo">ჩამოჭრის გარეშე</span>'+
+  '<h2>შეკვეთის გაფორმება</h2><p>აირჩიე მიწოდების მეთოდი და გადაამოწმე შეკვეთის ჯამი.</p>'+
   (hasLines?'<details class="se-pay-order-items"><summary>შენი ნივთები <span>'+summary.lines.length+' პოზიცია</span></summary>'+demoLines(summary.lines)+'</details>':'')+'</header>'+
-  (d.marketplace?'<p class="se-pay-split-status"><strong>ერთი სატესტო გადახდა</strong> · შეკვეთები, მიწოდება და დაბრუნებები თითოეულ მაღაზიას ცალ-ცალკე აქვს.</p>':splitSummary(d))+
+  (d.marketplace?'<p class="se-pay-split-status"><strong>ერთი დადასტურება</strong> · შეკვეთები, მიწოდება და დაბრუნებები თითოეულ მაღაზიას ცალ-ცალკე აქვს.</p>':splitSummary(d))+
   (!c.actor?action('შესვლა და გაგრძელება','login',true):
    c.error&&!pending?'<p role="alert">'+safe(errText(c.error))+'</p>'+action('ხელახლა შემოწმება','retry'):
    !q&&!pending?'<p role="status">შეკვეთა მოწმდება…</p>':
-   !pending&&(!eligibleDemo(q)||(!q.orderable&&!q.demoOnly))?'<p role="alert">ამ არჩევანზე სატესტო გადახდა მიუწვდომელია.</p>':
+   !pending&&q.demoOnly?'<p role="alert">'+safe(getDemoError('local_commerce_stock_unverified'))+'</p>':
+   !pending&&(!eligibleDemo(q)||!q.orderable)?'<p role="alert">ამ არჩევანის დადასტურება ამჟამად შეუძლებელია.</p>':
     '<div class="se-pay-workflow">'+delivery+payment+total+'</div>')+
-  (d.marketplace?'<a class="se-pay-secondary" href="#/cart">კალათაში დაბრუნება</a>':'<a class="se-pay-secondary" href="#/checkout">შეკვეთის გაფორმება გადახდის გარეშე</a>')+'</section>'+dialog);
+  (d.marketplace?'<a class="se-pay-secondary" href="#/cart">კალათაში დაბრუნება</a>':'<a class="se-pay-secondary" href="#/checkout">მაღაზიასთან შეთანხმება</a>')+'</section>'+dialog);
 }
 function demoLines(lines){
  if(!Array.isArray(lines))return '';
@@ -351,56 +344,56 @@ function eta(q){
  if(!Number.isInteger(minDays)||!Number.isInteger(maxDays)||minDays<0||maxDays<minDays||maxDays>90)return '';
  const label=minDays===0&&maxDays===1?'დღეს ან მომდევნო სამუშაო დღეს':minDays===0&&maxDays===0?'დღეს':
   minDays===maxDays?minDays+' სამუშაო დღე':minDays+'–'+maxDays+' სამუშაო დღე';
- return '<p class="se-pay-eta"><strong>სატესტო ვადა:</strong> '+label+'. ეს არ არის რეალური მიწოდების დაპირება.</p>';
+ return '<p class="se-pay-eta"><strong>სავარაუდო ვადა:</strong> '+label+'. ზუსტ ვადას მაღაზია დაადასტურებს.</p>';
 }
 function demoBreakdown(q){
  const groups=Array.isArray(q.groups)?q.groups:[];
  if(groups.length<2)return '';
  return '<div class="se-pay-split-status"><strong>ჯამი მაღაზიების მიხედვით</strong><ul class="se-pay-selection">'+groups.map((g,i)=>
-  '<li>'+safe(g.storeName||'მაღაზია '+(i+1))+' · '+fmtDemo(g.totalMinor)+(g.shippingMinor?' ('+(g.shippingSource==='store_rate'?'მაღაზიის ტარიფი ':'სატესტო მიწოდება ')+fmtDemo(g.shippingMinor)+')':'')+'</li>').join('')+'</ul></div>';
+  '<li>'+safe(g.storeName||'მაღაზია '+(i+1))+' · '+fmtDemo(g.totalMinor)+(g.shippingMinor?' ('+(g.shippingSource==='store_rate'?'მაღაზიის ტარიფი ':'მიწოდების შეფასება ')+fmtDemo(g.shippingMinor)+')':'')+'</li>').join('')+'</ul></div>';
 }
 function demoTotals(q){
- return '<dl class="se-pay-breakdown">'+[['ნივთების ჯამი',q.subtotalMinor],[q.shippingSource==='store_rate'?'მიწოდება · მაღაზიის ტარიფი':'მიწოდება · სატესტო',q.shippingMinor],['სატესტო ფასდაკლება',-q.discountMinor],['სატესტო კრედიტი',-q.creditMinor]].map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+fmtDemo(n)+'</dd></div>').join('')+'</dl>'+
-  '<div class="se-co-total"><span>სატესტო ჯამი</span><strong>'+fmtDemo(q.totalMinor)+'</strong></div>'+demoBreakdown(q)+eta(q);
+ return '<dl class="se-pay-breakdown">'+[['ნივთების ჯამი',q.subtotalMinor],[q.shippingSource==='store_rate'?'მიწოდება · მაღაზიის ტარიფი':'მიწოდება · წინასწარი შეფასება',q.shippingMinor],['ფასდაკლება',-q.discountMinor],['კრედიტი',-q.creditMinor]].map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+fmtDemo(n)+'</dd></div>').join('')+'</dl>'+
+  '<div class="se-co-total"><span>შეკვეთის ჯამი</span><strong>'+fmtDemo(q.totalMinor)+'</strong></div>'+demoBreakdown(q)+eta(q);
 }
 async function quoteDemo(c){
  if(!demoLive(c)||!c.actor||c.busy||c.demoQuoting||draftPending(c.d))return;
  const options=demoOptions(c.d);if(options.delivery==='courier'&&!options.city)return;
  c.demoQuoting=true;c.demoQuote=null;c.demoQuoteError='';api.render();
  try{
-  const result=await request({action:'quote',items:c.d.items,...options},AbortSignal.any([c.controller.signal,AbortSignal.timeout(10000)]),demoUrl);
+  const result=await request({action:'quote',items:c.d.items,...options},AbortSignal.any([c.controller.signal,AbortSignal.timeout(10000)]),commerceUrl);
   if(!demoLive(c))return;
-  if(result.mode!=='demo'||!quoteOk(result.quote))throw Error('request_failed');
+  if(!localResponse(result)||!quoteOk(result.quote))throw Error('request_failed');
   c.demoQuote=result.quote;
  }catch(e){if(demoLive(c))c.demoQuoteError=e.message||'request_failed';}
  finally{c.demoQuoting=false;if(demoLive(c)){
   api.render();
   requestAnimationFrame(()=>{
    if(!demoLive(c))return;
-   const selector=c.demoQuote?(c.card?'[data-checkout-action="pay-demo"]':'[data-checkout-card]'):'[data-checkout-action="quote-demo"]';
+   const selector=c.demoQuote?'[data-checkout-action="pay-demo"]':'[data-checkout-action="quote-demo"]';
    root.querySelector(selector)?.focus({preventScroll:true});
   });
  }}
 }
 async function payDemo(c){
- const old=draftPending(c.d)?c.d.demo:null,outcome=old?.outcome||c.card,q=old?.quote||c.demoQuote;
- if(!demoLive(c)||!c.actor||!Object.hasOwn(testCards,outcome)||!quoteOk(q)||c.busy||c.demoQuoting||c.d.demo?.state==='paid'&&c.d.demo.protocol===2)return;
+ const old=draftPending(c.d)?c.d.demo:null,q=old?.quote||c.demoQuote;
+ if(!demoLive(c)||!c.actor||!quoteOk(q)||c.busy||c.demoQuoting||c.d.demo?.state==='paid'&&c.d.demo.protocol===2)return;
  c.busy=true;c.demoError='';
  const id=old?.id||crypto.randomUUID();
- const demo=c.d.demo={protocol:2,outcome,id,quote:q,state:old?.state||'pending',created:old?.created===true};
+ const demo=c.d.demo={protocol:2,id,quote:q,state:old?.state||'pending',created:old?.created===true};
  c.d.at=Date.now();save();api.render();
  const signal=AbortSignal.any([c.controller.signal,AbortSignal.timeout(14000)]);
  try{
   if(!demo.created){
-   const initial=await request({action:'create',id,items:c.d.items,...demoOptions(c.d),expected:q.token,outcome},signal,demoUrl);
-   if(initial.mode!=='demo'||initial.order?.id!==id)throw Error('request_failed');
+   const initial=await request({action:'create',id,items:c.d.items,...demoOptions(c.d),expected:q.token},signal,commerceUrl);
+   if(!localResponse(initial)||initial.order?.id!==id)throw Error('request_failed');
    demo.created=true;save();
   }
   if(!demoLive(c))return;
-  const result=await request({action:'pay',id},signal,demoUrl);
+  const result=await request({action:'pay',id},signal,commerceUrl);
   if(!demoLive(c))return;
   const state=result.order?.paymentStatus;
-  if(result.mode!=='demo'||result.order?.id!==id||!['paid','declined','pending','processing','expired'].includes(state))throw Error('request_failed');
+  if(!localResponse(result)||result.order?.id!==id||!['paid','declined','pending','processing','expired'].includes(state))throw Error('request_failed');
   if(['declined','expired'].includes(state)){
    c.d.demo=null;c.demoError=state;if(state==='expired')c.demoQuote=null;
   }else if(state==='paid'){
@@ -410,7 +403,7 @@ async function payDemo(c){
  }catch(e){
   if(demoLive(c)){
    c.demoError=e.message||'request_failed';
-   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
+   if(e.message==='demo_commerce_not_found'||!demo.created&&['price_changed','demo_commerce_price_changed','purchase_checkout_price_changed','purchase_checkout_demo_only','purchase_chat_stock_limit','purchase_chat_product_unavailable','stock','demo_commerce_stock','demo_commerce_stock_unavailable','demo_commerce_store_unavailable','shipping_unavailable','demo_commerce_shipping_unavailable','local_commerce_shipping_unavailable','local_commerce_stock_unverified','local_commerce_invalid','invalid','demo_commerce_invalid','demo_commerce_conflict','limit','demo_commerce_limit'].includes(e.message)){
     c.d.demo=null;c.demoQuote=null;save();
    }
   }
@@ -440,27 +433,16 @@ root.addEventListener('click',e=>{
  else if(button.dataset.checkoutAction==='next-split'&&c.d.demo?.state==='paid')nextSplit(c.d);
  else if(button.dataset.checkoutAction==='close-demo-error'){
   c.demoError='';
-  const el=button.closest('dialog');el?.close();el?.remove();root.querySelector('[data-checkout-card]')?.focus();
+  const el=button.closest('dialog');el?.close();el?.remove();(root.querySelector('[data-checkout-action="pay-demo"]:not(:disabled)')||root.querySelector('[data-checkout-action="quote-demo"]'))?.focus();
  }
 });
-root.addEventListener('toggle',e=>{
- const c=context;
- if(!c||!e.target.matches?.('.se-pay-perks')||!demoLive(c))return;
- c.perksOpen=e.target.open;
-},true);
 root.addEventListener('change',e=>{
  const c=context,el=e.target;
- if(!el.matches?.('[data-checkout-card],[data-demo-option]')||!demoLive(c)||c.busy||c.demoQuoting||draftPending(c.d))return;
- if(el.matches('[data-checkout-card]')){
-  if(!Object.hasOwn(testCards,el.value))return;
-  c.card=el.value;api.render();root.querySelector('[data-checkout-card]')?.focus();return;
- }
+ if(!el.matches?.('[data-demo-option]')||!demoLive(c)||c.busy||c.demoQuoting||draftPending(c.d))return;
  const key=el.dataset.demoOption, options=demoOptions(c.d);
  switch(key){
   case 'delivery':if(!['courier','pickup'].includes(el.value))return;options.delivery=el.value;if(el.value==='pickup')options.city='';break;
   case 'city':options.city=Object.hasOwn(cities,el.value)?el.value:'';break;
-  case 'coupon':if(el.value==='DEMO5')options.coupon='DEMO5';else delete options.coupon;break;
-  case 'useCredit':options.useCredit=el.checked;break;
   default:return;
  }
  c.d.demoOptions=options;c.demoQuote=null;c.demoQuoteError='';save();api.render();root.querySelector('[data-demo-option="'+key+'"]')?.focus();
