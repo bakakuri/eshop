@@ -11,7 +11,8 @@ export async function assertDemoMarketplaceCheckout({root,req,buyer,seller,found
  const inventory=await before();
  const q=(await post(buyer,{action:'quote',...selection})).quote;
  assert.equal(q.kind,'marketplace_batch');assert.equal(q.groups.length,2);
- assert.equal(q.shippingMinor,1000);assert.equal(q.creditMinor,300);
+ assert.equal(q.shippingMinor,1325);assert.equal(q.creditMinor,300);
+ assert.deepEqual(q.groups.map(g=>g.shippingSource).sort(),['simulation','store_rate']);
  assert.equal(q.groups.reduce((n,g)=>n+g.totalMinor,0),q.totalMinor);
  assert.ok(q.groups.every(g=>g.stock===undefined&&g.storeName));
  const id=randomUUID();

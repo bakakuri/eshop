@@ -1,3 +1,4 @@
+import {assertNewSellerTestCheckout} from './new-seller-test-checkout-release.mjs';
 import {assertDemoMarketplaceCheckout} from './demo-marketplace-checkout-release.mjs';
 import {assertDemoCommerce} from './demo-commerce-release.mjs';
 import {applyCatalogDiscoveryMigrations,assertWishlistCollections,assertCatalogPickup} from './catalog-discovery-db.mjs';
@@ -982,6 +983,9 @@ try{
  for(const [i,product] of products.entries()) await taxonomyChange(founder,'product','save',
   {...data,id:product,title:'Multi-store fixture '+(i+1),sku:product,status:'active',stock:10,brandId:null,sellerId:i?mine.id:fresh.id});
  await assertDemoMarketplaceCheckout({root,req:strictReq,buyer:other,seller:buyer,founder,products,sellerStore:fresh.id});
+ await root.query('TRUNCATE shop.public_auth_rate_limits');
+ await assertNewSellerTestCheckout({root,req:strictReq,buyer:other,seller:buyer,outsider:await publicAuth.login({email:catalog.user.email,password}),founder,catalogPath:sellerCatalog,
+  listing:{...listing,categoryId:'qa-move-brand',brandId:null},storeId:fresh.id});
  console.log('PASS GEL cutover: unchanged amounts, untouched EUR, existing GBP snapshots & quotes, true GEL deliveries, new founder and seller listings/quotes');
  }
  {

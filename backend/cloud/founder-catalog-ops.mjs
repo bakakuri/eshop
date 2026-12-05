@@ -143,7 +143,8 @@ export async function saleReadiness(c,offset,filter,exists){
   (i.on_hand-i.reserved)::int AS available
   FROM shop.catalog_products p LEFT JOIN shop.product_details d ON d.product_id=p.id
   LEFT JOIN shop.product_inventory i ON i.product_id=p.id
-  LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active' ORDER BY p.id LIMIT ${MAX_ROWS+1}`)).rows);
+  LEFT JOIN shop.seller_stores s ON s.id=d.seller_id WHERE p.status='active'
+  AND p.payload->'catalogRetired' IS DISTINCT FROM 'true'::jsonb ORDER BY p.id LIMIT ${MAX_ROWS+1}`)).rows);
  const categories=new Map(rowLimit((await c.query('SELECT id,parent_id,title,enabled FROM shop.categories LIMIT '+(MAX_ROWS+1))).rows).map(x=>[x.id,x]));
  const media=new Map(rowLimit((await c.query(mediaMetaSql)).rows).map(x=>[x.hash,x]));
  function categoryIsVisible(id){

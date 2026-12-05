@@ -1,5 +1,6 @@
 // SQL callers use alias p for shop.catalog_products.
 export const publicCatalogProduct=` AND p.payload->'demo' IS DISTINCT FROM 'true'::jsonb
+ AND p.payload->'catalogRetired' IS DISTINCT FROM 'true'::jsonb
  AND EXISTS (SELECT 1 FROM shop.product_details public_detail WHERE public_detail.product_id=p.id AND NOT public_detail.is_demo
  AND EXISTS (WITH RECURSIVE ancestry AS (
   SELECT id,parent_id,enabled FROM shop.categories WHERE id=public_detail.category_id

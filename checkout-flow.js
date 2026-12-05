@@ -357,10 +357,10 @@ function demoBreakdown(q){
  const groups=Array.isArray(q.groups)?q.groups:[];
  if(groups.length<2)return '';
  return '<div class="se-pay-split-status"><strong>ჯამი მაღაზიების მიხედვით</strong><ul class="se-pay-selection">'+groups.map((g,i)=>
-  '<li>'+safe(g.storeName||'მაღაზია '+(i+1))+' · '+fmtDemo(g.totalMinor)+(g.shippingMinor?' (მიწოდება '+fmtDemo(g.shippingMinor)+')':'')+'</li>').join('')+'</ul></div>';
+  '<li>'+safe(g.storeName||'მაღაზია '+(i+1))+' · '+fmtDemo(g.totalMinor)+(g.shippingMinor?' ('+(g.shippingSource==='store_rate'?'მაღაზიის ტარიფი ':'სატესტო მიწოდება ')+fmtDemo(g.shippingMinor)+')':'')+'</li>').join('')+'</ul></div>';
 }
 function demoTotals(q){
- return '<dl class="se-pay-breakdown">'+[['ნივთების ჯამი',q.subtotalMinor],['მიწოდება',q.shippingMinor],['სატესტო ფასდაკლება',-q.discountMinor],['სატესტო კრედიტი',-q.creditMinor]].map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+fmtDemo(n)+'</dd></div>').join('')+'</dl>'+
+ return '<dl class="se-pay-breakdown">'+[['ნივთების ჯამი',q.subtotalMinor],[q.shippingSource==='store_rate'?'მიწოდება · მაღაზიის ტარიფი':'მიწოდება · სატესტო',q.shippingMinor],['სატესტო ფასდაკლება',-q.discountMinor],['სატესტო კრედიტი',-q.creditMinor]].map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+fmtDemo(n)+'</dd></div>').join('')+'</dl>'+
   '<div class="se-co-total"><span>სატესტო ჯამი</span><strong>'+fmtDemo(q.totalMinor)+'</strong></div>'+demoBreakdown(q)+eta(q);
 }
 async function quoteDemo(c){

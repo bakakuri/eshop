@@ -30,15 +30,15 @@ export async function assertDemoCommerce({root,req,buyer,seller,outsider,founder
  await req(reviewPath,buyer,reviewBody,true,403);
  await req(reviewPath,buyer,reviewBody,false,403);
  const q=(await post(buyer,{action:'quote',...selection})).quote;
- assert.deepEqual([q.currency,q.shippingMinor,q.discountMinor,q.creditMinor],['GEL',500,Math.floor(q.subtotalMinor*.05),300]);
+ assert.deepEqual([q.currency,q.shippingMinor,q.discountMinor,q.creditMinor],['GEL',825,Math.floor(q.subtotalMinor*.05),300]);
  assert.equal(q.totalMinor,q.subtotalMinor+q.shippingMinor-q.discountMinor-q.creditMinor);
  assert.equal(q.stock,undefined);
- assert.deepEqual([q.minDays,q.maxDays],[1,2]);
+ assert.deepEqual([q.minDays,q.maxDays,q.shippingSource],[2,4,'store_rate']);
  const id=randomUUID();
  const start={action:'create',...selection,id,expected:q.token,outcome:'delay'};
  await post(buyer,{...start,expected:'0'.repeat(64)},409);
  const pending=(await post(buyer,start)).order;assert.equal(pending.paymentStatus,'pending');
- assert.deepEqual([pending.minDays,pending.maxDays],[1,2]);
+ assert.deepEqual([pending.minDays,pending.maxDays],[2,4]);
  assert.equal((await post(buyer,start)).order.id,id);
  await details(outsider,id,'buyer',404);await details(seller,id,'seller',404);
  assert.equal((await list(seller,'seller')).orders.length,0);
@@ -134,7 +134,7 @@ export async function assertDemoCommerce({root,req,buyer,seller,outsider,founder
  assert.equal(released[1].order.settlement.releasedMinor,q.totalMinor-q.shippingMinor-partial.refundedMinor-partial.feeMinor);
  assert.equal(released[1].order.events.filter(x=>x.kind==='seller_settlement_recorded').length,1);
  const finalEstimate=(await post(buyer,returnQuote)).quote;
- assert.equal(finalEstimate.shippingMinor,500);
+ assert.equal(finalEstimate.shippingMinor,q.shippingMinor);
  assert.equal(finalEstimate.amountMinor+estimate.amountMinor,q.totalMinor);
  const remaining=(await post(buyer,{...lineRequest,expected:finalEstimate.token})).order.returns.find(x=>x.status==='pending');
  const done=(await post(founder,{...refund,returnId:remaining.id})).order;

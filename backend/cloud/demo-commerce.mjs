@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {demoDeliveryRate} from './demo-delivery-rates.mjs';
 import {actorTxn,inquiryLine,normalizeInquiryOptions} from './purchase-chats.mjs';
 
 const fail=(status,code)=>Object.assign(Error(code),{status});
@@ -55,26 +56,27 @@ async function quote(c,parts){
   group.items.push({id:p.id,itemId:p.itemId,variantId:p.variantId,title:p.title,sku:p.sku,image:p.image,quantity:p.quantity,
    unitMinor:Math.round(p.price*100),selected:p.selected,...(p.details?{details:{color:p.details.color,size:p.details.size,weight:p.details.weight,weightGrams:p.details.weightGrams}}:{})});
  }
- const [minDays,maxDays]=delivery==='pickup'?[0,1]:city==='tbilisi'?[1,2]:[2,3],groups=[];
+ const groups=[],cityLabel=cities.get(city)||'';
  let remaining=useCredit?300:0;
  for(const [storeId,{items,stock,storeName}] of [...byStore].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   for(const s of stock.values())if(s.quantity>s.available)throw fail(409,'demo_commerce_stock');
-  const subtotalMinor=items.reduce((sum,p)=>sum+p.unitMinor*p.quantity,0),shippingMinor=delivery==='pickup'?0:500;
+  const {shippingMinor,minDays,maxDays,shippingSource}=await demoDeliveryRate(c,{productId:items[0].id,delivery,city:cityLabel});
+  const subtotalMinor=items.reduce((sum,p)=>sum+p.unitMinor*p.quantity,0);
   if(!amount(subtotalMinor))throw invalid();
   const discountMinor=coupon?Math.floor(subtotalMinor*5/100):0;
   const creditMinor=Math.min(remaining,Math.max(0,subtotalMinor-discountMinor-1));
   remaining-=creditMinor;
   const totalMinor=subtotalMinor+shippingMinor-discountMinor-creditMinor;
   if(!amount(totalMinor))throw invalid();
-  const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays]);
-  groups.push({items,storeId,storeName,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cities.get(city)||'',coupon,minDays,maxDays,
+  const quoteKey=hash([storeId,items.map(p=>[p.itemId,p.variantId,p.quantity,p.unitMinor]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0),delivery,city,coupon,subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,minDays,maxDays,shippingSource]);
+  groups.push({items,storeId,storeName,currency:'GEL',subtotalMinor,shippingMinor,discountMinor,creditMinor,totalMinor,delivery,city:cityLabel,coupon,minDays,maxDays,shippingSource,
    stock:[...stock.values()],token:quoteKey});
  }
  if(groups.length===1)return groups[0];
  const totals=Object.fromEntries(['subtotalMinor','shippingMinor','discountMinor','creditMinor','totalMinor'].map(k=>[k,groups.reduce((sum,g)=>sum+g[k],0)]));
  if(!amount(totals.subtotalMinor)||!amount(totals.totalMinor))throw invalid();
  return {...totals,currency:'GEL',items:groups.flatMap(g=>g.items),
-  kind:'marketplace_batch',groups,delivery,city:cities.get(city)||'',minDays,maxDays,
+  kind:'marketplace_batch',groups,delivery,city:cityLabel,minDays:Math.min(...groups.map(g=>g.minDays)),maxDays:Math.max(...groups.map(g=>g.maxDays)),
   token:hash(['marketplace_batch_v1',...groups.map(g=>g.token)])};
 }
 

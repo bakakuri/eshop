@@ -14,6 +14,7 @@ const catalog=`
  LEFT JOIN shop.seller_stores s ON s.id=d.seller_id
  WHERE p.status='active' AND p.id ~ ${keySql} AND NOT d.is_demo
   AND (d.seller_id IS NULL OR s.status='approved') AND p.payload->'demo' IS DISTINCT FROM 'true'::jsonb
+  AND p.payload->'catalogRetired' IS DISTINCT FROM 'true'::jsonb
   AND NOT(p.payload ? 'testBatch')
   AND lower(btrim(p.title)) !~ '^\\[(სატესტო|test|demo)\\]'
 `;
