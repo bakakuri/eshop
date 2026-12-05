@@ -18,7 +18,7 @@ const picture=(r,alt)=>!r.hasPhoto||!uuid(r.id)?'':'<a class="se-eng-photo" href
 const date=v=>v&&!Number.isNaN(Date.parse(v))?new Intl.DateTimeFormat('ka-GE',{dateStyle:'medium'}).format(new Date(v)):'';
 const score=n=>Number.isFinite(Number(n))?safe(Number(n).toLocaleString('ka-GE')):'';
 const link=(pid,title)=>idOk(pid)?'<a href="#/detail?id='+encodeURIComponent(pid)+'">'+safe(title)+'</a>':safe(title);
-let epoch=0,stamp='',scope='',data=null,loading=false,error='',focusTimer=0,busy=false,workspace=null;
+let epoch=0,stamp='',scope='',data=null,loading=false,error='',focusTimer=0,busy=false,workspace=null,reviewFocused='';
 let selectedRestock='', photoFilter=false, photoResults=null, photoLoading=false, photoError=false;
 let reviewDraft={text:'',rating:'',file:null};
 let inbox={unread:0,waiting:[],notices:[]},moderation=[],inboxFetched=0,inboxRev=0,inboxRequest=null,inboxError='';
@@ -145,6 +145,11 @@ function draw(){
  }
  panel.innerHTML=content+(err?'<p role="alert">'+safe(err)+'</p>'+button('retry','ხელახლა ცდა'):
   loading||(scope==='inbox'&&inboxRequest&&!inboxFetched)?'<p role="status">იტვირთება…</p>':'');
+ if(data&&scope.startsWith('product:')&&new URLSearchParams(location.hash.split('?')[1]||'').get('review')==='1'&&reviewFocused!==location.hash){
+  reviewFocused=location.hash;
+  const section=panel.querySelector('#se-eng-review h3,.se-review-heading h2');
+  if(section){section.tabIndex=-1;section.focus({preventScroll:true});section.scrollIntoView({block:'start'});}
+ }
  updateButtons();
 }
 async function loadProduct(){
@@ -176,7 +181,7 @@ async function loadInbox(show=scope==='inbox'){
 function route(){
  const next=target();
  if(next!==scope){
-  scope=next;workspace=null;stamp='';epoch++;data=null;loading=false;error='';busy=false;selectedRestock='';
+  scope=next;workspace=null;stamp='';epoch++;data=null;loading=false;error='';busy=false;selectedRestock='';reviewFocused='';
   reviewDraft={text:'',rating:'',file:null};photoFilter=false;photoResults=null;photoLoading=false;photoError=false;
   if(scope.startsWith('product:'))void loadProduct();
   else if(scope==='inbox')void loadInbox(true);

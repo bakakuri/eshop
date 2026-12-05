@@ -35,7 +35,7 @@ export async function demoOrderNotices(pool,user,query,body=null,{providerScope=
   if(!providerScope)return load(kind,data);
   if(kind==='queue'&&!user.founder)throw error(403,'demo_notice_forbidden');
   if(['read','read_all'].includes(kind)&&(providerScope==='off'||kind==='read_all'))throw error(409,'demo_notice_conflict');
-  if(providerScope==='off')return kind==='queue'?{mode:'demo',queue:[],counts:{}}:{mode:'demo',notices:[],unreadReplies:0,seenThrough:null};
+  if(providerScope==='off')return kind==='queue'?{mode:'demo',queue:[],counts:{}}:{mode:'demo',notices:[],unreadReplies:0,unreadPayments:0,seenThrough:null};
   const source=await load(kind==='queue'?'queue':'notices');
   const records=kind==='queue'?source.queue:source.notices;
   const {rows}=records.length?await c.query(`SELECT x.id,x.role,shop.stripe_order_aftercare(x.id,x.role) IS NOT NULL AS stripe
@@ -50,7 +50,8 @@ export async function demoOrderNotices(pool,user,query,body=null,{providerScope=
    const counts={};for(const x of result)counts[x.kind]=(counts[x.kind]||0)+1;
    return {mode:'demo',queue:result,counts};
   }
-  return {mode:'demo',notices:kind==='summary'?[]:result,unreadReplies:result.filter(x=>x.kind==='message'&&!x.read).length,seenThrough:null};
+  return {mode:'demo',notices:kind==='summary'?[]:result,unreadReplies:result.filter(x=>x.kind==='message'&&!x.read).length,
+   unreadPayments:result.filter(x=>x.kind==='payment_paid'&&!x.read).length,seenThrough:null};
 
  });
 }

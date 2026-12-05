@@ -10,7 +10,9 @@ const demoRoute='checkout-card', stripeRoute='stripe-return';
 const useStripe=window.ShopEasyStripeSandbox===true;
 const cardOrders=useStripe||window.ShopEasyStripeOrdersOnly===true;
 const paymentOff=()=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading('შეკვეთის გაფორმება','cart')+
- '<section class="se-co-card"><h2>ონლაინ გადახდა ჯერ არ არის ჩართული</h2><p>კალათაში დამატებული ნივთები შენახულია.</p><a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a></section></main>';
+ '<section class="se-co-card"><h2>ონლაინ გადახდა ჯერ არ არის ჩართული</h2><p>კალათაში დამატებული ნივთები შენახულია.</p>'+
+ (window.ShopEasyTrialCheckout?'<p>საცდელ საიტზე შეგიძლია სხვა პროდუქტზე გამოსცადო Stripe. კალათა და ანგარიშის მონაცემები არ გადადის.</p><a class="btn btn-purple" href="'+safe(window.ShopEasyTrialCheckout)+'" rel="noreferrer" referrerpolicy="no-referrer">სატესტო გადახდა ↗</a>':'')+
+ '<a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a></section></main>';
 const route=()=>location.hash.replace(/^#\/?/,'').split('?')[0];
 let draft=null,context=null,lastActor=null;
 function cleanIntent(x){
@@ -511,24 +513,27 @@ async function payDemo(c){
 let stripeReturn;
 function stripeReturnView(){
  if(cardOrders&&!useStripe)return paymentOff();
- const id=new URLSearchParams(location.hash.split('?')[1]||'').get('order');
+ const params=new URLSearchParams(location.hash.split('?')[1]||''),id=params.get('order');
  const actor=api.state.localUserId;
- const frame=x=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading('Stripe Checkout','orders')+
+ const frame=x=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading('გადახდის შედეგი','orders')+
   '<div class="se-pay-layout"><section class="se-co-card se-pay-receipt">'+x+'</section></div></main>';
  if(!useStripe||!uuid(id))return frame('<h2>გვერდი მიუწვდომელია</h2>');
  if(window.ShopEasyAccountLoading)return frame('<p role="status">ანგარიში მოწმდება…</p>');
  if(!actor)return frame('<h2>შედი საკუთარ ანგარიშში</h2><a href="#/login" class="btn btn-white">შესვლა</a>');
  if(stripeReturn?.id!==id||stripeReturn.actor!==actor){
-  stripeReturn={id,actor,state:'pending',busy:false};
+  stripeReturn={id,actor,state:'pending',busy:false,cameBack:params.get('cancelled')==='1',checks:0};
   const r=stripeReturn;queueMicrotask(()=>void refreshStripeReturn(r,'status'));
  }
  const r=stripeReturn;
- if(r.state==='paid')return frame('<h2>Stripe-მა სატესტო გადახდა დაადასტურა</h2><p>რეალური თანხა არ ჩამოჭრილა.</p><a class="btn btn-purple" href="#/demo-order?id='+id+'&role=buyer">შეკვეთის ნახვა</a>');
- if(r.state==='expired')return frame('<h2>გადახდა გაუქმდა ან ვადა გავიდა</h2><p>დაჯავშნილი მარაგი გათავისუფლდა.</p><a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a>');
- if(r.state==='reconciliation_required')return frame('<h2>გადახდა გადასამოწმებელია</h2><p>ხელახლა არ გადაიხადო. შეკვეთის ნომერია '+safe(id)+'.</p>');
- return frame('<h2>Stripe-ის პასუხს ვამოწმებთ</h2>'+(r.error?'<p role="alert">სტატუსი ვერ ჩაიტვირთა. განაახლე.</p>':'')+
-  '<button class="btn btn-purple" type="button" data-stripe-return="status"'+(r.busy?' disabled':'')+'>სტატუსის განახლება</button> '+
-  '<button class="btn btn-white" type="button" data-stripe-return="cancel"'+(r.busy?' disabled':'')+'>გადახდის გაუქმება</button>');
+ if(r.state==='paid')return frame('<div class="se-pay-result-head" data-tone="positive" role="status"><span aria-hidden="true">✓</span><div><h2>გადახდა დადასტურებულია</h2><p>მაღაზიასა და ადმინს შეკვეთის შეტყობინება მიუვიდათ. რეალური თანხა არ ჩამოჭრილა.</p></div></div><a class="btn btn-purple" href="#/demo-order?id='+id+'&role=buyer">შეკვეთისა და მიწოდების ნახვა</a>');
+ if(r.state==='expired')return frame('<div class="se-pay-result-head" data-tone="warning"><span aria-hidden="true">!</span><div><h2>გადახდა არ დასრულებულა</h2><p>შეკვეთა გაუქმდა ან ვადა გავიდა. დაჯავშნილი მარაგი გათავისუფლდა.</p></div></div><a class="btn btn-white" href="#/cart">კალათაში დაბრუნება</a>');
+ if(r.state==='reconciliation_required')return frame('<div class="se-pay-result-head" data-tone="warning"><span aria-hidden="true">!</span><div><h2>გადახდა გადასამოწმებელია</h2><p>ხელახლა არ გადაიხადო. შეკვეთის ნომერია '+safe(id)+'.</p></div></div>');
+ const disabled=r.busy?' disabled':'';
+ return frame('<div class="se-pay-result-head" role="status"><span aria-hidden="true">…</span><div><h2>'+(r.cameBack?'გადახდა ჯერ არ დასრულებულა':'Stripe-ის პასუხს ვამოწმებთ')+'</h2><p>'+ (r.cameBack?'იმავე შეკვეთის გადახდას შეგიძლია დაუბრუნდე.':'ჯერ არ გადაიხადო ხელახლა. დადასტურება ამავე გვერდზე გამოჩნდება.')+'</p></div></div>'+
+  (r.error?'<p role="alert">სტატუსი ვერ ჩაიტვირთა. განაახლე ან ნახე „ჩემი შეკვეთები“.</p>':'')+
+  '<div class="se-pay-actions">'+(r.cameBack?'<button class="btn btn-purple" type="button" data-stripe-return="resume"'+disabled+'>გადახდის გაგრძელება</button>':'')+
+  '<button class="btn btn-white" type="button" data-stripe-return="status"'+disabled+'>სტატუსის განახლება</button>'+
+  '<button class="btn btn-white" type="button" data-stripe-return="cancel"'+disabled+'>შეკვეთის გაუქმება</button></div>');
 }
 async function refreshStripeReturn(r,operation){
  const active=()=>r&&stripeReturn===r&&route()===stripeRoute&&api.state.localUserId===r.actor;
@@ -536,6 +541,13 @@ async function refreshStripeReturn(r,operation){
  r.busy=true;r.error=false;
  try{
   const result=await request({action:operation,id:r.id},AbortSignal.timeout(14000),stripeUrl);
+  if(operation==='resume'){
+   const dest=new URL(result.url);
+   if(dest.origin!=='https://checkout.stripe.com'||dest.username||dest.password||
+     !/^\/(?:c|g)\/pay\/cs_test_[A-Za-z0-9]+$/.test(dest.pathname))throw Error('stripe_redirect_invalid');
+   if(active())location.assign(dest.href);
+   return;
+  }
   if(!['pending','paid','expired','reconciliation_required'].includes(result.state))throw Error('stripe_unknown_status');
   if(active()){
    r.state=result.state;
@@ -546,7 +558,15 @@ async function refreshStripeReturn(r,operation){
    }
   }
  }catch{if(active())r.error=true;}
- finally{r.busy=false;if(active())api.render();}
+ finally{
+  r.busy=false;
+  if(active()){
+   api.render();
+   clearTimeout(r.checkTimer);
+   if(operation==='status'&&!r.cameBack&&!r.error&&r.state==='pending'&&r.checks<3)
+    r.checkTimer=setTimeout(()=>void refreshStripeReturn(r,'status'),[2200,4000,7000][r.checks++]);
+  }
+ }
 }
 if(cardOrders){
  api.views[stripeRoute]=stripeReturnView;

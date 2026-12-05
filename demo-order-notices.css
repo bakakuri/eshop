@@ -20,3 +20,4 @@
 .se-don-box h2 b{padding:3px 8px;border-radius:99px;background:#f4e3fa;color:#592078;font-size:.78rem}
 .se-don-box p{font-size:.77rem;line-height:1.45;color:#56495c}
 .se-don-main:focus-visible,.se-don-wrap .btn:focus-visible{outline:2px solid #65299c;outline-offset:2px}
+.se-don-pay-count{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-inline-start:.35rem;padding:3px 6px;border:1px solid #cfe7d2;border-radius:999px;background:#edf8ec;color:#23613b;font-size:.66rem;font-weight:750;line-height:1.25;white-space:nowrap}

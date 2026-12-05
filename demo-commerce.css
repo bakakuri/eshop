@@ -87,3 +87,18 @@
 .se-dco-queue-cell:focus-visible{outline:2px solid #7225a5;outline-offset:2px}
 .se-dco-queue-caption{margin:-3px 1px 0;color:#624e76;font-size:.69rem}
 @media(min-width:650px){.se-dco-queue{gap:10px}.se-dco-queue-cell{min-height:72px;padding:9px}.se-dco-queue-cell span{font-size:.76rem}}
+.se-dco-journey{min-width:0;display:grid;gap:15px;padding:clamp(12px,3vw,23px);border:1px solid #e6d3f0;border-radius:20px;background:linear-gradient(130deg,#f7edff 5%,#fff8e4 100%);box-shadow:0 12px 30px #4e256511}
+.se-dco-journey[data-stage=complete]{background:linear-gradient(125deg,#f2faef,#faf3ff);border-color:#dbe9d8}
+.se-dco-journey[data-stage=attention]{background:linear-gradient(125deg,#fff3e1,#fff5f9);border-color:#f0d9d4}
+.se-dco-journey-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.se-dco-journey-head>div{flex:1 1 190px;min-width:0}
+.se-dco-journey-head h2{color:#35204d;font-size:clamp(1.05rem,3vw,1.42rem);margin:4px 0;line-height:1.35}
+.se-dco-journey-kicker{display:inline-block;background:#fff9e8;color:#62400f;padding:4px 8px;border:1px solid #eddfb6;border-radius:999px;font-weight:750;font-size:.73rem}
+.se-dco-journey-amount{background:#fffaf0;border:1px solid #ecdec0;border-radius:12px;color:#522771;padding:5px 9px;font-size:.96rem;white-space:nowrap}
+.se-dco-journey-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;list-style:none;padding:0;margin:0}
+.se-dco-journey-steps li{min-width:0;display:grid;align-content:start;justify-items:center;gap:5px;text-align:center;padding:7px 2px;background:#fff9;border:1px solid #eee4f5;border-radius:10px;color:#5d5069}
+.se-dco-journey-steps li span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#efe7f4;color:#624676;font-size:.76rem;font-weight:800}
+.se-dco-journey-steps li b{font-size:clamp(.6rem,1.6vw,.78rem);overflow-wrap:anywhere;line-height:1.23}
+.se-dco-journey-steps li[data-step=done] span{background:#e2f5e8;color:#205236}
+.se-dco-journey-steps li[data-step=current]{border-color:#a66bc7;background:#f8edff;color:#4f2474}
+.se-dco-journey-steps li[data-step=current] span{background:#6e3696;color:#fff}

@@ -66,6 +66,22 @@ export async function assertStripeOrderDeliveryDb({root,publicPool,providerPool,
     assert.equal((await req('/api/v1/stripe/webhook',null,raw,200,{'stripe-signature':'t='+ts+',v1='+sig})).state,'paid');
    }
    await confirm(cSession,'Courier');
+   const notices='/api/v1/account/demo-order-notices';
+   let founderEvent;
+   for(const [actor,role] of [[buyer,'buyer'],[seller,'seller'],[founder,'admin']]){
+    const inbox=await req(notices,actor);
+    const matches=inbox.notices.filter(n=>n.orderId===body.id&&n.kind==='payment_paid');
+    assert.equal(matches.length,1);
+    assert.equal(matches[0].role,role);
+    assert.equal(matches[0].read,false);
+    assert.ok(inbox.unreadPayments>=1);
+    if(role==='admin')founderEvent=matches[0].eventId;
+   }
+   assert.ok(!(await req(notices,outsider)).notices.some(n=>n.orderId===body.id));
+   await req(notices,outsider,{action:'read',eventId:founderEvent},404);
+   await req(notices,founder,{action:'read',eventId:founderEvent});
+   assert.equal((await req(notices,founder)).notices.find(n=>n.eventId===founderEvent).read,true);
+   assert.equal((await req(notices,seller)).notices.find(n=>n.eventId===founderEvent).read,false);
    // Changes to the store's future rate never mutate a purchased delivery promise.
    await root.query("UPDATE shop.store_city_delivery_rates SET fee_minor=990,min_days=8,max_days=12 WHERE store_id=ANY($1) AND country='GE' AND city_key='თბილისი' AND method='courier' AND currency='GEL'",[stores]);
    const sellerCourier=(await detail(seller,'seller')).order;
@@ -78,8 +94,10 @@ export async function assertStripeOrderDeliveryDb({root,publicPool,providerPool,
    assert.equal((await change(seller,'seller',body.id,'shipped',null,400)).error,'demo_commerce_tracking_required');
    const sent=(await change(seller,'seller',body.id,'shipped','COURIER-FIXTURE-42')).order;
    assert.equal(sent.stripeDelivery.tracking,'COURIER-FIXTURE-42');
-   await change(buyer,'buyer',body.id,'delivered');
+   const received=(await change(buyer,'buyer',body.id,'delivered')).order;
+   assert.equal(received.events.filter(e=>e.kind==='receipt_confirmed').length,1);
    await req(local,buyer,{action:'confirm_receipt',id:body.id});
+   assert.equal((await detail(buyer,'buyer')).order.events.filter(e=>e.kind==='receipt_confirmed').length,1);
    const pickupQuote=(await req(local,buyer,{action:'quote',...pickup})).quote;
    assert.deepEqual([pickupQuote.shippingMinor,pickupQuote.minDays,pickupQuote.maxDays,pickupQuote.shippingSource],[0,null,null,'pickup_arrange']);
    const pid=randomUUID(),pSession=sessions.get((await req(path,buyer,{action:'create',...pickup,id:pid,expected:pickupQuote.token})).url.split('/').pop());

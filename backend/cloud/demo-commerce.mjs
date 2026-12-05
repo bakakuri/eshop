@@ -238,7 +238,12 @@ export async function demoCommerce(pool,user,query,body=null,{localPayment=false
    if(!batch?.missing)return withDestination(unwrap(batch));
    if((await batchOf(c,'parent',normalized.id))?.checkoutId)throw fail(409,'demo_commerce_batch_required');
   }
-  const response=unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
+  let response=unwrap(await resultOf(c,normalized.action,normalized.id,normalized.data));
+  // The buyer clicking "received" is also confirming receipt. Record it in
+  // the same transaction so verified reviews and store points unlock together.
+  if(stripeScopedWrites&&normalized.action==='fulfill'&&normalized.data.status==='delivered'&&response.viewer==='buyer'){
+   response=unwrap(await resultOf(c,'confirm_receipt',normalized.id,{}));
+  }
   if(response.viewer==='buyer'&&response.order){
    const parent=await batchOf(c,'parent',normalized.id);
    if(parent?.checkoutId)response.order.checkoutId=parent.checkoutId;

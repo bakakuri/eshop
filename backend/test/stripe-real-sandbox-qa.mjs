@@ -103,6 +103,19 @@ export async function assertRealStripeSandbox({root,publicPool,providerPool,buye
   const select=productId=>({items:[{productId,quantity:1,options:[]}],delivery:'pickup',useCredit:false});
   async function checkout(productId,card,tag){
    const declined=tag==='decline',id=randomUUID(),selection=select(productId);
+   const signedCapture=async()=>{
+    const {rows:[row]}=await root.query(
+     'SELECT status, EXISTS (SELECT 1 FROM shop.stripe_checkout_events WHERE checkout_id=$1 AND provider_mode=$2) AS event FROM shop.stripe_order_attempts WHERE checkout_id=$1',
+     [id,'sandbox']);
+    return row?.status==='paid'&&row.event;
+   };
+   async function waitForSignedCapture(signal,seconds){
+    for(let i=0;i<seconds;i++){
+     if(await signedCapture())return;
+     await delay(1000,null,{signal});
+    }
+    throw Error('No signed Stripe callback recorded before any status refresh');
+   }
    const {quote}=await req(c,buyer,{action:'quote',...selection});
    const order=await req(p,buyer,{action:'create',id,expected:quote.token,...selection});
    const u=new URL(order.url);assert.match(u.pathname,/^\/(?:c|g)\/pay\/cs_test_/);assert.equal(u.origin,'https://checkout.stripe.com');
@@ -144,6 +157,14 @@ export async function assertRealStripeSandbox({root,publicPool,providerPool,buye
     await target.getByRole('button',{name:/^pay(?:\s|$)/i}).last().click({timeout:15000});
     if(declined){
      await target.getByText(/card (was |has been )?declined|karte wurde abgelehnt/i).first().waitFor({timeout:45000});
+    }else if(relay){
+     // Buyer navigation back from Stripe is useful UX, not payment proof.
+     // A confirmed order must also work if Stripe's redirect is delayed.
+     const browserWait=new AbortController();
+     try{
+      await Promise.any([page.waitForURL('https://easyshop-qa.invalid/**',{timeout:45000}),
+       waitForSignedCapture(browserWait.signal,45)]);
+     }finally{browserWait.abort();}
     }else{
      await page.waitForURL('https://easyshop-qa.invalid/**',{timeout:45000});
     }
@@ -165,14 +186,7 @@ export async function assertRealStripeSandbox({root,publicPool,providerPool,buye
     return;
    }
    if(relay){
-    for(let i=0;;i++){
-     const {rows:[row]}=await root.query(
-      'SELECT status, EXISTS (SELECT 1 FROM shop.stripe_checkout_events WHERE checkout_id=$1 AND provider_mode=$2) AS event FROM shop.stripe_order_attempts WHERE checkout_id=$1',
-      [id,'sandbox']);
-     if(row?.status==='paid'&&row.event)break;
-     if(i>=40)throw Error('No signed Stripe callback recorded before any status refresh');
-     await delay(1000);
-    }
+    await waitForSignedCapture(undefined,41);
     log('Signed Stripe callback marked order paid without any buyer status refresh');
    }else assert.equal((await req(p,buyer,{action:'status',id})).state,'paid');
    const orderDetail=(await req(c+'?id='+id,buyer)).order;
@@ -224,7 +238,8 @@ export async function assertRealStripeSandbox({root,publicPool,providerPool,buye
    await req(engagement,buyer,review,403);
    await req(c,outsider,{action:'fulfill',id,status:'preparing',role:'seller'},404);
    for(const status of ['preparing','shipped']){
-    await req(c,seller,{action:'fulfill',id,status,role:'seller',...(status==='shipped'?{tracking:'SANDBOX-FIXTURE'}:{})});
+    const updated=await req(c,seller,{action:'fulfill',id,status,role:'seller'});
+    if(status==='shipped')assert.equal(updated.order.stripeDelivery.stage,'ready_for_pickup');
    }
    await req(c,founder,{action:'fulfill',id,status:'delivered',role:'admin'});
    await req(engagement,buyer,review,403);

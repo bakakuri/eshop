@@ -309,3 +309,5 @@ body:has(.shop-gallery-dialog[open]) .se-detail-polished{overflow:hidden}
 .se-detail-practical [data-se-detail-tools]{min-width:0;grid-column:1/-1}
 .phone .se-detail-practical .ref-related-head{margin-top:12px}
 .phone .se-detail-practical .ref-related-products{padding-top:2px}
+.phone .se-detail-dock.se-purchase-bar>a.se-checkout-trial-link{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;width:100%;min-height:44px;padding:7px;border-radius:12px;color:#fff;text-decoration:none;text-align:center;line-height:1.22;font-size:clamp(.65rem,3vw,.84rem);font-weight:750}
+.phone .se-detail-dock.se-purchase-bar>a.se-checkout-trial-link:focus-visible{outline:2px solid #6f2aae;outline-offset:3px}

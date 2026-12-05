@@ -58,11 +58,11 @@ try {
  assert.match(orderId,/^[0-9a-f-]{36}$/);
  await page.goto(root+'/#/stripe-return?order='+orderId+'&success=true');
  await page.getByRole('heading',{name:'Stripe-ის პასუხს ვამოწმებთ'}).waitFor();
- assert.equal(await page.getByText('Stripe-მა სატესტო გადახდა დაადასტურა').count(),0);
+ assert.equal(await page.getByRole('heading',{name:'გადახდა დადასტურებულია'}).count(),0);
  status='paid';
  await page.getByRole('button',{name:'სტატუსის განახლება'}).click();
- await page.getByRole('heading',{name:'Stripe-მა სატესტო გადახდა დაადასტურა'}).waitFor();
- assert.equal(await page.getByRole('link',{name:'შეკვეთის ნახვა'}).getAttribute('href'),'#/demo-order?id='+orderId+'&role=buyer');
+ await page.getByRole('heading',{name:'გადახდა დადასტურებულია'}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'შეკვეთისა და მიწოდების ნახვა'}).getAttribute('href'),'#/demo-order?id='+orderId+'&role=buyer');
  for(const path of ['checkout','checkout-card','stripe-return']){
   await page.goto(root+'/?provider=off#/'+path);
   await page.getByRole('heading',{name:'ონლაინ გადახდა ჯერ არ არის ჩართული'}).waitFor();

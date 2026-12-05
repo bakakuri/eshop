@@ -886,9 +886,12 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
  const live=cloud?{revoke(){}}:attachCommunicationSocket(server,pool,auth);return server;
 }
 export function startLocal(){
- const pool=createPool(),port=Number(process.env.PORT||8080);
+ const mode=process.env.ESHOP_STRIPE_MODE||'off';
+ if(!['off','sandbox'].includes(mode))throw Error('Local checkout supports only off or isolated Stripe Sandbox; refusing to start.');
+ const port=Number(process.env.PORT||8080);
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT');
- const isStripeSandbox=process.env.ESHOP_STRIPE_MODE==='sandbox';
+ const isStripeSandbox=mode==='sandbox';
+ const pool=createPool();
  let providerPool=null,worker=null,workerTimer=null,workerRun=null,server;
  if(isStripeSandbox){
   const publicDb=new URL(process.env.DATABASE_URL),privilegedDb=new URL(process.env.ESHOP_STRIPE_PROVIDER_DATABASE_URL);

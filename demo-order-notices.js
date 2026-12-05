@@ -28,13 +28,21 @@
  const date=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?'<time datetime="'+safe(x)+'">'+safe(fmt.format(new Date(x)))+'</time>':'';
  const orderLink=(id,role)=>uuid(id)&&Object.hasOwn(roles,role)?'#/demo-order?id='+encodeURIComponent(id)+'&role='+role:'';
  const feedback=e=>e==='forbidden'?'ეს რიგი მხოლოდ დამფუძნებლისთვისაა.':e==='unauthorized'?'შედი საკუთარ ანგარიშში.':'ვერ ჩაიტვირთა. სცადე ხელახლა.';
- let ui=null,user=null,summary=null,badgeRequest=null,poll=0,last=0;
+ let ui=null,user=null,summary=null,newPayments=0,badgeRequest=null,poll=0,last=0;
  const matching=c=>ui===c&&c?.key===location.hash&&c?.actor===api.state.localUserId;
  const stop=()=>{ui?.ctrl.abort();ui=null;};
  const navNeeded=()=>!!root.querySelector('[data-demo-notice-link]');
  const showBadge=()=>{
   const unread=count(summary);
   for(const a of root.querySelectorAll('[data-demo-notice-link]')){
+   let p=a.querySelector('.se-don-pay-count');
+   if(!newPayments)p?.remove();
+   else {
+    if(!p){p=document.createElement('span');p.className='se-don-pay-count';a.append(p);}
+    const tag=(newPayments>99?'99+':String(newPayments))+' გადახდა';
+    if(p.textContent!==tag)p.textContent=tag;
+    p.setAttribute('aria-label',newPayments+' ახალი გადახდა');
+   }
    let b=a.querySelector('.se-don-count');
    if(!unread){b?.remove();continue;}
    const value=unread>99?'99+':String(unread);
@@ -51,7 +59,7 @@
  function syncActor(){
   const next=api.state.localUserId||null;
   if(user!==next){
-   user=next;summary=null;last=0;
+   user=next;summary=null;newPayments=0;last=0;
    badgeRequest?.abort();badgeRequest=null;showBadge();
   }
  }
@@ -69,7 +77,7 @@
   const ctrl=new AbortController(),actor=user;badgeRequest=ctrl;last=Date.now();
   try{
    const data=await call('summary',{signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(8000)])});
-   if(actor===user&&actor===api.state.localUserId){summary=count(data.unreadReplies);showBadge();}
+   if(actor===user&&actor===api.state.localUserId){summary=count(data.unreadReplies);newPayments=count(data.unreadPayments);showBadge();}
   }catch{}
   finally{if(badgeRequest===ctrl)badgeRequest=null;schedule();}
  }
@@ -81,7 +89,7 @@
    if(!matching(c))return;
    if(c.view==='queue'&&!Array.isArray(data.queue)||c.view==='notices'&&!Array.isArray(data.notices))throw Error('error');
    c.data=data;
-   if(c.view==='notices'&&!archive()){syncActor();summary=count(data.unreadReplies);showBadge();}
+   if(c.view==='notices'&&!archive()){syncActor();summary=count(data.unreadReplies);newPayments=count(data.unreadPayments);showBadge();}
   }catch(e){if(matching(c))c.error=e.message;}
   finally{c.busy=false;if(matching(c))api.render();}
  }
@@ -90,7 +98,7 @@
   const items=data.notices.filter(n=>positive(n.eventId)&&Object.hasOwn(labels,n.kind)&&orderLink(n.orderId,n.role));
   return (data.seenThrough&&items.some(n=>!n.read)?button('ყველას წაკითხულად მონიშვნა','all',Number(data.seenThrough)):'')+
    (items.length?'<ul class="se-don-list">'+items.map(n=>'<li class="se-don-row"'+(!n.read?' data-unread="true"':'')+'><a href="'+
-    orderLink(n.orderId,n.role)+'" class="se-don-main"'+(!n.read?' data-don-open="'+n.eventId+'"':'')+'><strong>'+labels[n.kind]+
+    orderLink(n.orderId,n.role)+'" class="se-don-main"'+(!n.read?' data-don-open="'+n.eventId+'"':'')+'><strong>'+(!archive()&&cardOrders&&n.kind==='payment_paid'?'Stripe-მა გადახდა დაადასტურა':labels[n.kind])+
     '</strong><span>'+roles[n.role]+' · <span class="se-don-order">#'+safe(n.orderId.slice(0,8))+'</span></span></a>'+
     '<div class="se-don-meta">'+date(n.at)+(!n.read?button('წაკითხულად მონიშვნა','read',n.eventId):'')+'</div></li>').join('')+'</ul>':
     '<p class="se-don-empty">ბოლო 90 დღეში შეკვეთის შეტყობინება არ გაქვს.</p>');
