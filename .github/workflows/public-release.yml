@@ -70,9 +70,16 @@ jobs:
         working-directory: backend
       - name: Verify the private backup operator guard
         run: bash scripts/test-private-backup.sh
-      - name: Rehearse a logical database restore
+      - name: Verify the isolated pickup and courier flow
+        run: node backend/test/prelaunch-delivery-smoke.mjs
+      - name: Install age for the synthetic recovery rehearsal
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age
+      - name: Rehearse an encrypted logical database restore
         timeout-minutes: 3
         env:
           ESHOP_RESTORE_DISPOSABLE: 'yes'
+          ESHOP_RESTORE_ENCRYPT_FIXTURE: 'yes'
           ESHOP_RESTORE_CI_CONTAINER: ${{ job.services.postgres.id }}
         run: node backend/test/logical-restore-rehearsal.mjs

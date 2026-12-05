@@ -86,3 +86,22 @@ purchase. The Stripe checkout supports pickup at no delivery charge, does
 not collect a street address for pickup, and asks the shop to confirm pickup
 time/place. After payment the seller prepares the order, marks it ready for
 pickup (without a tracking code), and the buyer can confirm collection.
+
+## Pre-launch sign-off: delivery, returns, and data
+
+Run `node backend/test/prelaunch-delivery-smoke.mjs` for pickup and courier
+logic; add `--main-read-only` to check the published Tbilisi quote and verify
+that payment mode remains off. The public check performs two GETs and never
+records a checkout.
+
+| Item | Require before accepting real orders | Evidence for the isolated rehearsal |
+| --- | --- | --- |
+| Pickup | Confirm pickup point, hours, seller contact, and identity/handover rule for the pilot store. Use one agreed pickup before offering unconfirmed courier coverage. | Seller marks a paid fixture ready, buyer sees "ready for pickup" and confirms collection; tracking code and street address are not required. |
+| Courier | Store confirms the carrier, supported destinations, actual GEL charge, cutoff, working-day estimate, and who resolves delays or loss. Owner checks quote against the agreement before making it available for ordering. | Checkout uses the store's configured rate; unsupported cities fail closed, paid-order rates and estimates do not change with later edits, seller records tracking, and buyer confirms receipt. |
+| Returns | Agree and review the published request window, eligible items, return channel/address, return shipping responsibilities, and the person who receives and inspects items. Do not invent dates, carrier terms, or legal copy. | Buyer requests a result for a specific line and quantity; founder approves or rejects. A provider refund remains pending until verified by Stripe. A failed or duplicate callback does not close a return or add a second ledger entry. A sent item is restocked only after receipt and inspection. |
+| Delivery contacts | Owner approves days after delivery/latest relevant activity, how to handle newly filed or open cases, backup retention with the data owner, and who checks the job. | Purge remains off by default. Stage a synthetic recent and aged delivery, an open dispute, and a pending refund. Verify only eligible contact payloads are removed, while tracking, amounts, and events remain. |
+
+No public test orders, real pickups, courier bookings, or refunds are needed
+for these checks. Don't describe any setting as a confirmed business
+commitment until the store/owner has verified it. This is a technical
+launch checklist and not a customer-facing returns or privacy policy.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
+import {pipeline} from 'node:stream/promises';
 import {createHash,randomBytes} from 'node:crypto';
 import {open,mkdtemp,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -11,6 +12,7 @@ const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex
 const name=value=>'"'+value.replaceAll('"','""')+'"';
 const sourceUrl=new URL(process.env.DATABASE_URL||'invalid:');
 const docker=process.env.ESHOP_RESTORE_CI_CONTAINER;
+const encryptFixture=process.env.ESHOP_RESTORE_ENCRYPT_FIXTURE==='yes';
 if(process.env.ESHOP_DISPOSABLE_DB!=='yes'||process.env.ESHOP_RESTORE_DISPOSABLE!=='yes'||
  sourceUrl.protocol!=='postgresql:'||sourceUrl.hostname!=='127.0.0.1'||!sourceUrl.port||sourceUrl.search||sourceUrl.hash||
  sourceUrl.username!=='eshop_ci'||!sourceUrl.password||!/^\/eshop_(?:release|rehearsal)[a-z0-9_]*$/.test(sourceUrl.pathname)||
@@ -23,18 +25,27 @@ const targetUrl=new URL(sourceUrl);targetUrl.pathname='/'+targetName;
 const admin=new Client({connectionString:sourceUrl.href});
 const startedAt=Date.now();
 let scratch,source,target,created=false;
-function execute(tool,args,files){
+function postgresProcess(tool,args,files){
  // CI uses exactly the PostgreSQL client binaries bundled in its disposable
  // service image; a local rehearsal can provide matching binaries on PATH.
  const options={stdio:files,env:{...process.env,PGPASSWORD:decodeURIComponent(sourceUrl.password),
   PGSSLMODE:'disable',PGCONNECT_TIMEOUT:'5'},timeout:120_000};
  const base=['--host=127.0.0.1','--port='+(docker?'5432':sourceUrl.port),'--username=eshop_ci','--no-password'];
  const invoked=docker?['exec','-i','-e','PGPASSWORD','-e','PGSSLMODE','-e','PGCONNECT_TIMEOUT',docker,tool,...base,...args]:[...base,...args];
+ return spawn(docker?'docker':tool,invoked,options);
+}
+function completed(child,tool){
  return new Promise((resolve,reject)=>{
-  const child=spawn(docker?'docker':tool,invoked,options);
   child.once('error',()=>reject(Error(tool+' unavailable')));
-  child.once('exit',code=>code===0?resolve():reject(Error(tool+' failed')));
+  child.once('close',code=>code===0?resolve():reject(Error(tool+' failed')));
  });
+}
+function execute(tool,args,files){return completed(postgresProcess(tool,args,files),tool);}
+function ageProcess(args,stdio){return spawn('age',args,{stdio,timeout:120_000});}
+async function pipeCommands(left,leftName,right,rightName){
+ try{
+  await Promise.all([completed(left,leftName),completed(right,rightName),pipeline(left.stdout,right.stdin)]);
+ }catch(error){left.kill();right.kill();throw error;}
 }
 async function inspect(client){
  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -91,10 +102,21 @@ async function checkRestoredWorkflow(client){
 }
 try{
  scratch=await mkdtemp(join(tmpdir(),'eshop-ci-recovery-'));
- const archive=join(scratch,'shop.dump');
+ const archive=join(scratch,encryptFixture?'shop.dump.age':'shop.dump');
+ const identity=join(scratch,'rehearsal-identity');
+ let recipient;
+ if(encryptFixture){
+  execFileSync('age-keygen',['-o',identity],{stdio:'ignore',timeout:15000});
+  recipient=execFileSync('age-keygen',['-y',identity],{encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:15000}).trim();
+  assert.match(recipient,/^age1[0-9a-z]+$/,'invalid ephemeral public recipient');
+  assert.equal((await stat(identity)).mode&0o077,0,'ephemeral identity permissions are not private');
+ }
+ const dumpArgs=['--db='+sourceUrl.pathname.slice(1),'--format=custom','--schema=shop'];
  const dump=await open(archive,'wx',0o600);
  try{
-  await execute('pg_dump',['--db='+sourceUrl.pathname.slice(1),'--format=custom','--schema=shop'],['ignore',dump.fd,'ignore']);
+  if(encryptFixture)await pipeCommands(postgresProcess('pg_dump',dumpArgs,['ignore','pipe','ignore']),'pg_dump',
+   ageProcess(['--encrypt','--recipient',recipient],['pipe',dump.fd,'ignore']),'age encrypt');
+  else await execute('pg_dump',dumpArgs,['ignore',dump.fd,'ignore']);
  }finally{await dump.close();}
  const bytes=(await stat(archive)).size;
  assert.ok(bytes>0,'empty logical backup');
@@ -102,8 +124,15 @@ try{
  await admin.query('CREATE DATABASE '+name(targetName)+' TEMPLATE template0');
  created=true;
  const saved=await open(archive,'r');
+ const restoreArgs=['--dbname='+targetName,'--exit-on-error','--single-transaction'];
  try{
-  await execute('pg_restore',['--dbname='+targetName,'--exit-on-error','--single-transaction'],[saved.fd,'ignore','ignore']);
+  if(encryptFixture){
+   const header=Buffer.alloc(22);
+   await saved.read(header,0,header.length,0);
+   assert.equal(header.toString(),'age-encryption.org/v1\n','archive is not an age envelope');
+   await pipeCommands(ageProcess(['--decrypt','--identity',identity],[saved.fd,'pipe','ignore']),'age decrypt',
+    postgresProcess('pg_restore',restoreArgs,['pipe','ignore','ignore']),'pg_restore');
+  }else await execute('pg_restore',restoreArgs,[saved.fd,'ignore','ignore']);
  }finally{await saved.close();}
  source=new Client({connectionString:sourceUrl.href});target=new Client({connectionString:targetUrl.href});
  await Promise.all([source.connect(),target.connect()]);
@@ -112,7 +141,7 @@ try{
  const rows=(key)=>b.tables.find(t=>t.relname===key)?.n||0;
  assert.ok(rows('local_media')>0&&rows('purchase_chat_threads')>0&&rows('demo_commerce_orders')>0);
  await checkRestoredWorkflow(target);
- console.log(JSON.stringify({logicalRestore:true,tables:b.tables.length,rows:b.tables.reduce((n,t)=>n+t.n,0),
+ console.log(JSON.stringify({logicalRestore:true,encrypted:encryptFixture,tables:b.tables.length,rows:b.tables.reduce((n,t)=>n+t.n,0),
   constraints:b.constraints.length,policies:b.protections.length,sequences:b.sequences.length,
   bytes,roleBoundaries:true,elapsedMs:Date.now()-startedAt}));
 }catch(error){
