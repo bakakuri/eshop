@@ -14,6 +14,11 @@ DECLARE base jsonb; sale_count bigint; buyers_count bigint; receipt_count bigint
 BEGIN
  base:=shop.storefront_seller_trust_base(p_product);
  IF base IS NULL THEN RETURN NULL; END IF;
+ -- The public storefront may have no Stripe settlement schema at all.
+ -- Keep the approved legacy trust view available until that schema is installed.
+ IF to_regclass('shop.stripe_order_items') IS NULL OR to_regclass('shop.stripe_order_attempts') IS NULL THEN
+  RETURN base;
+ END IF;
  WITH eligible AS MATERIALIZED (
   SELECT o.id,o.buyer_id,EXISTS(
     SELECT 1 FROM shop.demo_commerce_events e WHERE e.order_id=o.id AND e.kind='receipt_confirmed' AND e.actor_role='buyer'

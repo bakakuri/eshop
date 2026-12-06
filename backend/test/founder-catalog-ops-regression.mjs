@@ -152,8 +152,19 @@ export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool
 }
 
 async function assertProviderVerifiedTrust({root,req,publicPool,store,product}){
+
  assert.equal(process.env.ESHOP_DISPOSABLE_DB,'yes');
  await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"active\"') WHERE id=$1",[product]);
+ const schemaCheck=await root.connect();
+ try{
+  await schemaCheck.query('BEGIN');
+  await schemaCheck.query('ALTER TABLE shop.stripe_order_items RENAME TO stripe_order_items_fixture_hidden');
+  await schemaCheck.query('SET LOCAL ROLE eshop_public_app');
+  const {rows:[result]}=await schemaCheck.query('SELECT shop.storefront_seller_trust($1) trust',[product]);
+  assert.ok(result.trust,'seller trust remains available without the Stripe schema');
+  assert.equal(Object.hasOwn(result.trust,'completedOrders'),false);
+ }finally{await schemaCheck.query('ROLLBACK');schemaCheck.release();}
+
  const path='/api/v1/storefront/seller-trust?productId='+product;
  const synthetic=[];
  const {rows:[owner]}=await root.query('SELECT owner_id AS id FROM shop.seller_stores WHERE id=$1',[store]);
