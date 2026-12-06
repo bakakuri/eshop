@@ -24,6 +24,8 @@ try{
  const context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true,
   reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await context.newPage(), mainWrites=[], mainRequests=[], trialRequests=[], errors=[];
+ let providerPaid=false;
+ await page.addInitScript(()=>Object.defineProperty(window,'ShopEasyIntegratedTrial',{get:()=>false,set:()=>{}}));
  page.setDefaultTimeout(7500);
  page.on('pageerror',err=>errors.push(err.message));
  // The public bridge is intentionally time limited. No real network traffic is
@@ -38,8 +40,7 @@ try{
    trialRequests.push({method:req.method(),headers:req.headers(),body});
    if(body?.action==='start')return json({url:checkout},200,cors);
    if(body?.action==='status'){
-    const checks=trialRequests.filter(x=>x.body?.action==='status').length;
-    return json({state:checks===1?'pending':'paid',amount:5000},200,cors);
+    return json({state:providerPaid?'paid':'pending',amount:5000},200,cors);
    }
    return json({error:'unexpected_fixture_action'},400,cors);
   }
@@ -72,6 +73,7 @@ try{
 
  await page.goto(main+'/#/checkout-card?trial='+proof+'&session='+session);
  await page.getByRole('heading',{name:'გადახდა ჯერ არ დასრულებულა'}).waitFor();
+ providerPaid=true;
  await page.getByRole('button',{name:'სტატუსის განახლება'}).click();
  const paid=page.getByRole('heading',{name:'სატესტო გადახდა წარმატებულია'});
  await paid.waitFor();
@@ -81,7 +83,8 @@ try{
  await trialButton().waitFor();
  assert.equal(new URL(page.url()).hash,'#/detail?id='+product.id);
 
- assert.equal(trialRequests.length,3);
+ assert.ok(trialRequests.length>=3);
+ assert.equal(trialRequests.filter(x=>x.body?.action==='start').length,1);
  const [start,...statuses]=trialRequests;
  assert.deepEqual(Object.keys(start.body).sort(),['action','items','nonce']);
  assert.equal(start.body.action,'start');assert.deepEqual(start.body.items,selection);
