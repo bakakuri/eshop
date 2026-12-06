@@ -36,6 +36,8 @@
   const noCategoryArt='/assets/img/category-placeholder.png';
   const optimizedArtwork=(name,rendition)=>window.ShopEasyPublicStore&&
     /^media\/[a-f0-9]{64}\.png$/.test(name||'')?name+'?rendition='+rendition:name;
+  const publicBannerArtwork=name=>window.ShopEasyPublicStore&&/^(shopping-bags|brand-bags)\.png$/.test(name||'')?
+    'storefront-renditions/'+name.slice(0,-4)+'-v1.webp':optimizedArtwork(name,'banner-v1');
   const categoryArtwork=(name, cls='')=>{
     const art=typeof name==='string'&&/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/.test(name)?name:'category-placeholder.png';
     return photo(optimizedArtwork(art,'card-v1'),cls,'data-category-art loading="lazy" decoding="async"');
@@ -48,6 +50,8 @@
       if(url.searchParams.has('rendition')){
         url.searchParams.delete('rendition');
         target.src=url.href;
+      }else if(target.hasAttribute('data-banner-art')&&/\/storefront-renditions\/(shopping-bags|brand-bags)-v1\.webp$/.test(url.pathname)){
+        target.src=url.pathname.replace('/storefront-renditions/','/').replace('-v1.webp','.png');
       }else if(target.hasAttribute('data-category-art')&&!target.src.endsWith(noCategoryArt)){
         target.src=noCategoryArt;
       }
@@ -1884,7 +1888,7 @@
       '<h2 class="discount">'+safe(slide.discount)+'</h2>'+
       '<p class="ref-hero-sub">'+safe(slide.subline||'')+'</p>'+
       '<button class="pill-cta" type="button" data-act="'+safe(slide.action||'sale')+'">'+safe(slide.cta)+'</button></div>'+
-      photo(optimizedArtwork(slide.image,'banner-v1'),'banner-headphones','data-banner-art loading="eager" fetchpriority="high" decoding="async"')+
+      photo(publicBannerArtwork(slide.image),'banner-headphones','data-banner-art loading="eager" fetchpriority="high" decoding="async"')+
       '<span class="sale-sign"'+(!slide.badge?' hidden':'')+'>'+safe(slide.badge)+'</span>'+
       (promoSlides.length>1?'<button class="ref-arrow ref-arrow-left" data-act="ref-prev" type="button" aria-label="წინა შეთავაზება">‹</button>'+
       '<button class="ref-arrow ref-arrow-right" data-act="ref-next" type="button" aria-label="შემდეგი შეთავაზება">›</button>'+
@@ -2507,7 +2511,7 @@
     const cta=banner.querySelector('.pill-cta');
     cta.textContent=slide.cta;
     cta.dataset.act=slide.action;
-    banner.querySelector('.banner-headphones').src=sourceOf(slide.image);
+    banner.querySelector('.banner-headphones').src=sourceOf(publicBannerArtwork(slide.image));
     const badge=banner.querySelector('.sale-sign');badge.textContent=slide.badge;badge.hidden=!slide.badge;
     document.querySelectorAll('.home-promo-dots button').forEach((el,j)=>{
       el.classList.toggle('on',j===state.promoIndex);
