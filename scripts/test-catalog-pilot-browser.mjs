@@ -103,7 +103,7 @@ try{
   await p.goto(host+'/#/home');
   const card=p.locator('#refHomeProductGrid .se-luxe-card').first();
   await card.waitFor();
-  assert.ok(layout.requests.some(path=>path==='/homepage-categories.css?v=42.19-compact-rails-shopper-ui'));
+  assert.ok(layout.requests.some(path=>new URL(path,host).pathname==='/homepage-categories.css'));
   await p.waitForFunction(()=>{const el=document.querySelector('.ref-home-intro');return el&&getComputedStyle(el).borderTopLeftRadius==='16px';});
   const photo=card.locator('.ref-product-png');
   assert.equal(await photo.evaluate(el=>getComputedStyle(el).objectFit),'contain');

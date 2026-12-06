@@ -237,3 +237,31 @@
 .phone > :is(.ref-categories,.tree-browse,.ref-results) .ref-categories-heading-text h1[tabindex="-1"]:focus{
   outline:none;
 }
+
+/* Recover in the same view rather than losing a search, variant or cart. */
+.se-catalog-recovery {
+  display: grid;
+  justify-items: center;
+  gap: .75rem;
+  padding: 1.125rem .875rem;
+  margin: .75rem 0;
+  border: 1px solid #e8dcf3;
+  border-radius: 1rem;
+  background: #f9f4fe;
+  text-align: center;
+  color: #38234e;
+}
+.se-catalog-recovery p { margin: 0; overflow-wrap: anywhere; }
+.se-catalog-retry {
+  min-height: 44px;
+  max-width: 100%;
+  padding: .5rem 1rem;
+  border: 0;
+  border-radius: .75rem;
+  background: #562782;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.se-catalog-retry:focus-visible { outline: 2px solid #562782; outline-offset: 3px; }
