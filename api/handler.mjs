@@ -9,7 +9,7 @@ export default async function handle(req,res){
    if(!hosts.length||!process.env.DATABASE_URL)throw Error('Cloud configuration required');
    const publicCloud=process.env.VERCEL_ENV==='production';
    const ownerPool=publicCloud&&process.env.ESHOP_OWNER_ADMIN_DATABASE_URL?createCloudPool(process.env.ESHOP_OWNER_ADMIN_DATABASE_URL):null;
-   handler=createLocalServer(createCloudPool(process.env.DATABASE_URL),{cloud:true,hosts,publicCloud,ownerPool,stripeOrdersOnly:publicCloud}).listeners('request')[0];
+   handler=createLocalServer(createCloudPool(process.env.DATABASE_URL),{cloud:true,hosts,publicCloud,ownerPool,stripeOrdersOnly:publicCloud,trialConfiguration:publicCloud&&process.env.VERCEL_PROJECT_PRODUCTION_URL==='eshop-five-puce.vercel.app'?{}:null}).listeners('request')[0];
   }
   const u=new URL(req.url,'https://'+req.headers.host);
   const route=req.query?.__route??u.searchParams.get('__route');

@@ -132,6 +132,12 @@ function splitSummary(d,completed=false){
   (completed&&remaining?action('მომდევნო შეკვეთის გაფორმება','next-split',true):'');
 }
 function resumeAfterLogin(){
+ if(window.ShopEasyIntegratedTrial){
+  let pending;try{pending=sessionStorage.getItem('se_trial_login_resume');sessionStorage.removeItem('se_trial_login_resume');}catch{}
+  if(pending==='checkout-card'||/^checkout-card\?trial=[a-f0-9]{64}&session=cs_test_[a-zA-Z0-9]{10,250}$/.test(pending||'')){
+   api.go(pending);return true;
+  }
+ }
  const d=read();
  if(!d?.resume)return false;
  const next=d.resume===demoRoute?demoRoute:'checkout';
@@ -591,7 +597,8 @@ function getMainTest(){
 }
 const currentMainTest=()=>['checkout',demoRoute].includes(route());
 async function mainTrialRequest(payload){
- const result=await fetch(window.ShopEasyTrialCheckout,{method:'POST',credentials:'omit',cache:'no-store',redirect:'error',
+ const integrated=window.ShopEasyIntegratedTrial===true;
+ const result=await fetch(integrated?'/api/v1/account/storefront-rehearsal':window.ShopEasyTrialCheckout,{method:'POST',credentials:integrated?'same-origin':'omit',cache:'no-store',redirect:'error',
    referrerPolicy:'no-referrer',signal:AbortSignal.timeout(24000),
    headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
  const data=await result.json().catch(()=>({}));
@@ -601,9 +608,17 @@ async function mainTrialRequest(payload){
 function mainTestReturn(x){
  if(testReceipt!==x||x.state!=='waiting')return;
  void mainTrialRequest({action:'status',session:x.session,proof:x.proof}).then(d=>{
-  if(!['paid','pending','expired'].includes(d.state)||!Number.isSafeInteger(d.amount)||d.amount<1)throw Error();
+  if(!['paid','pending','expired'].includes(d.state)||!Number.isSafeInteger(d.amount)||d.amount<1||
+    window.ShopEasyIntegratedTrial&&d.state==='paid'&&(!Array.isArray(d.orders)||!d.orders.length||d.orders.some(id=>!uuid(id))))throw Error();
+  if(testReceipt!==x||x.actor!==api.state.localUserId)return;
   Object.assign(x,d);
- }).catch(()=>{x.state='error';}).finally(()=>{if(currentMainTest()&&testReceipt===x)api.render();});
+  if(window.ShopEasyIntegratedTrial&&d.state==='pending'&&(x.checks||0)<3){
+   const delay=[1600,3200,6200][x.checks||0];x.checks=(x.checks||0)+1;
+   x.retry=setTimeout(()=>{
+    if(currentMainTest()&&testReceipt===x&&x.state==='pending'&&x.actor===api.state.localUserId){x.state='waiting';mainTestReturn(x);}
+   },delay);
+  }
+ }).catch(e=>{x.state=e.message==='trial_receipt_not_found'?'unlinked':e.message==='trial_provider_expired'?'expired':'error';}).finally(()=>{if(currentMainTest()&&testReceipt===x)api.render();});
 }
 function mainTestView(){
  const d=getMainTest();
@@ -613,13 +628,18 @@ function mainTestView(){
  const proof=params.get('trial'),session=params.get('session');
  const shell=(title,body)=>'<main class="screen has-nav se-real-checkout">'+api.referenceCompactHeading(title,back)+body+'</main>';
  const backLink='<a class="btn btn-white" href="#/'+safe(back)+'">'+(id?'პროდუქტზე დაბრუნება':'კალათაში დაბრუნება')+'</a>';
+ const integrated=window.ShopEasyIntegratedTrial===true;
+ if(integrated&&window.ShopEasyAccountLoading)return shell('გადახდა','<p role="status">ანგარიში მოწმდება…</p>');
+ if(integrated&&!api.state.localUserId)return shell('გადახდა','<section class="se-co-card"><h2>შედი შეკვეთის გასაფორმებლად</h2><p>შეკვეთა შენს ანგარიშში გამოჩნდება. რეალური თანხა არ ჩამოგეჭრება.</p><button class="btn btn-purple" type="button" data-main-test="login">ანგარიშში შესვლა</button>'+backLink+'</section>');
  if(/^[a-f0-9]{64}$/.test(proof||'')&&/^cs_test_[a-zA-Z0-9]{10,250}$/.test(session||'')){
-  if(testReceipt?.session!==session||testReceipt?.proof!==proof){
-   testReceipt={session,proof,state:'waiting'};const x=testReceipt;queueMicrotask(()=>mainTestReturn(x));
+  if(testReceipt?.session!==session||testReceipt?.proof!==proof||testReceipt?.actor!==api.state.localUserId){
+   testReceipt={session,proof,actor:api.state.localUserId,state:'waiting'};const x=testReceipt;queueMicrotask(()=>mainTestReturn(x));
   }
-  const r=testReceipt, headings={waiting:'გადახდას ვამოწმებთ',pending:'გადახდა ჯერ არ დასრულებულა',paid:'სატესტო გადახდა წარმატებულია',expired:'გადახდის სესია დასრულდა',error:'სტატუსის შემოწმება ვერ მოხერხდა'};
+  const r=testReceipt, headings={waiting:'გადახდას ვამოწმებთ',pending:'გადახდა ჯერ არ დასრულებულა',paid:'სატესტო გადახდა წარმატებულია',expired:'გადახდის სესია დასრულდა',error:'სტატუსის შემოწმება ვერ მოხერხდა',unlinked:'ამ ანგარიშზე შეკვეთა ვერ მოიძებნა'};
   return shell('სატესტო გადახდა','<section class="se-co-card se-pay-receipt" aria-live="polite"><span>Stripe Sandbox</span><h2>'+headings[r.state]+'</h2>'+
-   (r.state==='paid'?'<p><strong>'+safe(money(r.amount,'GEL'))+'</strong> · თანხა არ ჩამოჭრილა და რეალური შეკვეთა არ შექმნილა.</p>':'<p>ნამდვილი მარაგი და კალათა არ შეცვლილა.</p>')+
+   (r.state==='paid'?'<p><strong>'+safe(money(r.amount,'GEL'))+'</strong> · '+(integrated?'შეკვეთა მიღებულია. მაღაზიასა და ადმინს გაეგზავნათ შეტყობინება. თანხა არ ჩამოჭრილა.':'თანხა არ ჩამოჭრილა და რეალური შეკვეთა არ შექმნილა.')+'</p>'+
+    (integrated?'<a class="btn btn-purple" href="#/orders">ჩემი შეკვეთები</a>':''):
+    r.state==='unlinked'?'<p>გამოიყენე ის ანგარიში, რომლითაც გადახდა დაიწყე. წინა ვერსიაში გაკეთებული საცდელი გადახდები შეკვეთად არ ითვლება.</p>':'<p>ნამდვილი მარაგი და კალათა არ შეცვლილა.</p>')+
    (['pending','error'].includes(r.state)?'<button class="btn btn-purple" type="button" data-main-test="refresh">სტატუსის განახლება</button>':'')+backLink+'</section>');
  }
  if(!d)return shell('სატესტო გადახდა','<section class="se-co-card"><h2>ჯერ აირჩიე პროდუქტი</h2><p>გახსენით პროდუქტი ან მონიშნეთ ნივთები კალათაში.</p>'+backLink+'</section>');
@@ -639,8 +659,14 @@ function mainTestView(){
 }
 root.addEventListener('click',async e=>{
  const action=e.target.closest?.('[data-main-test]')?.dataset.mainTest;
- if(!currentMainTest()||!window.ShopEasyTrialCheckout||!action)return;
- if(action==='refresh'&&testReceipt){testReceipt.state='waiting';mainTestReturn(testReceipt);api.render();return;}
+ if(!currentMainTest()||!(window.ShopEasyTrialCheckout||window.ShopEasyIntegratedTrial)||!action)return;
+ if(action==='login'){
+  const q=new URLSearchParams(location.hash.split('?')[1]||''),trial=q.get('trial'),session=q.get('session');
+  const next=/^[a-f0-9]{64}$/.test(trial||'')&&/^cs_test_[a-zA-Z0-9]{10,250}$/.test(session||'')?demoRoute+'?trial='+trial+'&session='+session:demoRoute;
+  try{sessionStorage.setItem('se_trial_login_resume',next);}catch{}
+  api.go('login');return;
+ }
+ if(action==='refresh'&&testReceipt){clearTimeout(testReceipt.retry);testReceipt.state='waiting';mainTestReturn(testReceipt);api.render();return;}
  const d=getMainTest();
  if(action!=='start'||!d||testBusy)return;
  testBusy=true;testError='';api.render();
@@ -649,10 +675,14 @@ root.addEventListener('click',async e=>{
   const u=new URL(result.url);
   if(u.origin!=='https://checkout.stripe.com'||u.username||u.password||!/^\/(?:c|g)\/pay\/cs_test_[A-Za-z0-9]+$/.test(u.pathname))throw Error();
   if(currentMainTest()&&testDraft===d){d.nonce=crypto.randomUUID();try{sessionStorage.setItem(mainTestKey,JSON.stringify(d));}catch{}location.assign(u.href);}
- }catch(e){testError=e.message==='test_invalid_selection'?'ფასი, ვარიანტი ან მარაგი შეიცვალა. დაბრუნდი და გადაამოწმე.':'Stripe ვერ გაიხსნა. სცადე ხელახლა.';}
+ }catch(e){
+  if(window.ShopEasyIntegratedTrial){d.nonce=crypto.randomUUID();try{sessionStorage.setItem(mainTestKey,JSON.stringify(d));}catch{}}
+  testError=['trial_selection_changed','test_invalid_selection'].includes(e.message)?'ფასი, ვარიანტი ან მარაგი შეიცვალა. დაბრუნდი და გადაამოწმე.':
+   e.message==='trial_provider_expired'?'საცდელი გადახდის სერვისის ვადა ამოიწურა.':e.message==='trial_rate_limit'?'ცოტა ხანში სცადე ხელახლა.':'გადახდის გვერდი ვერ გაიხსნა. სცადე ხელახლა.';
+ }
  finally{testBusy=false;if(currentMainTest())api.render();}
 });
-const useMainTest=cardOrders&&!useStripe&&!!window.ShopEasyTrialCheckout;
+const useMainTest=cardOrders&&!useStripe&&Boolean(window.ShopEasyTrialCheckout||window.ShopEasyIntegratedTrial);
 api.views.checkout=useMainTest?mainTestView:cardOrders?fillCard:fill;
 api.views[demoRoute]=useMainTest?mainTestView:fillCard;
 window.ShopEasyCheckout={begin,resumeAfterLogin};

@@ -1,3 +1,4 @@
+import {storefrontRehearsal,rehearsalOrigin} from '../cloud/storefront-rehearsal.mjs';
 import {businessLogistics} from '../cloud/business-logistics.mjs';
 import {businessB2B} from '../cloud/business-b2b.mjs';
 import {businessRewards} from '../cloud/business-rewards.mjs';
@@ -121,7 +122,7 @@ function allowedRequestQuery(search,transport,fields){
  }
  return out;
 }
-export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null,requireOrderTerms=publicCloud,allowLegacyOrderCreation=false,stripeCheckout=null,stripeOrdersOnly=Boolean(stripeCheckout)}={}){
+export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,ownerPool=null,requireOrderTerms=publicCloud,allowLegacyOrderCreation=false,stripeCheckout=null,stripeOrdersOnly=Boolean(stripeCheckout),trialConfiguration=null}={}){
  if(stripeCheckout&&(!publicCloud||!stripeCheckout.provider||stripeCheckout.provider.mode!=='sandbox'||!ownerPool))
   throw Error('Only isolated Stripe sandbox checkout is enabled in this phase.');
  const stripe=state=>createStripeOrderService({provider:stripeCheckout.provider,
@@ -132,6 +133,16 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
  const ownerStoreInbox=publicCloud&&ownerPool?founderStoreInbox(ownerPool):null;
  const ownerBanners=publicCloud&&ownerPool?bannerAdmin(ownerPool):null,publicBanners=publicCloud?storefrontBanners(pool):null;
  const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool,{publicCloud}),orders=localOrders(pool,{publicCloud}),admin=localAdmin(pool,{mediaMaxBytes:cloud?2900000:8388608}),marketplace=localMarketplace(pool,{publicCloud}),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true,publicCloud}).listeners('request')[0];
+ const trial=trialConfiguration&&publicCloud&&ownerPool&&!stripeCheckout?storefrontRehearsal(pool,ownerPool,trialConfiguration):null;
+ let trialReadyUntil=0;
+ const trialAvailable=async origin=>{
+  if(!trial||origin!==(trialConfiguration.origin||rehearsalOrigin))return false;
+  if(Date.now()>trialReadyUntil){
+   if(!await trial.ready())return false;
+   trialReadyUntil=Date.now()+60_000;
+  }
+  return true;
+ };
  const server=createServer(async(req,res)=>{
   const host=req.headers.host||'';
   if(cloud?!hosts.includes(host):!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))return json(res,403,{error:'host_not_allowed'});
@@ -633,9 +644,20 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const result=await stripeOrderFinance(pool,user,q,{providerMode:stripeCheckout?.provider?.mode??null});
     return json(res,200,result,privateResponse);
    }
+   if(path==='/api/v1/account/storefront-rehearsal'){
+    if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'POST',...privateResponse});
+    if(req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
+    const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const user=await auth.me(token);if(!user)return json(res,401,{error:'unauthorized'},privateResponse);
+    if(!await trialAvailable(origin))return json(res,503,{error:'trial_unavailable'},privateResponse);
+    const body=await readJson(req,8192);
+    if(!['start','status'].includes(body.action))return json(res,400,{error:'trial_invalid_action'},privateResponse);
+    const result=await trial[body.action==='start'?'start':'finish'](user,body);
+    return json(res,200,result,privateResponse);
+   }
    if(path==='/api/v1/stripe/mode'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},privateResponse);
-    return json(res,200,{mode:stripeCheckout?'sandbox':'off'},privateResponse);
+    return json(res,200,{mode:stripeCheckout?'sandbox':'off',...((await trialAvailable(origin))?{rehearsal:true}:{})},privateResponse);
    }
    if(path==='/api/v1/stripe/webhook'){
     if(!stripeCheckout)return json(res,404,{error:'not_found'},privateResponse);
@@ -681,6 +703,11 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      return json(res,200,{...order,providerOutcome},privateResponse);
     }
     if(stripeOrdersOnly&&path.endsWith('/local-commerce')){
+     const qTrial=allowedRequestQuery(url.searchParams,req.query,['id','role','before','beforeId','view']);
+     if(qTrial.get('view')===null&&await trialAvailable(origin)){
+      const sim=await trial.commerce(user,qTrial,body);
+      if(sim)return json(res,200,sim,privateResponse);
+     }
      if(!stripeCheckout&&body&&!['quote','message','cancel'].includes(body.action))
       return json(res,409,{error:'stripe_provider_required'},privateResponse);
      const checkoutQuery=allowedRequestQuery(url.searchParams,req.query,['id','role','before','beforeId','view','returnEvidence']);
@@ -700,6 +727,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     const query=allowedRequestQuery(url.searchParams,req.query,review?['productId']:notices?['view','archive']:['id','role','before','beforeId']);
     if(notices&&stripeOrdersOnly){
      const isArchive=query.get('archive')==='1';query.delete('archive');
+     if(!isArchive&&await trialAvailable(origin))return json(res,200,await trial.notices(user,query,body),privateResponse);
      return json(res,200,await demoOrderNotices(pool,user,query,body,
        {providerScope:isArchive?(stripeCheckout?'archive':null):(stripeCheckout?'stripe':'off')}),privateResponse);
     }

@@ -74,7 +74,7 @@
   return fallback[glyph]?'<span class="se-command-glyph" aria-hidden="true">'+fallback[glyph]+'</span>':
    '<span class="se-command-glyph" aria-hidden="true"><img src="/assets/icons/'+(assets.has(glyph)?glyph:'grid')+'-purple.png" alt="" width="24" height="24"></span>';
  };
- const link=(href,label,outline=false)=>'<a class="btn se-command-button '+(outline?'btn-white':'btn-purple')+'" data-kind="'+(outline?'secondary':'primary')+'" href="#/'+esc(href)+'">'+esc(label)+'</a>';
+ const link=(href,label,outline=false)=>'<a class="btn se-command-button '+(outline?'btn-white':'btn-purple')+'" data-kind="'+(outline?'secondary':'primary')+'" href="#/'+esc(href)+'"'+(href==='order-notifications'?' data-demo-notice-link':'')+'>'+esc(label)+'</a>';
  const control=(name,label,disabled=false)=>'<button type="button" class="btn btn-white se-command-button" data-admin-command="'+esc(name)+'"'+(disabled?' disabled':'')+'>'+esc(label)+'</button>';
  const note=(text,tone='neutral',role='')=>'<p class="se-command-notice" data-tone="'+tone+'"'+(role?' role="'+role+'"':'')+'>'+esc(text)+'</p>';
  const section=(title,body,hint='',extra='')=>'<section class="se-command-section'+(extra?' '+extra:'')+'"><header class="se-command-section-head"><div><h2>'+esc(title)+'</h2>'+
@@ -112,10 +112,11 @@
   return true;
  }
  function modeOf(c){return c.entries.mode?.data?.mode??null;}
+ const rehearsal=c=>c.entries.mode?.data?.rehearsal===true;
  function makeData(c,type,data,cursor){
   if(type==='mode'){
    if(!['off','sandbox','live'].includes(data?.mode))throw Error('invalid_response');
-   return {mode:data.mode};
+   return {mode:data.rehearsal===true&&data.mode==='off'?'sandbox':data.mode,rehearsal:data.rehearsal===true&&data.mode==='off'};
   }
   if(type==='finance'){
    if(data?.provider!=='stripe'||data.view!=='admin'||data.mode!==modeOf(c)||data.report?.currency!=='GEL'||
@@ -150,7 +151,7 @@
   if(area==='readiness')wants.push('readiness');
   if(mode==='sandbox'||mode==='live'){
    if(area==='overview'||area==='orders')wants.push('orders');
-   if(area==='payments')wants.push('finance');
+   if(area==='payments'&&!rehearsal(c))wants.push('finance');
   }
   return wants;
  }
@@ -200,7 +201,7 @@
   const e=entry(c,'mode'),mode=modeOf(c);
   if(e.error)return note('Stripe-ის მდგომარეობა ვერ შემოწმდა. განახლების შემდეგ სცადე ხელახლა.','error','alert');
   if(!mode)return note('Stripe-ის მდგომარეობა მოწმდება…','neutral','status');
-  const [title,copy,tone]=modeText[mode];
+  const [title,copy,tone]=rehearsal(c)?['საცდელი ანგარიშსწორება','შეკვეთის ეტაპები მუშაობს ჩვეულებრივ. თანხა არ ჩამოიჭრება და მარაგი არ იცვლება.','wait']:modeText[mode];
   return '<aside class="se-command-notice" aria-label="გადახდის რეჟიმი" data-tone="'+tone+'"><strong>'+esc(title)+'</strong><p>'+esc(copy)+'</p></aside>';
  }
  const unavailable=(e,noun)=>note(e.error==='forbidden'?'ამ მონაცემებზე წვდომა ვერ დადასტურდა.':noun+' ვერ ჩაიტვირთა. განაახლე და სცადე ხელახლა.','error','alert');
@@ -215,7 +216,7 @@
     '<div class="se-command-metrics">'+cards.map(([key,title])=>metric(title,number(records.filter(r=>rowMatches(r,key)).length),orderViewLink(key))).join('')+'</div>'+
     '<p class="se-command-caption">რაოდენობა ითვლება შეკვეთების ჩატვირთულ პირველ გვერდზე.</p>';
   return section('მოქმედებები შეკვეთებზე',summary+'<div class="se-command-actions">'+link(route('orders'),'ონლაინ შეკვეთები')+
-    link(route('payments'),'ფინანსები',true)+'</div>','მომზადება, გატანა, დაბრუნებები და დავები')+
+    link(route('payments'),'ფინანსები',true)+link('order-notifications','შეკვეთის შეტყობინებები',true)+'</div>','მომზადება, გატანა, დაბრუნებები და დავები')+
    section('ყოველდღიური მართვა',links([team[0],mainCatalog[0],mainCatalog[1],team[5],operations[0],operations[3],
     ['გაშვების მზაობა','მარაგი, გატანა და დაბრუნების მოდული',route('readiness'),'eye']]));
  }
@@ -229,7 +230,7 @@
   const what=uuid(o.id)&&'#/'+('demo-order?'+new URLSearchParams({id:o.id,role:'admin'}));
   const meta=[orderNo(o.id).slice(0,16),date(o.createdAt),o.delivery==='pickup'?'გატანა':o.delivery==='courier'?'კურიერი':''].filter(Boolean).join(' · ');
   return '<li class="se-command-row"><a href="'+esc(what)+'" class="se-command-row-link"><span><strong>'+esc(orderTitle(o))+'</strong><small>'+esc(meta)+'</small></span>'+
-   '<strong>'+esc(o.currency==='GEL'?money(o.totalMinor):'—')+'</strong></a><div class="se-command-statuses">'+pill(payment,tone)+
+   '<strong>'+esc(o.currency==='GEL'?money(o.totalMinor):'—')+'</strong></a><div class="se-command-statuses">'+pill(o.rehearsal?'საცდელი გადახდა დადასტურებულია':payment,tone)+
    (fulfillment?pill(fulfillment,o.fulfillmentStatus==='delivered'?'good':'neutral'):'')+
    (rowMatches(o,'late')?pill('გატანის ვადა გავიდა','wait'):'')+(rowMatches(o,'returns')?pill('დაბრუნება განსახილველია','wait'):'')+
    (rowMatches(o,'disputes')?pill('ღია დავა','error'):'')+'</div></li>';
@@ -255,11 +256,11 @@
      e.data.next?'ამ გვერდზე ამ რეჟიმის შეკვეთები არ ჩანს. შეგიძლია შემდეგი გვერდი ჩატვირთო.':'ამ რეჟიმში ჯერ შეკვეთა არ არის.','neutral','status'))+
    '<p class="se-command-caption" role="status">ნაჩვენებია '+number(matching.length)+' · ჩატვირთულია '+number(records.length)+'</p>'+
    (e.data.next?control('more',e.busy?'იტვირთება…':'შემდეგი გვერდის ჩატვირთვა',e.busy):'');
-  return section('ონლაინ შეკვეთები',content+actions,'გადახდა და თანხის დაბრუნება Stripe-ის დადასტურებით იცვლება.');
+  return section('ონლაინ შეკვეთები',content+actions,rehearsal(c)?'აქ ჩანს დადასტურებული შეკვეთები და მათი მიმდინარე ეტაპები.':'გადახდა და თანხის დაბრუნება Stripe-ის დადასტურებით იცვლება.');
  }
  function finance(c){
   const e=entry(c,'finance'),mode=modeOf(c);
-  const body=e.error?unavailable(e,'ფინანსური ანგარიში'):mode==='off'?note('Stripe ახლა გამორთულია. გამორთულ რეჟიმში გადახდების ჯამები არ ითვლება.'):
+  const body=rehearsal(c)?note('საცდელი შეკვეთები ფინანსურ ანგარიშში არ ითვლება.'):e.error?unavailable(e,'ფინანსური ანგარიში'):mode==='off'?note('Stripe ახლა გამორთულია. გამორთულ რეჟიმში გადახდების ჯამები არ ითვლება.'):
    !mode?note('ანგარიში Stripe-ის რეჟიმის დადასტურების შემდეგ გამოჩნდება.'):
    !e.data?note('Stripe-ის ფინანსური ანგარიში იტვირთება…','neutral','status'):
     '<div class="se-command-metrics">'+fundMetrics.map(([key,t])=>metric(t,key.endsWith('Minor')?money(e.data.report[key]):number(e.data.report[key]))).join('')+'</div>';

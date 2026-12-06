@@ -20,7 +20,7 @@
  const since=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(x)&&Number.isFinite(Date.parse(x));
  const trimTitle=x=>typeof x==='string'?Array.from(x.trim()).slice(0,200).join(''):'';
  const formatPrice=(amount,currency)=>currency==='GEL'&&Number.isSafeInteger(amount)&&amount>=0?lari.formatToParts(amount/100).map(part=>part.type==='currency'?'₾':part.value).join(''):'—';
- const routeLink=(route,title,primary=false)=>'<a class="se-command-button"'+(primary?' data-kind="primary"':'')+' href="#/'+s(route)+'">'+s(title)+'</a>';
+ const routeLink=(route,title,primary=false)=>'<a class="se-command-button"'+(primary?' data-kind="primary"':'')+' href="#/'+s(route)+'"'+(route==='order-notifications'?' data-demo-notice-link':'')+'>'+s(title)+'</a>';
  const glyph=(name)=>'<img src="/assets/icons/'+s(name)+'-purple.png" alt="" width="24" height="24" loading="lazy">';
  const tool=(route,title,body,icon)=>'<a class="se-command-tool" href="#/'+s(route)+'">'+
   '<span class="se-command-tool-icon">'+glyph(icon)+'</span><span><strong>'+s(title)+'</strong><small>'+s(body)+'</small></span><i aria-hidden="true">›</i></a>';
@@ -44,7 +44,7 @@
   return {
    id:o.id,title,createdAt:o.createdAt,currency:o.currency,totalMinor:o.totalMinor,
    paymentStatus:o.paymentStatus,fulfillmentStatus:o.fulfillmentStatus,delivery:o.delivery,pendingReturn:o.pendingReturn===true,
-   disputeStatus:o.disputeStatus,cardDisputeActive:o.cardDisputeActive===true,stripeMode:o.stripeMode,
+   disputeStatus:o.disputeStatus,cardDisputeActive:o.cardDisputeActive===true,stripeMode:o.stripeMode,rehearsal:o.rehearsal===true,
    pickupState:label(pickupLabels,o.stripePickup?.state,'')&&o.stripePickup.state||'',itemCount:items.length
   };
  }
@@ -66,7 +66,7 @@
    (o.pickupState?pill(pickupLabels[o.pickupState],o.pickupState==='overdue'?'bad':'wait'):'')+
    (o.pendingReturn?pill('დაბრუნება განხილვაშია','wait'):'')+
    (o.disputeStatus==='open'||o.cardDisputeActive?pill('ღია დავა','bad'):'')+
-   (o.stripeMode==='sandbox'?pill('Stripe Sandbox','neutral'):'')+'</div>'+
+   (o.stripeMode==='sandbox'?pill(o.rehearsal?'საცდელი გადახდა':'Stripe Sandbox','neutral'):'')+'</div>'+
    routeLink('demo-order?id='+encodeURIComponent(o.id)+'&role=seller','შეკვეთის დეტალები')+'</li>';
  }
  let current=null;
@@ -92,8 +92,9 @@
    const d=more?{mode:c.mode}:await json('/api/v1/stripe/mode',signal);
    if(!stripeModes.has(d.mode))throw Error('unavailable');
    if(!valid(c))return;
-   c.mode=d.mode;
-   if(d.mode==='off'){c.orders=[];c.next=null;c.loaded=true;return;}
+   if(!more)c.rehearsal=d.mode==='off'&&d.rehearsal===true;
+   c.mode=c.rehearsal?'sandbox':d.mode;
+   if(c.mode==='off'){c.orders=[];c.next=null;c.loaded=true;return;}
    const q=new URLSearchParams({role:'seller'});
    if(more){q.set('before',c.next.before);q.set('beforeId',c.next.beforeId);}
    const data=await json('/api/v1/account/local-commerce?'+q,signal);
@@ -113,7 +114,7 @@
   }finally{c.busy=false;paint(c,manual?(more?'more':'refresh'):'');}
  }
  function modeCard(c){
-  const content=c.mode==='sandbox'?'Stripe-ის სატესტო რეჟიმი ჩართულია. რეალური თანხა არ ჩამოიჭრება და არ ჩაირიცხება.':
+  const content=c.rehearsal?'შეკვეთები ჩვეულებრივ ჩანს. მხოლოდ გადახდა და მიწოდებაა საცდელი, თანხა არ იჭრება.':c.mode==='sandbox'?'Stripe-ის სატესტო რეჟიმი ჩართულია. რეალური თანხა არ ჩამოიჭრება და არ ჩაირიცხება.':
    c.mode==='live'?'ნაჩვენებია Stripe-ის დადასტურებული გადახდები.':'საჯარო საიტზე ონლაინ გადახდა გამორთულია. პროდუქტის გვერდზე ცალკე საცდელი გადახდა ამ მაღაზიის შეკვეთას არ ქმნის.';
   return !c.mode?(c.error?'':status('გადახდის რეჟიმი მოწმდება…')):status(content,c.mode==='live'?'good':c.mode==='sandbox'?'wait':'neutral');
  }
@@ -205,7 +206,7 @@
    tool('shop-operations?tab=stock','მარაგი','თავისუფალი და დაჯავშნილი რაოდენობა, შევსება და ისტორია','grid')+
    tool('seller-taxonomy-requests','კატეგორიისა და ბრენდის მოთხოვნები','გაგზავნილი მოთხოვნების სტატუსი','info')+
    tool('seller-stripe-finance','Stripe-ის ფინანსები','გადახდები, თანხის დაბრუნება და მაღაზიის გამოთვლილი წილი','credit-card')+
-   (c.mode==='sandbox'?tool('seller-stripe-store-rewards','კუპონები და კრედიტი','Stripe შეკვეთებზე მოქმედი შეთავაზებები','gift'):'')+
+   (c.mode==='sandbox'&&!c.rehearsal?tool('seller-stripe-store-rewards','კუპონები და კრედიტი','Stripe შეკვეთებზე მოქმედი შეთავაზებები','gift'):'')+
    tool('shop-operations?tab=hours','სამუშაო საათები','საჯარო განრიგის მართვა','clock')+
    tool('shop-operations?tab=staff','გუნდი','თანამშრომლების წვდომის მართვა','user')+
    '</div></section>'+advanced(c,store)+'</div>'+
