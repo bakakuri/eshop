@@ -55,6 +55,7 @@
   return '<span class="se-dco-pill" data-tone="'+tone+'">'+safe(label)+'</span>';
  }
  function marks(o){
+  if(o.rehearsal)return '<div class="se-dco-badges">'+badge('საცდელი შეკვეთა','neutral')+badge(rehearsalStages[o.fulfillmentStatus]?.[0]||'შეკვეთა მიღებულია',o.fulfillmentStatus==='delivered'?'delivered':'pending')+'</div>';
   const stripePayment={paid:'Stripe-ზე დადასტურებულია',pending:'Stripe-ის გადახდას ელოდება',partially_refunded:'Stripe-ზე ნაწილობრივ დაბრუნებულია',refunded:'Stripe-ზე სრულად დაბრუნებულია'};
   const label=(o.stripeAftercare||o.stripeMode)&&stripePayment[o.paymentStatus]||lookup(payment,o.paymentStatus,'დადასტურების სტატუსი უცნობია');
   const fulfillmentLabel=o.delivery==='pickup'&&o.fulfillmentStatus==='shipped'?'მზადაა გასატანად':
@@ -484,17 +485,48 @@
      '<li><div class="se-dco-document-meta"><strong>'+safe(x.storeName||'მაღაზია '+(i+1))+'</strong><b>'+money(x.totalMinor)+'</b></div>'+
      '<p>'+safe(x.firstItemTitle||'')+'</p>'+marks(x)+'<a href="'+detailLink(x.id,'buyer')+'">შეკვეთის დეტალები</a></li>').join('')+'</ul>'),'orders');
  }
- function rehearsalDelivery(o,role){
+ const rehearsalStages={
+  unfulfilled:['შეკვეთა მიღებულია','მომზადებას ელოდება'],
+  preparing:['მზადდება','მაღაზიამ მომზადება დაიწყო'],
+  shipped:['გაგზავნა მონიშნულია','მიღების დადასტურებას ელოდება'],
+  delivered:['მიღება დადასტურებულია','შეკვეთა დასრულებულია']
+ };
+ const rehearsalEvents={payment_paid:'გადახდა დადასტურდა',fulfillment_preparing:'მომზადება დაიწყო',fulfillment_shipped:'გაგზავნა მონიშნულია',fulfillment_delivered:'მიღება დადასტურდა'};
+ function rehearsalDetail(o,role,workspaceLink){
+  const steps=['მიღებულია','მომზადება','გაგზავნა','ჩაბარება'];
+  const current=Math.max(0,Object.keys(rehearsalStages).indexOf(o.fulfillmentStatus));
+  const [heading,description]=rehearsalStages[o.fulfillmentStatus]||rehearsalStages.unfulfilled;
   const next=role==='seller'?({unfulfilled:'preparing',preparing:'shipped'})[o.fulfillmentStatus]:null;
   const receive=role==='buyer'&&o.fulfillmentStatus==='shipped';
   const action=next?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+btn(next==='preparing'?'მომზადების დაწყება':'გაგზავნის მონიშვნა','purple')+'<p data-dco-status-line role="status"></p></form>':
-   receive?'<form data-dco-form="confirm_receipt">'+btn('ნივთი მივიღე','purple')+'<p data-dco-status-line role="status"></p></form>':'';
-  return section('მიწოდება','<p>ეს მხოლოდ შეკვეთის ეტაპის მონიშვნაა. ნივთი არ იგზავნება.</p>'+action);
- }
- function rehearsalTimeline(o){
-  return section('ეტაპების ისტორია','<ol class="se-dco-history">'+arr(o.events).map(e=>'<li>'+safe(
-   ({payment_paid:'გადახდა დადასტურდა',fulfillment_preparing:'მზადდება',fulfillment_shipped:'გაგზავნა მონიშნულია',
-    fulfillment_delivered:'მიღება დადასტურდა'})[e.kind]||'შეკვეთა განახლდა')+dateTag(e.at)+'</li>').join('')+'</ol>');
+   receive?'<form data-dco-form="confirm_receipt">'+btn('მიღების დადასტურება','purple')+'<p data-dco-status-line role="status"></p></form>':'';
+  const ref=orderNo(o.id).split('-').slice(0,2).join('-');
+  const rows=arr(o.items).map(i=>{
+   const selected=arr(i.selected).map(x=>[x?.label,x?.value||x?.valueId].filter(Boolean).join(': ')).filter(Boolean);
+   const img=i.image&&(!selected.length||i.selectedImage===true)?
+    '<img class="se-dco-line-image" src="'+thumbnail(i.image)+'" alt="" decoding="async">':
+    '<span class="se-dco-trial-item-placeholder" aria-hidden="true"><img src="/assets/icons/package-purple.png" alt=""></span>';
+   return '<li>'+img+'<div><strong>'+safe(i.title||'ნივთი')+'</strong><small>'+
+    [i.sku,...selected].filter(Boolean).map(safe).join(' · ')+'</small></div><span>'+num(i.quantity)+' ც. · '+money(i.unitMinor,o.currency)+'</span></li>';
+  }).join('');
+  const history=arr(o.events).filter(e=>Object.hasOwn(rehearsalEvents,e.kind));
+  return '<div class="se-dco-trial">'+
+   '<aside class="se-dco-trial-note"><strong>საცდელი შეკვეთა</strong><span>თანხა არ ჩამოჭრილა და ნივთი არ გაიგზავნება.</span></aside>'+
+   '<section class="se-dco-journey se-dco-trial-status" data-stage="'+(current===3?'complete':'active')+'" aria-label="შეკვეთის მიმდინარეობა">'+
+    '<div class="se-dco-trial-meta"><b>№ '+safe(ref)+'</b>'+dateTag(o.createdAt)+'</div>'+
+    '<div class="se-dco-journey-head"><div><h2>'+safe(heading)+'</h2><p>'+safe(description)+'</p></div></div>'+
+    '<ol class="se-dco-journey-steps" aria-label="შეკვეთის ეტაპები">'+steps.map((label,i)=>{
+     const done=i<current||current===3,active=i===current;
+     return '<li data-step="'+(done?'done':active?'current':'future')+'"'+(active?' aria-current="step"':'')+'><span aria-hidden="true">'+(done?'✓':i+1)+'</span><b>'+label+'</b></li>';
+    }).join('')+'</ol>'+action+'</section>'+
+   '<div class="se-dco-detail-grid">'+section('შეკვეთის ნივთები',
+    (o.storeName?'<p class="se-dco-trial-store">'+safe(o.storeName)+'</p>':'')+'<ul class="se-dco-items">'+rows+'</ul>'+
+    '<dl class="se-dco-costs">'+cleanRow('ნივთების ფასი',money(o.subtotalMinor,o.currency))+
+    (integer(o.shippingMinor)?cleanRow('მიწოდება',money(o.shippingMinor,o.currency)):'')+
+    cleanRow('შეკვეთის ჯამი',money(o.totalMinor,o.currency))+'</dl>')+
+    section('ეტაპების ისტორია',history.length?'<ol class="se-dco-trial-history">'+history.slice().reverse().map(e=>
+     '<li><span>'+safe(rehearsalEvents[e.kind])+'</span>'+dateTag(e.at)+'</li>').join('')+'</ol>':'<p>ისტორია შეკვეთის განახლებისას გამოჩნდება.</p>')+
+    '</div><div class="se-dco-toolbar">'+workspaceLink+btn('განახლება','white','refresh')+'</div></div>';
  }
  function detail(){
   const {id,role:raw}=context(),role=roleOrBuyer(raw),back=role==='buyer'?'orders':routes[role],title='შეკვეთა';
@@ -506,9 +538,7 @@
   const actual=['buyer','seller','admin','founder'].includes(o?.role)?(o.role==='founder'?'admin':o.role):'';
   const workspace=cardOrders&&o?.stripeMode?(actual==='admin'?'admin-dashboard?area=orders':actual==='seller'?'seller-dashboard?section=orders':''):'';
   const workspaceLink=workspace?'<a class="btn btn-white" href="#/'+workspace+'">სამუშაო რიგში დაბრუნება</a>':'';
-  if(o?.rehearsal)return shell(title,'<aside class="se-dco-info"><strong>საცდელი გადახდა დადასტურებულია</strong><p>თანხა არ ჩამოჭრილა და ნივთი არ დაიჯავშნა.</p></aside>'+
-   '<div class="se-dco-toolbar">'+workspaceLink+btn('განახლება','white','refresh')+'</div>'+status(c)+orderJourney(o,actual)+
-   '<div class="se-dco-detail-grid"><div>'+rehearsalDelivery(o,actual)+receipt(o,actual)+'</div><div>'+rehearsalTimeline(o)+'</div></div>',back);
+  if(o?.rehearsal)return shell(title,status(c)+rehearsalDetail(o,actual,workspaceLink),back);
   return shell(title,(o?.stripeAftercare?stripeIntro(o):intro(cardOrders&&!!o))+'<div class="se-dco-toolbar">'+(o?'<span>'+dateTag(o.createdAt)+'</span>':'<span></span>')+
    workspaceLink+btn('განახლება','white','refresh')+'</div>'+status(c)+
    (o?orderJourney(o,actual)+'<div class="se-dco-detail-grid"><div>'+delivery(o,cardOrders&&!o.stripeAftercare?'':actual)+receipt(o,actual)+

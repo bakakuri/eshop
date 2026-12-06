@@ -52,7 +52,9 @@ async function quote(pool,input){
   used.set(k,qtt);totalByProduct.set(p.id,productQty);
   const g=groups.get(entry.store)||{storeId:entry.store,totalMinor:0,items:[]};
   const item={id:p.id,sku:entry.sku,title:p.title.slice(0,200),quantity:l.quantity,unitMinor:unit,
-   image:(resolved.images||[])[0]||p.image||null,
+   image:resolved.colorPhotoMissing?null:(resolved.images||[])[0]||p.image||null,
+   selectedImage:opts.length>0&&!!(resolved.images||[])[0]&&!resolved.colorPhotoMissing&&
+    ((resolved.match?.images||[]).includes(resolved.images[0])||opts.some(([id,value])=>(p.optionGroups.find(g=>g.id===id)?.imagesByValue?.[value]||[]).includes(resolved.images[0]))),
    selected:opts.map(([id,value])=>({label:p.optionGroups.find(g=>g.id===id)?.label||id,value}))};
   g.items.push(item);g.totalMinor+=unit*l.quantity;total+=unit*l.quantity;groups.set(entry.store,g);
  }

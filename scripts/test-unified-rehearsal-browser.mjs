@@ -11,7 +11,7 @@ const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 const errors=[];const calls=[];let stage='unfulfilled',paid=false;
 const record=role=>({id:orderId,storeId,role,stripeMode:'sandbox',rehearsal:true,paymentStatus:'paid',fulfillmentStatus:stage,currency:'GEL',delivery:'courier',
- totalMinor:5000,subtotalMinor:5000,shippingMinor:0,createdAt:'2026-12-05T11:25:00.000Z',items:[{id:product.id,title:product.title,quantity:1,unitMinor:5000}],events:[]});
+ totalMinor:5000,subtotalMinor:5000,shippingMinor:0,createdAt:'2026-12-05T11:25:00.000Z',items:[{id:product.id,title:product.title,quantity:1,unitMinor:5000,image:'brand-bags.png',selected:[{label:'ფერი',value:'შავი'}]}],events:[{kind:'payment_paid',at:'2026-12-05T11:25:00.000Z'}]});
 async function open(role){
  const ctx=await browser.newContext({viewport:{width:360,height:800},reducedMotion:'reduce',isMobile:true,hasTouch:true,serviceWorkers:'block'}),p=await ctx.newPage();
  p.setDefaultTimeout(7500);p.on('pageerror',err=>errors.push(err.message));
@@ -81,14 +81,20 @@ try{
   await alert.waitFor();assert.match(await alert.getAttribute('href'),new RegExp(orderId));
  }
  await seller.p.goto(main+'/#/demo-order?id='+orderId+'&role=seller');
+ await seller.p.getByRole('heading',{name:'შეკვეთა მიღებულია',exact:true}).waitFor();
+ assert.equal(await seller.p.locator('.se-dco-trial-note').count(),1);
+ assert.equal(await seller.p.locator('.se-dco-trial-meta b').textContent(),'№ ES-22222222');
+ assert.equal(await seller.p.locator('.se-dco-trial img[src="/assets/img/brand-bags.png"]').count(),0);
+ assert.equal(await seller.p.locator('.se-dco-trial').evaluate(x=>x.scrollWidth<=x.clientWidth+1),true);
  await seller.p.getByRole('button',{name:'მომზადების დაწყება',exact:true}).click();
  await seller.p.getByRole('button',{name:'გაგზავნის მონიშვნა',exact:true}).click();
  await seller.p.getByRole('button',{name:'გაგზავნის მონიშვნა',exact:true}).waitFor({state:'detached'});
  assert.equal(stage,'shipped');
  await buyer.p.goto(main+'/#/demo-order?id='+orderId+'&role=buyer');
- await buyer.p.getByRole('button',{name:'ნივთი მივიღე',exact:true}).click();
- await buyer.p.getByRole('button',{name:'ნივთი მივიღე',exact:true}).waitFor({state:'detached'});
+ await buyer.p.getByRole('button',{name:'მიღების დადასტურება',exact:true}).click();
+ await buyer.p.getByRole('button',{name:'მიღების დადასტურება',exact:true}).waitFor({state:'detached'});
  assert.equal(stage,'delivered');
+ await buyer.p.getByRole('heading',{name:'მიღება დადასტურებულია',exact:true}).waitFor();
  await buyer.ctx.close();await seller.ctx.close();await admin.ctx.close();
  assert.deepEqual(errors,[]);
  console.log('360px main site: signed-in checkout, verified return, same buyer/store/founder order, inbox, preparation, shipping and receipt.');
