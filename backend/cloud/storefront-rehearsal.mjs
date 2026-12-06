@@ -64,7 +64,8 @@ const base=` FROM shop.storefront_rehearsal_orders o JOIN shop.storefront_rehear
 const visibility=`(($2='buyer' AND a.buyer_id=$1) OR ($2='seller' AND st.owner_id=$1 AND st.status='approved') OR $2='admin')`;
 function actorRole(user,role){
  if(!uuid(user?.id))throw failure(401,'unauthorized');
- if(!roles.has(role)||role==='admin'&&(user.founder!==true||user.role!=='admin'))throw failure(403,'forbidden');
+ // The public session deliberately returns role=customer; only its server-issued founder bit is authoritative.
+ if(!roles.has(role)||role==='admin'&&user.founder!==true)throw failure(403,'forbidden');
  return role;
 }
 const currentMode='sandbox';
@@ -163,7 +164,7 @@ export function storefrontRehearsal(publicPool,db,{provider=remote}={}){
  async function notices(user,q,body){
   const view=q.get('view')||'notices';if(!['notices','summary','queue'].includes(view))throw failure(400,'trial_invalid_notice');
   if(view==='queue'){actorRole(user,'admin');return {mode:'demo',queue:[],counts:{}};}
-  const admin=user.founder===true&&user.role==='admin';
+  const admin=user.founder===true;
   const sql=`SELECT e.id,e.kind,e.at,o.id AS order_id,x.role, seen.actor_id IS NOT NULL AS read `+base+`
   JOIN shop.storefront_rehearsal_events e ON e.order_id=o.id
   CROSS JOIN LATERAL (

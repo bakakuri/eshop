@@ -3,6 +3,8 @@ import {randomUUID} from 'node:crypto';
 import {createLocalServer} from '../src/local-server.mjs';
 export async function assertStorefrontRehearsal({root,publicPool,providerPool,buyer,seller,founder,productId}){
  assert.equal(process.env.ESHOP_DISPOSABLE_DB,'yes');
+ assert.equal(founder.user.role,'customer');
+ assert.equal(founder.user.founder,true);
  assert.ok(['127.0.0.1','localhost'].includes(new URL(process.env.DATABASE_URL).hostname));
  const session='cs_test_ProofFixtureOrder487532',proof='b'.repeat(64),path='/api/v1/account/storefront-rehearsal',
   list='/api/v1/account/local-commerce',notices='/api/v1/account/demo-order-notices';
