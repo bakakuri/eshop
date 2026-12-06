@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const pages=new Set(['seller-dashboard','seller-store']);
- const orderStates={all:'ყველა',prepare:'მოსამზადებელი',dispatch:'გასაგზავნი',pickup:'გასატანი',returns:'დაბრუნება და დავა',closed:'დასრულებული'};
+ const orderStates={all:'ყველა',overdue:'ვადაგადაცილებული',prepare:'მოსამზადებელი',dispatch:'გასაგზავნი',pickup:'გასატანი',returns:'დაბრუნება და დავა',closed:'დასრულებული'};
  const paymentLabels={paid:'გადახდა დადასტურებულია',partially_refunded:'ნაწილობრივ დაბრუნებულია',refunded:'თანხა დაბრუნებულია'};
  const deliveryLabels={pending:'მომზადებას ელოდება',new:'ახალი შეკვეთა',unfulfilled:'მომზადებას ელოდება',not_started:'მომზადებას ელოდება',confirmed:'მიღებულია',preparing:'მზადდება',shipped:'გაგზავნილია',delivered:'ჩაბარებულია',cancelled:'გაუქმებულია'};
  const pickupLabels={awaiting_proposal:'გატანის დრო შესათანხმებელია',awaiting_confirmation:'გატანის დასტურს ელოდება',confirmed:'გატანა შეთანხმებულია',overdue:'გატანის ვადა გასულია'};
@@ -28,12 +28,32 @@
  const status=(text,tone='neutral')=>'<p class="se-command-status" data-tone="'+tone+'"'+(tone==='bad'?' role="alert"':' role="status"')+'>'+s(text)+'</p>';
  const issue=(o)=>o.pendingReturn===true||o.disputeStatus==='open'||o.cardDisputeActive===true;
  const paid=(o)=>actionablePayments.has(o.paymentStatus);
+ const canPack=o=>paid(o)&&!issue(o)&&(beforePreparing.has(o.fulfillmentStatus)||o.fulfillmentStatus==='preparing')&&o.packLines.length>0;
+ const closed=o=>['delivered','cancelled'].includes(o.fulfillmentStatus)||o.paymentStatus==='refunded';
+ const priority=o=>matches(o,'overdue')?0:matches(o,'prepare')?1:matches(o,'dispatch')?2:matches(o,'pickup')?3:matches(o,'returns')?4:closed(o)?6:5;
+ const oldest=(a,b)=>(Date.parse(a.createdAt)||Infinity)-(Date.parse(b.createdAt)||Infinity);
+ const packingLine=i=>{
+  if(!i||!Number.isSafeInteger(i.quantity)||i.quantity<1||i.quantity>1e6)return null;
+  const variants=arr(i.selected||i.options).slice(0,20).map(value=>{
+   const name=trimTitle(Array.isArray(value)?value[0]:value?.label);
+   const item=trimTitle(Array.isArray(value)?value[1]:value?.value||value?.valueId);
+   if(item)return name?name+': '+item:item;
+   return '';
+  }).filter(Boolean);
+  if(!variants.length&&i.details){
+   for(const [key,label] of [['color','ფერი'],['size','ზომა']]){
+    const value=trimTitle(i.details[key]);if(value)variants.push(label+': '+value);
+   }
+  }
+  return {title:trimTitle(i.title)||'ნივთი',sku:trimTitle(i.sku)||'—',quantity:i.quantity,variants};
+ };
  function matches(o,filter){
+  if(filter==='overdue')return paid(o)&&!closed(o)&&o.pickupState==='overdue';
   if(filter==='prepare')return paid(o)&&!issue(o)&&beforePreparing.has(o.fulfillmentStatus);
   if(filter==='dispatch')return paid(o)&&!issue(o)&&o.fulfillmentStatus==='preparing'&&o.delivery!=='pickup';
   if(filter==='pickup')return paid(o)&&!issue(o)&&o.delivery==='pickup'&&['preparing','shipped'].includes(o.fulfillmentStatus);
   if(filter==='returns')return issue(o)||o.paymentStatus==='partially_refunded'||o.paymentStatus==='refunded';
-  if(filter==='closed')return ['delivered','cancelled'].includes(o.fulfillmentStatus)||o.paymentStatus==='refunded';
+  if(filter==='closed')return closed(o);
   return true;
  }
  function strictRow(o,ctx){
@@ -45,7 +65,8 @@
    id:o.id,title,createdAt:o.createdAt,currency:o.currency,totalMinor:o.totalMinor,
    paymentStatus:o.paymentStatus,fulfillmentStatus:o.fulfillmentStatus,delivery:o.delivery,pendingReturn:o.pendingReturn===true,
    disputeStatus:o.disputeStatus,cardDisputeActive:o.cardDisputeActive===true,stripeMode:o.stripeMode,rehearsal:o.rehearsal===true,
-   pickupState:label(pickupLabels,o.stripePickup?.state,'')&&o.stripePickup.state||'',itemCount:items.length
+   pickupState:label(pickupLabels,o.stripePickup?.state,'')&&o.stripePickup.state||'',itemCount:items.length,
+   packLines:items.map(packingLine).filter(Boolean)
   };
  }
  function currencyInvalid(currency){return currency!=='GEL';}
@@ -53,7 +74,8 @@
  const idLabel=id=>'ES-'+id.slice(0,8).toUpperCase();
  function results(c){
   const needle=folded(c.search);
-  return c.orders.filter(o=>matches(o,c.filter)&&(!needle||[o.title,o.id,idLabel(o.id)].some(v=>folded(v).includes(needle))));
+  return c.orders.filter(o=>matches(o,c.filter)&&(!needle||[o.title,o.id,idLabel(o.id)].some(v=>folded(v).includes(needle))))
+   .sort((a,b)=>priority(a)-priority(b)||oldest(a,b)||a.id.localeCompare(b.id));
  }
  function renderOrder(o){
   const title=label(paymentLabels,o.paymentStatus,'');
@@ -67,11 +89,30 @@
    (o.pendingReturn?pill('დაბრუნება განხილვაშია','wait'):'')+
    (o.disputeStatus==='open'||o.cardDisputeActive?pill('ღია დავა','bad'):'')+
    (o.stripeMode==='sandbox'?pill(o.rehearsal?'საცდელი გადახდა':'Stripe Sandbox','neutral'):'')+'</div>'+
-   routeLink('demo-order?id='+encodeURIComponent(o.id)+'&role=seller','შეკვეთის დეტალები')+'</li>';
+   '<div class="se-command-actions">'+routeLink('demo-order?id='+encodeURIComponent(o.id)+'&role=seller','შეკვეთის დეტალები')+
+   (canPack(o)?'<button type="button" class="se-command-button" data-se-seller-center-print="'+s(o.id)+'">შეფუთვის ფურცელი</button>':'')+'</div></li>';
  }
- let current=null;
+ let current=null,packing=null;
+ function closePacking(){
+  if(!packing)return;
+  const old=packing;packing=null;old.close();old.remove();
+ }
+ function showPacking(c,id){
+  const o=c.orders.find(x=>x.id===id);if(!o||!canPack(o)||!valid(c))return;
+  closePacking();
+  const dialog=document.createElement('dialog');dialog.className='se-command-seller-slip';dialog.setAttribute('aria-label','შეფუთვის ფურცელი');
+  dialog.innerHTML='<header><h2>შეფუთვის ფურცელი</h2><p>'+s(c.storeName)+' · '+s(idLabel(o.id))+'</p>'+
+   (o.stripeMode==='sandbox'?'<p><strong>საცდელი შეკვეთა · არ გააგზავნო</strong></p>':'')+'</header>'+
+   '<table><thead><tr><th scope="col">პროდუქტი / ვარიანტი</th><th scope="col">კოდი</th><th scope="col">რაოდენობა</th></tr></thead><tbody>'+
+   o.packLines.map(i=>'<tr><td>'+s(i.title)+(i.variants.length?'<br><small>'+s(i.variants.join(' · '))+'</small>':'')+'</td><td>'+s(i.sku)+'</td><td>'+s(countFormat.format(i.quantity))+'</td></tr>').join('')+
+   '</tbody></table><footer><button type="button" class="se-command-button" data-pack-print>დაბეჭდვა</button><button type="button" class="se-command-button" data-pack-close>დახურვა</button></footer>';
+  dialog.querySelector('[data-pack-print]').addEventListener('click',()=>{if(valid(c)&&packing===dialog)window.print();});
+  dialog.querySelector('[data-pack-close]').addEventListener('click',closePacking);
+  dialog.addEventListener('close',()=>{if(packing===dialog)packing=null;dialog.remove();},{once:true});
+  packing=dialog;document.body.append(dialog);dialog.showModal();
+ }
  const valid=c=>!!c&&c===current&&c.api.state.localUserId===c.actor&&pages.has(c.api.state.page);
- function reset(){current?.controller.abort();current=null;}
+ function reset(){closePacking();current?.controller.abort();current=null;}
  async function json(url,signal){
   const r=await fetch(url,{cache:'no-store',credentials:'same-origin',signal});
   const data=await r.json().catch(()=>({}));
@@ -128,7 +169,7 @@
   if(c.mode==='off')return '<div class="se-command-empty"><strong>ონლაინ შეკვეთების რეჟიმი გამორთულია</strong><p>რიგი ხელმისაწვდომი გახდება შესაბამის Stripe გარემოში.</p></div>';
   const list=results(c);
   const caption=c.search||c.filter!=='all'?'ნაპოვნია '+countFormat.format(list.length):'ჩატვირთულია '+countFormat.format(c.orders.length);
-  return '<p class="se-command-note" role="status">'+caption+' · ნაჩვენებია Stripe-ის დადასტურებული შეკვეთები.</p>'+
+  return '<p class="se-command-note" role="status">'+caption+' · ვადაგადაცილებული და მოსამზადებელი შეკვეთები პირველია.</p>'+
    (list.length?'<ul class="se-command-orders">'+list.map(renderOrder).join('')+'</ul>':
     '<div class="se-command-empty"><strong>'+s(c.search||c.filter!=='all'?'ამ ფილტრით შეკვეთები არ ჩანს':'ონლაინ შეკვეთა ჯერ არ ჩანს')+'</strong><p>'+
     s(c.next?'სხვა ჩანაწერების სანახავად გახსენი შემდეგი გვერდი.':'გადახდის დადასტურებული შეკვეთა ამ რიგში გამოჩნდება.')+'</p></div>')+
@@ -137,7 +178,7 @@
  function queue(c){
   const options=Object.entries(orderStates).map(([v,n])=>'<option value="'+v+'"'+(v===c.filter?' selected':'')+'>'+s(n)+'</option>').join('');
   const totals=c.loaded&&c.mode!=='off'&&!c.error?'<div class="se-command-metrics" aria-label="ჩატვირთული შეკვეთების შეჯამება">'+
-   ['prepare','dispatch','pickup','returns'].map(k=>'<button type="button" class="se-command-metric" data-se-seller-center-filter="'+k+'" aria-pressed="'+(k===c.filter)+'"><strong>'+countFormat.format(c.orders.filter(o=>matches(o,k)).length)+'</strong><span>'+s(orderStates[k])+'</span></button>').join('')+'</div>':'';
+   ['overdue','prepare','dispatch','pickup','returns'].map(k=>'<button type="button" class="se-command-metric" data-se-seller-center-filter="'+k+'" aria-pressed="'+(k===c.filter)+'"><strong>'+countFormat.format(c.orders.filter(o=>matches(o,k)).length)+'</strong><span>'+s(orderStates[k])+'</span></button>').join('')+'</div>':'';
   return '<section class="se-command-section" id="seSellerCenterOrders" aria-labelledby="seSellerCenterOrdersTitle">'+
    '<header class="se-command-section-head"><div><span class="se-command-eyebrow">01 · ყოველდღიური სამუშაო</span><h2 id="seSellerCenterOrdersTitle" tabindex="-1">ონლაინ შეკვეთები</h2></div>'+control('refresh','განახლება',c.busy)+'</header>'+
    modeCard(c)+totals+
@@ -187,7 +228,7 @@
    reset();const c=current={storeId:store.id,actor:api.state.localUserId,api,controller:new AbortController(),mode:'',error:'',busy:false,loaded:false,orders:[],next:null,cursors:new Set(),filter:'all',search:'',folds:{},focusRequest:''};
    queueMicrotask(()=>void load(c));
   }
-  const c=current;
+  const c=current;c.storeName=trimTitle(store.name)||'მაღაზია';
   focusRequestedOrders(c,page);
   return '<main class="screen has-nav se-command-center se-command-seller se-account-page se-seller-workspace-page" data-se-seller-center="'+s(store.id)+'">'+
    '<div class="se-command-wrap"><div class="se-command-top">'+routeLink('profile','უკან · პროფილი')+
@@ -220,8 +261,9 @@
   document.querySelectorAll('[data-se-seller-center-filter]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.seSellerCenterFilter===c.filter)));
  }
  document.addEventListener('click',e=>{
-  const c=current,hit=e.target?.closest?.('[data-se-seller-center-action],[data-se-seller-center-filter],[data-se-seller-center-jump]');
+  const c=current,hit=e.target?.closest?.('[data-se-seller-center-action],[data-se-seller-center-filter],[data-se-seller-center-jump],[data-se-seller-center-print]');
   if(!hit||!hit.closest('[data-se-seller-center]')||!valid(c)||hit.disabled)return;
+  if(hit.dataset.seSellerCenterPrint){showPacking(c,hit.dataset.seSellerCenterPrint);return;}
   const key=hit.dataset.seSellerCenterFilter,jump=hit.dataset.seSellerCenterJump,action=hit.dataset.seSellerCenterAction;
   if(Object.hasOwn(orderStates,key)){
    c.filter=c.filter===key?'all':key;

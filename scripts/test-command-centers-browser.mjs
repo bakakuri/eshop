@@ -18,7 +18,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 function record(role,orderId,title,extra={}){
  return {id:orderId,storeId,role,stripeMode:'sandbox',paymentStatus:'paid',fulfillmentStatus:'unfulfilled',
   currency:'GEL',delivery:'courier',totalMinor:1250,shippingMinor:0,subtotalMinor:1250,createdAt:pageAt,
-  items:[{id:'p',title,quantity:1,unitMinor:1250}],events:[],...extra};
+  items:[{id:'p',title,sku:'SLIP-SKU-12',quantity:1,unitMinor:1250,selected:[{label:'ფერი',value:'შავი'}]}],events:[],...extra};
 }
 async function run({role,mode,route,width=360,needsStore=true}){
  const context=await browser.newContext({viewport:{width,height:820},hasTouch:width<600,isMobile:width<600,reducedMotion:'reduce',serviceWorkers:'block'});
@@ -64,7 +64,7 @@ async function run({role,mode,route,width=360,needsStore=true}){
    if(q.has('beforeId')){
     assert.equal(q.get('beforeId'),second);
     assert.equal(q.get('before'),pageAt);
-    return json({mode:'demo',orders:[record(role,third,'Stripe მეორე გვერდი',{pendingReturn:true})]});
+    return json({mode:'demo',orders:[record(role,third,'Stripe მეორე გვერდი',{pendingReturn:true,delivery:'pickup',fulfillmentStatus:'shipped',stripePickup:{state:'overdue'}})]});
    }
    return json({mode:'demo',orders:[
     record(role,id,'Stripe შეკვეთა <სურათი>',{fulfillmentStatus:stage}),
@@ -132,13 +132,29 @@ try{
  assert.equal(await seller.getByText('სხვა მაღაზიის ჩანაწერი',{exact:true}).count(),0);
  assert.equal(await seller.getByText('სხვა რეჟიმის შეკვეთა',{exact:true}).count(),0);
  assert.equal(await seller.locator('.se-command-order img').count(),0);
+ await seller.getByRole('button',{name:'შეფუთვის ფურცელი',exact:true}).click();
+ const slip=page.getByRole('dialog',{name:'შეფუთვის ფურცელი',exact:true});
+ await slip.getByText('ფერი: შავი',{exact:true}).waitFor();
+ assert.equal(await slip.getByText('SLIP-SKU-12',{exact:true}).count(),1);
+ assert.equal(await slip.getByText('საცდელი შეკვეთა · არ გააგზავნო',{exact:true}).count(),1);
+ await page.emulateMedia({media:'print'});
+ assert.equal(await page.locator('#app').isVisible(),false);
+ await page.emulateMedia({media:'screen'});
+ await slip.getByRole('button',{name:'დახურვა',exact:true}).click();
+ await slip.waitFor({state:'detached'});
+ assert.deepEqual(writes,[]);
  await seller.locator('[data-se-seller-center-action=more]').click();
  await seller.getByText('Stripe მეორე გვერდი',{exact:true}).waitFor();
+ assert.match(await seller.locator('.se-command-order').first().textContent(),/Stripe მეორე გვერდი/);
+ await seller.locator('[data-se-seller-center-filter=overdue]').click();
+ assert.equal(await seller.locator('.se-command-order').count(),1);
+ assert.equal(await seller.getByText('Stripe მეორე გვერდი',{exact:true}).count(),1);
+ await seller.locator('[data-se-seller-center-filter=overdue]').click();
  await seller.locator('[data-se-seller-center-filter=returns]').click();
  assert.equal(await seller.locator('.se-command-order').count(),1);
  await seller.locator('[data-se-seller-center-filter=returns]').click();
  await assertNoOverflow(seller);
- await seller.getByRole('link',{name:'შეკვეთის დეტალები',exact:true}).first().click();
+ await seller.locator('.se-command-order').filter({hasText:'Stripe შეკვეთა <სურათი>'}).getByRole('link',{name:'შეკვეთის დეტალები',exact:true}).click();
  await page.locator('form[data-dco-form=fulfill][data-dco-status=preparing] button[type=submit]').click();
  await page.locator('form[data-dco-form=fulfill][data-dco-status=shipped]').waitFor();
  assert.deepEqual(writes,[{action:'fulfill',id,role:'seller',status:'preparing'}]);

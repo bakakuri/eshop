@@ -460,13 +460,14 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     return json(res,200,result,privateResponse);
    }
    if(publicCloud&&path==='/api/v1/admin/release-readiness'){
-    if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},{Allow:'GET',...privateResponse});
+    if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});
+    if(req.method==='POST'&&req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
     const raw=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1),user=raw?await auth.me(raw):null;
     if(!user?.founder)return json(res,403,{error:'founder_required'},privateResponse);
     if(!ownerPool)return json(res,503,{error:'owner_admin_not_configured'},privateResponse);
     const q=allowedRequestQuery(url.searchParams,req.query,['userId']);
     if(q.get('userId')!==user.id)return json(res,409,{error:'account_changed'},privateResponse);
-    return json(res,200,await founderReleaseReadiness(ownerPool,user.id),privateResponse);
+    return json(res,200,await founderReleaseReadiness(ownerPool,user.id,req.method==='POST'?await readJson(req,1024):null),privateResponse);
    }
    if(publicCloud&&path==='/api/v1/admin/category-readiness'){
     if(!['GET','POST'].includes(req.method))return json(res,405,{error:'method_not_allowed'},{Allow:'GET, POST',...privateResponse});

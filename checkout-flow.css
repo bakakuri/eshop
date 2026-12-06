@@ -119,3 +119,10 @@ a.se-cart-cta.se-checkout-trial-link{display:flex;align-items:center;justify-con
 .se-main-test li>strong,.se-main-test-total>strong:last-child{white-space:nowrap}
 .se-main-test-note{color:#544760;font-size:.9rem}
 .se-main-test [role=status]:empty{display:none}
+.se-main-test .se-trial-delivery{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid #e6d9f9;border-radius:12px;background:#fcf9ff}
+.se-main-test .se-trial-delivery h3,.se-main-test .se-trial-delivery p{margin:0}
+.se-main-test .se-trial-delivery p:empty{display:none}
+.se-main-test .se-trial-delivery label{display:grid;gap:4px}
+.se-main-test .se-trial-delivery select{width:100%;min-height:44px;padding:.4rem;border:1px solid #aa97ba;border-radius:8px;background:#fff;color:#2c1640;font:inherit}
+.se-main-test .se-trial-delivery ul{margin:0}
+.se-main-test .se-trial-delivery li{display:flex;flex-wrap:wrap;gap:5px 12px}

@@ -14,6 +14,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 try{
  for(const signed of [false,true]){
   const page=await browser.newPage({viewport:{width:320,height:710},reducedMotion:'reduce',isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  await page.addInitScript(()=>Object.defineProperty(window,'ShopEasyIntegratedTrial',{get:()=>false,set:()=>{}}));
   page.setDefaultTimeout(7500);
   let state={...fixtureCart},catalog=before,failedRemove=false,rejectRestore=false;
   await page.route(host+'/**',async r=>{
@@ -65,7 +66,7 @@ try{
   assert.equal(await page.evaluate(()=>window.ShopEasyStudio.checkoutFromCart()),null);
   for(const id of ['limited','empty'])await page.locator('[data-act="select:'+id+'"]').click();
   assert.equal(await page.locator('.se-cart-cta').isDisabled(),true);
-  assert.deepEqual(await page.evaluate(()=>window.ShopEasyStudio.checkoutFromCart()),{items:[{productId:'price',quantity:2,options:[]}]});
+  assert.equal(await page.evaluate(()=>window.ShopEasyStudio.checkoutFromCart()),null,'new price needs an explicit acknowledgement');
   await price.locator('[data-act="select:price"]').click();
   if(signed){
    failedRemove=true;await price.getByRole('button',{name:'წაშლა: Fixture price'}).click();
@@ -84,6 +85,12 @@ try{
   assert.equal(await undo.count(),0);assert.equal(await price.locator('.ref-cart-qty strong').textContent(),'2');
   assert.equal(await price.locator('[data-act="select:price"]').getAttribute('aria-pressed'),'false');
   assert.match(await priceAlert.textContent(),/₾50\.00 → ₾65\.00/);
+  await price.getByRole('button',{name:'ახალი ფასის დადასტურება',exact:true}).click();
+  assert.equal(await priceAlert.count(),0);
+  assert.equal(await price.locator('[data-act="select:price"]').evaluate(el=>el===document.activeElement),true);
+  await price.locator('[data-act="select:price"]').click();
+  assert.deepEqual(await page.evaluate(()=>window.ShopEasyStudio.checkoutFromCart()),{items:[{productId:'price',quantity:2,options:[]}]});
+  await page.reload();await price.waitFor();assert.equal(await priceAlert.count(),0,'accepted price resets this browser session baseline');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   if(signed)assert.deepEqual(state,fixtureCart);
   else assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('se_cart'))),fixtureCart);

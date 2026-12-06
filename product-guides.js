@@ -49,6 +49,14 @@
   lookup.set(product,{promise:pending,until:Date.now()+45_000});
   const j=await pending;if(j&&panel.isConnected)panel.innerHTML=showGuide(j.sizeGuide)+bundles(j)+history(j);
  };
+ const warrantyCard=p=>{
+  if(!p?.sellerId||p.demo===true||p.testBatch||p.catalogStarter===true)return '';
+  const terms=typeof p.sellerWarrantyPolicy==='string'?p.sellerWarrantyPolicy.trim():'';
+  return '<details class="se-guides-card se-guide-warranty" data-se-warranty><summary>გარანტიის პირობები</summary>'+
+   (terms?'<p class="se-guide-warranty-source">მაღაზიის მიერ მითითებული პირობები</p><p class="se-guide-warranty-terms">'+s(terms)+'</p>':
+    '<p role="status">ამ ნივთის საგარანტიო პირობები ჯერ არ არის მითითებული.</p>')+
+   '<p><a href="#/marketplace-store?id='+encodeURIComponent(p.sellerId)+'">მაღაზიის გვერდი</a> · <a href="#/help-center">დახმარება</a></p></details>';
+ };
  const view=product=>'<div class="se-guide-stack" data-se-product-guides="'+s(product)+'"></div>';
  const management=new WeakMap();
  let editorOpenFor='';
@@ -99,7 +107,15 @@
   }catch{if(edits.get(f)===stamp)setStatus(el,'კომპლექტების ჩატვირთვა ვერ მოხერხდა.');}
  }
  function scan(){
-  const product=document.querySelector('[data-se-product-guides]');if(product&&!seeing.has(product)){seeing.add(product);void load(product);}
+  const product=document.querySelector('[data-se-product-guides]');
+  if(product&&!seeing.has(product)){
+   seeing.add(product);
+   const detail=product.closest('.shop-detail-description');
+   const listing=api.state.items.find(p=>p.id===product.dataset.seProductGuides);
+   const warranty=warrantyCard(listing);
+   if(warranty&&detail&&!detail.parentElement.querySelector('[data-se-warranty]'))detail.insertAdjacentHTML('afterend',warranty);
+   void load(product);
+  }
   const main=document.querySelector('main.screen');
   if(main&&!main.querySelector('[data-se-guide-editor]')&&api.state.page==='admin-products'&&founder()){
    main.insertAdjacentHTML('beforeend',editMarkup());

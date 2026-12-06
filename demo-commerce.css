@@ -137,3 +137,9 @@
 .se-dco-trial-history time{font-size:.73rem;color:#62546f}
 .se-dco-trial .se-dco-toolbar{margin:0}
 @media(min-width:40rem){.se-dco-trial-note{flex-wrap:nowrap}}
+
+.se-dco-trial-handoff{margin:0;padding:12px;border-radius:12px;background:#fff9;border:1px solid #e8d7ef}
+.se-dco-trial-handoff h3{margin:0 0 6px;font-size:.95rem;color:#432a56}
+.se-dco-trial-handoff p{margin:0 0 7px;font-size:.8rem;line-height:1.55}
+.se-dco-trial-handoff [data-dco-handoff-code]{display:inline-block;padding:4px 8px;background:#efe3f6;color:#4f2474;border-radius:8px;letter-spacing:.1em;font-family:monospace}
+.se-dco-trial-handoff input{letter-spacing:.12em;text-transform:uppercase}

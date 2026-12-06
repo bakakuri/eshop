@@ -74,8 +74,14 @@
  function productEditor(p){
   let body='<p><strong>'+a(p.title||p.id)+'</strong> · '+a(p.sku)+' · '+a(statuses[p.status])+'</p>';
   if(p.status==='archived')return block('არქივიდან აღდგენა',body+'<p>იგივე ID და კოდი შენარჩუნდება. საიტი გამოქვეყნებამდე გადაამოწმებს კატეგორიას, ბრენდს, სურათებსა და ვარიანტებს.</p>'+btn('აღდგენა და გამოქვეყნება','restore',p.id));
-  const stockDate=x=>x.lastVerifiedAt?'ბოლო გადამოწმება: '+time(x.lastVerifiedAt)+(x.verified?'':' · ხელახლა გადასამოწმებელია'):
-   x.verified?'დადასტურებულია · თარიღი არ არის აღრიცხული':'დასტური არ არის აღრიცხული';
+  const stockDate=x=>{
+   const at=typeof x.lastVerifiedAt==='string'?Date.parse(x.lastVerifiedAt):NaN;
+   if(!Number.isFinite(at)||at>Date.now())return x.verified?'დადასტურებულია · თარიღი არ არის აღრიცხული':'დასტური არ არის აღრიცხული';
+   const days=Math.floor((Date.now()-at)/86400000);
+   const age=days===0?'დღეს':new Intl.NumberFormat('ka-GE').format(days)+' დღის წინ';
+   return 'ბოლო გადამოწმება: '+time(x.lastVerifiedAt)+' ('+age+')'+
+    (!x.verified?' · მარაგი ხელახლა გადასამოწმებელია':days>=30?' · გასაახლებელია (30 დღე ან მეტი)':'');
+  };
   body+='<p>სულ: <strong>'+a(p.on_hand)+'</strong> · დაჯავშნილია: '+a(p.reserved)+' · თავისუფალია: '+a(p.available??(p.on_hand-p.reserved))+'</p>'+
    '<p>'+a(stockDate(p))+'</p>';
   body+=form('stock_settings',number('threshold','დაბალი მარაგის ზღვარი',p.threshold)+input('barcode','შტრიხკოდი',p.barcode,80,'pattern="[A-Za-z0-9._\\-]{3,80}"'))+form('queue',number('target','შევსების შემდეგ სასურველი რაოდენობა',p.target||Math.min(1000000,Math.max(p.threshold+1,p.on_hand-p.reserved+1)),1),'შესავსებ რიგში დამატება');

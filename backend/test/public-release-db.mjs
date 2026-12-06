@@ -61,7 +61,7 @@ try{
  for(const name of ['088_seller_stock_operations','089_seller_order_operations','090_seller_order_packing']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  for(const name of ['094_public_seo_history','095_founder_diagnostics','096_product_publication_review','097_founder_selective_rollback']) await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  await root.query(await readFile(new URL('../cloud/100_marketplace_growth.sql',import.meta.url),'utf8'));
- for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce','116_demo_commerce_disputes','117_demo_line_returns','118_demo_order_notices','119_demo_product_reviews','120_demo_seller_settlement','121_demo_marketplace_checkout','122_local_checkout_inventory','123_local_checkout_verified_reviews','124_founder_stock_verification','125_local_checkout_delivery','126_local_checkout_maintenance','127_stripe_checkout_orders','128_stripe_refunds_disputes','129_stripe_reconcile','130_stripe_order_finance','131_stripe_store_rewards','132_stripe_order_documents','133_stripe_order_delivery','134_stripe_paid_order_alerts','136_stripe_checkout_contact_retention','137_stripe_pickup_agreement','138_stripe_order_aftercare_evidence','139_seller_catalog_readiness','140_storefront_rehearsal'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
+ for(const name of ['101_business_logistics','102_business_b2b','103_business_rewards','105_business_reporting','106_purchase_offer_coupons','107_business_warehouse_allocation','108_store_rewards','109_demo_payment','110_store_reward_checkout','111_public_stock_levels','112_review_votes','113_review_complaints','114_verified_review_catalog','115_demo_commerce','116_demo_commerce_disputes','117_demo_line_returns','118_demo_order_notices','119_demo_product_reviews','120_demo_seller_settlement','121_demo_marketplace_checkout','122_local_checkout_inventory','123_local_checkout_verified_reviews','124_founder_stock_verification','125_local_checkout_delivery','126_local_checkout_maintenance','127_stripe_checkout_orders','128_stripe_refunds_disputes','129_stripe_reconcile','130_stripe_order_finance','131_stripe_store_rewards','132_stripe_order_documents','133_stripe_order_delivery','134_stripe_paid_order_alerts','136_stripe_checkout_contact_retention','137_stripe_pickup_agreement','138_stripe_order_aftercare_evidence','139_seller_catalog_readiness','140_storefront_rehearsal','141_founder_commerce_health','142_storefront_rehearsal_handoff','143_provider_verified_seller_trust'])await root.query(await readFile(new URL('../cloud/'+name+'.sql',import.meta.url),'utf8'));
  const ordinary=localAuth(root),publicAuth=localAuth(publicPool,{publicCloud:true}),password='Local-test-only-45678';
  async function testAccount(role){
   const email=role+'@example.invalid';
@@ -1163,7 +1163,9 @@ try{
  await req(releasePath,null,undefined,false,403);
  await req(releasePath,buyer,undefined,false,403);
  await req('/api/v1/admin/release-readiness?userId='+buyer.user.id,founder,undefined,false,409);
- await req(releasePath,founder,{},false,405);
+ await req(releasePath,founder,{},false,400);
+ const {assertFounderCommerceHealth}=await import('./founder-commerce-health-db.mjs');
+ await assertFounderCommerceHealth({root,req,founder,buyer,publicPool,storeId:fresh.id});
  const release=await req(releasePath,founder);
  assert.equal(release.recovery,'production_backup_not_verified');
  assert.ok(Number.isInteger(release.catalog.availableListings));

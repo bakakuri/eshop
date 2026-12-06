@@ -11,3 +11,4 @@
 .se-support-message time{margin-inline-start:.5em;color:#664879}
 .se-support-message p{white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0 0}
 .se-support textarea{width:100%;resize:vertical;min-height:84px;font:inherit;border:1px solid #d5bee5;border-radius:12px;padding:8px}
+.se-support-order-stage{display:block;width:fit-content;margin:.35rem 0 .7rem;padding:.3rem .6rem;border-radius:8px;background:#f4ebff;color:#492071;font-weight:650}

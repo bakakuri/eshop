@@ -1,4 +1,4 @@
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {liveProducts} from '../src/product-options.mjs';
 import {publicCatalogProduct} from './public-catalog.mjs';
@@ -15,6 +15,8 @@ const digest=x=>createHash('sha256').update(x).digest('hex');
 const keys=(o,...names)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.hasOwn(o,k));
 const day=1440*60000;
 const idInput=b=>uuid(b?.id);
+const handoffDuration=10*60_000, handoffFormat=/^[0-9A-F]{10}$/;
+const handoffDigest=(order,code)=>digest('easyshop:rehearsal:h1:'+order+':'+code);
 const nextStage={unfulfilled:'preparing',preparing:'shipped',shipped:'delivered'};
 const roles=new Set(['buyer','seller','admin']);
 async function remote(payload){
@@ -34,15 +36,16 @@ function selection(b){
 }
 async function quote(pool,input){
  const set=[...new Set(input.map(l=>l.productId))];
- const {rows}=await pool.query(`SELECT d.seller_id AS store,d.sku, (jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved))||jsonb_build_object('id',p.id)) AS product
+ const {rows}=await pool.query(`SELECT d.seller_id AS store,d.sku,shop.public_seller_accepts_orders(d.seller_id) AS accepts_orders, (jsonb_set(p.payload,'{stock}',to_jsonb(i.on_hand-i.reserved))||jsonb_build_object('id',p.id)) AS product
   FROM shop.catalog_products p JOIN shop.product_inventory i ON i.product_id=p.id
   JOIN shop.product_details d ON d.product_id=p.id JOIN shop.seller_stores s ON s.id=d.seller_id
   WHERE p.id=ANY($1::text[]) AND p.status='active' AND s.status='approved'`+publicCatalogProduct,[set]);
- const live=await liveProducts(pool,rows.map(r=>r.product)),catalog=new Map(live.map((p,i)=>[p.id,{p,store:rows[i].store,sku:rows[i].sku}]));
+ const live=await liveProducts(pool,rows.map(r=>r.product)),catalog=new Map(live.map((p,i)=>[p.id,{p,store:rows[i].store,sku:rows[i].sku,acceptsOrders:rows[i].accepts_orders}]));
  const groups=new Map(),used=new Map(),totalByProduct=new Map();let total=0;
  for(const l of input){
   const entry=catalog.get(l.productId),p=entry?.p;
   if(!uuid(entry?.store)||p?.currency!=='GEL'||typeof p.title!=='string'||!Number.isInteger(p.stock))throw failure(409,'trial_selection_changed');
+  if(entry.acceptsOrders!==true)throw failure(409,'seller_orders_paused');
   const opts=p.optionGroups?.length?variant.sharedOptions(p,JSON.stringify(l.options)):l.options.length?null:[];
   if(!opts)throw failure(409,'trial_selection_changed');
   const resolved=variant.resolve(p,Object.fromEntries(opts)), k=JSON.stringify([p.id,opts]);
@@ -143,25 +146,61 @@ export function storefrontRehearsal(publicPool,db,{provider=remote}={}){
    return {mode:'demo',orders:page.map(r=>dto(r,role)),next:rows.length>25?{before:new Date(last.created_at).toISOString(),beforeId:last.id}:null};
   }
   if(!uuid(id))throw failure(400,'trial_invalid_order');
-  return transact(db,async c=>{
-   const row=(await c.query('SELECT o.*,st.name'+base+' WHERE '+visibility+' AND o.id=$3'+(body?' FOR UPDATE OF o':''),[user.id,role,id])).rows[0];
+  const result=await transact(db,async c=>{
+   const row=(await c.query('SELECT o.*,st.name,a.buyer_id,st.owner_id AS seller_owner_id'+base+' WHERE '+visibility+' AND o.id=$3'+(body?' FOR UPDATE OF o':''),[user.id,role,id])).rows[0];
    if(!row)return null;
+   let handoffEnabled=row.handoff_required===true;
+   let handoff,issued;
+   if(handoffEnabled)handoff=(await c.query('SELECT * FROM shop.storefront_rehearsal_handoffs WHERE order_id=$1',[id])).rows[0];
    if(body){
     if(!idInput(body))throw failure(400,'trial_invalid_order');
     let wanted;
     if(role==='seller'&&body.action==='fulfill'&&['preparing','shipped'].includes(body.status))wanted=body.status;
-    else if(role==='buyer'&&body.action==='confirm_receipt')wanted='delivered';
-    else throw failure(403,'trial_action_not_allowed');
-    if(row.stage!==wanted){
+    else if(role==='buyer'&&body.action==='confirm_receipt'){
+     if(handoffEnabled)throw failure(409,'trial_handoff_required');
+     wanted='delivered';
+    }else if(handoffEnabled&&role==='buyer'&&body.action==='issue_handoff'&&keys(body,'action','id','role')){
+     if(row.stage!=='shipped')throw failure(409,'trial_stage_conflict');
+     if(handoff&&new Date(handoff.expires_at).getTime()>Date.now())throw failure(429,'trial_handoff_wait');
+     issued=randomBytes(5).toString('hex').toUpperCase();
+     const issuedAt=new Date(),expiry=new Date(issuedAt.getTime()+handoffDuration);
+     handoff=(await c.query('INSERT INTO shop.storefront_rehearsal_handoffs(order_id,digest,issued_at,expires_at) VALUES($1,$2,$3,$4) '
+      +'ON CONFLICT(order_id) DO UPDATE SET digest=EXCLUDED.digest,issued_at=EXCLUDED.issued_at,expires_at=EXCLUDED.expires_at,try_count=0 RETURNING *',
+      [id,handoffDigest(id,issued),issuedAt,expiry])).rows[0];
+    }else if(handoffEnabled&&role==='seller'&&body.action==='verify_handoff'&&keys(body,'action','id','role','code')){
+     if(row.stage!=='shipped')throw failure(409,'trial_stage_conflict');
+     if(!handoff||new Date(handoff.expires_at).getTime()<=Date.now())throw failure(409,'trial_handoff_expired');
+     if(handoff.try_count>=5)throw failure(429,'trial_handoff_wait');
+     if(typeof body.code!=='string'||!handoffFormat.test(body.code))throw failure(400,'trial_handoff_invalid');
+     if(!timingSafeEqual(Buffer.from(handoff.digest,'hex'),Buffer.from(handoffDigest(id,body.code),'hex'))){
+      await c.query('UPDATE shop.storefront_rehearsal_handoffs SET try_count=try_count+1 WHERE order_id=$1',[id]);
+      return {error:'trial_handoff_wrong'};
+     }
+     await c.query('UPDATE shop.storefront_rehearsal_handoffs SET digest=NULL,verified_at=now() WHERE order_id=$1',[id]);
+     wanted='delivered';
+    }else throw failure(403,'trial_action_not_allowed');
+    if(wanted&&row.stage!==wanted){
      if(nextStage[row.stage]!==wanted)throw failure(409,'trial_stage_conflict');
-     await c.query('UPDATE shop.storefront_rehearsal_orders SET stage=$1 WHERE id=$2',[wanted,id]);
+     const canActivate=wanted==='shipped'&&row.buyer_id!==row.seller_owner_id&&Object.hasOwn(row,'handoff_required');
+     if(canActivate){await c.query('UPDATE shop.storefront_rehearsal_orders SET stage=$1,handoff_required=true WHERE id=$2',[wanted,id]);handoffEnabled=true;}
+     else await c.query('UPDATE shop.storefront_rehearsal_orders SET stage=$1 WHERE id=$2',[wanted,id]);
      await c.query('INSERT INTO shop.storefront_rehearsal_events(order_id,kind) VALUES($1,$2)',[id,'fulfillment_'+wanted]);
      row.stage=wanted;
     }
    }
    const {rows}=await c.query('SELECT kind,at FROM shop.storefront_rehearsal_events WHERE order_id=$1 ORDER BY id',[id]);
-   return {mode:'demo',order:dto(row,role,rows.map(e=>({kind:e.kind,at:new Date(e.at).toISOString(),role:'system'})))};
+   const order=dto(row,role,rows.map(e=>({kind:e.kind,at:new Date(e.at).toISOString(),role:'system'})));
+   if(handoffEnabled&&['buyer','seller'].includes(role)&&row.stage==='shipped'){
+    const expiresAt=handoff?new Date(handoff.expires_at).toISOString():null;
+    order.handoff={active:!!expiresAt&&Date.parse(expiresAt)>Date.now(),expiresAt};
+    if(issued)order.handoff.code=issued; // Not persisted or emitted to any ordinary read, log, or notification.
+   }
+   return {mode:'demo',order};
   });
+  // Only surface invalid-code errors after COMMIT so the server always counts
+  // a well-formed guess, including requests repeated from multiple browsers.
+  if(result?.error==='trial_handoff_wrong')throw failure(409,result.error);
+  return result;
  }
  async function notices(user,q,body){
   const view=q.get('view')||'notices';if(!['notices','summary','queue'].includes(view))throw failure(400,'trial_invalid_notice');

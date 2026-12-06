@@ -30,6 +30,8 @@ async function setup(founder){
    if(r.method()==='POST'){
     const body=r.postDataJSON();posts.push(body);
     if(body.action==='apply')return json({changed:2,impacted:0});
+    if(body.entity==='price')return json({entity:'price',token,changes:[{id:body.edits[0].id,title:'Fixture price',currency:'GEL',
+     before:20,after:body.edits[0].price,beforeOldPrice:20,afterOldPrice:body.edits[0].price}],impacts:[]});
     return json({entity:body.entity,token,changes:[
      {id:'fixture-one',before:'ძველი 1',after:body.edits[0].title},
      {id:'fixture-two',before:'ძველი 2',after:body.edits[1].title},
@@ -101,12 +103,20 @@ try{
  await page.getByRole('button',{name:'დაადასტურე შენახვა'}).click();
  await page.getByText('შენახულია 2 ჩანაწერი.',{exact:true}).waitFor();
  assert.deepEqual(posts[1],{...posts[0],action:'apply',confirm:true,token});
+ await page.getByLabel('ჩანაწერის ტიპი').selectOption('price');
+ await page.getByRole('textbox',{name:/თითო ხაზზე/}).fill('fixture-one | 31,50');
+ await page.getByRole('button',{name:'ცვლილებების გადახედვა'}).click();
+ const moneyPreview=page.getByRole('region',{name:'ცვლილებების გადახედვა'});
+ await moneyPreview.getByText('Fixture price',{exact:true}).waitFor();
+ assert.deepEqual(posts[2],{action:'preview',entity:'price',edits:[{id:'fixture-one',price:31.5}]});
+ await moneyPreview.getByRole('button',{name:'გაუქმება',exact:true}).click();
+ assert.equal(posts.length,3,'cancel must not apply price');
  await page.getByText('საცავის გამოყენებამ 80%-ს გადააჭარბა.',{exact:false}).waitFor();
  await page.getByRole('button',{name:'მობილური გადახედვა'}).click();
  await page.getByRole('heading',{name:'Private preview <b>'}).waitFor();
  await page.getByRole('button',{name:'შემდეგი'}).click();
  await page.getByRole('heading',{name:'Second card'}).waitFor();
- assert.equal(posts.length,2,'mobile preview must not write');
+ assert.equal(posts.length,3,'mobile preview must not write');
  await page.getByRole('button',{name:'შეცდომები'}).click();
  await page.getByRole('textbox',{name:'შეცდომის 12-სიმბოლოიანი კოდი'}).fill('A0B1C2D3E4F5');
  await page.getByRole('button',{name:'შემოწმება',exact:true}).click();

@@ -159,11 +159,14 @@ async function catalogHealth(c,actor,offset,filter,exists){
 }
 
 // Commercial evidence (supplier stock, image rights, policies) stays manual.
-export async function saleReadiness(c,offset,filter,exists){
+export async function saleReadiness(c,offset,filter,exists,actor){
  const products=rowLimit((await c.query(`SELECT p.id,p.title,p.price::text,p.currency,
   (p.payload->'testBatch' IS NOT NULL AND p.payload->'testBatch' <> 'null'::jsonb) OR coalesce(p.payload->'demo' = 'true'::jsonb,false) OR coalesce(d.is_demo,false)
     OR lower(btrim(p.title)) LIKE '[სატესტო]%' AS demo,
-  p.payload->>'description' AS description,
+  p.payload->>'description' AS description,p.payload->>'sellerWarrantyPolicy' AS warranty,
+  i.verified AS "stockVerified",
+  EXISTS (SELECT 1 FROM shop.variants v JOIN shop.variant_inventory vi ON (vi.variant_id,vi.product_id)=(v.id,v.product_id)
+    WHERE v.product_id=p.id AND v.enabled AND vi.on_hand>0 AND NOT vi.verified) AS "unverifiedVariants",
   coalesce(p.payload->>'image',p.payload->'images'->>0) AS image,
   d.sku,d.category_id AS category,s.name AS store,s.status='approved' AS approved,d.seller_id,
   (i.on_hand-i.reserved)::int AS available
@@ -183,6 +186,8 @@ export async function saleReadiness(c,offset,filter,exists){
   return touched.size>0;
  }
  const candidates=products.filter(p=>!p.demo);
+ const evidence=actor?await catalogStockEvidence(c,actor,null,candidates.map(p=>p.id)):null;
+ const cutoff=Date.now()-EVIDENCE_MAX_AGE_DAYS*86400000;
  const checked=[];
  const staticCache=new Map();
  for(let i=0;i<candidates.length;i+=40)checked.push(...await Promise.all(candidates.slice(i,i+40).map(async p=>{
@@ -192,6 +197,9 @@ export async function saleReadiness(c,offset,filter,exists){
   if(!(Number(p.price)>0))issues.push('price');
   if(p.currency!=='GEL')issues.push('currency');
   if(!Number.isInteger(p.available)||p.available<=0)issues.push('stock');
+  const verifiedAt=evidence?.get(p.id)?.at??null;
+  if(evidence!==null&&(!verifiedAt||!p.stockVerified||p.unverifiedVariants||Date.parse(verifiedAt)<cutoff))issues.push('stock_evidence');
+  if(!text(p.warranty).trim())issues.push('warranty');
   if(!p.approved)issues.push('store');
   if(!categoryIsVisible(p.category))issues.push('category');
   const path=normalizePath(p.image),matched=path.match(mediaPattern);
@@ -204,39 +212,79 @@ export async function saleReadiness(c,offset,filter,exists){
    if(!await staticCache.get(path))issues.push('photo');
   }
   return {id:p.id,title:shorten(p.title),sku:shorten(p.sku),category:shorten(categories.get(p.category)?.title),
-   store:shorten(p.store),price:p.price,currency:p.currency,stock:p.available,issues};
+   store:shorten(p.store),price:p.price,currency:p.currency,stock:p.available,verifiedAt,issues};
  })));
  checked.sort((a,b)=>b.issues.length-a.issues.length||a.id.localeCompare(b.id));
  const needsWork=checked.filter(p=>p.issues.length);
  const filtered=filter==='issues'?needsWork:filter==='clean'?checked.filter(p=>!p.issues.length):checked;
  return {...pages(filtered,offset),stats:{listed:checked.length,issues:needsWork.length,technicalClear:checked.length-needsWork.length,
-  demoExcluded:products.length-checked.length},readOnly:true,supplierVerified:false};
+  demoExcluded:products.length-checked.length},readOnly:true,supplierVerified:false,evidenceAvailable:evidence!==null};
 }
 
 function cleanBatch(body){
  const keys=Object.keys(body);
- if(!['preview','apply'].includes(body.action)||!['product','category'].includes(body.entity)||!Array.isArray(body.edits)||
+ if(!['preview','apply'].includes(body.action)||!['product','category','price','banner'].includes(body.entity)||!Array.isArray(body.edits)||
     body.edits.length<1||body.edits.length>20||keys.some(k=>!['action','entity','edits','token','confirm'].includes(k))||
     (body.action==='apply'&&(body.confirm!==true||typeof body.token!=='string'||!/^[a-f0-9]{64}$/.test(body.token))))throw fail(400,'catalog_ops_invalid_batch');
  const edits=body.edits.map(e=>{
   const title=text(e?.title).normalize('NFC').trim();
-  if(!e||Object.keys(e).sort().join()!=='id,title'||!id(e.id)||!title||[...title].length>120||/[\u0000-\u001f\u007f]/.test(title))throw fail(400,'catalog_ops_invalid_batch');
-  return {id:e.id,title};
+  if(body.entity==='price'){
+   if(!e||Object.keys(e).sort().join()!=='id,price'||!id(e.id)||typeof e.price!=='number'||!Number.isFinite(e.price)||e.price<0.01||e.price>1000000||Math.abs(e.price*100-Math.round(e.price*100))>1e-7)throw fail(400,'catalog_ops_invalid_batch');
+   return {id:e.id,price:Math.round(e.price*100)/100};
+  }
+  if(!e||Object.keys(e).sort().join()!=='id,title'||!(body.entity==='banner'?uuid(e.id):id(e.id))||!title||[...title].length>(body.entity==='banner'?110:120)||/[\u0000-\u001f\u007f]/.test(title))throw fail(400,'catalog_ops_invalid_batch');
+  return {id:body.entity==='banner'?e.id.toLowerCase():e.id,title};
  }).sort((a,b)=>a.id.localeCompare(b.id));
  if(new Set(edits.map(e=>e.id)).size!==edits.length)throw fail(400,'catalog_ops_duplicate_rows');
  return edits;
 }
+// Bulk base prices never rewrite option/variant pricing. Those prices have their
+// own structured editor and may differ by selection.
+const simplePriceGuard=`NOT EXISTS(SELECT 1 FROM shop.option_groups g WHERE g.product_id=shop.catalog_products.id)
+ AND NOT EXISTS(SELECT 1 FROM shop.variants v WHERE v.product_id=shop.catalog_products.id)`;
 async function editableItems(c,q){
  const entity=q.get('entity'),term=(q.get('term')||'').trim();
- if(!['product','category'].includes(entity)||[...term].length>80)throw fail(400,'catalog_ops_invalid_query');
- const table=entity==='product'?'shop.catalog_products':'shop.categories';
- const {rows}=await c.query(`SELECT id,title FROM ${table}
- WHERE $1='' OR strpos(lower(title),lower($1))>0 OR strpos(lower(id),lower($1))>0
- ORDER BY (id=$1) DESC,lower(title),id LIMIT 20`,[term]);
- return {items:rows.map(r=>({id:r.id,title:shorten(r.title)}))};
+ if(!['product','category','price','banner'].includes(entity)||[...term].length>80)throw fail(400,'catalog_ops_invalid_query');
+ const table=entity==='banner'?'shop.home_banners':entity==='category'?'shop.categories':'shop.catalog_products';
+ const priceGuard=entity==='price'?" AND status IN ('active','draft') AND "+simplePriceGuard:'';
+ const {rows}=await c.query(`SELECT id::text,title${entity==='price'?',price::text AS price,currency':''} FROM ${table}
+ WHERE ($1='' OR strpos(lower(title),lower($1))>0 OR strpos(lower(id::text),lower($1))>0)${priceGuard}
+ ORDER BY (id::text=$1) DESC,lower(title),id LIMIT 20`,[term]);
+ return {items:rows.map(r=>({id:r.id,title:shorten(r.title),...(entity==='price'?{price:Number(r.price),currency:r.currency}:{})}))};
 }
 const defaultExists=async path=>{try{return (await stat(new URL('../../assets/img/'+path,import.meta.url))).isFile();}catch(e){if(e.code==='ENOENT'||e.code==='ENOTDIR')return false;throw e;}};
+async function specialBatch(c,actor,body,edits){
+ const prices=body.entity==='price',writing=body.action==='apply';
+ const entries=new Map(edits.map(e=>[e.id,e]));
+ const {rows}=await c.query(prices?
+  `SELECT id,title,price::text AS price,currency,status,payload,(${simplePriceGuard}) AS editable
+    FROM shop.catalog_products WHERE id=ANY($1::text[]) ORDER BY id${writing?' FOR UPDATE':''}`:
+  `SELECT id::text,title,enabled,audit_version::text AS version FROM shop.home_banners WHERE id=ANY($1::uuid[]) ORDER BY id${writing?' FOR UPDATE':''}`,
+  [[...entries.keys()]]);
+ if(rows.length!==edits.length)throw fail(404,'catalog_ops_row_missing');
+ if(prices&&rows.some(r=>!r.editable||!['active','draft'].includes(r.status)||!['GEL','EUR','GBP','USD'].includes(r.currency)))
+  throw fail(409,'catalog_ops_variant_price');
+ const changes=rows.map(r=>{
+  const e=entries.get(r.id);
+  if(!prices)return {id:r.id,before:r.title,after:e.title,enabled:r.enabled};
+  const before=Number(r.price),after=e.price, old=Number(r.payload.oldPrice);
+  const oldAfter=after>=old||!Number.isFinite(old)?after:old;
+  return {id:r.id,title:r.title,before,after,beforeOldPrice:Number.isFinite(old)?old:before,afterOldPrice:oldAfter,currency:r.currency};
+ }).filter(x=>x.before!==x.after);
+ if(!changes.length)throw fail(400,'catalog_ops_no_changes');
+ const token=sha([actor,body.entity,edits,changes,rows.map(r=>prices?[r.id,r.payload,r.status,r.editable]:[r.id,r.version])]);
+ if(!writing)return {entity:body.entity,changes,impacts:[],token};
+ if(!timingSafeEqual(Buffer.from(body.token,'hex'),Buffer.from(token,'hex')))throw fail(409,'catalog_ops_stale');
+ await c.query("SELECT set_config('eshop.admin_history_actor',$1,true)",[actor]);
+ for(const x of changes){
+  if(prices)await c.query(`UPDATE shop.catalog_products SET payload=payload||jsonb_build_object('price',$2::numeric,'oldPrice',$3::numeric) WHERE id=$1`,[x.id,x.after,x.afterOldPrice]);
+  else await c.query('UPDATE shop.home_banners SET title=$2 WHERE id=$1',[x.id,x.after]);
+  await c.query('INSERT INTO shop.admin_audit(actor_id,action,target) VALUES($1,$2,$3)',[actor,prices?'product.batch_price':'banner.batch_title',x.id]);
+ }
+ return {changed:changes.length,impacted:0};
+}
 async function batch(c,actor,body,edits){
+ if(['price','banner'].includes(body.entity))return specialBatch(c,actor,body,edits);
  const ids=edits.map(e=>e.id),byId=new Map(edits.map(e=>[e.id,e.title]));
  const doWrite=body.action==='apply';
  const product=body.entity==='product';
@@ -301,7 +349,7 @@ export async function founderCatalogOps(pool,actor,q=new URLSearchParams(),body=
   else if(view==='batch')result=await editableItems(c,q);
   else if(view==='media')result=await mediaAudit(c,actor,offset,filter);
   else if(view==='health')result=await catalogHealth(c,actor,offset,filter,exists);
-  else if(view==='readiness')result=await saleReadiness(c,offset,filter,exists);
+  else if(view==='readiness')result=await saleReadiness(c,offset,filter,exists,actor);
   else{
    const groups=duplicateSignals(rowLimit((await c.query(reportProducts)).rows));
    result=pages(filter==='all'?groups:groups.filter(g=>g.type===filter),offset);

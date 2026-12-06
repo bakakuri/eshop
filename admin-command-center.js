@@ -113,6 +113,7 @@
  }
  function modeOf(c){return c.entries.mode?.data?.mode??null;}
  const rehearsal=c=>c.entries.mode?.data?.rehearsal===true;
+ const providerScope=(mode,trial)=>String(mode)+'/'+(trial?'simulation':'provider');
  function makeData(c,type,data,cursor){
   if(type==='mode'){
    if(!['off','sandbox','live'].includes(data?.mode))throw Error('invalid_response');
@@ -131,7 +132,7 @@
   if(data?.mode!=='demo'||!Array.isArray(data.orders))throw Error('invalid_response');
   // Explicit mode annotation comes from the authenticated list endpoint; never
   // show unannotated legacy records, even if they look like paid orders.
-  const entries=data.orders.filter(o=>uuid(o?.id)&&o.stripeMode===modeOf(c));
+  const entries=data.orders.filter(o=>uuid(o?.id)&&o.stripeMode===modeOf(c)&&(o.rehearsal===true)===rehearsal(c));
   const merged=cursor?[...arr(c.entries.orders.data?.records),...entries]:entries;
   const next=uuid(data.next?.beforeId)&&typeof data.next?.before==='string'&&Number.isFinite(Date.parse(data.next.before))&&
    (!cursor||cursor.beforeId!==data.next.beforeId||cursor.before!==data.next.before)?
@@ -148,7 +149,7 @@
  function needed(c){
   const {area}=selection(c.api.state.page),mode=modeOf(c);
   const wants=['mode'];
-  if(area==='readiness')wants.push('readiness');
+  if(area==='readiness'||area==='payments')wants.push('readiness');
   if(mode==='sandbox'||mode==='live'){
    if(area==='overview'||area==='orders')wants.push('orders');
    if(area==='payments'&&!rehearsal(c))wants.push('finance');
@@ -167,17 +168,17 @@
   if(e.busy)return;
   if(['finance','orders'].includes(type)&&!['sandbox','live'].includes(modeOf(c)))return;
   const controller=e.controller=new AbortController();
-  const scope=modeOf(c);
+  const scope=providerScope(modeOf(c),rehearsal(c));
   e.busy=true;e.error='';
   try{
    const response=await fetch(target(c,type,cursor),{credentials:'same-origin',cache:'no-store',
     signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});
    if(!response.ok)throw Error(response.status===401||response.status===403?'forbidden':'unavailable');
    const data=await response.json();
-   if(!current(c)||controller.signal.aborted||(['finance','orders'].includes(type)&&scope!==modeOf(c)))return;
+   if(!current(c)||controller.signal.aborted||(['finance','orders'].includes(type)&&scope!==providerScope(modeOf(c),rehearsal(c))))return;
    const cleaned=makeData(c,type,data,cursor);
    e.data=cleaned;
-   if(type==='mode'&&scope!==cleaned.mode){
+   if(type==='mode'&&scope!==providerScope(cleaned.mode,cleaned.rehearsal)){
     for(const key of ['orders','finance']){
      if(c.entries[key]){c.entries[key].controller?.abort();delete c.entries[key];}
     }
@@ -258,15 +259,80 @@
    (e.data.next?control('more',e.busy?'იტვირთება…':'შემდეგი გვერდის ჩატვირთვა',e.busy):'');
   return section('ონლაინ შეკვეთები',content+actions,rehearsal(c)?'აქ ჩანს დადასტურებული შეკვეთები და მათი მიმდინარე ეტაპები.':'გადახდა და თანხის დაბრუნება Stripe-ის დადასტურებით იცვლება.');
  }
+ const healthLabels={
+  paidWithoutOrder:'დადასტურებული გადახდა შეკვეთის გარეშე',paidOrderWithoutCapture:'გადახდილად მონიშნული შეკვეთა დადასტურების გარეშე',
+  captureMismatch:'გადახდისა და შეკვეთის თანხა არ ემთხვევა',stuckPayment:'გადახდის ვადაგასული ჯავშანი',
+  lateDelivery:'ვადაგადაცილებული მიწოდება / გატანის შეთანხმება',providerExceptions:'პროვაიდერის გამონაკლისები ბოლო 24 სთ-ში'
+ };
+ const healthCounts=o=>Object.keys(healthLabels).every(key=>positive(o?.[key]));
+ function reconciliation(d){
+  const cases=d?.operations?.reconciliations;
+  if(!healthCounts(cases?.live)||!healthCounts(cases?.sandbox))return note('პროვაიდერის ჩანაწერების შემოწმება ამ გარემოში ხელმისაწვდომი არ არის.');
+  return ['live','sandbox'].map(mode=>'<section aria-label="'+(mode==='live'?'რეალური Stripe':'Stripe Sandbox')+'"><h3>'+
+   (mode==='live'?'რეალური Stripe':'Stripe Sandbox · საცდელი თანხები')+'</h3><div class="se-command-metrics">'+
+   Object.entries(healthLabels).map(([key,title])=>metric(title,number(cases[mode][key]))).join('')+'</div></section>').join('');
+ }
+ function operationalAlerts(d){
+  const images=d?.operations?.brokenPhotoReferences;
+  return section('ოპერაციული პრობლემები',
+   (positive(images)?metric('დაზიანებული ან დაკარგული ფოტოს მითითებები',number(images),'admin-catalog-ops?view=health&filter=image'):
+   note('ფოტოების დაზიანებები ვერ შემოწმდა.'))+
+   reconciliation(d)+'<div class="se-command-actions">'+link('admin-catalog-ops?view=health&filter=image','ფოტოების შემოწმება',true)+
+    link(orderViewLink('late'),'გატანის დაგვიანებული შეკვეთები',true)+'</div>',
+   'პროცესორის ჩანაწერები ნაჩვენებია რეჟიმების მიხედვით. საცდელი EasyShop შეკვეთები აქ არ ითვლება.');
+ }
+ function storeLaunch(c,d){
+  const launch=d?.operations?.launch;
+  if(!Array.isArray(launch?.stores))return section('მაღაზიების გაშვების სია',note('ამ გარემოში მაღაზიების მზაობის სია ხელმისაწვდომი არ არის.'));
+  const checks=entry(c,'launchSave');
+  const label={contact:'მყიდველისთვის საკონტაქტო ინფორმაცია',returns:'მყიდველისთვის დაბრუნების პირობები'};
+  const manual=(s,kind,confirmed)=>'<div class="se-command-row"><dt>'+esc(label[kind])+'</dt><dd>'+
+    pill(confirmed?'დადასტურებულია':'დასადასტურებელია',confirmed?'good':'wait')+
+    '<form data-admin-launch-check data-store="'+esc(s.id)+'" data-check="'+kind+'" data-confirm="'+String(!confirmed)+'">'+
+    '<button type="submit" class="btn btn-white se-command-button"'+(checks.busy?' disabled':'')+'>'+
+    (confirmed?'დადასტურების მოხსნა':'დადასტურება')+'</button></form></dd></div>';
+  const items=launch.stores.filter(s=>uuid(s?.id)).map(s=>'<section aria-label="'+esc(s.name)+'"><h3>'+esc(s.name)+'</h3><dl class="se-command-list">'+
+   manual(s,'contact',s.contactConfirmed===true)+manual(s,'returns',s.returnsConfirmed===true)+
+   '<div class="se-command-row"><dt>ლარში მიწოდების ტარიფი</dt><dd>'+pill(s.deliveryConfigured?'დაყენებულია':'არ არის დაყენებული',s.deliveryConfigured?'good':'wait')+'</dd></div>'+
+   '<div class="se-command-row"><dt>დადასტურებული მარაგის მქონე საჯარო პროდუქტები</dt><dd>'+
+    pill(number(s.verifiedListings),s.verifiedListings>0?'good':'wait')+'</dd></div>'+
+   '<div class="se-command-row"><dt>ახალი შეკვეთების მიღება მაღაზიაში</dt><dd>'+
+    pill(s.acceptingOrders?'პაუზა არ არის ჩართული':'შეჩერებულია',s.acceptingOrders?'good':'wait')+'</dd></div></dl></section>').join('');
+  return section('მაღაზიების გაშვების სია',
+   (checks.error?note('შემოწმების შენახვა ვერ მოხერხდა. სცადე ხელახლა.','error','alert'):checks.data?note('შემოწმება შენახულია.','good','status'):'')+
+   (items||note('დამტკიცებული მაღაზიები არ არის.'))+(launch.more?note('ჩანს პირველი 50 დამტკიცებული მაღაზია.'):'' )+
+   '<div class="se-command-actions">'+link('admin-sellers','მაღაზიები',true)+link('business-logistics','მიწოდების ტარიფები',true)+
+    link('admin-catalog-ops?view=readiness','კატალოგის გადამოწმება',true)+'</div>',
+   'საკონტაქტო ინფორმაცია და დაბრუნების პირობები მონიშნე მხოლოდ გადამოწმების შემდეგ. ეს მონიშვნა პირობებს საიტზე არ აქვეყნებს.');
+ }
+ async function saveLaunch(c,form){
+  const e=entry(c,'launchSave'),{store:storeId,check:kind,confirm}=form.dataset;
+  if(e.busy||!uuid(storeId)||!['contact','returns'].includes(kind)||!['true','false'].includes(confirm))return;
+  e.busy=true;e.error='';e.data=null;
+  const controller=e.controller=new AbortController();repaint(c);
+  try{
+   const response=await fetch(target(c,'readiness'),{method:'POST',credentials:'same-origin',cache:'no-store',
+    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]),headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({storeId,kind,confirmed:confirm==='true'})});
+   if(!response.ok||(await response.json()).ok!==true)throw Error('save_failed');
+   if(current(c)&&!controller.signal.aborted){await load(c,'readiness');e.data=true;}
+  }catch{if(current(c)&&!controller.signal.aborted)e.error='save_failed';}
+  finally{e.busy=false;if(e.controller===controller)e.controller=null;repaint(c);}
+ }
  function finance(c){
   const e=entry(c,'finance'),mode=modeOf(c);
   const body=rehearsal(c)?note('საცდელი შეკვეთები ფინანსურ ანგარიშში არ ითვლება.'):e.error?unavailable(e,'ფინანსური ანგარიში'):mode==='off'?note('Stripe ახლა გამორთულია. გამორთულ რეჟიმში გადახდების ჯამები არ ითვლება.'):
    !mode?note('ანგარიში Stripe-ის რეჟიმის დადასტურების შემდეგ გამოჩნდება.'):
    !e.data?note('Stripe-ის ფინანსური ანგარიში იტვირთება…','neutral','status'):
     '<div class="se-command-metrics">'+fundMetrics.map(([key,t])=>metric(t,key.endsWith('Minor')?money(e.data.report[key]):number(e.data.report[key]))).join('')+'</div>';
-  return section('ანგარიშსწორება',body+'<p class="se-command-caption">ეს შეკვეთების ანგარიშია და არა საბანკო ნაშთი. გამოთვლილი წილი ავტომატურ ჩარიცხვას არ ნიშნავს.</p>'+
+  const ready=entry(c,'readiness').data, simulations=ready?.operations?.simulationOrderCount;
+  const scope=mode==='live'?'რეალური Stripe-ის ჩანაწერები':mode==='sandbox'&&!rehearsal(c)?'Stripe Sandbox · საცდელი ჩანაწერები':'რეალური გადახდის ანგარიში';
+  return section(scope,body+'<p class="se-command-caption">ეს შეკვეთების ანგარიშია და არა საბანკო ნაშთი. გამოთვლილი წილი ავტომატურ ჩარიცხვას არ ნიშნავს.</p>'+
    '<div class="se-command-actions">'+link('admin-stripe-finance','სრული ფინანსური ანგარიში',true)+
-   link(orderViewLink('returns'),'დაბრუნებების რიგი',true)+link(orderViewLink('disputes'),'დავების რიგი',true)+'</div>');
+   link(orderViewLink('returns'),'დაბრუნებების რიგი',true)+link(orderViewLink('disputes'),'დავების რიგი',true)+'</div>')+
+   section('EasyShop-ის საცდელი შეკვეთები',positive(simulations)?metric('საცდელი შეკვეთები',number(simulations)):note('საცდელი შეკვეთების რაოდენობა ვერ დადასტურდა.'),
+    'ეს შეკვეთები არ შედის რეალურ შემოსავალში, მარაგში ან რეიტინგში.')+
+   section('გადახდებისა და შეკვეთების შეჯერება',reconciliation(ready),'მოწმდება სისტემაში ჩაწერილი Stripe-ის სტატუსი, მიმაგრებული შეკვეთა და თანხა. საბანკო ამონაწერს არ ადარებს.');
  }
  function readiness(c){
   const e=entry(c,'readiness'),d=e.data;
@@ -282,7 +348,8 @@
   return section('გაშვების მზაობა',e.error?unavailable(e,'მზაობა'):!d?note('მონაცემები მოწმდება…','neutral','status'):
    '<dl class="se-command-list">'+rows.map(([t,v,tone])=>'<div class="se-command-row"><dt>'+esc(t)+'</dt><dd>'+(tone?pill(v,tone):v)+'</dd></div>').join('')+'</dl>'+
    (date(d.checkedAt)?'<p class="se-command-caption">შემოწმდა: '+esc(date(d.checkedAt))+' · საქართველოს დრო</p>':''),
-   'მოწმდება მონაცემთა ბაზის მდგომარეობა. მოდულის დაყენება არ ნიშნავს, რომ რეალური შეკვეთის სრული გზა უკვე დადასტურებულია.');
+   'მოწმდება მონაცემთა ბაზის მდგომარეობა. მოდულის დაყენება არ ნიშნავს, რომ რეალური შეკვეთის სრული გზა უკვე დადასტურებულია.')+
+   (d?storeLaunch(c,d)+operationalAlerts(d):'');
  }
  function render(page,api){
   if(!adminPages.has(page)||!owned(api))return null;
@@ -326,7 +393,11 @@
  });
  document.addEventListener('submit',event=>{
   const form=event.target,c=active;
-  if(!c||!current(c)||!form.matches?.('[data-command-role="admin"] [data-admin-command-form]'))return;
+  if(!c||!current(c))return;
+  if(form.matches?.('[data-command-role="admin"] [data-admin-launch-check]')){
+   event.preventDefault();void saveLaunch(c,form);return;
+  }
+  if(!form.matches?.('[data-command-role="admin"] [data-admin-command-form]'))return;
   event.preventDefault();
   const data=new FormData(form),filter=data.get('filter'),q=String(data.get('q')||'').trim().normalize('NFC').slice(0,100);
   c.api.go?.(route('orders',{...(Object.hasOwn(filters,filter)&&filter!=='all'?{filter}:{}),...(q?{q}:{})}));

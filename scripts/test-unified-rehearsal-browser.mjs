@@ -9,8 +9,10 @@ const category={id:product.categoryId,root_id:product.categoryId,parent_id:null,
 const proof='a'.repeat(64), checkout='https://checkout.stripe.com/c/pay/'+session, payment='/api/v1/account/storefront-rehearsal';
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
-const errors=[];const calls=[];let stage='unfulfilled',paid=false;
-const record=role=>({id:orderId,storeId,role,stripeMode:'sandbox',rehearsal:true,paymentStatus:'paid',fulfillmentStatus:stage,currency:'GEL',delivery:'courier',
+const errors=[];const calls=[];let stage='unfulfilled',paid=false,handoffCode='';
+const testCode='AB12CD34EF',expiresAt='2026-12-05T11:36:00Z';
+const record=(role,code)=>({id:orderId,storeId,role,stripeMode:'sandbox',rehearsal:true,paymentStatus:'paid',fulfillmentStatus:stage,currency:'GEL',delivery:'courier',
+ ...(stage==='shipped'&&role!=='admin'?{handoff:{active:!!handoffCode,expiresAt:handoffCode?expiresAt:null,...(code?{code}:{})}}:{}),
  totalMinor:5000,subtotalMinor:5000,shippingMinor:0,createdAt:'2026-12-05T11:25:00.000Z',items:[{id:product.id,title:product.title,quantity:1,unitMinor:5000,image:'brand-bags.png',selected:[{label:'ფერი',value:'შავი'}]}],events:[{kind:'payment_paid',at:'2026-12-05T11:25:00.000Z'}]});
 async function open(role){
  const ctx=await browser.newContext({viewport:{width:360,height:800},reducedMotion:'reduce',isMobile:true,hasTouch:true,serviceWorkers:'block'}),p=await ctx.newPage();
@@ -36,7 +38,8 @@ async function open(role){
    if(rr.method()==='POST'){
     const b=rr.postDataJSON();
     if(role==='seller'&&b.action==='fulfill'&&b.id===orderId){stage=b.status;return json({mode:'demo',order:record(role)});}
-    if(role==='buyer'&&b.action==='confirm_receipt'&&b.id===orderId){stage='delivered';return json({mode:'demo',order:record(role)});}
+    if(role==='buyer'&&b.action==='issue_handoff'&&b.id===orderId&&stage==='shipped'){handoffCode=testCode;return json({mode:'demo',order:record(role,testCode)});}
+    if(role==='seller'&&b.action==='verify_handoff'&&b.id===orderId&&b.code===handoffCode){stage='delivered';return json({mode:'demo',order:record(role)});}
     return json({error:'forbidden'},403);
    }
    if(!paid)return json({mode:'demo',orders:[]});
@@ -91,10 +94,17 @@ try{
  await seller.p.getByRole('button',{name:'გაგზავნის მონიშვნა',exact:true}).waitFor({state:'detached'});
  assert.equal(stage,'shipped');
  await buyer.p.goto(main+'/#/demo-order?id='+orderId+'&role=buyer');
- await buyer.p.getByRole('button',{name:'მიღების დადასტურება',exact:true}).click();
- await buyer.p.getByRole('button',{name:'მიღების დადასტურება',exact:true}).waitFor({state:'detached'});
+ await buyer.p.getByRole('button',{name:'ერთჯერადი კოდის მიღება',exact:true}).click();
+ await buyer.p.getByText(testCode,{exact:true}).waitFor();
+ assert.equal(await buyer.p.getByRole('button',{name:'კოდის კოპირება',exact:true}).count(),1);
+ assert.equal(await seller.p.getByText(testCode,{exact:true}).count(),0);
+ await seller.p.getByLabel('მყიდველის ერთჯერადი კოდი',{exact:true}).fill(testCode.toLowerCase());
+ await seller.p.getByRole('button',{name:'კოდით დადასტურება',exact:true}).click();
+ await seller.p.getByRole('heading',{name:'მიღება დადასტურებულია',exact:true}).waitFor();
  assert.equal(stage,'delivered');
+ await buyer.p.getByRole('button',{name:'განახლება',exact:true}).click();
  await buyer.p.getByRole('heading',{name:'მიღება დადასტურებულია',exact:true}).waitFor();
+ assert.equal(await buyer.p.getByText(testCode,{exact:true}).count(),0);
  await buyer.ctx.close();await seller.ctx.close();await admin.ctx.close();
  assert.deepEqual(errors,[]);
  console.log('360px main site: signed-in checkout, verified return, same buyer/store/founder order, inbox, preparation, shipping and receipt.');

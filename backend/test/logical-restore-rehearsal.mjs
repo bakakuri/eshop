@@ -6,6 +6,8 @@ import {open,mkdtemp,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import pg from 'pg';
+import {PNG} from 'pngjs';
+import {storefrontRehearsal} from '../cloud/storefront-rehearsal.mjs';
 
 const {Client}=pg;
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -100,6 +102,39 @@ async function checkRestoredWorkflow(client){
  assert.equal((await after(founder.id,()=>readOrder(o.peer_id,'admin'))).order.settlement.status,'refunded');
  await assert.rejects(after(o.buyer_id,()=>client.query('SELECT 1 FROM shop.demo_marketplace_checkouts LIMIT 1')),{code:'42501'});
 }
+// Test the latest shared order workflow and actual restored image bytes, not
+// only row counts. Inject a provider that must never be reached during recovery.
+async function checkRestoredStorefront(source,client,targetUrl){
+ const original=(await source.query(`SELECT m.hash,m.content,m.width,m.height
+  FROM shop.local_media m JOIN shop.product_images p ON p.path='media/'||m.hash||'.png'
+  WHERE m.content IS NOT NULL ORDER BY m.hash,p.product_id,p.position LIMIT 1`)).rows[0];
+ assert.ok(original&&Buffer.isBuffer(original.content),'missing source product photo bytes');
+ const photo=(await client.query('SELECT content,width,height FROM shop.local_media WHERE hash=$1',[original.hash])).rows[0];
+ assert.ok(photo&&Buffer.isBuffer(photo.content),'missing restored product photo bytes');
+ assert.equal(createHash('sha256').update(photo.content).digest('hex'),createHash('sha256').update(original.content).digest('hex'),'restored photo bytes differ from source');
+ const decoded=PNG.sync.read(photo.content);
+ assert.deepEqual([decoded.width,decoded.height],[photo.width,photo.height],'restored photo has invalid dimensions');
+ const order=(await client.query(`SELECT o.id,a.buyer_id,st.owner_id,
+  (SELECT id FROM shop.local_users WHERE is_founder LIMIT 1) founder_id
+  FROM shop.storefront_rehearsal_orders o JOIN shop.storefront_rehearsal_attempts a ON a.id=o.attempt_id
+  JOIN shop.seller_stores st ON st.id=o.store_id
+  JOIN shop.local_users u ON u.id=a.buyer_id WHERE o.stage='delivered' LIMIT 1`)).rows[0];
+ assert.ok(order?.buyer_id&&order?.owner_id&&order?.founder_id,'missing recovered checkout and participating accounts');
+ const db=new pg.Pool({connectionString:targetUrl.href,max:1});
+ try{
+  const service=storefrontRehearsal(db,db,{provider:async()=>assert.fail('provider invoked during isolated recovery')});
+  for(const [role,id,founder] of [['buyer',order.buyer_id,false],['seller',order.owner_id,false],['admin',order.founder_id,true]]){
+   const {order:restored}=await service.commerce({id,founder},new URLSearchParams({role,id:order.id}),null);
+   assert.equal(restored.fulfillmentStatus,'delivered');
+   assert.equal(restored.rehearsal,true);
+   assert.ok(restored.events.some(x=>x.kind==='payment_paid'));
+   assert.ok(restored.events.some(x=>x.kind==='fulfillment_delivered'));
+  }
+  assert.equal(await service.commerce({id:'cfffffff-0000-4000-8000-000000000000'},new URLSearchParams({role:'buyer',id:order.id}),null),null);
+  await assert.rejects(service.commerce({id:order.buyer_id},new URLSearchParams({role:'admin',id:order.id}),null),{status:403});
+ }finally{await db.end();}
+}
+
 try{
  scratch=await mkdtemp(join(tmpdir(),'eshop-ci-recovery-'));
  const archive=join(scratch,encryptFixture?'shop.dump.age':'shop.dump');
@@ -141,9 +176,10 @@ try{
  const rows=(key)=>b.tables.find(t=>t.relname===key)?.n||0;
  assert.ok(rows('local_media')>0&&rows('purchase_chat_threads')>0&&rows('demo_commerce_orders')>0);
  await checkRestoredWorkflow(target);
+ await checkRestoredStorefront(source,target,targetUrl);
  console.log(JSON.stringify({logicalRestore:true,encrypted:encryptFixture,tables:b.tables.length,rows:b.tables.reduce((n,t)=>n+t.n,0),
   constraints:b.constraints.length,policies:b.protections.length,sequences:b.sequences.length,
-  bytes,roleBoundaries:true,elapsedMs:Date.now()-startedAt}));
+  bytes,roleBoundaries:true,productPhotoDecoded:true,sharedOrderReadable:true,elapsedMs:Date.now()-startedAt}));
 }catch(error){
  // No raw records, connection strings or provider credentials in CI logs.
  console.error('Synthetic logical restore failed:',error.name==='AssertionError'?error.message:error.code||error.message);

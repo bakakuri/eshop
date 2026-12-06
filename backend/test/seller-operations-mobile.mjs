@@ -42,6 +42,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined,args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+await page.clock.setFixedTime(new Date('2027-01-02T10:00:00Z'));
 try{
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.getByRole('button',{name:'მაღაზიის ოპერაციები'}).click();
@@ -65,6 +66,7 @@ try{
  await page.getByRole('button',{name:'ძებნა',exact:true}).click();
  await page.getByRole('columnheader',{name:'თავისუფალია',exact:true}).waitFor();
  await page.getByRole('columnheader',{name:'სრული მარაგი',exact:true}).waitFor();
+ await page.getByText(/32 დღის წინ.*30 დღე ან მეტი/).waitFor();
  await page.getByRole('cell',{name:'7',exact:true}).waitFor();
  await page.getByRole('cell',{name:/ბოლო გადამოწმება:/}).waitFor();
  await page.getByLabel('მარაგი: 42, purple').fill('10');

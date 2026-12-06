@@ -4,7 +4,7 @@
  const root='[data-founder-catalog-ops]',states=new WeakMap(),s=api.safe,
   titles={media:'მედიის მართვა',duplicates:'მსგავსი განცხადებები',batch:'მასობრივი რედაქტირება',health:'კატალოგის შემოწმება',readiness:'გასაყიდად მზადყოფნა'},
   types={product:'პროდუქტი',category:'კატეგორია',brand:'ბრენდი',banner:'ბანერი',offer:'შეთავაზება',draft:'გამყიდველის მონახაზი',chat:'შეკვეთის ჩატი',order:'შეკვეთა',name:'სახელი',code:'SKU',model:'მოდელის კოდი',evidence:'მარაგის გადამოწმება',image:'ფოტო',empty:'ცარიელი კატეგორია'};
- const messages={catalog_ops_stale:'მონაცემები შეიცვალა. არაფერი შენახულა. თავიდან გადახედე.',catalog_ops_row_missing:'ერთი ან მეტი ID ვერ მოიძებნა.',catalog_ops_batch_too_large:'ცვლილება ზედმეტად ბევრ პროდუქტს ეხება. დაყავი მცირე ჯგუფებად.',catalog_ops_duplicate_rows:'თითო ID მხოლოდ ერთხელ ჩაწერე.',catalog_ops_no_changes:'ახალი სახელები არსებულს ემთხვევა.',catalog_ops_report_limit:'ანგარიშის მოცულობა აღემატება დამუშავების ლიმიტს.',catalog_ops_invalid_batch:'შეამოწმე ID და დასახელება: მაქსიმუმ 20 სტრიქონი და 120 სიმბოლო თითო სახელზე.'};
+ const messages={catalog_ops_stale:'მონაცემები შეიცვალა. არაფერი შენახულა. თავიდან გადახედე.',catalog_ops_row_missing:'ერთი ან მეტი ID ვერ მოიძებნა.',catalog_ops_batch_too_large:'ცვლილება ზედმეტად ბევრ პროდუქტს ეხება. დაყავი მცირე ჯგუფებად.',catalog_ops_duplicate_rows:'თითო ID მხოლოდ ერთხელ ჩაწერე.',catalog_ops_no_changes:'ახალი მნიშვნელობები არსებულს ემთხვევა.',catalog_ops_variant_price:'ვარიანტებიანი პროდუქტის ფასი მის რედაქტორში შეცვალე.',catalog_ops_report_limit:'ანგარიშის მოცულობა აღემატება დამუშავების ლიმიტს.',catalog_ops_invalid_batch:'შეამოწმე ID და ახალი მნიშვნელობა. მაქსიმუმ 20 სტრიქონი; ფასი დადებითი უნდა იყოს და მაქსიმუმ ორი ათწილადი ჰქონდეს.'};
  const actor=()=>api.state.localUserId;
  const founder=()=>!!actor()&&api.state.publicFounder===true&&api.state.localRole==='admin';
  const active=(node,st)=>node.isConnected&&states.get(node)===st&&founder()&&st.actor===actor();
@@ -24,11 +24,12 @@
    if(st.view==='readiness'){
     const gaps={description:'აღწერა აკლია ან ძალიან მოკლეა',sku:'SKU აკლია',price:'დადებითი ფასი არ აქვს',
      currency:'ფასი ლარში არ არის',stock:'ხელმისაწვდომი მარაგი არ ჩანს',store:'დამტკიცებული მაღაზია არ აქვს',
-     category:'კატეგორია საჯაროდ არ ჩანს',photo:'შესაფერისი მთავარი ფოტო არ ჩანს'};
+     category:'კატეგორია საჯაროდ არ ჩანს',photo:'შესაფერისი მთავარი ფოტო არ ჩანს',warranty:'მაღაზიას გარანტიის პირობები არ მიუთითებია',stock_evidence:'მარაგის მოქმედი დასტური აკლია ან მარაგი მის შემდეგ შეიცვალა'};
     const labels=(Array.isArray(r.issues)?r.issues:[]).filter(k=>Object.hasOwn(gaps,k));
     return '<article class="se-ops-row"><strong>'+s(r.title||r.id)+'</strong><p>'+s([r.store,r.category].filter(Boolean).join(' · '))+'</p>'+
       '<p><code>'+s(r.sku||r.id)+'</code> · '+s(r.price)+' '+s(r.currency)+' · '+(Number.isInteger(r.stock)?number(r.stock)+' ცალი ბაზაში':'მარაგი უცნობია')+'</p>'+
-      (labels.length?'<ul>'+labels.map(k=>'<li>'+s(gaps[k])+'</li>').join('')+'</ul>':'<p>ტექნიკური ხარვეზი ამ შემოწმებაში არ ჩანს.</p>')+
+      (labels.length?'<ul>'+labels.map(k=>'<li>'+s(gaps[k])+'</li>').join('')+'</ul>':'<p>ჩამოთვლილ შემოწმებებში ხარვეზი არ ჩანს. ეს ავტომატურად არ ნიშნავს რეალური გაყიდვის ნებართვას.</p>')+
+      (r.verifiedAt?'<p>მარაგის ბოლო დასტური: '+s(new Date(r.verifiedAt).toLocaleString('ka-GE'))+'</p>':'')+
       '<p><a href="#/detail?id='+encodeURIComponent(r.id)+'">პროდუქტის ნახვა</a></p>'+
       '<details class="se-ops-stock"><summary>ფიზიკური მარაგის დადასტურება</summary><p>შეადარე რაოდენობა საწყობის ჩანაწერს ან მომწოდებლის დასტურს. ეს მოქმედება რაოდენობას არ ცვლის.</p>'+
       '<button class="btn btn-white" type="button" data-stock-check="'+s(r.id)+'">მიმდინარე მარაგის ნახვა</button><div data-stock-evidence role="status"></div></details></article>';
@@ -53,14 +54,21 @@
  function showBatch(node,st){
   const preview=st.preview;
   const paths=v=>Array.isArray(v)?v.join(' → '):'';
-  const changed=preview?'<section class="se-ops-preview" aria-label="ცვლილებების გადახედვა"><h3>რა შეიცვლება</h3><ul>'+preview.changes.map(x=>'<li><code>'+s(x.id)+'</code><p>'+s(x.before)+' → <b>'+s(x.after)+'</b></p>'+(x.beforeName&&x.beforeName!==x.before?'<small>'+s(x.beforeName)+' → '+s(x.afterName)+'</small>':'')+'</li>').join('')+'</ul>'+
+  const priceValue=(v,c)=>Number.isFinite(v)&&typeof c==='string'?api.pound(v,c):String(v??'');
+  const price=st.entity==='price';
+  const display=(v,x)=>s(price?priceValue(v,x.currency):v);
+  const changed=preview?'<section class="se-ops-preview" aria-label="ცვლილებების გადახედვა"><h3>რა შეიცვლება</h3><ul>'+preview.changes.map(x=>'<li>'+(x.title?'<strong>'+s(x.title)+'</strong> ':'')+'<code>'+s(x.id)+'</code><p>'+display(x.before,x)+' → <b>'+display(x.after,x)+'</b></p>'+
+   (price&&x.beforeOldPrice!==x.afterOldPrice?'<small>შედარების ფასი: '+display(x.beforeOldPrice,x)+' → '+display(x.afterOldPrice,x)+'</small>':'')+
+   (x.beforeName&&x.beforeName!==x.before?'<small>'+s(x.beforeName)+' → '+s(x.afterName)+'</small>':'')+'</li>').join('')+'</ul>'+
    (preview.impacts.length?'<details><summary>შეიცვლება ასევე '+number(preview.impacts.length)+' პროდუქტის კატეგორიის წარწერა</summary><ul>'+preview.impacts.map(x=>'<li>'+s(x.title)+' <code>'+s(x.id)+'</code><p>'+s(paths(x.beforePath)||x.beforeLabel)+' → '+s(paths(x.afterPath)||x.afterLabel)+'</p></li>').join('')+'</ul></details>':'')+
    button('apply',1,'დაადასტურე შენახვა')+button('cancel',1,'გაუქმება')+'</section>':'';
   const candidates=st.candidates||[];
   const finder='<form class="se-ops-search" data-catalog-search><label>მოძებნე ID ან დასახელება<input type="search" name="term" maxlength="80" value="'+s(st.term||'')+'"></label><button class="btn btn-white" type="submit">მოძებნე ჩანაწერი</button></form>'+
-   (st.candidates?(candidates.length?'<ul class="se-ops-candidates">'+candidates.map(x=>'<li><span>'+s(x.title)+' <code>'+s(x.id)+'</code></span>'+button('add',x.id,'სიაში ჩასმა')+'</li>').join('')+'</ul>':'<p>ჩანაწერი ვერ მოიძებნა.</p>'):'');
-  node.innerHTML=nav(st)+'<h2>'+titles.batch+'</h2><p>ერთ ჯერზე მაქსიმუმ 20 პროდუქტის ან კატეგორიის დასახელება შეიცვლება. ფასი, მარაგი და გამოქვეყნების სტატუსი უცვლელია.</p>'+note(st.status)+
-   (preview?changed:'<form data-catalog-batch><label>ჩანაწერის ტიპი <select name="entity"><option value="product"'+(st.entity==='product'?' selected':'')+'>პროდუქტი</option><option value="category"'+(st.entity==='category'?' selected':'')+'>კატეგორია</option></select></label><label>თითო ხაზზე: ID | ახალი დასახელება<textarea required maxlength="5900" name="rows" rows="7" placeholder="პროდუქტის-ID | ახალი სახელი">'+s(st.input)+'</textarea></label><button type="submit" class="btn btn-purple">ცვლილებების გადახედვა</button></form>'+finder);
+   (st.candidates?(candidates.length?'<ul class="se-ops-candidates">'+candidates.map(x=>'<li><span>'+s(x.title)+(price?' · '+s(priceValue(x.price,x.currency)):'')+' <code>'+s(x.id)+'</code></span>'+button('add',x.id,'სიაში ჩასმა')+'</li>').join('')+'</ul>':'<p>ჩანაწერი ვერ მოიძებნა.</p>'):'');
+  const choices={product:'პროდუქტის დასახელება',category:'კატეგორიის დასახელება',price:'პროდუქტის ფასი',banner:'ბანერის სათაური'};
+  node.innerHTML=nav(st)+'<h2>'+titles.batch+'</h2><p>ერთ ჯერზე მაქსიმუმ 20 ჩანაწერი. ჯერ ნახე ცვლილებები, მერე დაადასტურე შენახვა. ბანერის განრიგი და მარაგი უცვლელია. ვარიანტებიანი პროდუქტის ფასი ცალკე რედაქტირდება.</p>'+note(st.status)+
+   (preview?changed:'<form data-catalog-batch><label>ჩანაწერის ტიპი <select name="entity">'+Object.entries(choices).map(([v,n])=>'<option value="'+s(v)+'"'+(st.entity===v?' selected':'')+'>'+s(n)+'</option>').join('')+
+   '</select></label><label>თითო ხაზზე: ID | ახალი მნიშვნელობა<textarea required maxlength="5900" name="rows" rows="7" placeholder="'+(price?'პროდუქტის-ID | 45.50':'ჩანაწერის-ID | ახალი სახელი')+'">'+s(st.input)+'</textarea></label><button type="submit" class="btn btn-purple">ცვლილებების გადახედვა</button></form>'+finder);
   if(st.busy)node.querySelectorAll('button:not([data-catalog-view]),input,textarea,select').forEach(el=>{el.disabled=true;});
  }
  const safety={diagnostics:'შეცდომები',storage:'საცავის ლიმიტები','media-plan':'ფოტოს ჩანაცვლების გეგმა','homepage-preview':'მობილური გადახედვა','publication-review':'განცხადებების შემოწმება',rollback:'ცვლილების დაბრუნება'};
@@ -179,7 +187,7 @@
    if(!f||!row)return;
    const field=f.elements.rows;
    if(!field.value.split(/\r?\n/).some(line=>line.split('|')[0].trim()===row.id)){
-    field.value=(field.value.trim()?field.value.trim()+'\n':'')+row.id+' | '+row.title;
+    field.value=(field.value.trim()?field.value.trim()+'\n':'')+row.id+' | '+(st.entity==='price'?row.price:row.title);
    }
    field.focus();return;
   }
@@ -240,7 +248,7 @@
  host.addEventListener('change',e=>{
   const field=e.target.closest?.('[data-catalog-batch] select[name="entity"]'),node=field?.closest(root),st=node&&states.get(node);
   if(!st||!active(node,st))return;
-  st.entity=field.value;st.candidates=null;node.querySelector('.se-ops-candidates')?.remove();
+  st.input=field.form.elements.rows.value;st.entity=field.value;st.candidates=null;show(node,st);node.querySelector('[data-catalog-batch] select[name=entity]')?.focus();
  });
  host.addEventListener('submit',async e=>{
   const safetyForm=e.target.closest?.('[data-catalog-safety-form]'),sn=safetyForm?.closest(root),ss=sn&&states.get(sn);
@@ -264,7 +272,10 @@
   if(st.busy)return;
   st.input=form.elements.rows.value;st.entity=form.elements.entity.value;
   const lines=st.input.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  st.edits=lines.map(line=>{const sep=line.indexOf('|');return {id:sep<0?'':line.slice(0,sep).trim(),title:sep<0?'':line.slice(sep+1).trim()};});
+  st.edits=lines.map(line=>{
+   const sep=line.indexOf('|'),id=sep<0?'':line.slice(0,sep).trim(),v=sep<0?'':line.slice(sep+1).trim();
+   return st.entity==='price'?{id,price:/^\d{1,7}(?:[.,]\d{1,2})?$/.test(v)?Number(v.replace(',','.')):null}:{id,title:v};
+  });
   st.busy=true;st.status='გადამოწმება…';show(node,st);
   try{st.preview=await request(st,{action:'preview',entity:st.entity,edits:st.edits});st.status='';}
   catch(error){st.status=messages[error.message]||'გადახედვა ვერ მომზადდა.';}

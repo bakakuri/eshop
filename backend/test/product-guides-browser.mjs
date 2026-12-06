@@ -8,7 +8,7 @@ const actor='aa4a7575-bd12-4ca1-a1b0-0711da974600', seller='e44a7575-bd12-4ca1-a
 const categories=[{id:'fashion',root_id:'fashion',parent_id:null,title:'ტანსაცმელი',image:'categories/fashion.png',enabled:true,position:0}];
 const products=['guide-shoe','guide-case','guide-alternate'].map((id,i)=>({id,title:['Guide shoe','Guide case','Different size'][i],sku:'qa'+i,category:'fashion',
  categoryId:'fashion',brand:'Guide Brand',brandId:'1',image:'brand-bags.png',images:['brand-bags.png'],status:'active',stock:20,price:i===0?50:20,
- currency:'GEL',sellerId:seller,...(i===2?{optionGroups:[{id:'size',label:'ზომა',values:['Medium','Large']}]}:{})}));
+ currency:'GEL',sellerId:seller,...(i===0?{sellerWarrantyPolicy:'12 თვე · მაღაზია <პირობები>'}:{}),...(i===2?{optionGroups:[{id:'size',label:'ზომა',values:['Medium','Large']}]}:{})}));
 const guideResponse={history:[{observedAt:new Date().toISOString(),kind:'baseline',price:50,currency:'GEL'}],firstObservationAt:new Date().toISOString(),
  sizeGuide:{brand:'Guide Brand',category:'ტანსაცმელი',rows:[{size:'42 <literal>',foot:26.5}]},
  components:[{id:products[1].id,title:products[1].title,price:20,currency:'GEL',inStock:true,hasOptions:false},{id:products[2].id,title:products[2].title,price:24,currency:'GEL',inStock:true,hasOptions:true}]};
@@ -47,8 +47,13 @@ async function open(hash,user){
 }
 try{
  let {page,context}=await open('detail?id=guide-shoe',null);
+ await page.getByText('გარანტიის პირობები',{exact:true}).click();
+ const warranty=page.locator('[data-se-warranty]');
+ await warranty.getByText('12 თვე · მაღაზია <პირობები>',{exact:true}).waitFor();
+ assert.equal(await warranty.getByRole('link',{name:'მაღაზიის გვერდი'}).getAttribute('href'),'#/marketplace-store?id='+seller);
+ await page.getByText('სრული სპეციფიკაციები',{exact:true}).click();
  await page.getByText('ფასის ისტორია · ბოლო 30 დღე',{exact:true}).click();
- await page.locator('[data-se-product-guides]').getByText('პირველი ჩანაწერი',{exact:true}).waitFor();
+ await page.locator('[data-se-product-guides]').getByText(/პირველი ჩანაწერი/).first().waitFor();
  await page.getByText('ზომების გზამკვლევი (სმ)',{exact:true}).click();
  await page.getByRole('cell',{name:'42 <literal>'}).waitFor();
  await page.getByText('თავსებადი კომპლექტი',{exact:true}).click();
@@ -58,6 +63,9 @@ try{
  const saved=await page.evaluate(()=>window.ShopEasyStudio.state.cart);
  assert.equal(saved['guide-shoe'],1);assert.equal(saved['guide-case'],1);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+ await page.goto(host+'/#/detail?id=guide-case');
+ await page.getByText('გარანტიის პირობები',{exact:true}).click();
+ await page.locator('[data-se-warranty]').getByText('ამ ნივთის საგარანტიო პირობები ჯერ არ არის მითითებული.').waitFor();
  await context.close();
  ({page,context}=await open('admin-products',{id:actor,name:'Founder',role:'customer',founder:true}));
  await page.getByText('ზომების გზამკვლევი და თავსებადი კომპლექტები',{exact:true}).click();

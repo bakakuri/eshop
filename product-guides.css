@@ -20,3 +20,7 @@
 .se-guides-actions{display:flex;flex-wrap:wrap;gap:.5rem}
 .se-guides-admin form {margin:.75rem 0;border-block-start:1px solid #e6dcfc;padding-block:.65rem}
 .se-guides-admin [data-se-guide-choices] label{display:flex;align-items:center;gap:.45rem}
+
+.se-guide-warranty-terms{white-space:pre-line;overflow-wrap:anywhere}
+.se-guide-warranty-source{font-weight:650}
+.se-guide-warranty a{color:#5d2f86;text-underline-offset:2px}

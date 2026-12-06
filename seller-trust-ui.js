@@ -15,7 +15,7 @@
  };
  const integer=n=>n===null||Number.isSafeInteger(n)&&n>=0;
  const valid=value=>value===null||value?.approved===true&&value.windowDays===90&&
-  value.identityVerified===null&&value.completedOrders===null&&integer(value.buyerConfirmedDeliveries)&&integer(value.averageFirstReplyMinutes);
+  value.identityVerified===null&&integer(value.completedOrders)&&(!Object.hasOwn(value,'liveBuyerConfirmedDeliveries')||integer(value.liveBuyerConfirmedDeliveries))&&integer(value.buyerConfirmedDeliveries)&&integer(value.averageFirstReplyMinutes);
  function average(n){
   if(n===null)return 'ჯერ არ არის საკმარისი მონაცემი';
   if(n===0)return '5 წუთზე ნაკლები';
@@ -26,11 +26,16 @@
  function content(data){
   if(!data)return '<p role="status">ამ პროდუქტისთვის გამყიდველის საჯარო პროფილი მიუწვდომელია.</p>';
   const delivery=data.buyerConfirmedDeliveries===null?'ჯერ არ არის საკმარისი მონაცემი':number.format(data.buyerConfirmedDeliveries);
+  const limited=data.completedOrders===null&&data.buyerConfirmedDeliveries===null&&data.averageFirstReplyMinutes===null;
   return '<span class="se-trust-badge">დამტკიცებული მაღაზია</span><p>მაღაზიის განაცხადი პლატფორმაზე დამტკიცებულია. ეს არ ნიშნავს ვინაობის დამოუკიდებელ გადამოწმებას.</p>'+
+   (limited?'<p class="se-trust-note"><strong>ახალი მაღაზია სტატისტიკაში</strong> · მაჩვენებლებისთვის საკმარისი მონაცემი ჯერ არ არის.</p>':'')+
    '<h2>ბოლო 90 დღე</h2><dl class="se-trust-stats">'+
-   '<div><dt>მყიდველის მიერ დადასტურებული მიწოდებები</dt><dd>'+delivery+'</dd></div>'+
+   '<div><dt>რეალური ონლაინ გაყიდვები</dt><dd>'+(data.completedOrders===null?'დადასტურებული მაჩვენებელი ჯერ არ არის':number.format(data.completedOrders))+'</dd></div>'+
+   (Number.isSafeInteger(data.liveBuyerConfirmedDeliveries)&&Number.isSafeInteger(data.completedOrders)&&data.completedOrders>=data.liveBuyerConfirmedDeliveries&&data.completedOrders>0?
+    '<div><dt>რეალური ონლაინ შეკვეთების დადასტურებული ჩაბარება</dt><dd>'+number.format(data.liveBuyerConfirmedDeliveries)+' <small>('+number.format(Math.round(data.liveBuyerConfirmedDeliveries*100/data.completedOrders))+'%)</small></dd></div>':'')+
+   '<div><dt>შეკვეთის მიმოწერაში დადასტურებული მიწოდებები</dt><dd>'+delivery+'</dd></div>'+
    '<div><dt>გამყიდველის პირველი პასუხი საშუალოდ</dt><dd>'+average(data.averageFirstReplyMinutes)+'</dd></div></dl>'+
-   '<p class="se-trust-note">მიწოდების მაჩვენებელი არ ადასტურებს ონლაინ გადახდას. პასუხის დრო ითვლება მყიდველის პირველი შეტყობინებიდან გამყიდველის პირველ პასუხამდე. ორივე მაჩვენებელი ჩანს, როცა საკმარისი მონაცემია სხვადასხვა მყიდველისგან.</p>';
+   '<p class="se-trust-note">საცდელი გადახდები რეალურ გაყიდვებს არ ემატება. მიმოწერაში დადასტურებული მიწოდება თავისთავად ონლაინ გადახდას არ ნიშნავს. პასუხის დრო ითვლება მყიდველის პირველი შეტყობინებიდან გამყიდველის პირველ პასუხამდე. ორივე მაჩვენებელი ჩანს, როცა საკმარისი მონაცემია სხვადასხვა მყიდველისგან.</p>';
  }
  function cacheGet(id){
   const cell=cache.get(id);if(cell&&cell.until>Date.now())return cell;

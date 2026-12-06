@@ -21,7 +21,7 @@ To compare counts from two **disposable local** restore fixtures, run `ESHOP_RES
 
 ### Automated logical test on every candidate
 
-The public release workflow builds synthetic data in its disposable PostgreSQL service, streams a native `pg_dump` of the application schema into an `age`-encrypted archive, decrypts directly into a new database, and checks row fingerprints, roles, policies, constraints, sequences, and buyer/seller/founder visibility of a two-store checkout including a refund. The disposable encryption identity, encrypted file and target database are discarded; no artifact upload or production connection is allowed. Existing fixture application roles must be present in that disposable cluster. This is separate from backing up and restoring hosted user data, platform credentials, or object storage.
+The public release workflow builds synthetic data in its disposable PostgreSQL service, streams a native `pg_dump` of the application schema into an `age`-encrypted archive, decrypts directly into a new database, and checks row fingerprints, roles, policies, constraints, sequences, and buyer/seller/founder visibility of a two-store checkout including a refund. It also decodes a restored product PNG, compares its bytes to the source by hash, and checks that the buyer, seller, and founder can read a recovered shared order without any access for outsiders or a provider call. The disposable encryption identity, encrypted file and target database are discarded; no artifact upload or production connection is allowed. Existing fixture application roles must be present in that disposable cluster. This is separate from backing up and restoring hosted user data, platform credentials, or object storage.
 
 ## Release rollback and incident response
 

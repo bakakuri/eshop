@@ -33,6 +33,11 @@ export async function assertStorefrontRehearsal({root,publicPool,providerPool,bu
   const items=[{productId,quantity:1,options:[]}], start={action:'start',nonce:randomUUID(),items}, finish={action:'status',session,proof};
   await req(path,null,start,401);
   await req(path,buyer,start,403,'https://different.invalid');
+  const sellerPaused=(await publicPool.query('SELECT shop.seller_pause_change($1,true) AS pause',[seller.user.id])).rows[0].pause;
+  assert.equal(sellerPaused.paused,true);
+  try{
+   assert.equal((await req(path,buyer,start,409)).error,'seller_orders_paused');
+  }finally{await publicPool.query('SELECT shop.seller_pause_change($1,false)',[seller.user.id]);}
   await req(path,buyer,start);
   await req(path,buyer,start,409);
   await req(path,seller,finish,404);
@@ -40,7 +45,10 @@ export async function assertStorefrontRehearsal({root,publicPool,providerPool,bu
   assert.equal((await req(path,buyer,finish)).state,'pending');
   assert.equal((await req(list+'?role=buyer',buyer)).orders.length,0);
   state='paid';
-  const one=await req(path,buyer,finish);
+  await publicPool.query('SELECT shop.seller_pause_change($1,true)',[seller.user.id]);
+  let one;
+  try{one=await req(path,buyer,finish);}
+  finally{await publicPool.query('SELECT shop.seller_pause_change($1,false)',[seller.user.id]);}
   assert.equal(one.orders.length,1);const [id]=one.orders;
   assert.deepEqual((await req(path,buyer,finish)).orders,[id]);
   assert.equal(checks,2);
@@ -60,10 +68,40 @@ export async function assertStorefrontRehearsal({root,publicPool,providerPool,bu
   await req(list,buyer,{action:'confirm_receipt',id},409);
   await req(list,seller,{action:'fulfill',role:'seller',id,status:'shipped'},409);
   await req(list,seller,{action:'fulfill',role:'seller',id,status:'preparing'});
-  await req(list,seller,{action:'fulfill',role:'seller',id,status:'shipped'});
+  const shipped=(await req(list,seller,{action:'fulfill',role:'seller',id,status:'shipped'})).order;
+  assert.deepEqual(shipped.handoff,{active:false,expiresAt:null});
   assert.equal((await req(notices,buyer)).notices[0].kind,'fulfillment_shipped');
-  await req(list,buyer,{action:'confirm_receipt',id});
+  assert.equal((await req(list,buyer,{action:'confirm_receipt',id},409)).error,'trial_handoff_required');
+  await req(list,seller,{action:'issue_handoff',role:'seller',id},403);
+  const issue={action:'issue_handoff',role:'buyer',id};
+  const first=(await req(list,buyer,issue)).order.handoff;
+  assert.match(first.code,/^[0-9A-F]{10}$/);
+  assert.equal((await req(list,buyer,issue,429)).error,'trial_handoff_wait');
+  assert.deepEqual((await req(list+'?role=buyer&id='+id,buyer)).order.handoff,{active:true,expiresAt:first.expiresAt});
+  assert.deepEqual((await req(list+'?role=seller&id='+id,seller)).order.handoff,{active:true,expiresAt:first.expiresAt});
+  assert.equal((await req(list+'?role=admin&id='+id,founder)).order.handoff,undefined);
+  const verify={action:'verify_handoff',role:'seller',id,code:first.code};
+  await req(list,buyer,verify,409);
+  const wrong=first.code==='0000000000'?'1111111111':'0000000000';
+  await Promise.all(Array.from({length:2},()=>req(list,seller,{...verify,code:wrong},409)));
+  for(let i=0;i<3;i++)await req(list,seller,{...verify,code:wrong},409);
+  await req(list,seller,verify,429);
+  await root.query("UPDATE shop.storefront_rehearsal_handoffs SET issued_at=now()-interval '11 minutes',expires_at=now()-interval '1 minute' WHERE order_id=$1",[id]);
+  await req(list,seller,verify,409);
+  const second=(await req(list,buyer,issue)).order.handoff;
+  assert.notEqual(first.code,second.code);
+  await req(list,seller,{...verify,code:second.code});
+  await req(list,seller,{...verify,code:second.code},409);
   assert.equal((await req(list+'?role=admin&id='+id,founder)).order.fulfillmentStatus,'delivered');
+  assert.equal((await root.query("SELECT digest FROM shop.storefront_rehearsal_handoffs WHERE order_id=$1",[id])).rows[0].digest,null);
+  assert.equal((await publicPool.query("SELECT has_table_privilege('shop.storefront_rehearsal_handoffs','SELECT') AS read")).rows[0].read,false);
+  // Mimic an order shipped before the feature migration: it must remain confirmable.
+  const legacy=randomUUID(),legacyAttempt=randomUUID();
+  await root.query('INSERT INTO shop.storefront_rehearsal_attempts(id,buyer_id,nonce,amount_minor,carts) SELECT $1,buyer_id,$2,amount_minor,carts FROM shop.storefront_rehearsal_attempts a JOIN shop.storefront_rehearsal_orders o ON o.attempt_id=a.id WHERE o.id=$3',[legacyAttempt,randomUUID(),id]);
+  await root.query("INSERT INTO shop.storefront_rehearsal_orders(id,attempt_id,store_id,items,total_minor,stage) SELECT $1,$2,store_id,items,total_minor,'shipped' FROM shop.storefront_rehearsal_orders WHERE id=$3",[legacy,legacyAttempt,id]);
+  assert.equal((await req(list+'?role=buyer&id='+legacy,buyer)).order.handoff,undefined);
+  assert.equal((await req(list,buyer,{action:'confirm_receipt',id:legacy})).order.fulfillmentStatus,'delivered');
+  await root.query('DELETE FROM shop.storefront_rehearsal_attempts WHERE id=$1',[legacyAttempt]);
   assert.deepEqual(await stock(),inventory);
   const lockedHosts=[],lockedConfig={...config,readOnly:true,provider:async()=>assert.fail('provider called in archive mode')};
   const locked=createLocalServer(publicPool,{cloud:true,publicCloud:true,hosts:lockedHosts,ownerPool:providerPool,stripeOrdersOnly:true,trialConfiguration:lockedConfig});

@@ -74,9 +74,11 @@ try{
  assert.equal(await page.getByAltText('დაბრუნების მოთხოვნის ფოტო').count(),0);
  await page.getByRole('link',{name:'დახმარება ამ შეკვეთაზე'}).click();
  await page.getByText('ნომერი ავტომატურად დაერთვება.',{exact:false}).waitFor();
+ await page.getByText('შეკვეთის ეტაპი: ჩაბარებულია',{exact:true}).waitFor();
  await page.getByLabel('შეტყობინება').fill('დახმარება მჭირდება');
  await page.getByRole('button',{name:'მიმართვის გაგზავნა'}).click();
  await page.getByText('მიმართვა ღიაა.',{exact:true}).waitFor();
+ await page.getByText('შეკვეთის ეტაპი: ჩაბარებულია',{exact:true}).waitFor();
  assert.equal(await page.getByRole('link',{name:'შეკვეთა ES-'+id.toUpperCase()}).getAttribute('href'),'#/demo-order?id='+id+'&role=buyer');
  assert.deepEqual(errors,[]);
  console.log('PASS actual mobile order UI: resize, quote without image, submit, private evidence retrieval, linked in-site support.');

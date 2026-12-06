@@ -60,3 +60,5 @@
 .se-cart-issues li{padding:4px 7px;border-radius:7px;background:#fff0d9;color:#644100;font-size:.72rem;line-height:1.35;overflow-wrap:anywhere}
 .se-cart-issues [data-cart-issue=price]{background:#f4e9fc;color:#572579}
 .se-cart-issues [data-cart-issue=unavailable]{background:#fcebf0;color:#7a233d}
+.se-cart-issues .se-cart-accept-price{display:block;width:fit-content;max-width:100%;margin-block:4px 1px;padding:4px 8px;min-height:36px;border:1px solid #6b4596;border-radius:8px;background:#fff;color:#532777;font:inherit;font-weight:700;cursor:pointer}
+.se-cart-issues .se-cart-accept-price:focus-visible{outline:2px solid #522979;outline-offset:2px}

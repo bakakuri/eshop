@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {duplicateSignals} from '../cloud/founder-catalog-ops.mjs';
 import {PNG} from 'pngjs';
+import {randomUUID} from 'node:crypto';
 
 export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool}){
  const endpoint='/api/v1/admin/catalog-ops?userId='+founder.user.id;
@@ -57,7 +58,7 @@ export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool
   salesPage=await req(salesPath+'&filter=issues&offset='+salesPage.next,founder);
   missing=salesPage.rows.find(x=>x.id===items[0]);
  }
- assert.ok(missing&&['description','photo','store','stock'].every(key=>missing.issues.includes(key)));
+ assert.ok(missing&&['description','photo','store','stock','stock_evidence','warranty'].every(key=>missing.issues.includes(key)));
  await root.query("UPDATE shop.product_details SET is_demo=true WHERE product_id=$1",[items[0]]);
  const changedSales=await req(salesPath+'&filter=issues',founder);
  assert.equal(changedSales.stats.demoExcluded,sales.stats.demoExcluded+1);
@@ -99,6 +100,7 @@ export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool
  assert.ok(!JSON.stringify(workspace).includes('PRIVATE count evidence'));
  await root.query('UPDATE shop.variant_inventory SET on_hand=on_hand+1 WHERE variant_id=$1',[variant.id]);
  assert.equal((await getEvidence()).reason,'changed');
+ await req(endpoint,founder,{action:'preview',entity:'price',edits:[{id:evidenceProduct,price:11}]},false,409);
  await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"archived\"') WHERE id=$1",[evidenceProduct]);
  const edit={action:'preview',entity:'category',edits:[{id:category,title:'Renamed category'}]};
  const preview=await req(endpoint,founder,edit);
@@ -121,5 +123,78 @@ export async function assertFounderCatalogOps({root,req,founder,buyer,publicPool
  assert.equal(pm.changes.length,2);
  assert.equal((await req(endpoint,founder,{...multi,action:'apply',confirm:true,token:pm.token})).changed,2);
  assert.equal((await root.query("SELECT count(*)::int AS count FROM shop.admin_audit WHERE action IN ('category.batch_title','product.batch_title')")).rows[0].count,3);
+ const price={action:'preview',entity:'price',edits:[{id:items[0],price:17.75},{id:items[1],price:19}]};
+ const pricePreview=await req(endpoint,founder,price);
+ assert.deepEqual(pricePreview.changes.map(x=>[x.before,x.after,x.currency]),[[13.33,17.75,'GEL'],[13.33,19,'GEL']]);
+ assert.equal((await root.query("SELECT price::text AS price FROM shop.catalog_products WHERE id=$1",[items[0]])).rows[0].price,'13.33');
+ await req(endpoint,founder,{...price,action:'apply',confirm:true,token:pricePreview.token},true,403);
+ await root.query("UPDATE shop.catalog_products SET payload=payload||jsonb_build_object('description','Independent edit') WHERE id=$1",[items[1]]);
+ await req(endpoint,founder,{...price,action:'apply',confirm:true,token:pricePreview.token},false,409);
+ const price2=await req(endpoint,founder,price);
+ assert.equal((await req(endpoint,founder,{...price,action:'apply',confirm:true,token:price2.token})).changed,2);
+ const finalPrices=await root.query("SELECT price::numeric AS price,(payload->>'stock')::int AS stock FROM shop.catalog_products WHERE id=ANY($1) ORDER BY id",[items]);
+ assert.deepEqual(finalPrices.rows.map(x=>[Number(x.price),x.stock]),[[17.75,3],[19,3]]);
+ const {rows:[banner]}=await root.query(`INSERT INTO shop.home_banners(id,image_asset,eyebrow,title,description,cta,badge,theme,action_type,action_target,enabled,position)
+  VALUES(gen_random_uuid(),'brand-bags.png','','Batch banner original','','Go','','hero-sale','offers','',false,0) RETURNING id`);
+ const bann={action:'preview',entity:'banner',edits:[{id:banner.id,title:'Batch banner changed'}]};
+ const bp=await req(endpoint,founder,bann);
+ assert.deepEqual(bp.changes,[{id:banner.id,before:'Batch banner original',after:'Batch banner changed',enabled:false}]);
+ assert.ok((await req(endpoint+'&view=batch&entity=banner&term=Batch%20banner',founder)).items.some(x=>x.id===banner.id));
+ assert.equal((await root.query('SELECT title FROM shop.home_banners WHERE id=$1',[banner.id])).rows[0].title,'Batch banner original');
+ await root.query("UPDATE shop.home_banners SET description='Independent edit' WHERE id=$1",[banner.id]);
+ await req(endpoint,founder,{...bann,action:'apply',confirm:true,token:bp.token},false,409);
+ const bp2=await req(endpoint,founder,bann);
+ assert.equal((await req(endpoint,founder,{...bann,action:'apply',confirm:true,token:bp2.token})).changed,1);
+ assert.deepEqual((await root.query('SELECT title,description,enabled FROM shop.home_banners WHERE id=$1',[banner.id])).rows[0],
+  {title:'Batch banner changed',description:'Independent edit',enabled:false});
+ await assertProviderVerifiedTrust({root,req,publicPool,store:store.id,product:evidenceProduct});
  console.log('PASS founder catalog tools: bytes/reference usage, duplicates, health, exact preview, atomic stale rejection, and no unauthenticated writes.');
+}
+
+async function assertProviderVerifiedTrust({root,req,publicPool,store,product}){
+ assert.equal(process.env.ESHOP_DISPOSABLE_DB,'yes');
+ await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"active\"') WHERE id=$1",[product]);
+ const path='/api/v1/storefront/seller-trust?productId='+product;
+ const synthetic=[];
+ const {rows:[owner]}=await root.query('SELECT owner_id AS id FROM shop.seller_stores WHERE id=$1',[store]);
+ async function create(mode='live',delivered=true,hasCapture=true,aged=false){
+  const actor=randomUUID(),id=randomUUID(),k=id.replace(/-/g,'');
+  synthetic.push({actor,id});
+  await root.query("INSERT INTO shop.local_users(id,email,display_name,password_hash,role,is_founder) VALUES($1,$2,'PRIVATE TRUST NAME','fixture-only','customer',false)",[actor,'trust-'+actor+'@example.invalid']);
+  await root.query(`INSERT INTO shop.demo_commerce_orders(id,buyer_id,store_id,quote,test_outcome,payment_status,fulfillment_status,held_until,created_at,updated_at)
+   VALUES($1,$2,$3,'{"discountMinor":0,"creditMinor":0}','approve','paid',$4,now(),now()-$5::int*interval '1 day',now())`,[id,actor,store,delivered?'delivered':'shipped',aged?100:1]);
+  await root.query(`INSERT INTO shop.stripe_order_attempts(checkout_id,buyer_id,provider_mode,amount_minor,currency,expires_at,session_id,payment_intent_id,status)
+   VALUES($1,$2,$3,1000,'GEL',now(),$4,$5,'paid')`,[id,actor,mode,'cs_'+(mode==='live'?'live':'test')+'_'+k,'pi_'+k]);
+  await root.query("INSERT INTO shop.stripe_order_items(checkout_id,order_id) VALUES($1,$1)",[id]);
+  if(hasCapture)await root.query("INSERT INTO shop.demo_commerce_ledger(order_id,kind,source,delta) VALUES($1,'capture','stripe_checkout',1000)",[id]);
+  if(delivered)await root.query("INSERT INTO shop.demo_commerce_events(order_id,kind,actor_role,body) VALUES($1,'receipt_confirmed','buyer','PRIVATE RECEIPT')",[id]);
+  return {actor,id};
+ }
+ try{
+  const {rows:[grants]}=await publicPool.query(`SELECT has_function_privilege('shop.storefront_seller_trust_base(text)','EXECUTE') AS base,
+    has_table_privilege('shop.stripe_order_attempts','SELECT') AS attempts`);
+  assert.deepEqual(grants,{base:false,attempts:false});
+  assert.equal((await req(path)).trust.completedOrders,null);
+  for(let n=0;n<4;n++)await create();
+  await create('sandbox');
+  await create('live',true,false);
+  await create('live',true,true,true);
+  assert.equal((await req(path)).trust.completedOrders,null);
+  const shipped=await create('live',false);
+  let live=(await req(path)).trust;
+  assert.equal(live.completedOrders,5);assert.equal(Object.hasOwn(live,'liveBuyerConfirmedDeliveries'),false);
+  assert.ok(!JSON.stringify(live).includes('PRIVATE')&&!JSON.stringify(live).includes(owner.id));
+  await root.query("UPDATE shop.demo_commerce_orders SET fulfillment_status='delivered' WHERE id=$1",[shipped.id]);
+  await root.query("INSERT INTO shop.demo_commerce_events(order_id,kind,actor_role,body) VALUES($1,'receipt_confirmed','buyer','PRIVATE RECEIPT')",[shipped.id]);
+  live=(await req(path)).trust;
+  assert.equal(live.completedOrders,5);assert.equal(live.liveBuyerConfirmedDeliveries,5);
+ }finally{
+  const ids=synthetic.map(x=>x.id),accounts=synthetic.map(x=>x.actor);
+  await root.query("DELETE FROM shop.stripe_order_items WHERE order_id=ANY($1::uuid[])",[ids]);
+  await root.query("DELETE FROM shop.stripe_order_attempts WHERE checkout_id=ANY($1::uuid[])",[ids]);
+  await root.query("DELETE FROM shop.demo_commerce_orders WHERE id=ANY($1::uuid[])",[ids]);
+  await root.query("DELETE FROM shop.local_users WHERE id=ANY($1::uuid[])",[accounts]);
+  await root.query("UPDATE shop.catalog_products SET payload=jsonb_set(payload,'{status}','\"archived\"') WHERE id=$1",[product]);
+ }
+ console.log('PASS real seller trust: confirmed live-only counts, independently thresholded buyer receipts, no individual or monetary fields.');
 }
