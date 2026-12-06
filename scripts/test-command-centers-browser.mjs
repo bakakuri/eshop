@@ -82,10 +82,23 @@ async function run({role,mode,route,width=360,needsStore=true}){
  return {page,context,requests,writes};
 }
 const assertNoOverflow=async locator=>assert.ok(await locator.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+async function checkArt(page,scope,name){
+ const art=scope.locator('.se-command-hero-image');
+ await art.waitFor();await page.waitForFunction(()=>document.querySelector('.se-command-hero-image')?.naturalWidth===384);
+ assert.equal(await art.getAttribute('src'),'/assets/img/workspace-'+name+'-v1.png');
+ assert.equal(await art.getAttribute('alt'),'');
+ const file=await readFile(new URL('assets/img/workspace-'+name+'-v1.png',publicRoot));
+ assert.ok(file.includes(Buffer.from('tRNS'))||[4,6].includes(file[25]));
+ assert.ok(file.length<65000);
+}
+
 try{
  let {page,context,requests,writes}=await run({role:'admin',mode:'off',route:'admin-dashboard',width:320});
  let admin=page.locator('[data-command-role=admin]');
  await admin.getByText('Stripe გამორთულია',{exact:true}).waitFor();
+ await checkArt(page,admin,'admin');
+ assert.equal(await admin.locator('.se-command-icon-nav img').count(),6);
+ if(process.env.ESHOP_VISUAL_QA)await page.screenshot({path:process.env.ESHOP_VISUAL_QA+'/admin-320.png'});
  await admin.getByRole('link',{name:'კატალოგი',exact:true}).click();
  await admin.getByRole('link',{name:/მთავარი გვერდის ბანერები/}).waitFor();
  await admin.getByRole('link',{name:'გუნდი',exact:true}).click();
@@ -111,6 +124,9 @@ try{
  ({page,context,writes}=await run({role:'seller',mode:'sandbox',route:'seller-dashboard?section=orders',width:360}));
  const seller=page.locator('.se-command-seller');
  await seller.getByRole('heading',{name:store.name,exact:true}).waitFor();
+ await checkArt(page,seller,'store');
+ assert.equal(await seller.locator('.se-command-icon-nav img').count(),3);
+ if(process.env.ESHOP_VISUAL_QA){await seller.locator('.se-command-hero').evaluate(el=>el.scrollIntoView({block:'start'}));await page.screenshot({path:process.env.ESHOP_VISUAL_QA+'/seller-360.png'});}
  await seller.getByText('Stripe შეკვეთა <სურათი>',{exact:true}).waitFor();
  assert.equal(await seller.locator('.se-command-order').count(),1);
  assert.equal(await seller.getByText('სხვა მაღაზიის ჩანაწერი',{exact:true}).count(),0);
@@ -134,6 +150,8 @@ try{
  ({page,context,writes}=await run({role:'admin',mode:'sandbox',route:'admin-dashboard?area=orders',width:1024}));
  admin=page.locator('[data-command-role=admin]');
  await admin.getByText('Stripe შეკვეთა <სურათი>',{exact:true}).waitFor();
+ await checkArt(page,admin,'admin');
+ if(process.env.ESHOP_VISUAL_QA)await page.screenshot({path:process.env.ESHOP_VISUAL_QA+'/admin-1024.png'});
  assert.equal(await admin.getByText('სხვა რეჟიმის შეკვეთა',{exact:true}).count(),0);
  assert.equal(await admin.getByText('ძველი შეკვეთა',{exact:true}).count(),0);
  await admin.getByRole('button',{name:'შემდეგი გვერდის ჩატვირთვა'}).click();

@@ -14,6 +14,7 @@ const catalog=[normal,tagged,branded,starter];
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 const page=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce',serviceWorkers:'block'}),errors=[];
+const artRequests=[];page.on('request',r=>{if(new URL(r.url()).pathname.includes('/workspace-'))artRequests.push(r.url());});
 try{
  page.on('pageerror',err=>errors.push(err.message));
  page.setDefaultTimeout(7500);
@@ -52,10 +53,22 @@ try{
  await publicOnly();
  await go('banner-products?type=offers');
  await publicOnly();
+ assert.deepEqual(artRequests,[],'management artwork does not load on the main shopping pages');
  await go('marketplace-store?id='+store);
  await page.getByText(normal.title,{exact:true}).waitFor();
  assert.equal(await page.locator('.se-demo-shop-fold').count(),0);
  assert.equal(await page.getByText(tagged.title,{exact:true}).count(),0);
+ const showcase=page.locator('.se-market-showroom');
+ assert.equal(await showcase.getByRole('heading',{name:'Fixture store',exact:true}).count(),1);
+ assert.equal(await showcase.getByText('დამტკიცებული მაღაზია',{exact:true}).count(),1);
+ await page.waitForFunction(()=>document.querySelector('.se-market-showroom .se-command-hero-image')?.naturalWidth===384);
+ assert.equal(await showcase.locator('.se-market-product').count(),1);
+ assert.equal(await showcase.locator('.se-market-product-photo img').evaluate(el=>getComputedStyle(el).objectFit),'contain');
+ assert.equal(await showcase.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+ if(process.env.ESHOP_VISUAL_QA)await page.screenshot({path:process.env.ESHOP_VISUAL_QA+'/showroom-320.png'});
+ await showcase.getByRole('link',{name:/Fixture retail product/}).click();
+ await page.getByRole('heading',{name:normal.title,exact:true}).waitFor();
+
  await go('detail?id='+starter.id);
  await page.locator('main .ref-empty').waitFor();
  assert.equal(await page.locator('[data-act="purchase-chat-open"]:enabled').count(),0);

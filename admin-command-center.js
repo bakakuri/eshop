@@ -23,6 +23,7 @@
   typeof api.state.localUserId==='string'&&api.state.localUserId.length>0;
  const route=(section,params)=>'admin-dashboard'+(section==='overview'?'':'?'+new URLSearchParams({area:section,...params}).toString());
  const navTitle={overview:'მიმოხილვა',orders:'შეკვეთები',payments:'ფინანსები',catalog:'კატალოგი',team:'გუნდი',readiness:'გაშვების მზაობა'};
+ const navArt={overview:'home',orders:'package',payments:'credit-card',catalog:'grid',team:'user',readiness:'shield'};
  const payLabels={paid:'გადახდა დადასტურებულია',pending:'გადახდას ელოდება',processing:'Stripe ამოწმებს',partially_refunded:'ნაწილობრივ დაბრუნდა',refunded:'თანხა დაბრუნდა',declined:'გადახდა ვერ შესრულდა',expired:'გადახდის ვადა ამოიწურა',cancelled:'გაუქმებულია',canceled:'გაუქმებულია'};
  const fulfillLabels={unfulfilled:'მოსამზადებელია',pending:'მოსამზადებელია',awaiting_payment:'გადახდას ელოდება',new:'ახალი შეკვეთა',confirmed:'შეკვეთა მიღებულია',preparing:'მზადდება',shipped:'გაგზავნილია',delivered:'ჩაბარებულია',cancelled:'გაუქმებულია',canceled:'გაუქმებულია'};
  const filters={all:'ყველა',unpaid:'გადახდის მოლოდინში',paid:'გადახდილი',fulfillment:'მოსამზადებელი / გასაგზავნი',pickup:'შესათანხმებელი გატანა',late:'დაგვიანებული გატანა',returns:'განსახილველი დაბრუნება',disputes:'ღია დავები',delivered:'ჩაბარებული',failed:'ვერ შესრულდა'};
@@ -67,7 +68,7 @@
   ['unknownCommissionCount','დაუზუსტებელი საკომისიო']
  ];
  let active=null;
- const assets=new Set(['home','grid','package','truck','eye','bell','mail','shield','user','star','image','download','clock']);
+ const assets=new Set(['home','grid','package','truck','eye','bell','mail','shield','user','star','credit-card','image','download','clock']);
  const icon=glyph=>{
   const fallback={image:'◇',download:'↓',clock:'◷'};
   return fallback[glyph]?'<span class="se-command-glyph" aria-hidden="true">'+fallback[glyph]+'</span>':
@@ -297,11 +298,12 @@
     (page==='admin-dashboard'?'<div data-admin-search-report class="se-command-section"></div>':''):
    sectionKey==='readiness'?readiness(c):overview(c);
   return '<main class="screen has-nav se-command-center" data-command-role="admin"><div class="se-command-wrap">'+
-   '<header class="se-command-hero"><div><span class="se-command-eyebrow">EasyShop · დამაარსებელი</span><h1>მართვის პანელი</h1>'+
-   '<p>ერთ სივრცეში მართე შეკვეთები, გადახდები, მაღაზიები და კატალოგი.</p></div><div class="se-command-actions">'+
-   link('profile','პროფილი',true)+control('refresh',busy?'მოწმდება…':'განახლება',busy)+'</div></header>'+
-   '<nav class="se-command-nav" aria-label="მართვის განყოფილებები">'+Object.entries(navTitle).map(([k,t])=>
-    '<a href="#/'+route(k)+'"'+(k===sectionKey?' aria-current="page"':'')+'>'+esc(t)+'</a>').join('')+'</nav>'+
+   '<header class="se-command-hero se-illustrated-hero se-admin-hero"><div class="se-command-hero-copy"><span class="se-command-eyebrow">EasyShop · დამაარსებელი</span><h1>მართვის პანელი</h1>'+
+   '<p>შეკვეთები, მაღაზიები და კატალოგი ერთ სივრცეში.</p></div>'+
+   '<img class="se-command-hero-image" src="/assets/img/workspace-admin-v1.png" width="384" height="384" alt="" decoding="async">'+
+   '<div class="se-command-actions">'+link('profile','პროფილი',true)+control('refresh',busy?'მოწმდება…':'განახლება',busy)+'</div></header>'+
+   '<nav class="se-command-nav se-command-icon-nav" aria-label="მართვის განყოფილებები">'+Object.entries(navTitle).map(([k,t])=>
+    '<a href="#/'+route(k)+'"'+(k===sectionKey?' aria-current="page"':'')+'>'+icon(navArt[k])+'<span>'+esc(t)+'</span></a>').join('')+'</nav>'+
    modeBanner(c)+body+'</div></main>';
  }
  document.addEventListener('click',event=>{

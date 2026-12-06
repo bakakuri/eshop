@@ -49,26 +49,62 @@
   }
   return shell('მოდული ჯერ არ არის დაკავშირებული','<p>დაბრუნება, მიმოწერა და რეალური გადარიცხვები ჯერ არ არის ჩართული.</p>');
  }
+ const publicStoreLink=id=>'#/marketplace-store?id='+encodeURIComponent(id);
+ const storeArt='<img class="se-command-hero-image" src="/assets/img/workspace-store-v1.png" width="384" height="384" alt="" decoding="async">';
+ const storeButton=(name,route,primary=false)=>'<a class="se-command-button"'+(primary?' data-kind="primary"':'')+' href="'+s(route)+'">'+s(name)+'</a>';
+ const publicStoreShell=body=>'<main class="screen has-nav se-command-center se-market-showroom"><div class="se-command-wrap">'+body+'</div></main>';
+ const publicStoreHeader=(name,description='',back='home',approved=false)=>
+  '<header class="se-command-hero se-illustrated-hero se-shop-hero se-market-hero"><div class="se-command-hero-copy">'+
+   btn('← უკან','back:'+back)+'<span class="se-command-eyebrow">EasyShop · '+(approved?'საჯარო ვიტრინა':'მაღაზიები')+'</span>'+
+   '<h1>'+s(name)+'</h1>'+(approved?'<span class="se-command-pill" data-tone="good">დამტკიცებული მაღაზია</span>':'')+'</div>'+storeArt+
+   (description?'<p class="se-market-description">'+s(description)+'</p>':'')+'</header>';
  async function loadPublic(key){
   if(publicKey===key&&publicData)return;publicKey=key;publicData={loading:true};
-  try{const r=await fetch('/api/v1/marketplace/stores'+(key==='all'?'':'/'+encodeURIComponent(key)),{cache:'no-store'});const d=await r.json();if(publicKey===key)publicData=r.ok?d:{error:d.error};}
-  catch{if(publicKey===key)publicData={error:'service_unavailable'};}api.render();
+  try{
+   const r=await fetch('/api/v1/marketplace/stores'+(key==='all'?'':'/'+encodeURIComponent(key)),{cache:'no-store',signal:AbortSignal.timeout?.(12000)});
+   const d=await r.json();if(publicKey===key)publicData=r.ok?d:{error:d.error||'service_unavailable',missing:r.status===404||r.status===400};
+  }catch{if(publicKey===key)publicData={error:'service_unavailable'};}
+  api.render();
+ }
+ function publicProductCard(p){
+  const stock=Number.isInteger(p.stock)&&p.stock>=0;
+  return '<a class="se-market-product" href="#/detail?id='+s(encodeURIComponent(p.id))+'">'+
+   '<span class="se-market-product-photo">'+api.photo(p.image||'brand-bags.png','','loading="lazy" decoding="async" width="320" height="268"')+'</span>'+
+   '<div class="se-market-product-copy"><h3>'+s(p.title)+'</h3><span class="se-market-product-line"><strong>'+s(pound(p.price,p.currency))+'</strong>'+
+    (stock?'<span class="se-command-pill" data-tone="'+(p.stock>0?'good':'neutral')+'">'+(p.stock>0?'მარაგშია':'ამოწურულია')+'</span>':'')+
+   '</span></div></a>';
  }
  function publicView(single){
-  const key=single?(new URLSearchParams(location.hash.split('?')[1]||'').get('id')||'missing'):'all';
-  if(publicKey!==key||!publicData){queueMicrotask(()=>loadPublic(key));return shell('მაღაზიები','<p>იტვირთება…</p>',true);}
-  if(publicData.loading)return shell('მაღაზიები','<p>იტვირთება…</p>',true);
-  if(publicData.error)return shell('მაღაზია ვერ მოიძებნა','<p>მაღაზია არ არის ხელმისაწვდომი.</p>',true);
-  if(!single)return shell('მაღაზიები',(window.ShopEasyPublicStore?btn('მაღაზიის რეგისტრაცია','route:store-application'):'')+section('დამტკიცებული მაღაზიები',(publicData.stores||[]).map(x=>row(x.name,x.description,btn('ნახვა','local-seller-public:'+x.id))).join('')||'<div class="se-panel-empty"><img src="/assets/img/brand-bags.png" alt=""><h3>პარტნიორი მაღაზიები ჯერ არ არის</h3><p>დამტკიცებული მაღაზიები აქ გამოჩნდება. მანამდე შეგიძლია ძირითადი კატალოგი დაათვალიერო.</p>'+btn('კატეგორიების ნახვა','route:categories')+'</div>'),true);
-  const products=publicData.products||[],publicStore=window.ShopEasyPublicStore;
+  const key=single?(new URLSearchParams(location.hash.split('?')[1]||'').get('id')||'missing'):'all',back=single?'marketplace':'home';
+  const fallback=(message,action='')=>publicStoreShell(publicStoreHeader(single?'მაღაზია':'მაღაზიები','',back)+
+   '<section class="se-command-section"><p role="status">'+s(message)+'</p>'+action+'</section>');
+  if(publicKey!==key||!publicData){queueMicrotask(()=>loadPublic(key));return fallback('იტვირთება…');}
+  if(publicData.loading)return fallback('იტვირთება…');
+  if(publicData.error)return publicData.missing?fallback('ეს მაღაზია აღარ არის ხელმისაწვდომი.',storeButton('ყველა მაღაზია','#/marketplace',true)):
+   fallback('მაღაზია ვერ ჩაიტვირთა.',btn('ხელახლა ჩატვირთვა','local-seller-public-retry'));
+  if(!single){
+   const stores=Array.isArray(publicData.stores)?publicData.stores:[];
+   return publicStoreShell(publicStoreHeader('მაღაზიები','აღმოაჩინე დამტკიცებული პარტნიორების ვიტრინები.')+
+    '<section class="se-command-section"><header class="se-command-section-head"><h2>პარტნიორი მაღაზიები</h2>'+
+    (window.ShopEasyPublicStore?storeButton('მაღაზიის რეგისტრაცია','#/store-application',true):'')+'</header>'+
+    (stores.length?'<div class="se-command-links se-market-directory">'+stores.map(x=>'<a class="se-command-link" href="'+s(publicStoreLink(x.id))+'">'+
+     '<span class="se-command-glyph"><img src="/assets/icons/package-purple.png" width="24" height="24" alt="" loading="lazy"></span>'+
+     '<span><strong>'+s(x.name)+'</strong><small>'+s(x.description||'დამტკიცებული მაღაზია')+'</small></span><i aria-hidden="true">→</i></a>').join('')+'</div>':
+    '<div class="se-command-empty"><p>პარტნიორი მაღაზიები ჯერ არ არის.</p>'+storeButton('კატეგორიების ნახვა','#/categories')+'</div>')+'</section>');
+  }
+  const store=publicData.store;
+  if(!store?.id)return fallback('მაღაზიის ინფორმაცია არ არის ხელმისაწვდომი.',storeButton('ყველა მაღაზია','#/marketplace',true));
+  const products=Array.isArray(publicData.products)?publicData.products:[],isPublic=window.ShopEasyPublicStore;
   const hiddenTest=api.isHiddenTestListing||api.isTestListing;
-  const regular=publicStore?products.filter(p=>!hiddenTest(p)):products;
-  const productRows=entries=>entries.map(p=>row(p.title,pound(p.price,p.currency)+' · '+p.stock+' ცალი',btn('ნახვა','local-seller-product:'+p.id))).join('');
-  return shell(s(publicData.store.name),'<p>'+s(publicData.store.description)+'</p>'+(publicStore?
-   (window.ShopEasySellerPause?.storefrontNotice(publicData.store.id)||'')+
-   (window.ShopEasyCommunity?.store(publicData.store.id)||'')+
-   (window.ShopEasySellerOperations?.hours(publicData.store.id)||''):'')+
-   section('პროდუქტები',productRows(regular)||'<p>პროდუქტები არ არის.</p>'),true);
+  const regular=isPublic?products.filter(p=>p?.id&&!hiddenTest(p)):products.filter(p=>p?.id);
+  const info=isPublic?(window.ShopEasySellerPause?.storefrontNotice(store.id)||'')+
+   (window.ShopEasyCommunity?.store(store.id)||'')+(window.ShopEasySellerOperations?.hours(store.id)||''):'';
+  return publicStoreShell(publicStoreHeader(store.name,store.description,back,true)+
+   '<section class="se-command-section se-market-catalog"><header class="se-command-section-head"><h2>პროდუქტები</h2>'+
+    '<span class="se-command-pill">'+regular.length+' პროდუქტი</span></header>'+
+    (regular.length?'<div class="se-market-products">'+regular.map(publicProductCard).join('')+'</div>':
+    '<div class="se-command-empty"><p>ამ მაღაზიას პროდუქტები ჯერ არ გამოუქვეყნებია.</p></div>')+'</section>'+
+   (info?'<div class="se-market-services">'+info+'</div>':''));
  }
  const liveDeskPages=new Set(['seller-dashboard','seller-store','seller-products','seller-messages']);
  let deskKey=null,deskData=null,deskLoad=null,deskAt=0;
@@ -1000,6 +1036,7 @@
   e.preventDefault();e.stopImmediatePropagation();const [a,id]=act.split(':');
   if(a.startsWith('local-seller-catalog-')){void handleSellerCatalog(a.slice('local-seller-catalog-'.length),id);return;}
   if(a==='local-seller-product'){api.reloadLocalCatalog().then(()=>{api.go('detail?id='+encodeURIComponent(id));}).catch(()=>api.toast('პროდუქტის ჩატვირთვა ვერ მოხერხდა'));return;}
+  if(a==='local-seller-public-retry'){publicData=null;void loadPublic(publicKey);api.render();return;}
   if(a==='local-seller-public'){publicData=null;location.hash='/marketplace-store?id='+encodeURIComponent(id);return;}
   if(busy)return;
   if(a==='local-seller-live-refresh'){loadDesk(true);api.refreshSellerOffers?.();api.purchaseWorklistChanged?.();window.ShopEasySellerPause?.refresh?.();return;}

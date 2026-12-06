@@ -191,12 +191,13 @@
   return '<main class="screen has-nav se-command-center se-command-seller se-account-page se-seller-workspace-page" data-se-seller-center="'+s(store.id)+'">'+
    '<div class="se-command-wrap"><div class="se-command-top">'+routeLink('profile','უკან · პროფილი')+
    routeLink('marketplace-store?id='+encodeURIComponent(store.id),'საჯარო მაღაზია')+'</div>'+
-   '<header class="se-command-hero"><div><span class="se-command-eyebrow">EasyShop · მაღაზიის პანელი</span><h1>'+s(store.name||'ჩემი მაღაზია')+'</h1>'+
-   '<p>შეკვეთები, კატალოგი და მიწოდება ერთ სივრცეში.</p>'+pill('დამტკიცებული მაღაზია','good')+'</div>'+
+   '<header class="se-command-hero se-illustrated-hero se-shop-hero"><div class="se-command-hero-copy"><span class="se-command-eyebrow">EasyShop · მაღაზიის პანელი</span><h1>'+s(store.name||'ჩემი მაღაზია')+'</h1>'+
+   pill('დამტკიცებული მაღაზია','good')+'</div>'+
+   '<img class="se-command-hero-image" src="/assets/img/workspace-store-v1.png" width="384" height="384" alt="" decoding="async">'+
    '<div class="se-command-hero-actions">'+routeLink('seller-products?new=1','+ პროდუქტის დამატება',true)+routeLink('order-notifications','შეკვეთების შეტყობინებები')+'</div></header>'+
-   '<nav class="se-command-jump" aria-label="მაღაზიის პანელის სექციები">'+[
-    ['Orders','შეკვეთები'],['Tools','კატალოგი და ფინანსები'],['Delivery','მიწოდება']
-   ].map(([key,title])=>'<button type="button" class="se-command-button" data-se-seller-center-jump="'+key+'">'+s(title)+'</button>').join('')+'</nav>'+
+   '<nav class="se-command-jump se-command-icon-nav" aria-label="მაღაზიის პანელის სექციები">'+[
+    ['Orders','შეკვეთები','package'],['Tools','კატალოგი და ფინანსები','grid'],['Delivery','მიწოდება','truck']
+   ].map(([key,title,art])=>'<button type="button" class="se-command-button" data-se-seller-center-jump="'+key+'">'+glyph(art)+'<span>'+s(title)+'</span></button>').join('')+'</nav>'+
    '<div class="se-command-grid">'+queue(c)+
    '<section class="se-command-section" id="seSellerCenterTools" aria-labelledby="seSellerCenterToolsTitle"><header class="se-command-section-head"><div><span class="se-command-eyebrow">02 · მართვის ხელსაწყოები</span><h2 id="seSellerCenterToolsTitle" tabindex="-1">კატალოგი და ფინანსები</h2></div></header>'+
    '<div class="se-command-tools">'+
