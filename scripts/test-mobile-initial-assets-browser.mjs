@@ -10,7 +10,7 @@ const product={id:'asset-fixture',title:'Asset fixture phone',category:'electron
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'};
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
 const detailFiles=['/product-detail.css','/product-guides.js','/product-guides.css','/city-delivery-ui.js','/storefront-community.js','/storefront-community.css'];
-const mainHost='https://eshop-five-puce.vercel.app',sandboxEndpoint='https://easyshop-stripe-sandbox.vercel.app/api/v1/storefront/test-payment';
+const mainHost='https://eshop-five-puce.vercel.app';
 const mainDeferred=['/checkout-flow.js','/checkout-flow.css','/seller-trust-ui.js','/seller-trust.css','/seller-order-pause-ui.js','/demo-order-notices.js','/demo-order-notices.css'];
 const inactiveFiles=[...detailFiles,'/purchase-fulfillment-ui.js','/purchase-fulfillment.css','/review-complaints-ui.js','/review-complaints.css','/demo-cart-refresh.css'];
 async function scenario(route,click,{origin=host,width=360}={}){
@@ -33,17 +33,6 @@ async function scenario(route,click,{origin=host,width=360}={}){
     return request.fulfill({body:await readFile(file),contentType:types[extname(file.pathname)]||'application/octet-stream'});
    }catch{return request.fulfill({status:404});}
   });
-  if(origin===mainHost){
-   await page.route(sandboxEndpoint,async r=>{
-    const cors={'access-control-allow-origin':mainHost,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'Content-Type'};
-    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
-    const body=r.request().postDataJSON();assert.equal(r.request().headers().cookie,undefined);
-    assert.deepEqual(Object.keys(body).sort(),['action','items','nonce']);assert.equal(body.action,'start');
-    assert.deepEqual(body.items,[{productId:product.id,quantity:1,options:[]}]);
-    requested.set('sandbox-request',1);
-    return r.fulfill({headers:cors,json:{url:'https://checkout.stripe.com/c/pay/cs_test_abcdefghij123'}});});
-   await page.route('https://checkout.stripe.com/**',r=>r.fulfill({body:'<h1>Isolated provider fixture</h1>',contentType:'text/html'}));
-  }
   await page.goto(origin+'/#/'+route);
   await click(page,requested);
   assert.deepEqual(errors,[]);
@@ -87,7 +76,9 @@ try{
    await page.getByRole('button',{name:'დეტალები: '+product.title,exact:true}).click();
    await assertDetail(page,requests);
    const add=page.getByRole('button',{name:'კალათაში დამატება',exact:true});
-   const trial=page.getByRole('button',{name:'სატესტო გადახდა',exact:true});
+   const trial=page.getByRole('button',{name:'შეკვეთის გაფორმება',exact:true});
+   assert.equal(await trial.isDisabled(),true);
+   assert.equal(await page.getByRole('button',{name:'სატესტო გადახდა',exact:true}).count(),0);
    const [payBox,cartBox]=await Promise.all([trial.boundingBox(),add.boundingBox()]);
    assert.ok(payBox&&cartBox,'both purchase actions visible');
    assert.ok(Math.abs(payBox.y-cartBox.y)<=1,'two actions share the same row at '+width);
@@ -99,18 +90,14 @@ try{
    assert.equal(await page.getByRole('button',{name:/შეფასებები და კომენტარები/}).count(),1);
    await add.click();
    assert.equal(await page.evaluate(()=>Object.values(window.ShopEasyStudio.state.cart)[0]),1);
-   const bridge=page.getByRole('button',{name:'სატესტო გადახდა',exact:true});
-   await bridge.click();
-   await page.getByRole('heading',{name:'შენი არჩევანი',exact:true}).waitFor();
+   await page.evaluate(()=>{location.hash='#/checkout-card';});
+   await page.getByRole('heading',{name:'ონლაინ გადახდა ჯერ არ არის ჩართული',exact:true}).waitFor();
    assert.equal(new URL(page.url()).origin,mainHost);
-   await page.getByText(product.title,{exact:true}).waitFor();
-   await page.getByRole('button',{name:'გაგრძელება Stripe-ზე',exact:true}).click();
-   await page.getByRole('heading',{name:'Isolated provider fixture'}).waitFor();
-   assert.equal(requests.get('sandbox-request'),1);
+   assert.equal(await page.evaluate(()=>Object.values(window.ShopEasyStudio.state.cart)[0]),1);
    for(const path of mainDeferred.slice(0,5))assert.equal(requests.get(path),1,path+' loaded once after navigation');
    assert.ok(mainDeferred.slice(5).every(url=>!requests.has(url)),'no order-notices resources during catalog or checkout');
    assert.equal(requests.has('/api/v1/account/stripe-checkout'),false);
-   console.log(width+'px main home: '+files.length+' JS/CSS requests and '+bytes+' gzip bytes; detail/cart candidate works and checkout stays isolated.');
+   console.log(width+'px main home: '+files.length+' JS/CSS requests and '+bytes+' gzip bytes; cart remains usable and purchase stays paused.');
   },{origin:mainHost,width});
  }
  await scenario('order-notifications',async(page,requests)=>{

@@ -3,7 +3,8 @@
  const api=window.ShopEasyStudio;
  if(!api||!window.ShopEasyPublicStore)return;
  const cardOrders=window.ShopEasyStripeOrdersOnly===true||window.ShopEasyStripeSandbox===true;
- const archived=()=>cardOrders&&args().get('view')==='local-history';
+ const trialArchive=()=>cardOrders&&args().get('view')==='trial-history';
+ const archived=()=>cardOrders&&['local-history','trial-history'].includes(args().get('view'));
  const currentCopy=()=>window.ShopEasyIntegratedTrial?'დადასტურებული შეკვეთები და მათი მიმდინარეობა. საცდელი გადახდისას თანხა არ ჩამოიჭრება.':window.ShopEasyStripeSandbox===true?'Stripe Sandbox · რეალური თანხა არ ჩამოიჭრება.':'ონლაინ გადახდა ჯერ არ არის ჩართული.';
  const endpoint='/api/v1/account/local-commerce',safe=api.safe;
  const routes={buyer:'demo-orders',seller:'demo-seller-orders',admin:'demo-admin-orders'};
@@ -75,7 +76,7 @@
  async function request(c,body,cursor){
   const query=new URLSearchParams(c.id?{id:c.id,role:c.role}:{role:c.role});
   if(cursor){query.set('before',cursor.before);query.set('beforeId',cursor.beforeId);}
-  if(!c.id&&!body&&archived())query.set('view','archive');
+  if(!c.id&&!body&&archived())query.set('view',trialArchive()?'trial-history':'archive');
   const signal=AbortSignal.any([c.controller.signal,AbortSignal.timeout(15000)]);
   const r=await fetch(endpoint+(body?'':'?'+query),{credentials:'same-origin',cache:'no-store',signal,...(body?{
    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -175,7 +176,8 @@
   const archive=archived(),listPath=integrated?'orders':routes[role];
   const archiveLink=cardOrders?'<nav class="se-order-mode" aria-label="შეკვეთების რეჟიმი">'+
    '<a href="#/'+listPath+'"'+(!archive?' aria-current="page"':'')+'>ონლაინ შეკვეთები</a>'+
-   '<a href="#/'+listPath+'?view=local-history"'+(archive?' aria-current="page"':'')+'>ადგილობრივი შეკვეთების არქივი</a>'+
+   '<a href="#/'+listPath+'?view=local-history"'+(archive&&!trialArchive()?' aria-current="page"':'')+'>ადგილობრივი შეკვეთების არქივი</a>'+
+   (!window.ShopEasyIntegratedTrial&&location.hostname==='eshop-five-puce.vercel.app'?'<a href="#/'+listPath+'?view=trial-history"'+(trialArchive()?' aria-current="page"':'')+'>საცდელი შეკვეთების არქივი</a>':'')+
    (integrated?'<a href="#/orders?view=legacy">ძველი მიმოწერის შეკვეთები</a>':'')+'</nav>':'';
   return shell(title,(cardOrders?archiveLink:integrated?orderModeTabs(false):'')+
    (archive?intro(true):role==='buyer'?'<header class="se-order-hub"><img src="/assets/icons/package-purple.png" alt=""><div><span>'+(cardOrders?'ონლაინ შეკვეთები':'ადგილობრივი დადასტურება')+'</span><h2>შენი შეკვეთების სია</h2><p>მიწოდება, მიმოწერა და დაბრუნებები ერთ გვერდზე.</p></div></header>'+(cardOrders?intro():''):panelHeader(c,role))+
@@ -496,8 +498,8 @@
   const steps=['მიღებულია','მომზადება','გაგზავნა','ჩაბარება'];
   const current=Math.max(0,Object.keys(rehearsalStages).indexOf(o.fulfillmentStatus));
   const [heading,description]=rehearsalStages[o.fulfillmentStatus]||rehearsalStages.unfulfilled;
-  const next=role==='seller'?({unfulfilled:'preparing',preparing:'shipped'})[o.fulfillmentStatus]:null;
-  const receive=role==='buyer'&&o.fulfillmentStatus==='shipped';
+  const next=!o.rehearsalReadOnly&&role==='seller'?({unfulfilled:'preparing',preparing:'shipped'})[o.fulfillmentStatus]:null;
+  const receive=!o.rehearsalReadOnly&&role==='buyer'&&o.fulfillmentStatus==='shipped';
   const action=next?'<form data-dco-form="fulfill" data-dco-status="'+next+'">'+btn(next==='preparing'?'მომზადების დაწყება':'გაგზავნის მონიშვნა','purple')+'<p data-dco-status-line role="status"></p></form>':
    receive?'<form data-dco-form="confirm_receipt">'+btn('მიღების დადასტურება','purple')+'<p data-dco-status-line role="status"></p></form>':'';
   const ref=orderNo(o.id).split('-').slice(0,2).join('-');
@@ -511,7 +513,7 @@
   }).join('');
   const history=arr(o.events).filter(e=>Object.hasOwn(rehearsalEvents,e.kind));
   return '<div class="se-dco-trial">'+
-   '<aside class="se-dco-trial-note"><strong>საცდელი შეკვეთა</strong><span>თანხა არ ჩამოჭრილა და ნივთი არ გაიგზავნება.</span></aside>'+
+   '<aside class="se-dco-trial-note"><strong>'+ (o.rehearsalReadOnly?'საცდელი შეკვეთის არქივი':'საცდელი შეკვეთა')+'</strong><span>თანხა არ ჩამოჭრილა და ნივთი არ გაიგზავნება.</span></aside>'+
    '<section class="se-dco-journey se-dco-trial-status" data-stage="'+(current===3?'complete':'active')+'" aria-label="შეკვეთის მიმდინარეობა">'+
     '<div class="se-dco-trial-meta"><b>№ '+safe(ref)+'</b>'+dateTag(o.createdAt)+'</div>'+
     '<div class="se-dco-journey-head"><div><h2>'+safe(heading)+'</h2><p>'+safe(description)+'</p></div></div>'+

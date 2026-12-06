@@ -16,7 +16,7 @@ async function open(role){
  const ctx=await browser.newContext({viewport:{width:360,height:800},reducedMotion:'reduce',isMobile:true,hasTouch:true,serviceWorkers:'block'}),p=await ctx.newPage();
  p.setDefaultTimeout(7500);p.on('pageerror',err=>errors.push(err.message));
  await p.clock.setFixedTime(new Date('2026-12-05T11:26:00Z'));
- await p.addInitScript(()=>Object.defineProperty(window,'ShopEasyIntegratedTrial',{get:()=>true,set:()=>{}}));
+ await p.addInitScript(()=>{Object.defineProperty(window,'ShopEasyIntegratedTrial',{get:()=>true,set:()=>{}});window.ShopEasyTrialCheckout='fixture-only';});
  await p.route('**/*',async r=>{
   const rr=r.request(),url=new URL(rr.url()),path=url.pathname,json=(data,status=200)=>r.fulfill({status,json:data});
   if(url.href===checkout)return r.fulfill({contentType:'text/html',body:'<h1>Stripe Test Checkout fixture</h1>'});

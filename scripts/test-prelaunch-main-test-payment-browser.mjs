@@ -25,7 +25,6 @@ try{
   reducedMotion:'reduce',serviceWorkers:'block'});
  const page=await context.newPage(), mainWrites=[], mainRequests=[], trialRequests=[], errors=[];
  let providerPaid=false;
- await page.addInitScript(()=>Object.defineProperty(window,'ShopEasyIntegratedTrial',{get:()=>false,set:()=>{}}));
  page.setDefaultTimeout(7500);
  page.on('pageerror',err=>errors.push(err.message));
  // The public bridge is intentionally time limited. No real network traffic is
@@ -63,6 +62,13 @@ try{
  });
 
  await page.goto(main+'/#/detail?id='+product.id);
+ await page.getByText('ონლაინ გადახდა ჯერ არ არის ჩართული.',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'სატესტო გადახდა',exact:true}).count(),0);
+ await page.goto(main+'/#/checkout-card?trial='+proof+'&session='+session);
+ await page.getByRole('heading',{name:'ონლაინ გადახდა ჯერ არ არის ჩართული',exact:true}).waitFor();
+ assert.deepEqual(trialRequests,[]);
+ await page.addInitScript(url=>{Object.defineProperty(window,'ShopEasyIntegratedTrial',{get:()=>false,set:()=>{}});window.ShopEasyTrialCheckout=url;},trial);
+ await page.goto(main+'/?fixture=legacy#/detail?id='+product.id);
  const trialButton=()=>page.getByRole('button',{name:'სატესტო გადახდა',exact:true});
  await trialButton().click();
  await page.getByRole('heading',{name:'შენი არჩევანი'}).waitFor();

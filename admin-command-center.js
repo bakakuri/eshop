@@ -193,7 +193,7 @@
   }
  }
  const modeText={
-  off:['Stripe გამორთულია','საჯარო საიტზე საცდელი გადახდა შეკვეთას არ ქმნის. შეკვეთის სრული პროცესი ცალკე Stripe Sandbox-ში მოწმდება.','neutral'],
+  off:['ონლაინ გადახდა გამორთულია','ახალი შეკვეთა ვერ გაფორმდება, სანამ რეალურ გადახდას არ დავაკავშირებთ. ძველი შეკვეთები არქივში ინახება.','neutral'],
   sandbox:['Stripe Sandbox','Stripe ადასტურებს სატესტო შეკვეთებს. რეალური თანხა არ ჩამოიჭრება და არ ირიცხება.','wait'],
   live:['Stripe ჩართულია','ნაჩვენებია Stripe-ის მიმდინარე რეჟიმის ჩანაწერები. სტატუსები Stripe-ის დადასტურებას ეფუძნება.','good']
  };
@@ -238,8 +238,8 @@
  function orders(c,params){
   const e=entry(c,'orders'),mode=modeOf(c);
   const actions='<div class="se-command-actions">'+link('order-notifications','შეკვეთის შეტყობინებები',true)+
-   link('admin-orders','წინა სისტემის არქივი',true)+link('demo-admin-orders?view=local-history','ადგილობრივი შეკვეთების არქივი',true)+'</div>';
-  if(mode==='off')return section('ონლაინ შეკვეთები',note('ამ გარემოში Stripe-ის შეკვეთები არ იქმნება. საცდელი გადახდა შეკვეთების სიაში არ ჩნდება.')+actions);
+   link('admin-orders','წინა სისტემის არქივი',true)+link('demo-admin-orders?view=local-history','ადგილობრივი შეკვეთების არქივი',true)+(mode==='off'?link('demo-admin-orders?view=trial-history','საცდელი შეკვეთების არქივი',true):'')+'</div>';
+  if(mode==='off')return section('ონლაინ შეკვეთები',note('ახალი შეკვეთების მიღება დროებით შეჩერებულია.')+actions);
   if(!mode)return section('ონლაინ შეკვეთები',note('სია Stripe-ის რეჟიმის დადასტურების შემდეგ გამოჩნდება.')+actions);
   const {needle,filter}=params;
   const records=e.data?.records,matching=arr(records).filter(o=>rowMatches(o,filter)&&

@@ -135,6 +135,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
  const auth=localAuth(pool,{publicCloud}),commerce=accountCommerce(pool,{publicCloud}),orders=localOrders(pool,{publicCloud}),admin=localAdmin(pool,{mediaMaxBytes:cloud?2900000:8388608}),marketplace=localMarketplace(pool,{publicCloud}),finance=localFinance(pool),logistics=localLogistics(pool),marketing=localMarketing(pool),communication=localCommunication(pool),b2b=localB2B(pool),analytics=localAnalytics(pool),api=createApi(pool,{local:true,publicCloud}).listeners('request')[0];
  const trial=trialConfiguration&&publicCloud&&ownerPool&&!stripeCheckout?storefrontRehearsal(pool,ownerPool,trialConfiguration):null;
  let trialReadyUntil=0;
+ const trialReadOnly=trialConfiguration?.readOnly===true;
  const trialAvailable=async origin=>{
   if(!trial||origin!==(trialConfiguration.origin||rehearsalOrigin))return false;
   if(Date.now()>trialReadyUntil){
@@ -645,6 +646,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     return json(res,200,result,privateResponse);
    }
    if(path==='/api/v1/account/storefront-rehearsal'){
+    if(trialReadOnly)return json(res,410,{error:'trial_unavailable'},privateResponse);
     if(req.method!=='POST')return json(res,405,{error:'method_not_allowed'},{Allow:'POST',...privateResponse});
     if(req.headers.origin!==origin)return json(res,403,{error:'same_origin_required'},privateResponse);
     const token=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1);
@@ -657,7 +659,7 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    }
    if(path==='/api/v1/stripe/mode'){
     if(req.method!=='GET')return json(res,405,{error:'method_not_allowed'},privateResponse);
-    return json(res,200,{mode:stripeCheckout?'sandbox':'off',...((await trialAvailable(origin))?{rehearsal:true}:{})},privateResponse);
+    return json(res,200,{mode:stripeCheckout?'sandbox':'off',...((!trialReadOnly&&await trialAvailable(origin))?{rehearsal:true}:{})},privateResponse);
    }
    if(path==='/api/v1/stripe/webhook'){
     if(!stripeCheckout)return json(res,404,{error:'not_found'},privateResponse);
@@ -704,9 +706,13 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
     }
     if(stripeOrdersOnly&&path.endsWith('/local-commerce')){
      const qTrial=allowedRequestQuery(url.searchParams,req.query,['id','role','before','beforeId','view']);
-     if(qTrial.get('view')===null&&await trialAvailable(origin)){
+     const trialArchive=qTrial.get('view')==='trial-history';
+     if(trialArchive&&(!trialReadOnly||body||!await trialAvailable(origin)))
+      return json(res,body?405:404,{error:body?'method_not_allowed':'not_found'},privateResponse);
+     if((trialArchive||(qTrial.get('view')===null&&(!trialReadOnly||!body&&qTrial.has('id'))))&&await trialAvailable(origin)){
       const sim=await trial.commerce(user,qTrial,body);
-      if(sim)return json(res,200,sim,privateResponse);
+      if(sim)return json(res,200,trialReadOnly&&sim.order?{...sim,order:{...sim.order,rehearsalReadOnly:true}}:sim,privateResponse);
+      if(trialArchive)return json(res,404,{error:'not_found'},privateResponse);
      }
      if(!stripeCheckout&&body&&!['quote','message','cancel'].includes(body.action))
       return json(res,409,{error:'stripe_provider_required'},privateResponse);
@@ -721,13 +727,14 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
      }
      return json(res,200,result,privateResponse);
     }
+    if(trialReadOnly&&body&&path.endsWith('/demo-commerce'))return json(res,410,{error:'trial_unavailable'},privateResponse);
     if(!allowLegacyOrderCreation&&path.endsWith('/demo-commerce')&&['quote','create'].includes(body?.action))
      return json(res,410,{error:'local_commerce_required'},privateResponse);
     const notices=path.endsWith('/demo-order-notices'),review=path.endsWith('/demo-product-reviews');
     const query=allowedRequestQuery(url.searchParams,req.query,review?['productId']:notices?['view','archive']:['id','role','before','beforeId']);
     if(notices&&stripeOrdersOnly){
      const isArchive=query.get('archive')==='1';query.delete('archive');
-     if(!isArchive&&await trialAvailable(origin))return json(res,200,await trial.notices(user,query,body),privateResponse);
+     if(!isArchive&&!trialReadOnly&&await trialAvailable(origin))return json(res,200,await trial.notices(user,query,body),privateResponse);
      return json(res,200,await demoOrderNotices(pool,user,query,body,
        {providerScope:isArchive?(stripeCheckout?'archive':null):(stripeCheckout?'stripe':'off')}),privateResponse);
     }

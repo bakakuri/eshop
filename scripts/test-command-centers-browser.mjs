@@ -95,7 +95,7 @@ async function checkArt(page,scope,name){
 try{
  let {page,context,requests,writes}=await run({role:'admin',mode:'off',route:'admin-dashboard',width:320});
  let admin=page.locator('[data-command-role=admin]');
- await admin.getByText('Stripe გამორთულია',{exact:true}).waitFor();
+ await admin.getByText('ონლაინ გადახდა გამორთულია',{exact:true}).waitFor();
  await checkArt(page,admin,'admin');
  assert.equal(await admin.locator('.se-command-icon-nav img').count(),6);
  if(process.env.ESHOP_VISUAL_QA)await page.screenshot({path:process.env.ESHOP_VISUAL_QA+'/admin-320.png'});

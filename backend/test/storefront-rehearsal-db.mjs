@@ -65,6 +65,30 @@ export async function assertStorefrontRehearsal({root,publicPool,providerPool,bu
   await req(list,buyer,{action:'confirm_receipt',id});
   assert.equal((await req(list+'?role=admin&id='+id,founder)).order.fulfillmentStatus,'delivered');
   assert.deepEqual(await stock(),inventory);
+  const lockedHosts=[],lockedConfig={...config,readOnly:true,provider:async()=>assert.fail('provider called in archive mode')};
+  const locked=createLocalServer(publicPool,{cloud:true,publicCloud:true,hosts:lockedHosts,ownerPool:providerPool,stripeOrdersOnly:true,trialConfiguration:lockedConfig});
+  await new Promise(resolve=>locked.listen(0,'127.0.0.1',resolve));
+  lockedHosts.push('127.0.0.1:'+locked.address().port);lockedConfig.origin='https://'+lockedHosts[0];
+  const lockedReq=async (url,actor,data,status=200)=>{
+   const response=await fetch('http://'+lockedHosts[0]+url,{method:data?'POST':'GET',headers:{
+    ...(actor?{cookie:'eshop_local_session='+actor.token}:{}),...(data?{origin:lockedConfig.origin,'content-type':'application/json'}:{})},body:data?JSON.stringify(data):undefined});
+   const result=await response.json();assert.equal(response.status,status,JSON.stringify(result));return result;
+  };
+  try{
+   assert.deepEqual(await lockedReq('/api/v1/stripe/mode'),{mode:'off'});
+   await lockedReq(path,buyer,start,410);
+   await lockedReq(path,buyer,finish,410);
+   assert.ok(!(await lockedReq(list+'?role=buyer',buyer)).orders.some(order=>order.id===id));
+   assert.ok((await lockedReq(list+'?role=buyer&view=trial-history',buyer)).orders.some(order=>order.id===id));
+   const archived=(await lockedReq(list+'?role=buyer&id='+id,buyer)).order;
+   assert.equal(archived.rehearsalReadOnly,true);
+   assert.equal(archived.fulfillmentStatus,'delivered');
+   await lockedReq(list+'?role=buyer&view=trial-history',null,undefined,401);
+   await lockedReq(list,seller,{action:'fulfill',role:'seller',id,status:'shipped'},409);
+   await lockedReq(list,buyer,{action:'confirm_receipt',id},409);
+   assert.equal((await lockedReq(notices+'?view=summary',seller)).unreadPayments,0);
+   assert.deepEqual(await stock(),inventory);
+  }finally{await new Promise(r=>{locked.close(r);locked.closeAllConnections();});}
   console.log('Main storefront rehearsal: provider proof, exact actor, idempotent shared order, notifications, shipping/receipt; inventory unchanged.');
  }finally{await new Promise(r=>{server.close(r);server.closeAllConnections();});}
 }
