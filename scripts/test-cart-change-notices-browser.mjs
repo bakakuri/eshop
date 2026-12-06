@@ -61,10 +61,10 @@ try{
   assert.match(await page.locator('[data-cart-issue=unavailable]').textContent(),/კალათაში რჩება/);
   await page.getByRole('heading',{name:'მიუწვდომელი ნივთები'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>window.ShopEasyStudio.state.cart),fixtureCart);
-  assert.equal(await page.locator('[data-act=checkout-test-cart]').isDisabled(),true);
+  assert.equal(await page.locator('.se-cart-cta').isDisabled(),true);
   assert.equal(await page.evaluate(()=>window.ShopEasyStudio.checkoutFromCart()),null);
   for(const id of ['limited','empty'])await page.locator('[data-act="select:'+id+'"]').click();
-  assert.equal(await page.locator('[data-act=checkout-test-cart]').isEnabled(),true);
+  assert.equal(await page.locator('.se-cart-cta').isDisabled(),true);
   assert.deepEqual(await page.evaluate(()=>window.ShopEasyStudio.checkoutFromCart()),{items:[{productId:'price',quantity:2,options:[]}]});
   await price.locator('[data-act="select:price"]').click();
   if(signed){
