@@ -21,6 +21,7 @@ import {demoProductReviews} from '../cloud/demo-product-reviews.mjs';
 import {safeFailureEvent} from '../cloud/safe-failure-events.mjs';
 import {sellerHours,sellerOperations,sellerReplies} from '../cloud/seller-operations.mjs';
 import {mediaObjectAdapter,mediaObjectColumns,readMediaObject} from '../cloud/private-media-objects.mjs';
+import {isStorefrontRendition,storefrontMediaRendition} from '../cloud/storefront-media-renditions.mjs';
 import {founderCatalogOps} from '../cloud/founder-catalog-ops.mjs';
 import {founderStockVerification,founderStockVerificationSnapshot} from '../cloud/founder-stock-verification.mjs';
 import {founderCategoryReadiness} from '../cloud/category-readiness.mjs';
@@ -887,7 +888,16 @@ export function createLocalServer(pool,{cloud=false,hosts=[],publicCloud=false,o
    if(path.startsWith('/api/'))return api(req,res);
    if(req.method!=='GET'&&req.method!=='HEAD')return json(res,405,{error:'method_not_allowed'});
    const media=path.match(/^\/assets\/img\/media\/([a-f0-9]{64})\.png$/);
-   if(media){const {rows:[r]}=await pool.query('SELECT '+(publicCloud?mediaObjectColumns.split(',').map(col=>'m.'+col).join(','):'m.hash,m.content,m.object_size,m.object_thumb_size,m.object_provider')+' FROM shop.local_media m WHERE m.hash=$1'+(publicCloud?publicSellerMediaCondition:''),[media[1]]);if(!r)return json(res,404,{error:'not_found'});const thumb=publicCloud&&allowedRequestQuery(url.searchParams,req.query,['thumb']).get('thumb')==='1';const content=await readMediaObject(r,{thumb});res.writeHead(200,{'Content-Type':'image/png','Content-Length':content.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicCloud?'no-store':'public, max-age=31536000, immutable'});return res.end(req.method==='HEAD'?undefined:content);}
+   if(media){
+    const {rows:[r]}=await pool.query('SELECT '+(publicCloud?mediaObjectColumns.split(',').map(col=>'m.'+col).join(','):'m.hash,m.content,m.object_size,m.object_thumb_size,m.object_provider')+' FROM shop.local_media m WHERE m.hash=$1'+(publicCloud?publicSellerMediaCondition:''),[media[1]]);
+    if(!r)return json(res,404,{error:'not_found'});
+    const query=publicCloud?allowedRequestQuery(url.searchParams,req.query,['thumb','rendition']):new URLSearchParams();
+    const rendition=query.get('rendition'),convert=isStorefrontRendition(rendition);
+    const original=await readMediaObject(r,{thumb:!convert&&query.get('thumb')==='1'});
+    const {content,type}=convert?await storefrontMediaRendition(original,r.hash,rendition):{content:original,type:'image/png'};
+    res.writeHead(200,{'Content-Type':type,'Content-Length':content.length,'X-Content-Type-Options':'nosniff','Cache-Control':publicCloud?'no-store':'public, max-age=31536000, immutable'});
+    return res.end(req.method==='HEAD'?undefined:content);
+   }
    if(path==='/data.json'){
     const query=publicCloud?allowedRequestQuery(url.searchParams,req.query,['catalogPage','catalogAfter']):new URLSearchParams();
     const paged=query.get('catalogPage')==='1',after=query.get('catalogAfter');

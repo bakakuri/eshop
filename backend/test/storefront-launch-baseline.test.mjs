@@ -39,3 +39,49 @@ test('loopback serves all declared frontend scripts and styles without serving b
   assert.equal((await fetch(u+'/backend/src/local-server.mjs',{method:'HEAD'})).status,404);
  }finally{await new Promise(r=>local.close(r));}
 });
+
+test('public card and banner renditions preserve alpha, originals and visibility checks',async()=>{
+ const {default:sharp}=await import('sharp');
+ const {createHash}=await import('node:crypto');
+ const raw=Buffer.alloc(1024*512*4);
+ for(let i=0;i<raw.length;i+=4){
+  raw[i]=0x98;raw[i+1]=Math.floor(i/4096)%256;raw[i+2]=0x51;
+  raw[i+3]=i%4096<1024?0:255;
+ }
+ const source=await sharp(raw,{raw:{width:1024,height:512,channels:4}}).png().toBuffer();
+ const hash=createHash('sha256').update(source).digest('hex');
+ let visible=true;
+ let checks=0;
+ const pool={query:async(sql,params)=>{
+  checks++;
+  assert.match(sql,/FROM shop\.local_media m WHERE m\.hash=\$1.*seller_store_id/s);
+  assert.deepEqual(params,[hash]);
+  return {rows:visible?[{hash,content:source}]:[]};
+ }};
+ const hosts=[];
+ const local=createLocalServer(pool,{cloud:true,publicCloud:true,hosts});
+ try{
+  await new Promise(r=>local.listen(0,'127.0.0.1',r));
+  const host='127.0.0.1:'+local.address().port;hosts.push(host);
+  const u='http://'+host+'/assets/img/media/'+hash+'.png';
+  for(const [name,max] of [['card-v1',256],['banner-v1',720]]){
+   const variant=await fetch(u+'?rendition='+name);
+   assert.equal(variant.status,200);
+   assert.equal(variant.headers.get('content-type'),'image/webp');
+   assert.equal(variant.headers.get('cache-control'),'no-store');
+   const bytes=Buffer.from(await variant.arrayBuffer());
+   assert.ok(bytes.length<source.length);
+   const meta=await sharp(bytes).metadata();
+   assert.equal(meta.width,max);assert.equal(meta.height,max/2);
+   assert.equal(meta.hasAlpha,true);
+  }
+  for(const query of ['', '?rendition=unsupported']){
+   const image=await fetch(u+query);
+   assert.equal(image.headers.get('content-type'),'image/png');
+   assert.deepEqual(Buffer.from(await image.arrayBuffer()),source);
+  }
+  visible=false;
+  assert.equal((await fetch(u+'?rendition=card-v1')).status,404);
+  assert.equal(checks,5);
+ }finally{await new Promise(r=>local.close(r));}
+});

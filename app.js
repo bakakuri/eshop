@@ -34,14 +34,24 @@
   },true);
   const photo = (name, cls='', extra='', alt='') => `<img class="${cls}" src="${safe(sourceOf(name))}" alt="${safe(alt)}" ${extra}>`;
   const noCategoryArt='/assets/img/category-placeholder.png';
-  const categoryArtwork=(name, cls='',compact=false)=>{
-    let art=typeof name==='string'&&/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/.test(name)?name:'category-placeholder.png';
-    if(compact&&window.ShopEasyPublicStore&&/^media\/[a-f0-9]{64}\.png$/.test(art))art+='?thumb=1';
-    return photo(art,cls,'data-category-art loading="lazy" decoding="async"');
+  const optimizedArtwork=(name,rendition)=>window.ShopEasyPublicStore&&
+    /^media\/[a-f0-9]{64}\.png$/.test(name||'')?name+'?rendition='+rendition:name;
+  const categoryArtwork=(name, cls='')=>{
+    const art=typeof name==='string'&&/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.png$/.test(name)?name:'category-placeholder.png';
+    return photo(optimizedArtwork(art,'card-v1'),cls,'data-category-art loading="lazy" decoding="async"');
   };
   document.addEventListener('error',event=>{
     const target=event.target;
-    if(target instanceof HTMLImageElement&&target.hasAttribute('data-category-art')&&!target.src.endsWith(noCategoryArt))target.src=noCategoryArt;
+    if(!(target instanceof HTMLImageElement))return;
+    if(target.hasAttribute('data-category-art')||target.hasAttribute('data-banner-art')){
+      const url=new URL(target.src,location.href);
+      if(url.searchParams.has('rendition')){
+        url.searchParams.delete('rendition');
+        target.src=url.href;
+      }else if(target.hasAttribute('data-category-art')&&!target.src.endsWith(noCategoryArt)){
+        target.src=noCategoryArt;
+      }
+    }
   },true);
   const currencyCode=code=>/^[A-Z]{3}$/.test(code||'')?code:state.catalogCurrency;
   const pound = (num,code)=> {
@@ -1874,7 +1884,7 @@
       '<h2 class="discount">'+safe(slide.discount)+'</h2>'+
       '<p class="ref-hero-sub">'+safe(slide.subline||'')+'</p>'+
       '<button class="pill-cta" type="button" data-act="'+safe(slide.action||'sale')+'">'+safe(slide.cta)+'</button></div>'+
-      photo(slide.image,'banner-headphones','loading="eager" fetchpriority="high" decoding="async"')+
+      photo(optimizedArtwork(slide.image,'banner-v1'),'banner-headphones','data-banner-art loading="eager" fetchpriority="high" decoding="async"')+
       '<span class="sale-sign"'+(!slide.badge?' hidden':'')+'>'+safe(slide.badge)+'</span>'+
       (promoSlides.length>1?'<button class="ref-arrow ref-arrow-left" data-act="ref-prev" type="button" aria-label="წინა შეთავაზება">‹</button>'+
       '<button class="ref-arrow ref-arrow-right" data-act="ref-next" type="button" aria-label="შემდეგი შეთავაზება">›</button>'+
@@ -1911,7 +1921,7 @@
     const summary=Number(products||0)+' პროდუქტი'+(children?' · '+children+' ტიპი':'');
     const glyph=Object.hasOwn(categoryRailGlyphs,id)?categoryRailGlyphs[id]:'grid';
     return '<button type="button" class="se-category-rail-card" data-act="'+safe(action)+'" aria-label="'+safe(title+', '+summary)+'">'+
-      '<span class="se-category-rail-art" aria-hidden="true">'+categoryArtwork(image,'se-category-rail-image',true)+'</span>'+
+      '<span class="se-category-rail-art" aria-hidden="true">'+categoryArtwork(image,'se-category-rail-image')+'</span>'+
       '<span class="se-category-rail-body"><b>'+safe(title)+'</b><span class="se-category-rail-info" aria-hidden="true">'+
       '<span class="se-category-rail-icon">'+icon(glyph,'purple')+'</span><small>'+safe(summary)+'</small>'+
       '<span class="se-category-rail-arrow">→</span></span></span></button>';
