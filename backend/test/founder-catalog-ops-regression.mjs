@@ -162,7 +162,9 @@ async function assertProviderVerifiedTrust({root,req,publicPool,store,product}){
   await schemaCheck.query('SET LOCAL ROLE eshop_public_app');
   const {rows:[result]}=await schemaCheck.query('SELECT shop.storefront_seller_trust($1) trust',[product]);
   assert.ok(result.trust,'seller trust remains available without the Stripe schema');
-  assert.equal(Object.hasOwn(result.trust,'completedOrders'),false);
+  await schemaCheck.query('RESET ROLE');
+  const {rows:[baseline]}=await schemaCheck.query('SELECT shop.storefront_seller_trust_base($1) trust',[product]);
+  assert.deepEqual(result.trust,baseline.trust);
  }finally{await schemaCheck.query('ROLLBACK');schemaCheck.release();}
 
  const path='/api/v1/storefront/seller-trust?productId='+product;
