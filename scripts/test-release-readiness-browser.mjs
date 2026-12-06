@@ -43,7 +43,9 @@ try {
  assert.equal(await pickup.locator('a,button,input').count(),0);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.goto(origin+'/#/detail?id='+products[1].id);
- await page.getByRole('heading',{name:products[1].title}).waitFor();
+ // A recommended-product heading can already contain the second item's name.
+ // Wait for that item's detail title, not a card in the previous view.
+ await page.getByRole('heading',{name:products[1].title,level:1,exact:true}).waitFor();
  assert.equal(await pickup.count(),0);
  await page.goto(origin+'/#/admin-dashboard');
  assert.equal(await page.locator('[data-release-readiness]').count(),0);
